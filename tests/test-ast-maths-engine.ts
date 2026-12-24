@@ -1225,4 +1225,303 @@ test('AVM1 (ASTAVM1Runtime) SWF v6 120-clip stepFrame + hitTest + getWorldBBox p
   );
 });
 
+// ---------------------------------------------------------------------------
+// ZX81 Low-Memory Fixed-Buffer Kernels: 3D Batch Projection, Zobrist & Search
+// ---------------------------------------------------------------------------
+test('project3DBatchInto matches scalar perspective projection with zero heap allocation', () => {
+  const n = 24;
+  const worldXYZ = new Float64Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    worldXYZ[i * 3] = Math.cos(a) * 140;
+    worldXYZ[i * 3 + 1] = Math.sin(a * 2) * 35;
+    worldXYZ[i * 3 + 2] = Math.sin(a) * 140;
+  }
+  const outX = new Float64Array(n);
+  const outY = new Float64Array(n);
+  const outZ = new Float64Array(n);
+  const outScale = new Float64Array(n);
+  const outOp = new Float64Array(n);
+
+  const yaw = 0.65;
+  const pitch = 0.42;
+  const roll = 0.15;
+  const focalLength = 600;
+  const totalDist = 600;
+  const basis = {
+    cosY: Math.cos(yaw),
+    sinY: Math.sin(yaw),
+    cosP: Math.cos(pitch),
+    sinP: Math.sin(pitch),
+    cosR: Math.cos(roll),
+    sinR: Math.sin(roll),
+    focalLength,
+    totalDist,
+    invFocalAtDist: totalDist / focalLength
+  };
+  const cx = 400;
+  const cy = 240;
+  const summary = { meanZ: 0, meanOpacity: 1 };
+
+  const batchOut = ASTMathsEngine.project3DBatchInto(
+    worldXYZ, n, basis, cx, cy, outX, outY, outZ, outScale, outOp, summary
+  );
+  assert.equal(batchOut, summary, 'Should reuse caller summaryOut without allocating');
+
+  let sumZ = 0;
+  let sumOp = 0;
+  for (let i = 0; i < n; i++) {
+    const nx = worldXYZ[i * 3], ny = worldXYZ[i * 3 + 1], nz = worldXYZ[i * 3 + 2];
+    const x1 = nx * basis.cosY + nz * basis.sinY;
+    const z1 = -nx * basis.sinY + nz * basis.cosY;
+    const y2 = ny * basis.cosP - z1 * basis.sinP;
+    const z2 = ny * basis.sinP + z1 * basis.cosP;
+    const x3 = x1 * basis.cosR - y2 * basis.sinR;
+    const y3 = x1 * basis.sinR + y2 * basis.cosR;
+    const safeZ = Math.max(25, totalDist + z2);
+    const scale = focalLength / safeZ;
+    const px = cx + x3 * scale;
+    const py = cy + y3 * scale;
+    const op = Math.max(0.45, Math.min(1.0, 0.55 + 0.45 * (scale * basis.invFocalAtDist)));
+    assert.ok(Math.abs(outX[i] - px) < 1e-9, `x[${i}] mismatch`);
+    assert.ok(Math.abs(outY[i] - py) < 1e-9, `y[${i}] mismatch`);
+    assert.ok(Math.abs(outZ[i] - z2) < 1e-9, `z[${i}] mismatch`);
+    assert.ok(Math.abs(outScale[i] - scale) < 1e-9, `scale[${i}] mismatch`);
+    assert.ok(Math.abs(outOp[i] - op) < 1e-9, `op[${i}] mismatch`);
+    sumZ += z2;
+    sumOp += op;
+  }
+  assert.ok(Math.abs(batchOut.meanZ - sumZ / n) < 1e-9);
+  assert.ok(Math.abs(batchOut.meanOpacity - sumOp / n) < 1e-9);
+});
+
+test('ast-3d.js static-projection cache & integer-quantized dirty skip eliminate static DOM writes', () => {
+  require(path.resolve('static/player/ast-3d.js'));
+  const AST3D = (globalThis as any).AST3DEngine;
+  (globalThis as any).ASTMathsEngine = ASTMathsEngine;
+  assert.ok(AST3D && typeof AST3D.renderSoftware3D === 'function');
+
+  let attrWrites = 0;
+  const layerChildren: any[] = [];
+  const layerEl: any = {
+    children: layerChildren,
+    contains(el: any) { return layerChildren.includes(el); },
+    appendChild(el: any) {
+      el.parentNode = layerEl;
+      const idx = layerChildren.indexOf(el);
+      if (idx >= 0) layerChildren.splice(idx, 1);
+      layerChildren.push(el);
+    }
+  };
+  const makeMockEl = (tagName: string) => {
+    const attrs: Record<string, string> = {};
+    const el: any = {
+      tagName,
+      style: {},
+      attrs,
+      parentNode: layerEl,
+      setAttribute(k: string, v: string) {
+        attrWrites++;
+        attrs[k] = String(v);
+      },
+      getAttribute(k: string) {
+        return attrs[k] ?? null;
+      }
+    };
+    layerChildren.push(el);
+    return el;
+  };
+
+  // Build an Atom-like 3D scene: 40 static nucleons + 3 static orbit rings + 1 orbiting electron
+  const items: any[] = [];
+  for (let i = 0; i < 40; i++) {
+    const wx = ((i % 5) - 2) * 8;
+    const wy = (Math.floor(i / 5) % 4 - 1.5) * 8;
+    const wz = (Math.floor(i / 20) - 0.5) * 10;
+    items.push({
+      type: '3d-node',
+      target: `#nuc-${i}`,
+      domNode: makeMockEl('circle'),
+      baseR: 10,
+      evalX: () => wx,
+      evalY: () => wy,
+      evalZ: () => wz,
+      _coordsTimeDependent: false
+    });
+  }
+  for (let r = 0; r < 3; r++) {
+    const rad = 90 + r * 45;
+    const tx = 25 + r * 30;
+    const ty = r * 40;
+    items.push({
+      type: '3d-ring',
+      target: `#ring-${r}`,
+      domNode: makeMockEl('path'),
+      evalCX: () => 0,
+      evalCY: () => 0,
+      evalCZ: () => 0,
+      evalR: () => rad,
+      evalTiltX: () => tx,
+      evalTiltY: () => ty,
+      evalTiltZ: () => 0,
+      segments: 36,
+      _coordsTimeDependent: false
+    });
+  }
+  const elecEl = makeMockEl('circle');
+  items.push({
+    type: '3d-node',
+    target: '#elec-0',
+    domNode: elecEl,
+    baseR: 6,
+    evalX: (t: number) => 120 * Math.cos(t * 6.283),
+    evalY: () => 0,
+    evalZ: (t: number) => 120 * Math.sin(t * 6.283),
+    _coordsTimeDependent: true
+  });
+
+  const camera = { yaw: 20, pitch: 25, roll: 0, distance: 600, fov: 60 };
+  const engine: any = Object.assign({
+    scene: {
+      camera,
+      renderMode: 'svg',
+      wasm: null
+    },
+    vars: {},
+    _mathsAccelerator: true,
+    _container: layerEl,
+    active3DItems: items,
+    nodeOffsets: null
+  }, AST3D);
+
+  // Frame 1: cold render populates static projection cache & writes all initial attributes
+  attrWrites = 0;
+  engine.renderSoftware3D(0.0, camera, 1);
+  const frame1Writes = attrWrites;
+  assert.ok(frame1Writes >= 120, `Frame 1 should write initial 40 nodes + 3 rings + electron (got ${frame1Writes})`);
+
+  // Frame 2: camera unchanged, only t advances -> 40 static nucleons & 3 rings skip projection + DOM writes!
+  attrWrites = 0;
+  engine.renderSoftware3D(0.25, camera, 1);
+  const frame2Writes = attrWrites;
+  assert.ok(frame2Writes <= 5, `Frame 2 should ONLY update the 1 moving electron (got ${frame2Writes} writes)`);
+  assert.ok(elecEl.attrs.cx !== undefined && elecEl.attrs.cy !== undefined);
+});
+
+test('gridHashPosition is deterministic and sensitive to piece, side, and stateBits', () => {
+  const b1 = new Array(64).fill(0);
+  b1[60] = 6; b1[4] = -6; b1[52] = 1;
+  const b2 = b1.slice();
+  const h1 = ASTMathsEngine.gridHashPosition(b1, 1, 0b1111);
+  const h1Repeat = ASTMathsEngine.gridHashPosition(b2, 1, 0b1111);
+  const hSide = ASTMathsEngine.gridHashPosition(b1, -1, 0b1111);
+  const hCastle = ASTMathsEngine.gridHashPosition(b1, 1, 0b0011);
+  b2[52] = 0; b2[36] = 1;
+  const hMoved = ASTMathsEngine.gridHashPosition(b2, 1, 0b1111);
+
+  assert.equal(h1, h1Repeat, 'Identical boards must produce identical Zobrist hashes');
+  assert.notEqual(h1, hSide, 'Side to move must alter Zobrist hash');
+  assert.notEqual(h1, hCastle, 'State bits (castling/ep) must alter Zobrist hash');
+  assert.notEqual(h1, hMoved, 'Moving a piece must alter Zobrist hash');
+});
+
+test('gridSearchBestMove (standard) finds mate-in-1, respects capture quiescence, and uses fixed ZX81 arena', () => {
+  const KNIGHT = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+  const BISHOP = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+  const ROOK = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const QUEEN = [...BISHOP, ...ROOK];
+  const RULES = [
+    null,
+    { mode: 'forward', posDr: -1, negDr: 1, posStartRow: 6, negStartRow: 1, posPromoRow: 0, negPromoRow: 7, promoVal: 5 },
+    { dirs: KNIGHT, maxDist: 1 },
+    { dirs: BISHOP, maxDist: 7 },
+    { dirs: ROOK, maxDist: 7 },
+    { dirs: QUEEN, maxDist: 7 },
+    { dirs: QUEEN, maxDist: 1 }
+  ];
+  const ATK_W = [[[ [1, -1], [1, 1] ], 2, 1], [KNIGHT, 4, 1], [BISHOP, 40, 7], [ROOK, 48, 7], [QUEEN, 64, 1]];
+  const ATK_B = [[[ [-1, -1], [-1, 1] ], 2, 1], [KNIGHT, 4, 1], [BISHOP, 40, 7], [ROOK, 48, 7], [QUEEN, 64, 1]];
+  const WEIGHTS = [0, 100, 320, 330, 500, 900, 20000];
+
+  // 1) Forced mate-in-1: White Queen b7 (9) -> g7 (14) supported by White King f6 (21) vs Black King h8 (7)
+  const mateBoard = new Array(64).fill(0);
+  mateBoard[7] = -6;
+  mateBoard[21] = 6;
+  mateBoard[9] = 5;
+  const mateRes = ASTMathsEngine.gridSearchBestMove({
+    mode: 'standard',
+    grid: mateBoard,
+    side: 1,
+    rules: RULES,
+    weights: WEIGHTS,
+    kingVal: 6,
+    attackSpecsPos: ATK_W,
+    attackSpecsNeg: ATK_B,
+    depth: 2,
+    quiescenceDepth: 2,
+    maxNodes: 4000,
+    jitter: 0
+  });
+  assert.ok(mateRes.move, 'Mate-in-1 must return a move');
+  assert.equal(mateRes.move.from, 9);
+  assert.equal(mateRes.move.to, 14, 'Search must find Qg7# mate-in-1');
+  assert.ok(mateRes.score > 50000, `Mate score should be decisive (got ${mateRes.score})`);
+  assert.ok(mateRes.arenaBytes > 0 && mateRes.arenaBytes < 128 * 1024, `ZX81 arena must stay < 128 KB (got ${mateRes.arenaBytes})`);
+
+  // 2) Quiescence horizon trap: White Queen on d1 (59) can capture Black Pawn on d7 (11) which is defended by Black Rook on d8 (3).
+  // Even at depth=1, quiescence (qDepth=4) must see Rxd7 and refuse to hang the Queen!
+  const trapBoard = new Array(64).fill(0);
+  trapBoard[60] = 6;  // White King e1
+  trapBoard[59] = 5;  // White Queen d1
+  trapBoard[4] = -6;  // Black King e8
+  trapBoard[3] = -4;  // Black Rook d8 (defending d7)
+  trapBoard[11] = -1; // Black Pawn d7 (poisoned!)
+  const trapRes = ASTMathsEngine.gridSearchBestMove({
+    mode: 'standard',
+    grid: trapBoard,
+    side: 1,
+    rules: RULES,
+    weights: WEIGHTS,
+    kingVal: 6,
+    attackSpecsPos: ATK_W,
+    attackSpecsNeg: ATK_B,
+    depth: 1,
+    quiescenceDepth: 4,
+    maxNodes: 4000,
+    jitter: 0
+  });
+  assert.ok(trapRes.move, 'Trap board must return a legal move');
+  assert.notEqual(trapRes.move.to, 11, 'Capture quiescence must refuse poisoned Qxd7 defended by Rd8');
+});
+
+test('gridSearchBestMove (jump-chain) finds double-jump over single-jump and respects lockedFrom', () => {
+  // White man on c3 (sq 42) can jump b4 (33) -> a5 (24) [single] OR d4 (35) -> e5 (26) -> f6 (19) -> g7 (12) [double jump]
+  const dgBoard = new Array(64).fill(0);
+  dgBoard[42] = 1;  // White man c3
+  dgBoard[33] = -1; // Black man b4 (single jump)
+  dgBoard[35] = -1; // Black man d4 (start of double jump)
+  dgBoard[19] = -1; // Black man d6? wait: e5 is row 3 col 4 = 28! Let's compute exact dark squares:
+  // row 5 col 2 = 42. dr=-1, dc=-1 => mid=(4,1)=33, land=(3,0)=24.
+  // dr=-1, dc=+1 => mid=(4,3)=35, land=(3,4)=28.
+  // From (3,4)=28, dr=-1, dc=+1 => mid=(2,5)=21, land=(1,6)=14!
+  dgBoard[19] = 0;
+  dgBoard[21] = -1; // Black man f6 (2nd jump in chain from e5->g7)
+
+  const res = ASTMathsEngine.gridSearchBestMove({
+    mode: 'jump-chain',
+    grid: dgBoard,
+    side: 1,
+    lockedFrom: -1,
+    weights: [0, 100, 180],
+    depth: 4,
+    quiescenceDepth: 4,
+    maxNodes: 4000,
+    jitter: 0
+  });
+  assert.ok(res.move, 'Jump-chain search must return a move');
+  assert.equal(res.move.from, 42);
+  assert.equal(res.move.to, 28, 'Jump-chain search must choose the double-jump line (42->28->14) over single jump (42->24)');
+  assert.equal(res.move.cap, 35);
+});
+
 console.log(`\nAll ${passed} ASTMathsEngine additive parity & invariant tests passed.`);

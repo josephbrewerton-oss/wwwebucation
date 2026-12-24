@@ -550,6 +550,44 @@ function testChess(ASTScriptVM: any, resetRng: (seed: number) => void) {
   assert.equal(scriptVm.call('onExportState').value.board[44], -3, 'e3 must hold Black Bishop (-3) after Hard AI Bxe3');
   assertChessVisualParity('Hard AI 50-move Black bishop captures White bishop');
 
+  // 6c. Threefold repetition draw detection + Undo rollback
+  engine.vars.ai_level = 0;
+  callChecked('onDifficultyChange', undefined, undefined, 'enter 2P for threefold repetition test');
+  const repBoard = new Array(64).fill(0);
+  repBoard[60] = 6;   // White King e1
+  repBoard[62] = 2;   // White Knight g1
+  repBoard[4] = -6;   // Black King e8
+  repBoard[6] = -2;   // Black Knight g8
+  repBoard[48] = 1;   // White Pawn a2 (prevents insufficient-material draw)
+  callChecked('setTestBoard', repBoard, { turn: 1, castling: { wK: false, wQ: false, bK: false, bQ: false } }, 'setup threefold repetition');
+  // Cycle 1: Nf3 Nf6 Ng1 Ng8 (2nd occurrence of initial position)
+  callChecked('onSquareClick', 62, undefined, 'rep1 select Ng1');
+  callChecked('onSquareClick', 45, undefined, 'rep1 Nf3');
+  callChecked('onSquareClick', 6, undefined, 'rep1 select Ng8');
+  callChecked('onSquareClick', 21, undefined, 'rep1 Nf6');
+  callChecked('onSquareClick', 45, undefined, 'rep1 select Nf3');
+  callChecked('onSquareClick', 62, undefined, 'rep1 Ng1');
+  callChecked('onSquareClick', 21, undefined, 'rep1 select Nf6');
+  callChecked('onSquareClick', 6, undefined, 'rep1 Ng8 (2nd occurrence)');
+  assert.equal(engine.vars.winner, 0, '2nd occurrence must NOT declare draw yet');
+
+  // Undo Ng8, replay Ng8, then complete Cycle 2 -> 3rd occurrence triggers draw!
+  callChecked('onUndo', undefined, undefined, 'undo Ng8 before 2nd occurrence');
+  callChecked('onSquareClick', 21, undefined, 're-select Nf6');
+  callChecked('onSquareClick', 6, undefined, 'replay Ng8 (still 2nd occurrence)');
+  assert.equal(engine.vars.winner, 0, 'Replayed 2nd occurrence after Undo must not falsely trigger 3-fold draw');
+
+  callChecked('onSquareClick', 62, undefined, 'rep2 select Ng1');
+  callChecked('onSquareClick', 45, undefined, 'rep2 Nf3');
+  callChecked('onSquareClick', 6, undefined, 'rep2 select Ng8');
+  callChecked('onSquareClick', 21, undefined, 'rep2 Nf6');
+  callChecked('onSquareClick', 45, undefined, 'rep2 select Nf3');
+  callChecked('onSquareClick', 62, undefined, 'rep2 Ng1');
+  callChecked('onSquareClick', 21, undefined, 'rep2 select Nf6');
+  callChecked('onSquareClick', 6, undefined, 'rep2 Ng8 (3rd occurrence)');
+  assert.equal(engine.vars.winner, 2, '3rd occurrence of identical position must declare draw (winner=2)');
+  assert.match(String(engine.vars.win_headline || ''), /THREEFOLD REPETITION/i, 'Headline must state threefold repetition draw');
+
   const stats = scriptVm.getStats();
   assert.equal(stats.errors, 0, `Chess must finish with 0 VM errors (last=${stats.lastError})`);
   assert.ok(stats.maxObservedSteps <= STEP_CEILING, `Chess maxObservedSteps ${stats.maxObservedSteps} > ${STEP_CEILING}`);

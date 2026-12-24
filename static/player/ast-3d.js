@@ -1015,18 +1015,26 @@
       const DEG2RAD = Math.PI / 180;
       const _maths = global.ASTMathsEngine || (typeof window !== 'undefined' ? window.ASTMathsEngine : undefined);
       const _getLut = (accel && _maths && typeof _maths.getUnitCircleLut === 'function') ? _maths.getUnitCircleLut : null;
+      const _hasWasm3D = Boolean(typeof window !== 'undefined' && window.AST3DWasmBridge && window.AST3DWasmBridge.isReady);
+      const _projectBatch = (!_hasWasm3D && _maths && typeof _maths.project3DBatchInto === 'function') ? _maths.project3DBatchInto : null;
+      const _batchSummary = this._ringBatchSummary || (this._ringBatchSummary = { meanZ: 0, meanOpacity: 1.0 });
 
       for (let i = 0; i < this.active3DItems.length; i++) {
         const item = this.active3DItems[i];
 
         if (item.domNode && (item.domNode.getAttribute('display') === 'none' || item.domNode.style.display === 'none')) {
-          if (item.labelNode && item._lastLabelOp !== '0') { item._lastLabelOp = '0'; item.labelNode.setAttribute('opacity', '0'); }
+          if (item.labelNode && item._lastLabelOp100 !== 0) { item._lastLabelOp100 = 0; item._lastLabelOp = '0'; item.labelNode.setAttribute('opacity', '0'); }
           if (item.cap1 && item._lastCap1Op !== '0') { item._lastCap1Op = '0'; item.cap1.setAttribute('opacity', '0'); }
           if (item.cap2 && item._lastCap2Op !== '0') { item._lastCap2Op = '0'; item.cap2.setAttribute('opacity', '0'); }
           continue;
         }
 
         if (item.type === '3d-node') {
+          // ZX81 dirty-cell skip: when camera & vars are unchanged and node is time-independent (e.g. 40 nucleus nucleons in atom.ast), skip projection & string formatting in O(1)
+          if (camUnchanged && accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedProj && item._projVarsVer === varsVersion) {
+            continue;
+          }
+
           let wx, wy, wz;
           if (accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
             wx = item.worldX;
@@ -1055,37 +1063,57 @@
           const cy = Number.isFinite(proj.y) ? proj.y : 240;
           const baseR = Number(item.baseR) || 8;
           const scale = Number.isFinite(proj.scale) ? proj.scale : 1.0;
+          const cx10 = Math.round(cx * 10) | 0;
+          const cy10 = Math.round(cy * 10) | 0;
 
           if (item.domNode) {
             if (item._tagName === undefined) {
               item._tagName = item.domNode.tagName ? item.domNode.tagName.toLowerCase() : '';
             }
             if (item._tagName === 'g' || item._tagName === 'text') {
-              const tf = `translate(${cx.toFixed(1)}, ${cy.toFixed(1)})`;
-              if (item._lastTf !== tf) { item._lastTf = tf; item.domNode.setAttribute('transform', tf); }
+              if (item._lastCx10 !== cx10 || item._lastCy10 !== cy10) {
+                item._lastCx10 = cx10;
+                item._lastCy10 = cy10;
+                const tf = `translate(${(cx10 * 0.1).toFixed(1)}, ${(cy10 * 0.1).toFixed(1)})`;
+                item._lastTf = tf;
+                item.domNode.setAttribute('transform', tf);
+              }
             } else {
-              const cxStr = cx.toFixed(1);
-              const cyStr = cy.toFixed(1);
-              const rStr = Math.max(1, baseR * scale).toFixed(1);
-              if (item._lastCx !== cxStr) { item._lastCx = cxStr; item.domNode.setAttribute('cx', cxStr); }
-              if (item._lastCy !== cyStr) { item._lastCy = cyStr; item.domNode.setAttribute('cy', cyStr); }
-              if (item._lastR !== rStr) { item._lastR = rStr; item.domNode.setAttribute('r', rStr); }
+              const rVal = Math.max(1, baseR * scale);
+              const r10 = Math.round(rVal * 10) | 0;
+              if (item._lastCx10 !== cx10) { item._lastCx10 = cx10; const s = (cx10 * 0.1).toFixed(1); item._lastCx = s; item.domNode.setAttribute('cx', s); }
+              if (item._lastCy10 !== cy10) { item._lastCy10 = cy10; const s = (cy10 * 0.1).toFixed(1); item._lastCy = s; item.domNode.setAttribute('cy', s); }
+              if (item._lastR10 !== r10) { item._lastR10 = r10; const s = (r10 * 0.1).toFixed(1); item._lastR = s; item.domNode.setAttribute('r', s); }
             }
             if (item.depthFog) {
-              const opStr = (Number.isFinite(proj.opacity) ? proj.opacity : 1.0).toFixed(2);
-              if (item._lastOp !== opStr) { item._lastOp = opStr; item.domNode.setAttribute('opacity', opStr); }
+              const op100 = Math.round((Number.isFinite(proj.opacity) ? proj.opacity : 1.0) * 100) | 0;
+              if (item._lastOp100 !== op100) {
+                item._lastOp100 = op100;
+                const opStr = (op100 * 0.01).toFixed(2);
+                item._lastOp = opStr;
+                item.domNode.setAttribute('opacity', opStr);
+              }
             }
           }
 
           if (item.labelNode) {
-            const lxStr = cx.toFixed(1);
-            const lyStr = (cy + baseR * scale + 14).toFixed(1);
-            if (item._lastLx !== lxStr) { item._lastLx = lxStr; item.labelNode.setAttribute('x', lxStr); }
-            if (item._lastLy !== lyStr) { item._lastLy = lyStr; item.labelNode.setAttribute('y', lyStr); }
+            const ly10 = Math.round((cy + baseR * scale + 14) * 10) | 0;
+            if (item._lastLx10 !== cx10) { item._lastLx10 = cx10; const s = (cx10 * 0.1).toFixed(1); item._lastLx = s; item.labelNode.setAttribute('x', s); }
+            if (item._lastLy10 !== ly10) { item._lastLy10 = ly10; const s = (ly10 * 0.1).toFixed(1); item._lastLy = s; item.labelNode.setAttribute('y', s); }
             if (item.depthFog) {
-              const opStr = (Number.isFinite(proj.opacity) ? proj.opacity : 1.0).toFixed(2);
-              if (item._lastLabelOp !== opStr) { item._lastLabelOp = opStr; item.labelNode.setAttribute('opacity', opStr); }
+              const op100 = Math.round((Number.isFinite(proj.opacity) ? proj.opacity : 1.0) * 100) | 0;
+              if (item._lastLabelOp100 !== op100) {
+                item._lastLabelOp100 = op100;
+                const opStr = (op100 * 0.01).toFixed(2);
+                item._lastLabelOp = opStr;
+                item.labelNode.setAttribute('opacity', opStr);
+              }
             }
+          }
+
+          if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+            item._projVarsVer = varsVersion;
+            item._hasCachedProj = true;
           }
         } else if (item.type === '3d-line') {
           const canCacheCoords = Boolean(accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion);
@@ -1170,23 +1198,28 @@
           }
 
           if (item.domNode) {
-            const x1s = (Number.isFinite(p1.x) ? p1.x : 0).toFixed(1);
-            const y1s = (Number.isFinite(p1.y) ? p1.y : 0).toFixed(1);
-            const x2s = (Number.isFinite(p2.x) ? p2.x : 0).toFixed(1);
-            const y2s = (Number.isFinite(p2.y) ? p2.y : 0).toFixed(1);
+            const x1_10 = Math.round((Number.isFinite(p1.x) ? p1.x : 0) * 10) | 0;
+            const y1_10 = Math.round((Number.isFinite(p1.y) ? p1.y : 0) * 10) | 0;
+            const x2_10 = Math.round((Number.isFinite(p2.x) ? p2.x : 0) * 10) | 0;
+            const y2_10 = Math.round((Number.isFinite(p2.y) ? p2.y : 0) * 10) | 0;
             const op1 = Number.isFinite(p1.opacity) ? p1.opacity : 1.0;
             const op2 = Number.isFinite(p2.opacity) ? p2.opacity : 1.0;
 
-            if (item._lx1 !== x1s) { item._lx1 = x1s; item.domNode.setAttribute('x1', x1s); }
-            if (item._ly1 !== y1s) { item._ly1 = y1s; item.domNode.setAttribute('y1', y1s); }
-            if (item._lx2 !== x2s) { item._lx2 = x2s; item.domNode.setAttribute('x2', x2s); }
-            if (item._ly2 !== y2s) { item._ly2 = y2s; item.domNode.setAttribute('y2', y2s); }
+            if (item._lx1_10 !== x1_10) { item._lx1_10 = x1_10; const s = (x1_10 * 0.1).toFixed(1); item._lx1 = s; item.domNode.setAttribute('x1', s); }
+            if (item._ly1_10 !== y1_10) { item._ly1_10 = y1_10; const s = (y1_10 * 0.1).toFixed(1); item._ly1 = s; item.domNode.setAttribute('y1', s); }
+            if (item._lx2_10 !== x2_10) { item._lx2_10 = x2_10; const s = (x2_10 * 0.1).toFixed(1); item._lx2 = s; item.domNode.setAttribute('x2', s); }
+            if (item._ly2_10 !== y2_10) { item._ly2_10 = y2_10; const s = (y2_10 * 0.1).toFixed(1); item._ly2 = s; item.domNode.setAttribute('y2', s); }
             if (isSplit) {
-              if (item._lastOp !== '0.15') { item._lastOp = '0.15'; item.domNode.setAttribute('opacity', '0.15'); }
+              if (item._lastOp !== '0.15') { item._lastOp = '0.15'; item._lastOp100 = 15; item.domNode.setAttribute('opacity', '0.15'); }
               if (item._lastSplit !== true) { item._lastSplit = true; item.domNode.setAttribute('stroke-dasharray', '3,4'); }
             } else {
-              const opStr = ((op1 + op2) / 2).toFixed(2);
-              if (item._lastOp !== opStr) { item._lastOp = opStr; item.domNode.setAttribute('opacity', opStr); }
+              const op100 = Math.round(((op1 + op2) * 0.5) * 100) | 0;
+              if (item._lastOp100 !== op100) {
+                item._lastOp100 = op100;
+                const opStr = (op100 * 0.01).toFixed(2);
+                item._lastOp = opStr;
+                item.domNode.setAttribute('opacity', opStr);
+              }
               if (item._lastSplit !== false) { item._lastSplit = false; item.domNode.removeAttribute('stroke-dasharray'); }
             }
           }
@@ -1221,27 +1254,15 @@
             item._hasCachedWorld && item._worldVarsVer === varsVersion &&
             item._cachedRingWorldPts && item._cachedRingWorldPts.length === n * 3
           );
-          let pathD = '';
-          let totalZ = 0;
-          let totalOpacity = 0;
 
+          // ZX81 static-ring projection skip when camera & vars are unchanged (0 vertex projections, 0 string allocations)
+          if (camUnchanged && canUseRingCache && item._hasCachedProj && item._projVarsVer === varsVersion) {
+            continue;
+          }
+
+          let worldPts = null;
           if (canUseRingCache) {
-            const pts = item._cachedRingWorldPts;
-            for (let k = 0; k < n; k++) {
-              const o = k * 3;
-              const proj = this._project3DInto(pts[o], pts[o + 1], pts[o + 2], camera, basis, 400, 240, projA);
-              totalZ += Number.isFinite(proj.z) ? proj.z : 0;
-              totalOpacity += Number.isFinite(proj.opacity) ? proj.opacity : 1.0;
-
-              const pxVal = Number.isFinite(proj.x) ? proj.x : 400;
-              const pyVal = Number.isFinite(proj.y) ? proj.y : 240;
-
-              if (k === 0) {
-                pathD = `M ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
-              } else {
-                pathD += ` L ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
-              }
-            }
+            worldPts = item._cachedRingWorldPts;
           } else {
             let r, cx, cy, cz, tiltXDeg, tiltYDeg, tiltZDeg;
             if (accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
@@ -1276,7 +1297,6 @@
               }
             }
 
-            // Hoist ring tilt trig once per ring (instead of recomputing 6x inside every vertex)
             const hasTiltX = tiltXDeg !== 0;
             const hasTiltY = tiltYDeg !== 0;
             const hasTiltZ = tiltZDeg !== 0;
@@ -1291,11 +1311,16 @@
             const lutCos = lut ? lut.cos : null;
             const lutSin = lut ? lut.sin : null;
             const stepTheta = lut ? 0 : ((Math.PI * 2) / n);
-            let cachePts = null;
+
             if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
-              cachePts = (item._cachedRingWorldPts && item._cachedRingWorldPts.length === n * 3)
+              worldPts = (item._cachedRingWorldPts && item._cachedRingWorldPts.length === n * 3)
                 ? item._cachedRingWorldPts
                 : (item._cachedRingWorldPts = new Float64Array(n * 3));
+            } else {
+              if (!this._ringWorldScratch || this._ringWorldScratch.length < n * 3) {
+                this._ringWorldScratch = new Float64Array(n * 3);
+              }
+              worldPts = this._ringWorldScratch;
             }
 
             for (let k = 0; k < n; k++) {
@@ -1327,39 +1352,91 @@
                 px = px1; py = py1;
               }
 
-              const wx = cx + px;
-              const wy = cy + py;
-              const wz = cz + pz;
-              if (cachePts) {
-                const o = k * 3;
-                cachePts[o] = wx;
-                cachePts[o + 1] = wy;
-                cachePts[o + 2] = wz;
-              }
+              const o = k * 3;
+              worldPts[o] = cx + px;
+              worldPts[o + 1] = cy + py;
+              worldPts[o + 2] = cz + pz;
+            }
+          }
 
-              const proj = this._project3DInto(wx, wy, wz, camera, basis, 400, 240, projA);
+          // Batch typed-array projection into pre-allocated SoA scratch buffers
+          if (!this._ringProjX || this._ringProjX.length < n) {
+            this._ringProjX = new Float64Array(n);
+            this._ringProjY = new Float64Array(n);
+          }
+          const outX = this._ringProjX;
+          const outY = this._ringProjY;
+          let meanZ = 0;
+          let meanOpacity = 1.0;
+
+          if (_projectBatch) {
+            _projectBatch(worldPts, n, basis, 400, 240, outX, outY, null, null, null, _batchSummary);
+            meanZ = _batchSummary.meanZ;
+            meanOpacity = _batchSummary.meanOpacity;
+          } else {
+            let totalZ = 0;
+            let totalOpacity = 0;
+            for (let k = 0; k < n; k++) {
+              const o = k * 3;
+              const proj = this._project3DInto(worldPts[o], worldPts[o + 1], worldPts[o + 2], camera, basis, 400, 240, projA);
               totalZ += Number.isFinite(proj.z) ? proj.z : 0;
               totalOpacity += Number.isFinite(proj.opacity) ? proj.opacity : 1.0;
+              outX[k] = Number.isFinite(proj.x) ? proj.x : 400;
+              outY[k] = Number.isFinite(proj.y) ? proj.y : 240;
+            }
+            meanZ = totalZ / n;
+            meanOpacity = totalOpacity / n;
+          }
 
-              const pxVal = Number.isFinite(proj.x) ? proj.x : 400;
-              const pyVal = Number.isFinite(proj.y) ? proj.y : 240;
+          item.meanZ = meanZ;
 
-              if (k === 0) {
-                pathD = `M ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
-              } else {
-                pathD += ` L ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
+          if (item.domNode) {
+            // Integer-quantized ring path dirty check (avoids building SVG path string when vertices haven't moved >= 0.1px)
+            let qBuf = item._lastRingQ;
+            let ringMoved = false;
+            if (!qBuf || qBuf.length !== n * 2) {
+              qBuf = new Int32Array(n * 2);
+              item._lastRingQ = qBuf;
+              ringMoved = true;
+            }
+            for (let k = 0; k < n; k++) {
+              const qx = Math.round(outX[k] * 10) | 0;
+              const qy = Math.round(outY[k] * 10) | 0;
+              const qi = k << 1;
+              if (qBuf[qi] !== qx || qBuf[qi + 1] !== qy) {
+                qBuf[qi] = qx;
+                qBuf[qi + 1] = qy;
+                ringMoved = true;
+              }
+            }
+            if (ringMoved) {
+              const parts = this._ringPathParts || (this._ringPathParts = []);
+              parts.length = n + 1;
+              for (let k = 0; k < n; k++) {
+                const qi = k << 1;
+                const xs = (qBuf[qi] * 0.1).toFixed(1);
+                const ys = (qBuf[qi + 1] * 0.1).toFixed(1);
+                parts[k] = k === 0 ? `M ${xs} ${ys}` : ` L ${xs} ${ys}`;
+              }
+              parts[n] = ' Z';
+              const pathD = parts.join('');
+              item._lastD = pathD;
+              item.domNode.setAttribute('d', pathD);
+            }
+            if (item.depthFog) {
+              const op100 = Math.round(meanOpacity * 100) | 0;
+              if (item._lastOp100 !== op100) {
+                item._lastOp100 = op100;
+                const opStr = (op100 * 0.01).toFixed(2);
+                item._lastOp = opStr;
+                item.domNode.setAttribute('opacity', opStr);
               }
             }
           }
-          pathD += ' Z';
-          item.meanZ = totalZ / n;
 
-          if (item.domNode) {
-            if (item._lastD !== pathD) { item._lastD = pathD; item.domNode.setAttribute('d', pathD); }
-            if (item.depthFog) {
-              const opStr = (totalOpacity / n).toFixed(2);
-              if (item._lastOp !== opStr) { item._lastOp = opStr; item.domNode.setAttribute('opacity', opStr); }
-            }
+          if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+            item._projVarsVer = varsVersion;
+            item._hasCachedProj = true;
           }
         } else if (item.type === '3d-polygon') {
           let rawPts;
@@ -1379,33 +1456,66 @@
             offX = off[0] || 0; offY = off[1] || 0; offZ = off[2] || 0;
           }
           if (Array.isArray(rawPts) && rawPts.length >= 3) {
-            let pathD = '';
-            let totalZ = 0;
-            let totalOpacity = 0;
-
-            for (let k = 0; k < rawPts.length; k++) {
-              const pt = rawPts[k];
-              const proj = this._project3DInto((pt[0] || 0) + offX, (pt[1] || 0) + offY, (pt[2] || 0) + offZ, camera, basis, 400, 240, projA);
-              totalZ += Number.isFinite(proj.z) ? proj.z : 0;
-              totalOpacity += Number.isFinite(proj.opacity) ? proj.opacity : 1.0;
-
-              const pxVal = Number.isFinite(proj.x) ? proj.x : 400;
-              const pyVal = Number.isFinite(proj.y) ? proj.y : 240;
-
-              if (k === 0) {
-                pathD = `M ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
-              } else {
-                pathD += ` L ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
-              }
+            const plen = rawPts.length;
+            if (!this._ringProjX || this._ringProjX.length < plen) {
+              this._ringProjX = new Float64Array(plen);
+              this._ringProjY = new Float64Array(plen);
             }
-            pathD += ' Z';
-            item.meanZ = totalZ / rawPts.length;
+            const outX = this._ringProjX;
+            const outY = this._ringProjY;
+            let meanZ = 0;
+            let meanOpacity = 1.0;
+
+            if (_projectBatch) {
+              if (!this._ringWorldScratch || this._ringWorldScratch.length < plen * 3) {
+                this._ringWorldScratch = new Float64Array(plen * 3);
+              }
+              const wBuf = this._ringWorldScratch;
+              for (let k = 0; k < plen; k++) {
+                const pt = rawPts[k];
+                const o = k * 3;
+                wBuf[o] = (pt[0] || 0) + offX;
+                wBuf[o + 1] = (pt[1] || 0) + offY;
+                wBuf[o + 2] = (pt[2] || 0) + offZ;
+              }
+              _projectBatch(wBuf, plen, basis, 400, 240, outX, outY, null, null, null, _batchSummary);
+              meanZ = _batchSummary.meanZ;
+              meanOpacity = _batchSummary.meanOpacity;
+            } else {
+              let totalZ = 0;
+              let totalOpacity = 0;
+              for (let k = 0; k < plen; k++) {
+                const pt = rawPts[k];
+                const proj = this._project3DInto((pt[0] || 0) + offX, (pt[1] || 0) + offY, (pt[2] || 0) + offZ, camera, basis, 400, 240, projA);
+                totalZ += Number.isFinite(proj.z) ? proj.z : 0;
+                totalOpacity += Number.isFinite(proj.opacity) ? proj.opacity : 1.0;
+                outX[k] = Number.isFinite(proj.x) ? proj.x : 400;
+                outY[k] = Number.isFinite(proj.y) ? proj.y : 240;
+              }
+              meanZ = totalZ / plen;
+              meanOpacity = totalOpacity / plen;
+            }
+            item.meanZ = meanZ;
 
             if (item.domNode) {
+              const parts = this._ringPathParts || (this._ringPathParts = []);
+              parts.length = plen + 1;
+              for (let k = 0; k < plen; k++) {
+                const xs = outX[k].toFixed(1);
+                const ys = outY[k].toFixed(1);
+                parts[k] = k === 0 ? `M ${xs} ${ys}` : ` L ${xs} ${ys}`;
+              }
+              parts[plen] = ' Z';
+              const pathD = parts.join('');
               if (item._lastD !== pathD) { item._lastD = pathD; item.domNode.setAttribute('d', pathD); }
               if (item.depthFog) {
-                const opStr = (totalOpacity / rawPts.length).toFixed(2);
-                if (item._lastOp !== opStr) { item._lastOp = opStr; item.domNode.setAttribute('opacity', opStr); }
+                const op100 = Math.round(meanOpacity * 100) | 0;
+                if (item._lastOp100 !== op100) {
+                  item._lastOp100 = op100;
+                  const opStr = (op100 * 0.01).toFixed(2);
+                  item._lastOp = opStr;
+                  item.domNode.setAttribute('opacity', opStr);
+                }
               }
             }
           }
@@ -1427,21 +1537,45 @@
       if (this.active3DItems.length > 1) {
         const sorted = this._sorted3D || (this._sorted3D = []);
         const itemCount = this.active3DItems.length;
-        sorted.length = itemCount;
-        for (let k = 0; k < itemCount; k++) sorted[k] = this.active3DItems[k];
-        sorted.sort((a, b) => {
-          const la = a.zLayer || 0;
-          const lb = b.zLayer || 0;
-          if (la !== lb) return la - lb;
-          return ((b.meanZ || 0) + (b.zBias || 0)) - ((a.meanZ || 0) + (a.zBias || 0));
-        });
+        if (sorted.length !== itemCount) {
+          sorted.length = itemCount;
+          for (let k = 0; k < itemCount; k++) sorted[k] = this.active3DItems[k];
+        }
+        // Zero-closure in-place insertion sort: O(N) with 0 swaps on temporally coherent 60 FPS 3D scenes
+        for (let k = 0; k < itemCount; k++) {
+          const it = sorted[k];
+          it._sortLayer = it.zLayer || 0;
+          it._sortDepth = (it.meanZ || 0) + (it.zBias || 0);
+        }
+        for (let k = 1; k < itemCount; k++) {
+          const cur = sorted[k];
+          const curLayer = cur._sortLayer;
+          const curDepth = cur._sortDepth;
+          let j = k - 1;
+          while (j >= 0) {
+            const prev = sorted[j];
+            if (prev._sortLayer < curLayer) break;
+            if (prev._sortLayer === curLayer && prev._sortDepth >= curDepth) break;
+            sorted[j + 1] = prev;
+            j--;
+          }
+          sorted[j + 1] = cur;
+        }
 
+        // Zero-closure sortAfter anchoring pass (e.g. #saturn-ring anchored after #planet-saturn)
         for (let k = 0; k < itemCount; k++) {
           const anchored = this.active3DItems[k];
-          if (!anchored.sortAfter) continue;
-          const curIdx = sorted.indexOf(anchored);
+          const targetName = anchored.sortAfter;
+          if (!targetName) continue;
+          let curIdx = -1;
+          for (let s = 0; s < itemCount; s++) {
+            if (sorted[s] === anchored) { curIdx = s; break; }
+          }
           if (curIdx !== -1) sorted.splice(curIdx, 1);
-          const anchorIdx = sorted.findIndex(it => it.target === anchored.sortAfter);
+          let anchorIdx = -1;
+          for (let s = 0; s < sorted.length; s++) {
+            if (sorted[s].target === targetName) { anchorIdx = s; break; }
+          }
           if (anchorIdx !== -1) {
             sorted.splice(anchorIdx + 1, 0, anchored);
           } else {

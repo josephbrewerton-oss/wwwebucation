@@ -2072,6 +2072,24 @@
         return out;
       }), true);
 
+      env.define('gridHashPosition', makeNative((args) => {
+        const m = resolveMaths();
+        if (m && typeof m.gridHashPosition === 'function') {
+          return m.gridHashPosition(args[0], args[1], args[2]);
+        }
+        return 0;
+      }), true);
+
+      env.define('gridSearchBestMove', makeNative((args) => {
+        const m = resolveMaths();
+        if (m && typeof m.gridSearchBestMove === 'function') {
+          return m.gridSearchBestMove(args[0]);
+        }
+        const out = makeNullObj();
+        out.move = null; out.score = 0; out.depth = 0; out.nodes = 0; out.ttHits = 0; out.arenaBytes = 0;
+        return out;
+      }), true);
+
       return env;
     }
 
