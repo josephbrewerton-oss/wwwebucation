@@ -1,8 +1,8 @@
 ;; Pure-SVG Chess — Lumina AST + Sandboxed Mini-JS VM Cartridge
 ;; Features: Full FIDE-style Chess rules, check/checkmate/stalemate detection,
-;; pawn promotion (auto-Queen default), castling, en passant, 50-move rule,
-;; alpha-beta search AI (Easy/Medium/Hard + 2P Pass & Play), Undo, Hint, & Match Scoring.
-;; Uses native ASTMathsEngine 2D grid/raycast/eval offload kernels for < 5ms search.
+;; pawn promotion (auto-Queen default), castling, en passant, 50-move rule, threefold repetition,
+;; ZX81 fixed-arena typed-array alpha-beta + capture-quiescence AI (Easy/Medium/Hard + 2P), Undo, Hint, & Match Scoring.
+;; Uses native ASTMathsEngine 0x88 mailbox / Zobrist TT kernels for < 5ms 4-ply tactical search.
 
 (:scene
   :id "chess"
@@ -227,9 +227,34 @@
     let noProgressPlies = 0;
     let fullMoveNum = 1;
     let aiTimer = 0;
-    let searchNodes = 0;
-    let activeMaxNodes = 24;
-    let searchAborted = false;
+    let posHistory = [];
+    let searchHist = [];
+
+    function getCastlingMask(c) {
+      return (c.wK ? 1 : 0) | (c.wQ ? 2 : 0) | (c.bK ? 4 : 0) | (c.bQ ? 8 : 0);
+    }
+
+    function recordCurrentPosition(sideToMove) {
+      let stateBits = getCastlingMask(castling) | (enPassantSq >= 0 ? ((enPassantSq + 1) << 4) : 0);
+      posHistory.push(gridHashPosition(board, sideToMove, stateBits));
+      searchHist.push(gridHashPosition(board, sideToMove, 0));
+      if (posHistory.length > 256) posHistory.shift();
+      if (searchHist.length > 256) searchHist.shift();
+    }
+
+    function isThreefoldRepetition() {
+      let n = posHistory.length;
+      if (n < 5) return false;
+      let cur = posHistory[n - 1];
+      let hits = 1;
+      for (let i = n - 2; i >= 0; i--) {
+        if (posHistory[i] === cur) {
+          hits++;
+          if (hits >= 3) return true;
+        }
+      }
+      return false;
+    }
 
     let PX_KEYS = [];
     let PY_KEYS = [];
@@ -530,62 +555,16 @@
         if (addScore) playTone('440,392,440');
         return true;
       }
+      if (isThreefoldRepetition()) {
+        winner = 2;
+        if (addScore) stepVar('d_draws', 1);
+        setVar('win_headline', 'DRAW (THREEFOLD REPETITION)!');
+        setVar('win_subtext', 'The same position occurred three times.');
+        setVar('status_msg', 'Draw by threefold repetition! Click PLAY NEXT GAME.');
+        if (addScore) playTone('440,392,440');
+        return true;
+      }
       return false;
-    }
-
-    function orderMoves(b, moves, sideToMove) {
-      if (moves.length <= 1) return moves;
-      let ev = gridEvalMoves(b, 8, 8, moves, PIECE_VALUE, PST_TABLES, sideToMove);
-      return gridSortByScoreDesc(moves, ev.scores);
-    }
-
-    function alphabeta(b, depth, alpha, beta, sideToMove, epSq, castRights, rootPlayer) {
-      if (depth <= 0) {
-        return evaluateBoardWhite(b) * rootPlayer;
-      }
-      if (searchNodes >= activeMaxNodes) {
-        searchAborted = true;
-        return evaluateBoardWhite(b) * rootPlayer;
-      }
-      searchNodes++;
-      let moves = getLegalMovesOn(b, sideToMove, epSq, castRights, -1);
-      if (moves.length === 0) {
-        if (isInCheck(b, sideToMove)) {
-          return sideToMove === rootPlayer ? (-90000 - depth * 100) : (90000 + depth * 100);
-        }
-        return 0;
-      }
-      let isMax = (sideToMove === rootPlayer);
-      if (depth === 1) {
-        let ev = gridEvalMoves(b, 8, 8, moves, PIECE_VALUE, PST_TABLES, rootPlayer);
-        return isMax ? ev.maxScore : ev.minScore;
-      }
-      if (moves.length > 1) {
-        moves = orderMoves(b, moves, sideToMove);
-      }
-
-      let bestVal = isMax ? -999999 : 999999;
-
-      for (let i = 0; i < moves.length; i++) {
-        let mv = moves[i];
-        let rec = applyMoveOnBoard(b, sideToMove, mv, castRights);
-        let val = alphabeta(b, depth - 1, alpha, beta, -sideToMove, rec.nextEp, castRights, rootPlayer);
-        undoMoveOnBoard(b, mv, rec, castRights);
-
-        if (isMax) {
-          if (val > bestVal) bestVal = val;
-          if (bestVal > alpha) alpha = bestVal;
-        } else {
-          if (val < bestVal) bestVal = val;
-          if (bestVal < beta) beta = bestVal;
-        }
-        if (beta <= alpha) break;
-        if (searchNodes >= activeMaxNodes) {
-          if (i + 1 < moves.length) searchAborted = true;
-          break;
-        }
-      }
-      return bestVal;
     }
 
     function chooseBestMove(player, forceStrong) {
@@ -599,87 +578,34 @@
       let lvl = forceStrong ? 2 : getAiLevel();
       if (lvl === 0) lvl = 2;
 
-      // Complete 1-ply native offload pass over 100% of legal root moves
-      let ev1 = gridEvalMoves(sb, 8, 8, legal, PIECE_VALUE, PST_TABLES, player);
-      if (lvl === 1) {
-        let bestEasy = legal[0];
-        let bestEasyScore = -9999999;
-        for (let i = 0; i < legal.length; i++) {
-          let scEasy = ev1.scores[i] + Math.random() * 85;
-          if (scEasy > bestEasyScore) {
-            bestEasyScore = scEasy;
-            bestEasy = legal[i];
-          }
-        }
-        return bestEasy;
+      let searchDepth = lvl === 1 ? 1 : (lvl === 3 ? 4 : 2);
+      let qDepth = lvl === 1 ? 0 : (lvl === 3 ? 4 : 3);
+      let nodeBudget = lvl === 1 ? 512 : (lvl === 3 ? 18000 : 6000);
+      let jitter = lvl === 1 ? 85.0 : (lvl === 3 ? 1.5 : 4.0);
+
+      let res = gridSearchBestMove({
+        mode: 'standard',
+        grid: sb,
+        side: player,
+        rules: MOVE_RULES,
+        weights: PIECE_VALUE,
+        posTables: PST_TABLES,
+        kingVal: 6,
+        attackSpecsPos: ATK_SPECS_BY_W,
+        attackSpecsNeg: ATK_SPECS_BY_B,
+        castlingMask: getCastlingMask(sc),
+        epSq: enPassantSq,
+        historyHashes: searchHist,
+        depth: searchDepth,
+        quiescenceDepth: qDepth,
+        maxNodes: nodeBudget,
+        jitter: jitter
+      });
+
+      if (res && res.move) {
+        return res.move;
       }
-
-      // Rank 100% of root moves via native 1-ply eval + lightweight capture/promo priority
-      let preScores = [];
-      for (let i = 0; i < legal.length; i++) {
-        let m = legal[i];
-        let bonus = m.cap >= 0 ? 45 : (m.promo ? 80 : 0);
-        preScores.push(ev1.scores[i] + bonus);
-      }
-      let ordered = gridSortByScoreDesc(legal, preScores);
-
-      // Stage 1: Complete 2-ply tactical pass across top ranked root moves (up to 32)
-      searchNodes = 0;
-      searchAborted = false;
-      let shallowLimit = ordered.length < 32 ? ordered.length : 32;
-      activeMaxNodes = shallowLimit + 4;
-      let shallowScores = [];
-      let best = ordered[0];
-      let bestScore = -9999999;
-      let jitter = lvl === 3 ? 1.5 : 4.0;
-
-      for (let i = 0; i < shallowLimit; i++) {
-        let mv = ordered[i];
-        let rec = applyMoveOnBoard(sb, player, mv, sc);
-        let score = alphabeta(sb, 1, -9999999, 9999999, -player, rec.nextEp, sc, player);
-        undoMoveOnBoard(sb, mv, rec, sc);
-        shallowScores.push(score);
-        let noisy = score + Math.random() * jitter;
-        if (noisy > bestScore) {
-          bestScore = noisy;
-          best = mv;
-        }
-      }
-
-      if (lvl !== 3) {
-        return best;
-      }
-
-      // Stage 2 (Hard): Spend bounded node budget deepening top Stage-1 candidates to depth 3
-      let ranked = gridSortByScoreDesc(ordered.slice(0, shallowLimit), shallowScores);
-      let topK = ranked.length < 4 ? ranked.length : 4;
-      let deepBudget = shallowLimit <= 20 ? 20 : 14;
-      activeMaxNodes = searchNodes + deepBudget;
-      let deepBest = null;
-      let deepBestScore = -9999999;
-      let dAlpha = -9999999;
-      let deepCompleted = 0;
-
-      for (let i = 0; i < topK; i++) {
-        if (searchNodes >= activeMaxNodes) break;
-        let mv = ranked[i];
-        searchAborted = false;
-        let rec = applyMoveOnBoard(sb, player, mv, sc);
-        let score = alphabeta(sb, 2, dAlpha, 9999999, -player, rec.nextEp, sc, player);
-        undoMoveOnBoard(sb, mv, rec, sc);
-
-        if (!searchAborted) {
-          deepCompleted++;
-          let noisy = score + Math.random() * 1.5;
-          if (noisy > deepBestScore) {
-            deepBestScore = noisy;
-            deepBest = mv;
-          }
-          if (score > dAlpha) dAlpha = score;
-        }
-      }
-
-      return (deepCompleted >= 2 && deepBest) ? deepBest : best;
+      return legal[0];
     }
 
     function formatDiffPawns(diffPawns) {
@@ -799,6 +725,9 @@
       noProgressPlies = 0;
       fullMoveNum = 1;
       aiTimer = 0;
+      posHistory = [];
+      searchHist = [];
+      recordCurrentPosition(1);
       clearSnapshots();
       setVar('win_headline', '');
       setVar('win_subtext', '');
@@ -894,6 +823,9 @@
       } else {
         turn = 1;
       }
+      posHistory = Array.isArray(snap.posHistory) ? snap.posHistory.slice() : [];
+      searchHist = Array.isArray(snap.searchHist) ? snap.searchHist.slice() : [];
+      if (posHistory.length === 0) recordCurrentPosition(turn);
       selectedSq = -1;
       hintFrom = -1;
       hintTo = -1;
@@ -938,6 +870,8 @@
         fullMoveNum: fullMoveNum,
         enPassantSq: enPassantSq,
         castling: { wK: castling.wK, wQ: castling.wQ, bK: castling.bK, bQ: castling.bQ },
+        posHistory: posHistory.slice(),
+        searchHist: searchHist.slice(),
         turn: mover
       });
       selectedSq = -1;
@@ -946,6 +880,7 @@
 
       let info = commitMove(mover, chosen);
       let nextP = -mover;
+      recordCurrentPosition(nextP);
       if (checkEndCondition(nextP)) {
         syncView();
         return;
@@ -1025,6 +960,7 @@
         return true;
       }
       commitMove(-1, best);
+      recordCurrentPosition(1);
       if (checkEndCondition(1)) {
         syncView();
         return true;
@@ -1160,6 +1096,9 @@
       hintTo = -1;
       winner = 0;
       aiTimer = (turn === -1 && !isTwoPlayer()) ? 0.5 : 0;
+      posHistory = [];
+      searchHist = [];
+      recordCurrentPosition(turn);
       clearSnapshots();
       setVar('win_headline', '');
       setVar('win_subtext', '');
@@ -1192,6 +1131,9 @@
       hintTo = -1;
       winner = 0;
       aiTimer = 0.45;
+      posHistory = [];
+      searchHist = [];
+      recordCurrentPosition(turn);
       clearSnapshots();
       setVar('win_headline', '');
       setVar('win_subtext', '');
