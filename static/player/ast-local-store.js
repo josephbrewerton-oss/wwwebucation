@@ -172,9 +172,9 @@
     let guard = 0;
     while (s !== prev && guard++ < 10) {
       prev = s;
-      s = s.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '');
-      s = s.replace(/<foreignObject\b[\s\S]*?<\/foreignObject\s*>/gi, '');
-      s = s.replace(/<iframe\b[\s\S]*?<\/iframe\s*>/gi, '');
+      s = s.replace(/<script\b[\s\S]*?<\/script(?:\s+[^>]*)?>/gi, '');
+      s = s.replace(/<foreignObject\b[\s\S]*?<\/foreignObject(?:\s+[^>]*)?>/gi, '');
+      s = s.replace(/<iframe\b[\s\S]*?<\/iframe(?:\s+[^>]*)?>/gi, '');
       s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
       s = s.replace(/(?:href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '');
       s = s.replace(/(?:href|xlink:href)\s*=\s*(?:"\s*data:\s*text\/html[^"]*"|'\s*data:\s*text\/html[^']*')/gi, '');
