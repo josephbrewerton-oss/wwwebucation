@@ -9,7 +9,7 @@
 1. **Education Should Be Free**: The portal is perpetually free and open-source under a dual-licensing humanitarian model (GNU AGPLv3 for public and humanitarian use, commercial dual-licence for proprietary deployments).
 2. **Zero Cloud Leakage**: Student logs, responses, voice transcripts, and mastery progress remain strictly client-side in browser IndexedDB (`services/dbStore.ts`). No student data egresses to remote cloud servers.
 3. **Multi-Modal Tuples Architecture**: Unifies vector graphics, synchronized video underlays/overlays, procedural audio synthesis, reactive S-Expression data bindings, sub-pixel pointer gestures, and formative assessment gates into a coherent, atomic tuple structure.
-4. **Decoupled & Domain-Agnostic Engine**: Built as three discrete, independent products—**The Site** (Vite `^8.4.4` Portal SPA in `src/`), **The Avatar** (Procedural 3D-projected SVG BSL/Makaton Interpreter in `src/components/NativeBslInterpreter.ts`), and **Lumina Player** (`static/player/`, v2.6.0)—with zero runtime npm dependencies. All domain-specific hardcoding has been eliminated; dynamic parameter HUDs discover variables, bounds, and interactive controls automatically for any domain.
+4. **Decoupled & Domain-Agnostic Engine**: Built as three discrete, independent products—**The Site** (Vite `^8.4.4` Portal SPA in `src/`), **The Avatar** (Procedural 3D-projected SVG BSL/Makaton Interpreter in `src/components/NativeBslInterpreter.ts`), and **Lumina Player** (`static/player/`, v2.7.0)—with zero runtime npm dependencies. All domain-specific hardcoding has been eliminated; dynamic parameter HUDs discover variables, bounds, and interactive controls automatically for any domain.
 5. **Bandwidth & Hardware Sovereignty**: Designed to operate flawlessly on $30 legacy hardware, Chromebooks, and metered mobile 2G/3G connections. Cold start is < 15 ms, with a memory footprint < 8 MB RAM.
 6. **Air-Gap Classroom Readiness**: Standalone HTML cartridges and the full portal can be bundled as an air-gapped single file (`exportAirgapHtmlBundle.ts`), bootable directly from USB thumb drives in off-grid rural schools with zero internet connection.
 7. **Classroom Smartboard First**: Built-in quadratic Bézier ink whiteboard layer (`#annotation-ink-root`) optimized for stylus pen interaction on Promethean, SMART, ViewSonic boards, and iPads.
@@ -52,7 +52,7 @@
 - `/sitemap.ast` : S-Expression sitemap indexing self-mounting cartridges.
 - `/manifests/catalog.ast` : Master curriculum catalogue indexing subjects, units, and learning objectives.
 - `/manifests/rag-index.ast` : Pre-indexed semantic entries for offline retrieval-augmented generation.
-- `/player/scenes.manifest.ast` : Index of all 97 compiled production vector simulation, map, game & storybook cartridges (v2.6.0).
+- `/player/scenes.manifest.ast` : Index of all 97 compiled production vector simulation, map, game & storybook cartridges (v2.7.0).
 - `/player/schema/SPECIFICATION.md` : Human-readable AST Vector Player specification.
 - `/player/schema/ast-scene.schema.json` : Formal JSON Schema defining scene graph structure.
 - `/nano-map.ast` : Compact curriculum domain schema parsed by `sexprParser.ts`.
@@ -356,7 +356,7 @@ The portal includes a modular, lazy pure-SVG offline Flash SWF interpreter (`src
 
 The Lumina Vector Player engine is 100% decoupled from the host application shell (Zero React, Native Web Standards). It carries zero framework dependencies, runs in under 35 KB gzipped, works cross-domain via validated `hostOrigin` handshakes, and distributes across four universal models:
 
-1. **Autonomous NPM Package (`@wwwebucation/lumina-player`, v2.6.0)**:
+1. **Autonomous NPM Package (`@wwwebucation/lumina-player`, v2.7.0)**:
    - Ships with its own `package.json` (`static/player/package.json`).
    - Headless runtime: `import { AstEngine } from '@wwwebucation/lumina-player'`.
    - Allows developers to drive custom UIs or programmatic headless workers with complete AST keyframe, variable, and gesture execution.

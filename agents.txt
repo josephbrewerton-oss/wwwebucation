@@ -46,7 +46,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 # - Zero-Forced-Reflow: Geometric queries deferred to requestAnimationFrame; initial boot
 #   skips window.scrollTo (already at 0,0); lazy chunks excluded from head modulepreload.
 #
-# SYSTEM 2: LUMINA — THE AST VECTOR PLAYER & FANTASY ENGINE (/static/player/, v2.6.0, @wwwebucation/lumina-player)
+# SYSTEM 2: LUMINA — THE AST VECTOR PLAYER & FANTASY ENGINE (/static/player/, v2.7.0, @wwwebucation/lumina-player)
 # - Autonomy: Completely decoupled, domain-agnostic runtime (< 35 KB core, ~107 KB all-in kernel gzipped)
 #   with zero external dependencies. Pure AST-led schema-driven VM: cartridges and
 #   player-gestures.ast are pure, zero-JS declarative drivers so on-device Gemini Nano

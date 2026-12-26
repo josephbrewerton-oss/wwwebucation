@@ -1,6 +1,6 @@
 {
   "name": "@wwwebucation/lumina-player",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Lumina — AST-Guided Low-Bloat Interactive Vector Cartridge Player (<35 KB) by WWWebucation for Curriculum, Training, Digital Signage, DOOH, and Programmatic Rich-Media",
   "main": "ast-engine.js",
   "module": "ast-engine.js",
@@ -20,6 +20,7 @@
     "./compiler": "./ast-compiler.js",
     "./obs": "./obs-controller.js",
     "./webrtc": "./ast-webrtc-bus.js",
+    "./local-store": "./ast-local-store.js",
     "./maths-engine": "./ast-maths-engine.js",
     "./chips": "./ast-chips.js",
     "./arcade": "./ast-arcade-runtime.js",
@@ -69,6 +70,7 @@
     "ast-ai-director.js",
     "ast-file-ingest.js",
     "ast-svg-integrity.js",
+    "ast-local-store.js",
     "ast-loader.js",
     "ast-state-scorm.js",
     "ast-lab-telemetry.js",

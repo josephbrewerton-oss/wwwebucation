@@ -31,6 +31,7 @@ Designed for **zero-JS authoring**, **zero-GC 60 FPS execution**, **offline air-
   :oak-unit "unit-name"       ; optional curriculum unit
   :stage "stage-file.svg"     ; companion SVG path (omit in single-file .ast.svg)
   :duration 10.0              ; timeline length in seconds (t in 0.0..1.0)
+  :min-engine "2.7.0"         ; optional minimum Lumina Player SemVer (emits non-blocking warning if older)
   :boot-sound "chime"         ; optional Web Audio boot cue
   :video "clip.webm"          ; optional video background
   :video-fit "contain"        ; "contain" | "cover" | "fill"
