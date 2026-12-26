@@ -169,8 +169,7 @@
     }
 
     let prev = '';
-    let guard = 0;
-    while (s !== prev && guard++ < 10) {
+    while (s !== prev) {
       prev = s;
       s = s.replace(/<foreignObject\b[\s\S]*?<\/foreignObject(?:\s+[^>]*)?>/gi, '');
       s = s.replace(/<iframe\b[\s\S]*?<\/iframe(?:\s+[^>]*)?>/gi, '');
