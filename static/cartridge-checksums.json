@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-26T09:33:37.223Z",
-  "totalCartridges": 97,
-  "masterChecksum": "65e35420887afcb897a191b7281f127c5489df24ba0c56c59b51890cdb5ef093",
+  "generatedAt": "2026-12-26T09:43:13.374Z",
+  "totalCartridges": 96,
+  "masterChecksum": "22fdffb326af3885006e58730c770d84f1843cdf6208661b7d3914bde8f81093",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -362,15 +362,15 @@
       "title": "Electrical Circuits & Ohm's Law (V = I × R)",
       "stage": "KS2/KS3 PHYSICS",
       "type": "Sim",
-      "astSha256": "0cf559731d54906e3fe7c8b07c03a44c862771c510fd8ea7020d3f67f249d854",
+      "astSha256": "676ea2c83ea8be3059d5d08c1361308bcddd42dd17b034732cf9a6d21ccb45b3",
       "svgSha256": "dab6d050dca2ee252c0aa760ee46b3f6685b162aa40e790e418060e13c3c68e4",
       "astbSha256": "fdbf6377cd161cfa32452539bec372c1f85eeab9011891b700cf7026cd206c0b",
       "astbBytes": 5305,
-      "astBytes": 7838,
+      "astBytes": 7866,
       "svgBytes": 8182,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "2abbe867a5772fe8d0fd3815c5b1d26580b593ee7da5ba1af2e0f3cd663f05a5",
+      "seal": "54da064163150eb40a702b3e4dfae1d5062c6117be162fc2885e80784c33ef92",
       "certified": true
     },
     "electronic-project-lab": {
@@ -917,22 +917,6 @@
       "seal": "2e870bdc482c8e0088473c87cf54ac41726c526a94e16974f137817ae6e31015",
       "certified": true
     },
-    "ohms-law-lab": {
-      "id": "ohms-law-lab",
-      "title": "Ohm's Law Circuit Lab",
-      "stage": "KS3/KS4 PHYSICS",
-      "type": "Sim",
-      "astSha256": "bfe3b73e5b7858dad996898ca45bedee65aabc17d0df772a0f2ff863e09b63ce",
-      "svgSha256": "b31d329815a3c7f4a30ac8e63d6c05af9f8e1b14d6be6d58d1a8bd06721195e0",
-      "astbSha256": "7294cdb7ed61552c69a1e092c7f6e512f55d68485ffe05828833a760c9bf4051",
-      "astbBytes": 2827,
-      "astBytes": 4183,
-      "svgBytes": 4274,
-      "tier": "native",
-      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "98f495c760d2737e4d99a80bb3130b34008ded5d9d8754df47e9b5431e142847",
-      "certified": true
-    },
     "order-of-the-mass": {
       "id": "order-of-the-mass",
       "title": "The Order of the Holy Mass: Source & Summit of Catholic Life",
@@ -986,7 +970,7 @@
       "title": "Inverted Pendulum Dynamical System: Cart-Pole State Control",
       "stage": "KS3 PHYSICS",
       "type": "Sim",
-      "astSha256": "495c6afff47a3c87c957b95e290aa26dbbcafe4698b23018a7930f31a2a840ed",
+      "astSha256": "b18076b0d0969364001c867940a1cd22ded21f8fa1cbee3c1c0cd1ce0d243f43",
       "svgSha256": "88cea96b61c8011e0e043c54c9fe0d5e72bc1f59d06c908c442d3967acc62f0f",
       "astbSha256": "c782cdfbbc8208df09f3c6af69a50fe18a228a145f2ff93deecfc03868c3b75e",
       "astbBytes": 4389,
@@ -994,7 +978,7 @@
       "svgBytes": 6931,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "78cb4df5be92c18d06dda5a2543fdb799eac32cc93b451757cfcd00f3e5dd3a8",
+      "seal": "e8d2c90dbcbe61ab53add437e32128a137738a8b4fa324426cb9cc50bf7d02d2",
       "certified": true
     },
     "phonics-lab": {

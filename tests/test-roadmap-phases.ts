@@ -435,7 +435,7 @@ async function runPhase4Tests() {
   // 4A.1: Ohm's Law reactive vars state round-trip
   const ohmsBuilt = buildShareableStateUrl(
     {
-      presetId: 'ohms-law-lab',
+      presetId: 'electric-circuits',
       progress: 0.42,
       vars: { voltage: 9, resistance: 150, switch_closed: true, mode_label: 'series' },
     },
@@ -444,7 +444,7 @@ async function runPhase4Tests() {
   assert(ohmsBuilt.byteLength < 120, `Ohm's Law state payload is ultra-compact (${ohmsBuilt.byteLength} B)`);
   const ohmsDecoded = decodeLessonState(ohmsBuilt.hash);
   assert(Boolean(ohmsDecoded), 'Decoded Ohm\'s Law #st=v2. hash');
-  assert(ohmsDecoded!.presetId === 'ohms-law-lab', 'Decoded presetId matches ohms-law-lab');
+  assert(ohmsDecoded!.presetId === 'electric-circuits', 'Decoded presetId matches electric-circuits');
   assert(ohmsDecoded!.vars.voltage === 9 && ohmsDecoded!.vars.resistance === 150 && ohmsDecoded!.vars.switch_closed === true, 'Decoded numeric & boolean reactive vars match');
 
   // 4A.2: Malformed / 1-char corrupted CRC-16 rejection & future v3 version error

@@ -1,6 +1,6 @@
 # WWWebucation · Lumina Player ("Bring your media to life, your way.") — Comprehensive LLM Architecture Dossier (llms-full.txt)
 
-> **WWWebucation** ships three decoupled, zero-dependency products running via Native Web Standards (**Vite `^8.4.4`**, **TypeScript `^5.6.3`**, Zero React) and optional Chrome Prompt API (Gemini Nano): **(1) The Site** (St Joseph's Curriculum Portal SPA hosting 97 compiled UK National Curriculum & Catholic Sanctuary cartridges, 18.2 KiB gzipped entry JS), **(2) The Avatar** (Procedural 3D-projected SVG BSL/Makaton In-Vision Interpreter, `<native-bsl-interpreter>`), and **(3) Lumina Player** (`@wwwebucation/lumina-player`, *"Bring your media to life, your way."*, a standalone domain-agnostic interactive vector cartridge runtime). The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform plus standalone decoupled **Lumina Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs.
+> **WWWebucation** ships three decoupled, zero-dependency products running via Native Web Standards (**Vite `^8.4.4`**, **TypeScript `^5.6.3`**, Zero React) and optional Chrome Prompt API (Gemini Nano): **(1) The Site** (St Joseph's Curriculum Portal SPA hosting 96 compiled UK National Curriculum & Catholic Sanctuary cartridges, 18.2 KiB gzipped entry JS), **(2) The Avatar** (Procedural 3D-projected SVG BSL/Makaton In-Vision Interpreter, `<native-bsl-interpreter>`), and **(3) Lumina Player** (`@wwwebucation/lumina-player`, *"Bring your media to life, your way."*, a standalone domain-agnostic interactive vector cartridge runtime). The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform plus standalone decoupled **Lumina Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs.
 
 ---
 
@@ -52,7 +52,7 @@
 - `/sitemap.ast` : S-Expression sitemap indexing self-mounting cartridges.
 - `/manifests/catalog.ast` : Master curriculum catalogue indexing subjects, units, and learning objectives.
 - `/manifests/rag-index.ast` : Pre-indexed semantic entries for offline retrieval-augmented generation.
-- `/player/scenes.manifest.ast` : Index of all 97 compiled production vector simulation, map, game & storybook cartridges (v2.7.0).
+- `/player/scenes.manifest.ast` : Index of all 96 compiled production vector simulation, map, game & storybook cartridges (v2.7.0).
 - `/player/schema/SPECIFICATION.md` : Human-readable AST Vector Player specification.
 - `/player/schema/ast-scene.schema.json` : Formal JSON Schema defining scene graph structure.
 - `/nano-map.ast` : Compact curriculum domain schema parsed by `sexprParser.ts`.
@@ -259,7 +259,7 @@ The portal includes a modular, lazy pure-SVG offline Flash SWF interpreter (`src
 
 ---
 
-## 10. Complete Production Curriculum Cartridge Catalog (97 Cartridges)
+## 10. Complete Production Curriculum Cartridge Catalog (96 Cartridges)
 
 ### 10.0. Zero-Bloat On-Device Documentation, Subject Booklet & PDF 1.4 Engine
 - **0 KB Static PDFs / 0 KB Initial Boot Cost**: Every cartridge doubles as a printable A4 handout source (`src/utils/cartridgeDocEngine.ts`, `src/utils/microPdfWriter.ts`, `src/utils/bookletDocCompiler.ts`, `src/components/player/LabSheetDrawer.ts` — strictly lazy-loaded on click). Supports native `@media print` vector PDF, 1-click pure-TypeScript PDF 1.4 downloads using Standard 14 Type1 fonts (0 KB embedded fonts), multi-cartridge Subject Booklets with Table of Contents & consolidated Teacher Answer Keys, a 5-chapter `lumina-architecture.ast` Technical Dossier, and 45-language on-device translation (`self.Translator` + offline lexicons with `translate="no"` technical token protection).
@@ -347,8 +347,8 @@ The portal includes a modular, lazy pure-SVG offline Flash SWF interpreter (`src
 
 ### 10.9. Geography Atlases, Reference Science Models & Oak Data-Driven Curriculum Cartridges
 62. **Interactive Map of Europe (`europe-map`)**: KS2/KS3/GCSE Geography. Powered by the reusable `interactive-map` skill: 45 sovereign European countries + 5 microstate pins, 4 thematic layers (Sub-Regions, Political Blocs, Population Scale, Area Scale), focus zoom, TTS/BSL narration, and a 10-country Find/Capitals quiz.
-63–67. **Native Science Simulation Labs**: `acid-base-lab` (Acid-Base Solutions & pH Lab), `balancing-chemical` (Balancing Chemical Equations), `faraday-induction` (Faraday's Electromagnetic Induction), `ohms-law-lab` (Ohm's Law Circuit Lab), `pendulum-lab` (Pendulum Harmonic Lab).
-68–97. **Oak National Academy Data Cartridges, Strategy Games, Companion Labs & Template Modules**: `chess` (Pure-SVG Chess with full FIDE rules, castling/en passant/promotion & AI opponent), `draughts` (Pure-SVG English Draughts with mandatory multi-jumps & AI opponent), `cribbage` (121-Point Cribbage using shared `playing-card` primitives & Safe Mini-JS VM), `backgammon` (pure-SVG Backgammon powered by lazy sandboxed `(:script ...)` Safe Mini-JS VM `ast-script-vm.js`), `gpu-wave-particle-lab` (GPU Wave, Particle & Adaptive Synth Lab), `pixel-crypt-quest` (8-Bit Coordinate & Maths Dungeon), `oak-data-algorithms-sequencing`, `oak-data-angles-triangles`, `oak-data-cell-biology`, `oak-data-electric-circuits`, `oak-data-fractions-decimals`, `oak-data-phonics-screening`, `oak-data-re-nicene-creed`, `oak-data-re-sacraments`, `oak-data-seasonal-changes`, `oak-data-spanish-foundations`, `oak-data-states-of-matter`, `science-crossword`, `cell-diagram-lab`, `power-grid`, `practice-arena`, `river-landforms`, `tudor-timeline`, `reader-cloud-owl`, `reader-star-train`, `lumina-train-showreel` (all 97 indexed in `/player/scenes.manifest.ast`).
+63–66. **Native Science Simulation Labs**: `acid-base-lab` (Acid-Base Solutions & pH Lab), `balancing-chemical` (Balancing Chemical Equations), `faraday-induction` (Faraday's Electromagnetic Induction), `pendulum-lab` (Pendulum Harmonic Lab).
+67–96. **Oak National Academy Data Cartridges, Strategy Games, Companion Labs & Template Modules**: `chess` (Pure-SVG Chess with full FIDE rules, castling/en passant/promotion & AI opponent), `draughts` (Pure-SVG English Draughts with mandatory multi-jumps & AI opponent), `cribbage` (121-Point Cribbage using shared `playing-card` primitives & Safe Mini-JS VM), `backgammon` (pure-SVG Backgammon powered by lazy sandboxed `(:script ...)` Safe Mini-JS VM `ast-script-vm.js`), `gpu-wave-particle-lab` (GPU Wave, Particle & Adaptive Synth Lab), `pixel-crypt-quest` (8-Bit Coordinate & Maths Dungeon), `oak-data-algorithms-sequencing`, `oak-data-angles-triangles`, `oak-data-cell-biology`, `oak-data-electric-circuits`, `oak-data-fractions-decimals`, `oak-data-phonics-screening`, `oak-data-re-nicene-creed`, `oak-data-re-sacraments`, `oak-data-seasonal-changes`, `oak-data-spanish-foundations`, `oak-data-states-of-matter`, `science-crossword`, `cell-diagram-lab`, `power-grid`, `practice-arena`, `river-landforms`, `tudor-timeline`, `reader-cloud-owl`, `reader-star-train`, `lumina-train-showreel` (all 96 indexed in `/player/scenes.manifest.ast`).
 
 ---
 
@@ -404,7 +404,7 @@ In accordance with the emerging W3C Web Machine Learning Community Group standar
 1. `catholic_catechism_search` (Read-Only): Query Roman Rite liturgical definitions, Holy Water (Aqua Benedicta) and Asperges, Thurifer (Thuriferarius) & Incensations, High Altar mensa and relics, Holy Oils, and Sanctuary pilgrim stations.
 2. `navigate_portal` (Consequential): Seamless client-side viewport navigation (`/catholic-life`, `/practice-lab`, `/cartridges`, `/curriculum`, `/jotter`) and tab selection via the native micro-router (`src/router.ts`).
 3. `launch_simulation` (Consequential): Programmatically open and render any interactive AST vector cartridge or synchronized educational film on the stage with autoPlay.
-4. `list_ast_simulations` (Read-Only): Enumerate all 97 compiled vector cartridges across the four archetypes (`Sim`, `Slide`, `App`, `Film`) with learning invariants, subjects, video backdrops, and runtimes.
+4. `list_ast_simulations` (Read-Only): Enumerate all 96 compiled vector cartridges across the four archetypes (`Sim`, `Slide`, `App`, `Film`) with learning invariants, subjects, video backdrops, and runtimes.
 5. `get_learner_status` (Read-Only): Anonymously inspect local on-device pupil mastery (stars earned, active key stage) strictly without cloud egress.
 
 ---

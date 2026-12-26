@@ -24,7 +24,7 @@ export interface UnifiedImportDrawerProps {
 }
 
 const QUICK_SCIENCE_PRESETS: Array<{ id: string; label: string }> = [
-  { id: 'ohms-law-lab', label: "⚡ Ohm's Law" },
+  { id: 'electric-circuits', label: "⚡ Ohm's Law" },
   { id: 'faraday-induction', label: "🧲 Faraday's Law" },
   { id: 'pendulum-lab', label: '⏱️ Pendulum Lab' },
   { id: 'acid-base-lab', label: '🧪 Acid-Base pH' },

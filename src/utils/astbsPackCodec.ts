@@ -126,7 +126,7 @@ export const CURATED_SUBJECT_PACKS: CuratedSubjectPackSpec[] = [
     subject: 'Science',
     description: "Ohm's Law, Faraday's Induction, Pendulum, Titration, Rates, Enzymes, Osmosis, and Kinetic Gas.",
     cartridgeIds: [
-      'ohms-law-lab',
+      'electric-circuits',
       'faraday-induction',
       'pendulum-lab',
       'acid-alkali-titration',

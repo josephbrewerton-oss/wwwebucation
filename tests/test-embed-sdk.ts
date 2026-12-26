@@ -151,8 +151,8 @@ async function run() {
 
   // 2. Poster facade renders 0 iframes on initial mount
   const el = new LuminaPlayerCtor();
-  el.setAttribute('src', 'https://cdn.wwwebucation.org/cartridges/ohms-law-lab.astb');
-  el.setAttribute('poster', 'https://cdn.wwwebucation.org/cartridges/ohms-law-lab.svg');
+  el.setAttribute('src', 'https://cdn.wwwebucation.org/cartridges/electric-circuits.astb');
+  el.setAttribute('poster', 'https://cdn.wwwebucation.org/cartridges/electric-circuits.svg');
   el.setAttribute('poster-label', 'Start Circuit Lab');
   el.setAttribute('sandbox', 'allow-scripts allow-top-navigation allow-same-origin');
   el.isConnected = true;
@@ -163,7 +163,7 @@ async function run() {
   assert.equal(el.children[0].getAttribute('data-lumina-facade'), '1');
   const img = el.children[0].children.find((c: FakeElement) => c.tagName === 'IMG');
   const btn = el.children[0].children.find((c: FakeElement) => c.tagName === 'BUTTON');
-  assert.ok(img && img.src.endsWith('ohms-law-lab.svg'), 'Poster img must render SVG preview');
+  assert.ok(img && img.src.endsWith('electric-circuits.svg'), 'Poster img must render SVG preview');
   assert.ok(btn && btn.textContent.includes('Start Circuit Lab'), 'Poster button must show custom label');
 
   // 3. Reject javascript: URLs in poster attribute
@@ -241,7 +241,7 @@ async function run() {
       executedActions: ['var', 'highlight'],
       rejectedSelectors: [],
       rejectedActions: [],
-      state: { id: 'ohms-law-lab', vars: { voltage: 9 } },
+      state: { id: 'electric-circuits', vars: { voltage: 9 } },
     },
   });
   mockWindow.dispatchMessage({
@@ -250,7 +250,7 @@ async function run() {
     data: {
       type: 'ENGINE_STATE_RESPONSE',
       requestId: postedMessages[1].payload.requestId,
-      state: { id: 'ohms-law-lab', progress: 0.25, vars: { voltage: 9 } },
+      state: { id: 'electric-circuits', progress: 0.25, vars: { voltage: 9 } },
     },
   });
   mockWindow.dispatchMessage({
@@ -263,7 +263,7 @@ async function run() {
   const stateRes = await statePromise;
   assert.equal(tupleRes.ok, true);
   assert.deepEqual(tupleRes.executedActions, ['var', 'highlight']);
-  assert.equal(stateRes.id, 'ohms-law-lab');
+  assert.equal(stateRes.id, 'electric-circuits');
   assert.equal(stateRes.vars.voltage, 9);
   assert.ok(events.includes('lumina-ready') && events.includes('ast-ready'));
   assert.ok(events.includes('lumina-checkpoint'));

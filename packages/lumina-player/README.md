@@ -16,8 +16,8 @@ Zero-dependency drop-in Web Component SDK (`<lumina-player>` / `<ast-player>`) a
 
 <lumina-player
   id="ohms-lab"
-  src="https://YOUR-HOST/cartridges/ohms-law-lab.astb"
-  poster="https://YOUR-HOST/cartridges/ohms-law-lab.svg"
+  src="https://YOUR-HOST/cartridges/electric-circuits.astb"
+  poster="https://YOUR-HOST/cartridges/electric-circuits.svg"
   poster-label="Launch Ohm's Law Lab"
   theme="light"
   aspect="5/3">

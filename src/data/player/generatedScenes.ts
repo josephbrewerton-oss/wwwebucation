@@ -19,6 +19,7 @@ export interface ScenePresetOption {
   category?: string;
   summary?: string;
   tags?: string[];
+  aliases?: string[];
   isCore?: boolean;
   featured?: boolean;
   tier?: string;
@@ -731,26 +732,6 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 2
   },
   {
-    "id": "inverted-pendulum-dyno",
-    "base": "pendulum_dyno",
-    "type": "Sim",
-    "kind": "lab",
-    "isPlayableScene": true,
-    "has3D": false,
-    "label": "Inverted Pendulum Dynamical System: Cart-Pole State Control",
-    "stage": "KS3 PHYSICS",
-    "oakId": "OAK-KS3-SCI-010",
-    "oakUnit": "ks3-physics-inverted-pendulum-dyno",
-    "subject": "Science",
-    "isCore": true,
-    "featured": false,
-    "tier": "core",
-    "mount": "/curriculum/science/inverted-pendulum-dyno",
-    "section": "Natural Sciences & Physics",
-    "hasCheckpoints": true,
-    "checkpointCount": 2
-  },
-  {
     "id": "science-crossword",
     "base": "science-crossword",
     "type": "App",
@@ -769,6 +750,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": false,
     "checkpointCount": 0
+  },
+  {
+    "id": "inverted-pendulum-dyno",
+    "base": "pendulum_dyno",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Inverted Pendulum Dynamical System: Cart-Pole State Control",
+    "stage": "KS3 PHYSICS",
+    "oakId": "OAK-KS3-SCI-011",
+    "oakUnit": "ks3-physics-inverted-pendulum-dyno",
+    "subject": "Science",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/science/inverted-pendulum-dyno",
+    "section": "Natural Sciences & Physics",
+    "hasCheckpoints": true,
+    "checkpointCount": 2
   },
   {
     "id": "phonics-lab",
@@ -1387,6 +1388,9 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "oakId": "OAK-KS2-SCI-ELECTRICC",
     "oakUnit": "V",
     "subject": "Science",
+    "aliases": [
+      "ohms-law-lab"
+    ],
     "isCore": true,
     "featured": false,
     "tier": "core",
@@ -1695,26 +1699,6 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "section": "Curriculum Cartridges",
     "hasCheckpoints": false,
     "checkpointCount": 0
-  },
-  {
-    "id": "ohms-law-lab",
-    "base": "ohms-law-lab",
-    "type": "Sim",
-    "kind": "lab",
-    "isPlayableScene": true,
-    "has3D": false,
-    "label": "Ohm's Law Circuit Lab",
-    "stage": "KS3/KS4 PHYSICS",
-    "oakId": "OAK-KS4-SCI-OHMSLAW",
-    "oakUnit": "ks4-science-ohms-law-lab",
-    "subject": "Science",
-    "isCore": true,
-    "featured": false,
-    "tier": "core",
-    "mount": "/curriculum/science/ohms-law-lab",
-    "section": "Natural Sciences & Physics",
-    "hasCheckpoints": true,
-    "checkpointCount": 2
   },
   {
     "id": "pendulum-lab",

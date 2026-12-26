@@ -288,6 +288,12 @@ function parseAstHeader(astContent, filename, base) {
         .map((m) => (m[1] || m[2] || '').trim())
         .filter(Boolean)
     : [];
+  const aliasesMatch = astContent.match(/:aliases\s*\(([^)]*)\)/i);
+  const aliases = aliasesMatch
+    ? Array.from(aliasesMatch[1].matchAll(/"([^"]+)"|([^\s()]+)/g))
+        .map((m) => (m[1] || m[2] || '').trim())
+        .filter(Boolean)
+    : [];
 
   return {
     id,
@@ -305,6 +311,7 @@ function parseAstHeader(astContent, filename, base) {
     category,
     summary,
     tags,
+    aliases,
     has3D,
     nodes3DCount,
     isCore,
@@ -443,6 +450,7 @@ export function generateScenesManifest(options = {}) {
         ...(meta.category ? { category: meta.category } : {}),
         ...(meta.summary ? { summary: meta.summary } : {}),
         ...(meta.tags && meta.tags.length > 0 ? { tags: meta.tags } : {}),
+        ...(meta.aliases && meta.aliases.length > 0 ? { aliases: meta.aliases } : {}),
         has3D: meta.has3D,
         nodes3DCount: meta.nodes3DCount,
         svgFile: `cartridges/${base}.svg`,
@@ -627,6 +635,7 @@ export function generateScenesManifest(options = {}) {
     ...(m.category ? { category: m.category } : {}),
     ...(m.summary ? { summary: m.summary } : {}),
     ...(m.tags && m.tags.length > 0 ? { tags: m.tags } : {}),
+    ...(m.aliases && m.aliases.length > 0 ? { aliases: m.aliases } : {}),
     isCore: m.isCore ?? true,
     featured: Boolean(m.featured),
     tier: m.tier || 'core',
@@ -657,6 +666,7 @@ export interface ScenePresetOption {
   category?: string;
   summary?: string;
   tags?: string[];
+  aliases?: string[];
   isCore?: boolean;
   featured?: boolean;
   tier?: string;
