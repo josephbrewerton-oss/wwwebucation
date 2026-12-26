@@ -200,7 +200,7 @@
     if (!clean) return [];
     const rootChildren = [];
     const stack = [{ children: rootChildren }];
-    const tokenRe = /<!--[\s\S]*?-->|<\/([a-zA-Z][a-zA-Z0-9:-]*)\s*>|<([a-zA-Z][a-zA-Z0-9:-]*)((?:\s+[^<>'"\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>|([^<]+)/g;
+    const tokenRe = /<!--[\s\S]*?-->|<\/([a-zA-Z][a-zA-Z0-9:-]*)\s*>|<([a-zA-Z][a-zA-Z0-9:-]*)(\s*\/?)>|([^<]+)/g;
     const attrRe = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
     let m;
     while ((m = tokenRe.exec(clean)) !== null) {
@@ -217,7 +217,7 @@
       }
       if (m[2]) {
         const lower = m[2].toLowerCase();
-        const selfClosing = m[4] === '/';
+        const selfClosing = m[3] && m[3].indexOf('/') !== -1;
         if (!SAFE_SVG_TAGS[lower]) {
           if (!selfClosing) stack.push({ lower, skip: true, children: [] });
           continue;
@@ -229,10 +229,14 @@
         }
         const tag = ALLOWED_SVG_TAG_CASE[lower] || lower;
         const attrs = {};
-        if (m[3]) {
+        const openTagText = m[0];
+        const attrSource = openTagText
+          .replace(/^<[a-zA-Z][a-zA-Z0-9:-]*/, '')
+          .replace(/\/?>$/, '');
+        if (attrSource) {
           let am;
           attrRe.lastIndex = 0;
-          while ((am = attrRe.exec(m[3])) !== null) {
+          while ((am = attrRe.exec(attrSource)) !== null) {
             const k = am[1];
             const kl = k.toLowerCase();
             if (kl.startsWith('on')) continue;
@@ -251,10 +255,10 @@
         }
         continue;
       }
-      if (m[5]) {
+      if (m[4]) {
         const parent = stack[stack.length - 1];
         if (!parent.skip && parent.node) {
-          const txt = unescapeXmlEntities(m[5]);
+          const txt = unescapeXmlEntities(m[4]);
           if (txt.trim()) {
             parent.node.text = (parent.node.text || '') + txt;
           }
