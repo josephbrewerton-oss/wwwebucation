@@ -1,11 +1,38 @@
 ;; Cartridge: The Order of the Holy Mass: Source & Summit of Catholic Life (order-of-the-mass)
-;; Stage: CATHOLIC LIFE | Mode: Sim | Skills: declarative-gestures
-;; Remix: vars=[massPart, elevationHeight, sanctuaryLampGlow] | checkpoints=2 | zero-js .astb compatible
-(:scene :id "order-of-the-mass" :type "Sim" :oak-id "OAK-KS2-RE-016" :oak-unit "ks2-re-catholic-order-of-mass" :title "The Order of the Holy Mass: Source & Summit of Catholic Life" :stage "CATHOLIC LIFE" :duration 36.0
+;; Stage: CATHOLIC LIFE | Mode: Sim | Lumina v2.7.0 | Active Mass Sequencing + Dialogue + Sanctus Bells
+
+(:scene :id "order-of-the-mass" :type "Sim" :min-engine "2.7.0"
+  :oak-id "OAK-KS2-RE-016"
+  :oak-unit "ks2-re-catholic-order-of-mass"
+  :title "The Order of the Holy Mass: Source & Summit of Catholic Life"
+  :stage "CATHOLIC LIFE"
+  :duration 36.0
+  :summary "Walk through all four parts of the Catholic Mass with live congregation responses, posture cues, interactive Host elevation, bronze Sanctus bells, and a Sequence the Mass drag-and-drop challenge."
+
+  (:use-skill "stage-drop-zone"
+    :target ".mass-seq-piece"
+    :zones ".mass-seq-zone"
+    :snap true
+    :snap-radius 52
+    :bring-to-front true
+    :lock-on-drop true
+    :match-attr "data-match"
+    :zone-attr "data-match"
+    :return-on-miss true
+    :hover-zone-var "hoverZone"
+    :drop-var "lastSeq"
+    :count-var "seqPlaced"
+    :miss-var "seqMisses"
+    :drop-tone "patch:wave=triangle;f0=523.25;f1=783.99;dur=0.28;a=0.01;d=0.08;s=0.45;r=0.14;h2=2;vol=0.20"
+    :miss-tone "patch:wave=triangle;f0=196;f1=146.8;dur=0.18;a=0.008;d=0.06;s=0.3;r=0.08;vol=0.16")
+
   (:vars (
-    (:var :name "massPart" :val 3.0 :min 1.0 :max 4.0 :step 1.0 :label "Part of Holy Mass (1: Introductory, 2: Word, 3: Eucharist, 4: Concluding)")
+    (:var :name "massPart" :val 3.0 :min 1.0 :max 4.0 :step 1.0 :label "Part of Holy Mass (1–4)")
     (:var :name "elevationHeight" :val 1.0 :min 0.0 :max 1.5 :step 0.1 :label "Elevation Height of Host & Chalice")
     (:var :name "sanctuaryLampGlow" :val 1.0 :min 0.3 :max 2.0 :step 0.1 :label "Sanctuary Red Lamp Flame Glow")
+    (:var :name "seqMode" :val 0 :min 0 :max 1 :step 1 :label "Sequence the Mass Lab")
+    (:var :name "seqPlaced" :val 0 :min 0 :max 4 :step 1)
+    (:var :name "hoverTip" :val "")
   ))
 
   (:inputs (
@@ -15,13 +42,24 @@
   ))
 
   (:gestures (
-    (:interactive :target "#btn-mass-1" :action "set-var" :var "massPart" :val 1.0)
-    (:interactive :target "#btn-mass-2" :action "set-var" :var "massPart" :val 2.0)
-    (:interactive :target "#btn-mass-3" :action "set-var" :var "massPart" :val 3.0)
-    (:interactive :target "#btn-mass-4" :action "set-var" :var "massPart" :val 4.0)
-    (:draggable :target "#elevation-host-chalice" :axis "y" :min 90 :max 240
-      (:bind-var "elevationHeight" :map "linear" :from-min 240 :from-max 90 :to-min 0.0 :to-max 1.5)
+    (:hoverable :target ".mass-hotspot" :hover-var "hoverTip" :from-attr "data-tip" :leave-val "")
+    (:clickable :target "#btn-mass-1" (:seq (:set-var "massPart" :val 1.0) (:set-var "seqMode" :val 0) (:tone "patch:wave=triangle;f0=261.63;f1=261.63;dur=0.32;a=0.015;d=0.08;s=0.48;r=0.14;filter=lowpass;fc=1700;h2=2;vol=0.17")))
+    (:clickable :target "#btn-mass-2" (:seq (:set-var "massPart" :val 2.0) (:set-var "seqMode" :val 0) (:tone "patch:wave=triangle;f0=329.63;f1=329.63;dur=0.32;a=0.015;d=0.08;s=0.48;r=0.14;filter=lowpass;fc=1750;h2=2;vol=0.17")))
+    (:clickable :target "#btn-mass-3" (:seq (:set-var "massPart" :val 3.0) (:set-var "seqMode" :val 0) (:tone "patch:wave=triangle;f0=392.00;f1=392.00;dur=0.35;a=0.015;d=0.08;s=0.5;r=0.15;filter=lowpass;fc=1800;h2=2;vol=0.18")))
+    (:clickable :target "#btn-mass-4" (:seq (:set-var "massPart" :val 4.0) (:set-var "seqMode" :val 0) (:tone "patch:wave=triangle;f0=523.25;f1=523.25;dur=0.36;a=0.015;d=0.08;s=0.5;r=0.15;filter=lowpass;fc=1850;h2=2;vol=0.18")))
+    (:clickable :target "#btn-mass-bells" (:seq (:set-var "massPart" :val 3.0) (:tone "melody:wave=sine;bpm=210;vol=0.21;h2=2.76;notes=1568:0.35,2093:0.35,2637:0.85")))
+    (:clickable :target "#btn-mass-seq" (:seq (:toggle-var "seqMode") (:tone "melody:wave=triangle;bpm=165;vol=0.18;h2=2;notes=392:0.35,523.25:0.35,659.25:0.7")))
+    (:clickable :target "#btn-mass-seq-reset" (:seq (:action "reset-drop-zones" :pieces ".mass-seq-piece" :zones ".mass-seq-zone" :count-var "seqPlaced" :drop-var "lastSeq" :miss-var "seqMisses" :hover-zone-var "hoverZone") (:tone "patch:wave=triangle;f0=392;f1=329.63;dur=0.2;a=0.01;d=0.06;s=0.35;r=0.09;vol=0.15")))
+    (:clickable :target ".deep-link-btn" :action "load-cartridge" :from-attr "data-preset" :tone "patch:wave=triangle;f0=523.25;f1=659.25;dur=0.24;a=0.01;d=0.06;s=0.4;r=0.1;h2=2;vol=0.17")
+    (:draggable :target "#elevation-host-chalice" :axis "y" :min 90 :max 220
+      (:bind-var "elevationHeight" :map "linear" :from-min 220 :from-max 90 :to-min 0.0 :to-max 1.5)
     )
+    (:key :code "Digit1" :set-var "massPart" :val 1.0 :tone "261.63")
+    (:key :code "Digit2" :set-var "massPart" :val 2.0 :tone "329.63")
+    (:key :code "Digit3" :set-var "massPart" :val 3.0 :tone "392")
+    (:key :code "Digit4" :set-var "massPart" :val 4.0 :tone "523.25")
+    (:key :code "KeyS" :toggle-var "seqMode" :tone "523.25")
+    (:key :code "KeyB" :set-var "massPart" :val 3.0 :tone "melody:wave=sine;bpm=210;vol=0.21;h2=2.76;notes=1568:0.35,2093:0.35,2637:0.85")
   ))
 
   (:subtitles (
@@ -33,30 +71,60 @@
     (:start 30.5 :end 36.0 :text "Fed by Christ in Holy Communion, we receive the Final Blessing and are sent forth: 'Ite, missa est' — go announce the Gospel of the Lord!")
   ))
 
-  (:interactive (
-    (:checkpoint :at 0.38
-      (:prompt "What miraculous transformation takes place during the Eucharistic Prayer at the Words of Consecration?")
-      (:options
-        ("Transubstantiation: The bread and wine truly become the living Body and Blood of Jesus Christ" :correct true)
-        ("The bread and wine remain merely symbols or snacks" :correct false)
-        ("The priest performs a magic illusion" :correct false)
-        ("Nothing changes at all" :correct false)
-      )
-      (:explanation "The Catholic Church teaches Transubstantiation: while the outer physical appearances (accidents) of bread and wine remain, their true reality and substance becomes the Body, Blood, Soul, and Divinity of Jesus Christ.")
-    )
-    (:checkpoint :at 0.74
-      (:prompt "What does the red Sanctuary Lamp burning near the Tabernacle signify?")
-      (:options
-        ("That the Blessed Sacrament (Jesus Christ) is truly present inside the Tabernacle" :correct true)
-        ("That the church fire alarm is working" :correct false)
-        ("That the building is closed" :correct false)
-        ("That a choir practice is in progress" :correct false)
-      )
-      (:explanation "The burning red sanctuary lamp testifies that the consecrated Blessed Sacrament is reserved in the Tabernacle, inviting us to reverent genuflection and prayer.")
-    )
-  ))
+  (:interactive :pass-mark 80 :summary true
+    (:checkpoint :t 0.30 :topic "Four Parts of the Mass" :rewind-to 0.0
+      :prompt "What is the correct liturgical order of the four main parts of the Catholic Mass?"
+      :options (
+        "Introductory Rites → Liturgy of the Word → Liturgy of the Eucharist → Concluding Rites"
+        "Liturgy of the Eucharist → Introductory Rites → Concluding Rites → Liturgy of the Word"
+        "Concluding Rites → Liturgy of the Word → Introductory Rites → Liturgy of the Eucharist"
+        "Liturgy of the Word → Concluding Rites → Introductory Rites → Liturgy of the Eucharist")
+      :answer 0
+      :on-wrong (
+        (1 "Try the 🧩 Sequence Mass activity! We gather first (Introductory) and listen to Scripture (Word) before the Eucharist.")
+        (2 "Concluding Rites always come at the end with the Final Blessing and dismissal!")
+        (3 "God speaks to us in the Liturgy of the Word before feeding us in the Liturgy of the Eucharist."))
+      :explanation "Like the Road to Emmaus (Luke 24), Christ first opens the Scriptures (Word) and then is recognised in the Breaking of the Bread (Eucharist).")
+
+    (:checkpoint :t 0.58 :topic "Transubstantiation & Real Presence" :rewind-to 0.34
+      :prompt "What miraculous transformation takes place during the Eucharistic Prayer at the Words of Consecration?"
+      :options (
+        "Transubstantiation: The bread and wine truly become the living Body and Blood of Jesus Christ"
+        "The bread and wine remain merely symbols or snacks"
+        "The priest performs a magic illusion"
+        "Nothing changes at all")
+      :answer 0
+      :on-wrong (
+        (1 "Catholic doctrine (CCC 1376) explicitly teaches the Real Presence, not merely a symbol.")
+        (2 "Consecration is not a trick — it is Christ acting through the Holy Spirit and His ordained priest.")
+        (3 "Though appearances stay the same, the inner reality (substance) truly becomes Christ."))
+      :explanation "The Catholic Church teaches Transubstantiation: while the outer physical appearances (accidents) of bread and wine remain, their true substance becomes the Body, Blood, Soul, and Divinity of Jesus Christ.")
+
+    (:checkpoint :t 0.85 :topic "Sanctuary Lamp & Dismissal" :rewind-to 0.62
+      :prompt "What does the red Sanctuary Lamp burning near the Tabernacle signify?"
+      :options (
+        "That the Blessed Sacrament (Jesus Christ) is truly present inside the Tabernacle"
+        "That the church fire alarm is working"
+        "That the building is closed"
+        "That a choir practice is in progress")
+      :answer 0
+      :on-wrong (
+        (1 "Hover over the red lamp beside the golden Tabernacle to see its sacred liturgical meaning!")
+        (2 "The lamp burns day and night whenever consecrated hosts are reserved inside.")
+        (3 "It invites every Catholic entering the church to genuflect in reverence to Christ."))
+      :explanation "The burning red sanctuary lamp testifies that the consecrated Blessed Sacrament is reserved in the Tabernacle, inviting us to reverent genuflection and prayer."))
 
   (:bindings (
+    ;; Explore vs Sequence Mode
+    (:target "#mass-explore-stage" :attr "opacity" :expr "(if (= seqMode 0) 1 0)")
+    (:target "#mass-explore-stage" :attr "pointer-events" :expr "(if (= seqMode 0) 'auto' 'none')")
+    (:target "#mass-seq-layer" :attr "opacity" :expr "(if (= seqMode 1) 1 0)")
+    (:target "#mass-seq-layer" :attr "pointer-events" :expr "(if (= seqMode 1) 'auto' 'none')")
+    (:target "#btn-mass-seq-bg" :attr "fill" :expr "(if (= seqMode 1) '#22c55e' '#d97706')")
+    (:target "#btn-mass-seq-lbl" :attr "textContent" :expr "(if (= seqMode 1) '⛪ Back to Altar' '🧩 Sequence Mass')")
+    (:target "#mass-seq-progress" :attr "textContent" :expr "(str (round seqPlaced) ' / 4 Ordered')")
+    (:target "#mass-seq-complete" :attr "opacity" :expr "(if (>= seqPlaced 4) 1 0)")
+
     ;; Sanctuary Lamp flame flicker
     (:target "#sanctuary-flame-halo" :attr "opacity" :expr "(+ 0.4 (* 0.35 (or sanctuaryLampGlow 1.0)))")
     (:target "#sanctuary-flame-halo" :attr "r" :expr "(+ 20 (* 8 (or sanctuaryLampGlow 1.0)))")
@@ -71,13 +139,23 @@
     ;; HUD Badge Title
     (:target "#mass-part-heading" :attr "textContent" :expr "(cond ((= (round (or massPart 3)) 1) '1. INTRODUCTORY RITES') ((= (round (or massPart 3)) 2) '2. LITURGY OF THE WORD') ((= (round (or massPart 3)) 3) '3. LITURGY OF THE EUCHARIST') (else '4. CONCLUDING RITES'))")
 
+    ;; Live Posture & Congregation Response Ribbon
+    (:target "#mass-posture-pill" :attr "textContent"
+      :expr "(cond ((= (round (or massPart 3)) 1) 'POSTURE: STAND · KEY RITES: Sign of the Cross, Penitential Act (Kyrie), Gloria & Collect') ((= (round (or massPart 3)) 2) 'POSTURE: SIT (Readings) → STAND (Gospel & Creed) · KEY RITES: Ambo Readings, Psalm, Homily') ((= (round (or massPart 3)) 3) 'POSTURE: KNEEL (Consecration) · KEY RITES: Offertory, Sanctus, Consecration, Our Father, Communion') (else 'POSTURE: STAND · KEY RITES: Announcements, Final Blessing & Dismissal (Mission)'))")
+    (:target "#mass-dialogue-bar" :attr "textContent"
+      :expr "(cond ((= (round (or massPart 3)) 1) 'Priest: “The Lord be with you.” → People: “And with your spirit!” · “Lord, have mercy!”') ((= (round (or massPart 3)) 2) 'Deacon/Priest: “The Gospel of the Lord.” → People: “Praise to you, Lord Jesus Christ!”') ((= (round (or massPart 3)) 3) 'Priest: “The Mystery of Faith.” → People: “We proclaim your Death, O Lord, and profess your Resurrection!”') (else 'Deacon/Priest: “Go in peace, glorifying the Lord by your life.” → People: “Thanks be to God!”'))")
+
+    ;; Hover Preview Pill
+    (:target "#mass-hover-pill" :attr "opacity" :expr "(if (and (= seqMode 0) (not (= hoverTip ''))) 1 0)")
+    (:target "#mass-hover-text" :attr "textContent" :expr "(str hoverTip)")
+
     ;; Part Layer Opacities
     (:target "#layer-part-1" :attr "opacity" :expr "(if (= (round (or massPart 3)) 1) 1.0 0.0)")
     (:target "#layer-part-2" :attr "opacity" :expr "(if (= (round (or massPart 3)) 2) 1.0 0.0)")
     (:target "#layer-part-3" :attr "opacity" :expr "(if (= (round (or massPart 3)) 3) 1.0 0.0)")
     (:target "#layer-part-4" :attr "opacity" :expr "(if (= (round (or massPart 3)) 4) 1.0 0.0)")
 
-    ;; Bottom Label Highlights (gold when active, slate when inactive)
+    ;; Bottom Label Highlights
     (:target "#lbl-mass-1" :attr "fill" :expr "(if (= (round (or massPart 3)) 1) '#fef08a' '#cbd5e1')")
     (:target "#lbl-mass-2" :attr "fill" :expr "(if (= (round (or massPart 3)) 2) '#fef08a' '#cbd5e1')")
     (:target "#lbl-mass-3" :attr "fill" :expr "(if (= (round (or massPart 3)) 3) '#fef08a' '#cbd5e1')")

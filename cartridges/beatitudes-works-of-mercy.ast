@@ -1,0 +1,142 @@
+;; Cartridge: The Beatitudes & Works of Mercy (beatitudes-works-of-mercy)
+;; CES RED Galilee to Jerusalem & Catholic Social Teaching | Lumina v2.7.0
+
+(:scene :id "beatitudes-works-of-mercy" :type "Slide" :min-engine "2.7.0"
+  :oak-id "OAK-KS3-RE-022"
+  :oak-unit "ks3-re-catholic-beatitudes-works-of-mercy"
+  :title "The Beatitudes & Corporal/Spiritual Works of Mercy"
+  :stage "CATHOLIC LIFE & RE"
+  :duration 30.0
+  :summary "Explore all Eight Beatitudes from the Sermon on the Mount (Matthew 5:1–12) and match real-world Corporal and Spiritual Works of Mercy in an active Matthew 25 drag-and-drop lab."
+
+  (:use-skill "stage-drop-zone"
+    :target ".mercy-piece"
+    :zones ".mercy-drop-zone"
+    :snap true
+    :snap-radius 52
+    :bring-to-front true
+    :lock-on-drop true
+    :match-attr "data-match"
+    :zone-attr "data-match"
+    :return-on-miss true
+    :hover-zone-var "hoverZone"
+    :drop-var "lastWork"
+    :count-var "mercyDone"
+    :miss-var "mercyMisses"
+    :drop-tone "patch:wave=triangle;f0=523.25;f1=783.99;dur=0.28;a=0.01;d=0.08;s=0.45;r=0.14;h2=2;vol=0.20"
+    :miss-tone "patch:wave=triangle;f0=196;f1=146.8;dur=0.18;a=0.008;d=0.06;s=0.3;r=0.08;vol=0.16")
+
+  (:vars (
+    (:var :name "beatIdx" :val 1 :min 1 :max 8 :step 1 :label "Beatitude (1–8)")
+    (:var :name "mercyMode" :val 0 :min 0 :max 1 :step 1 :label "Works of Mercy Lab")
+    (:var :name "mercyDone" :val 0 :min 0 :max 4 :step 1)
+    (:var :name "hoverTip" :val "")
+  ))
+
+  (:gestures (
+    (:hoverable :target ".beat-node" :hover-var "hoverTip" :from-attr "data-tip" :leave-val "")
+    (:clickable :target ".beat-node" (:seq (:set-var "beatIdx" :from-attr "data-beat") (:set-var "mercyMode" :val 0) (:tone "patch:wave=triangle;f0=440;f1=440;dur=0.22;a=0.01;d=0.06;s=0.4;r=0.1;h2=2;vol=0.16")))
+    (:clickable :target "#btn-bm-prev" (:seq (:step-var "beatIdx" :delta -1 :min 1 :max 8) (:set-var "mercyMode" :val 0) (:tone "392")))
+    (:clickable :target "#btn-bm-next" (:seq (:step-var "beatIdx" :delta 1 :min 1 :max 8) (:set-var "mercyMode" :val 0) (:tone "523.25")))
+    (:clickable :target "#btn-mercy-lab" (:seq (:toggle-var "mercyMode") (:tone "melody:wave=triangle;bpm=165;vol=0.18;h2=2;notes=392:0.35,493.88:0.35,587.33:0.7")))
+    (:clickable :target "#btn-mercy-reset" (:seq (:action "reset-drop-zones" :pieces ".mercy-piece" :zones ".mercy-drop-zone" :count-var "mercyDone" :drop-var "lastWork" :miss-var "mercyMisses" :hover-zone-var "hoverZone") (:tone "patch:wave=triangle;f0=392;f1=329.63;dur=0.2;a=0.01;d=0.06;s=0.35;r=0.09;vol=0.15")))
+    (:clickable :target ".deep-link-btn" :action "load-cartridge" :from-attr "data-preset" :tone "patch:wave=triangle;f0=523.25;f1=659.25;dur=0.24;a=0.01;d=0.06;s=0.4;r=0.1;h2=2;vol=0.17")
+    (:key :code "Digit1" :set-var "beatIdx" :val 1 :tone "392")
+    (:key :code "Digit2" :set-var "beatIdx" :val 2 :tone "440")
+    (:key :code "Digit3" :set-var "beatIdx" :val 3 :tone "493.88")
+    (:key :code "Digit4" :set-var "beatIdx" :val 4 :tone "523.25")
+    (:key :code "Digit5" :set-var "beatIdx" :val 5 :tone "587.33")
+    (:key :code "Digit6" :set-var "beatIdx" :val 6 :tone "659.25")
+    (:key :code "Digit7" :set-var "beatIdx" :val 7 :tone "739.99")
+    (:key :code "Digit8" :set-var "beatIdx" :val 8 :tone "783.99")
+    (:key :code "ArrowLeft" :step-var "beatIdx" :delta -1 :min 1 :max 8 :tone "392")
+    (:key :code "ArrowRight" :step-var "beatIdx" :delta 1 :min 1 :max 8 :tone "523.25")
+    (:key :code "KeyM" :toggle-var "mercyMode" :tone "523.25")
+  ))
+
+  (:bindings
+    ;; Mode Visibility
+    (:target "#beatitudes-stage" :attr "opacity" :expr "(if (= mercyMode 0) 1 0)")
+    (:target "#beatitudes-stage" :attr "pointer-events" :expr "(if (= mercyMode 0) 'auto' 'none')")
+    (:target "#mercy-lab-layer" :attr "opacity" :expr "(if (= mercyMode 1) 1 0)")
+    (:target "#mercy-lab-layer" :attr "pointer-events" :expr "(if (= mercyMode 1) 'auto' 'none')")
+    (:target "#btn-mercy-bg" :attr "fill" :expr "(if (= mercyMode 1) '#22c55e' '#f59e0b')")
+    (:target "#btn-mercy-lbl" :attr "textContent" :expr "(if (= mercyMode 1) '⛰️ 8 Beatitudes' '💛 Works of Mercy')")
+
+    ;; Active Halo Position across 2x4 Beatitude Grid
+    (:target "#bm-active-glow" :attr "cx" :expr "(cond ((or (= (round beatIdx) 1) (= (round beatIdx) 5)) 114) ((or (= (round beatIdx) 2) (= (round beatIdx) 6)) 302) ((or (= (round beatIdx) 3) (= (round beatIdx) 7)) 490) (else 682))")
+    (:target "#bm-active-glow" :attr "cy" :expr "(if (<= (round beatIdx) 4) 137 229)")
+    (:target "#bm-active-glow" :attr "opacity" :expr "(+ 0.42 (* 0.38 (abs (sin (* time 2.4)))))")
+
+    ;; Active Card Borders
+    (:target "#beat-card-1" :attr "stroke" :expr "(if (= (round beatIdx) 1) '#fbbf24' '#475569')")
+    (:target "#beat-card-2" :attr "stroke" :expr "(if (= (round beatIdx) 2) '#fbbf24' '#475569')")
+    (:target "#beat-card-3" :attr "stroke" :expr "(if (= (round beatIdx) 3) '#fbbf24' '#475569')")
+    (:target "#beat-card-4" :attr "stroke" :expr "(if (= (round beatIdx) 4) '#fbbf24' '#475569')")
+    (:target "#beat-card-5" :attr "stroke" :expr "(if (= (round beatIdx) 5) '#fbbf24' '#475569')")
+    (:target "#beat-card-6" :attr "stroke" :expr "(if (= (round beatIdx) 6) '#fbbf24' '#475569')")
+    (:target "#beat-card-7" :attr "stroke" :expr "(if (= (round beatIdx) 7) '#fbbf24' '#475569')")
+    (:target "#beat-card-8" :attr "stroke" :expr "(if (= (round beatIdx) 8) '#fbbf24' '#475569')")
+
+    ;; Counter-cultural Gospel Contrast & Matthew 25 Link
+    (:target "#beat-contrast-txt" :attr "textContent"
+      :expr "(cond ((= (round beatIdx) 1) 'GOSPEL CONTRAST: World says “Chase status & pride” → Jesus says “Trust God humbly with an open heart.”') ((= (round beatIdx) 2) 'GOSPEL CONTRAST: World says “Hide pain & ignore suffering” → Jesus says “Weep with others; God comforts you.”') ((= (round beatIdx) 3) 'GOSPEL CONTRAST: World says “Dominate by force” → Jesus says “Meekness is strength governed by love.”') ((= (round beatIdx) 4) 'GOSPEL CONTRAST: World says “Look after only yourself” → Jesus says “Hunger and thirst for true justice.”') ((= (round beatIdx) 5) 'GOSPEL CONTRAST: World says “Hold grudges & get even” → Jesus says “Show mercy and receive God’s mercy.”') ((= (round beatIdx) 6) 'GOSPEL CONTRAST: World says “Perform for applause” → Jesus says “Keep an honest, undivided heart for God.”') ((= (round beatIdx) 7) 'GOSPEL CONTRAST: World says “Fuel division & anger” → Jesus says “Build bridges of reconciliation and peace.”') (else 'GOSPEL CONTRAST: World says “Blend in at any cost” → Jesus says “Stand courageously for truth and goodness.”'))")
+    (:target "#beat-work-link" :attr "textContent"
+      :expr "(cond ((= (round beatIdx) 1) 'Living It Out (CCC 2546): Share generously with the hungry (Corporal Work) and avoid boasting.') ((= (round beatIdx) 2) 'Living It Out (CCC 2447): Comfort the sorrowful (Spiritual Work) and pray for the living and the dead.') ((= (round beatIdx) 3) 'Living It Out: Bear wrongs patiently (Spiritual Work) and defend those who cannot defend themselves.') ((= (round beatIdx) 4) 'Living It Out: Support fair trade, foodbanks, and Catholic Social Teaching solidarity for the poor.') ((= (round beatIdx) 5) 'Living It Out: Forgive injuries willingly (Spiritual Work) and visit the sick or imprisoned (Corporal Work).') ((= (round beatIdx) 6) 'Living It Out: Speak truthfully, respect everyone’s dignity, and pray sincerely in secret.') ((= (round beatIdx) 7) 'Living It Out: Counsel the doubtful kindly and end playground or community conflicts with justice.') (else 'Living It Out: Stand beside anyone mocked or excluded, inspired by Christ and the saints.'))")
+
+    ;; Mercy Lab Progress & Banner
+    (:target "#mercy-progress-txt" :attr "textContent" :expr "(str (round mercyDone) ' / 4 Works Done')")
+    (:target "#mercy-complete-banner" :attr "opacity" :expr "(if (>= mercyDone 4) 1 0)")
+
+    ;; Hover Pill
+    (:target "#bm-hover-pill" :attr "opacity" :expr "(if (and (= mercyMode 0) (not (= hoverTip ''))) 1 0)")
+    (:target "#bm-hover-text" :attr "textContent" :expr "(str hoverTip)")
+
+    ;; Bottom HUD Narration
+    (:target "#bm-hud-title" :attr "textContent"
+      :expr "(if (= mercyMode 1) 'Active Lab: Corporal Works (Care for Body) vs Spiritual Works (Care for Soul)' (cond ((= (round beatIdx) 1) 'Beatitude 1: “Blessed are the poor in spirit, for theirs is the kingdom of heaven.” (Mt 5:3)') ((= (round beatIdx) 2) 'Beatitude 2: “Blessed are those who mourn, for they shall be comforted.” (Mt 5:4)') ((= (round beatIdx) 3) 'Beatitude 3: “Blessed are the meek, for they shall inherit the earth.” (Mt 5:5)') ((= (round beatIdx) 4) 'Beatitude 4: “Blessed are those who hunger and thirst for righteousness.” (Mt 5:6)') ((= (round beatIdx) 5) 'Beatitude 5: “Blessed are the merciful, for they shall obtain mercy.” (Mt 5:7)') ((= (round beatIdx) 6) 'Beatitude 6: “Blessed are the pure in heart, for they shall see God.” (Mt 5:8)') ((= (round beatIdx) 7) 'Beatitude 7: “Blessed are the peacemakers, for they shall be called children of God.” (Mt 5:9)') (else 'Beatitude 8: “Blessed are those who are persecuted for righteousness’ sake.” (Mt 5:10)')))")
+    (:target "#bm-hud-desc" :attr "textContent"
+      :expr "(if (= mercyMode 1) 'Drag each Work of Mercy card (bottom) onto the matching human need (top) to put Matthew 25 into practice!' (cond ((= (round beatIdx) 1) 'Poverty of spirit means humble dependence on God rather than greed or treating possessions as our security.') ((= (round beatIdx) 2) 'Compassion refuses to stay numb to suffering; Christ shares our tears and promises resurrection joy.') ((= (round beatIdx) 3) 'Biblical meekness is NOT weakness — it is gentle, self-controlled strength modelled on Jesus Himself.') ((= (round beatIdx) 4) 'Disciples actively long for fairness, human dignity, and right relationship with God and neighbour.') ((= (round beatIdx) 5) 'Mercy is love meeting suffering — forgiving injuries and tending to the poor, sick, and excluded.') ((= (round beatIdx) 6) 'Purity of heart aligns our thoughts, words, and intentions so we see God’s image in every person.') ((= (round beatIdx) 7) 'Peacemakers do not merely avoid arguments; they actively heal division with truth and justice.') (else 'Courageous disciples stay faithful to Christ’s love even when standing up for justice is unpopular.')))"))
+
+  (:interactive :pass-mark 80 :summary true
+    (:checkpoint :t 0.30 :topic "Meaning of the Beatitudes" :rewind-to 0.0
+      :prompt "What does Jesus mean by “Blessed are the meek” (Matthew 5:5) in the Sermon on the Mount?"
+      :options (
+        "Gentle, self-controlled strength that chooses patience and love over aggression or bullying"
+        "Being weak, frightened, and never standing up for what is right"
+        "Refusing to speak to anyone in your community"
+        "Ignoring injustice when someone else is hurt")
+      :answer 0
+      :on-wrong (
+        (1 "Click Beatitude 3 — biblical meekness is NOT weakness; it is strength governed by gentleness and love!")
+        (2 "Jesus the meek King spoke boldly for truth and welcomed everyone.")
+        (3 "Beatitude 4 immediately calls disciples to hunger and thirst for righteousness and justice!"))
+      :explanation "In Catholic teaching (CCC 1716–1729), the Beatitudes paint the portrait of Christ’s own gentle, courageous heart.")
+
+    (:checkpoint :t 0.62 :topic "Corporal vs Spiritual Works" :rewind-to 0.32
+      :prompt "What is the key difference between the Corporal Works of Mercy and the Spiritual Works of Mercy?"
+      :options (
+        "Corporal Works care for bodily needs (food, shelter, sick), while Spiritual Works care for heart and soul (forgiving, comforting, praying)"
+        "Corporal Works are only for adults and Spiritual Works are only for priests"
+        "Corporal Works happen only at Christmas"
+        "Spiritual Works mean you never need to feed the hungry")
+      :answer 0
+      :on-wrong (
+        (1 "Every Christian — child or adult — is called to live both Corporal and Spiritual Works of Mercy!")
+        (2 "Open the 💛 Works of Mercy lab: feeding the hungry and visiting the sick happen all year round.")
+        (3 "Jesus unites both body and soul in Matthew 25!"))
+      :explanation "“Corporal” comes from Latin corpus (body); both bodily and spiritual mercy are essential expressions of Catholic faith (CCC 2447).")
+
+    (:checkpoint :t 0.92 :topic "Matthew 25 Judgement" :rewind-to 0.64
+      :prompt "In Matthew 25:40, who does Jesus say we are secretly serving whenever we feed the hungry, welcome the stranger, or visit the sick?"
+      :options (
+        "Jesus Christ Himself (“Whatever you did for one of the least of these, you did for Me”)"
+        "Only famous leaders who can repay us"
+        "Nobody unless the act is filmed for television"
+        "Only people from our own street")
+      :answer 0
+      :on-wrong (
+        (1 "Jesus specifically says we meet Him in the ‘least of these’ — the poor, hungry, and forgotten!")
+        (2 "In Matthew 6, Jesus teaches us to serve humbly without seeking applause.")
+        (3 "Every human person bears God’s image and dignity."))
+      :explanation "Matthew 25 reveals Christ’s hidden presence in the poor and vulnerable — the scriptural heartbeat of Catholic Social Teaching.")))

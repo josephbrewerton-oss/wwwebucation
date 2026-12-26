@@ -1,0 +1,174 @@
+;; Cartridge: Salvation History, Covenants & Passover Dialogue (salvation-history)
+;; CES RED Creation & Covenant + Prophecy & Promise + Dialogue & Encounter (Judaism) | Lumina v2.7.0
+
+(:scene :id "salvation-history" :type "Slide" :min-engine "2.7.0"
+  :oak-id "OAK-KS2-RE-021"
+  :oak-unit "ks2-re-catholic-salvation-history-passover"
+  :title "Salvation History, Covenants & Passover Dialogue (Judaism)"
+  :stage "CATHOLIC LIFE & RE"
+  :duration 32.0
+  :summary "Trace God’s five biblical covenants from Creation and Abraham through Moses’s Passover and King David to Jesus’s New Covenant, with a respectful Jewish Pesach Seder Dialogue view and Typology Match lab."
+
+  (:use-skill "stage-drop-zone"
+    :target ".typo-piece"
+    :zones ".typo-drop-zone"
+    :snap true
+    :snap-radius 52
+    :bring-to-front true
+    :lock-on-drop true
+    :match-attr "data-match"
+    :zone-attr "data-match"
+    :return-on-miss true
+    :hover-zone-var "hoverZone"
+    :drop-var "lastMatch"
+    :count-var "typoMatched"
+    :miss-var "typoMisses"
+    :drop-tone "patch:wave=triangle;f0=523.25;f1=783.99;dur=0.28;a=0.01;d=0.08;s=0.45;r=0.14;h2=2;vol=0.20"
+    :miss-tone "patch:wave=triangle;f0=196;f1=146.8;dur=0.18;a=0.008;d=0.06;s=0.3;r=0.08;vol=0.16")
+
+  (:vars (
+    (:var :name "covenant" :val 1 :min 1 :max 5 :step 1 :label "Biblical Covenant (1–5)")
+    (:var :name "viewMode" :val 0 :min 0 :max 2 :step 1 :label "View (0=Timeline, 1=Seder, 2=Typology)")
+    (:var :name "sederItem" :val 1 :min 1 :max 4 :step 1 :label "Seder Plate Item (1–4)")
+    (:var :name "typoMatched" :val 0 :min 0 :max 4 :step 1)
+    (:var :name "hoverTip" :val "")
+  ))
+
+  (:gestures (
+    (:hoverable :target ".cov-node" :hover-var "hoverTip" :from-attr "data-tip" :leave-val "")
+    (:clickable :target ".cov-node" (:seq (:set-var "covenant" :from-attr "data-cov") (:set-var "viewMode" :val 0) (:tone "patch:wave=triangle;f0=392;f1=440;dur=0.24;a=0.01;d=0.07;s=0.4;r=0.12;h2=2;vol=0.17")))
+    (:clickable :target ".cov-btn" (:seq (:set-var "covenant" :from-attr "data-cov") (:set-var "viewMode" :val 0) (:tone "patch:wave=triangle;f0=440;f1=440;dur=0.2;a=0.01;d=0.06;s=0.4;r=0.1;h2=2;vol=0.16")))
+    (:clickable :target "#btn-seder-lens" (:seq (:set-var "viewMode" :val 1) (:tone "melody:wave=triangle;bpm=155;vol=0.18;h2=2;notes=293.66:0.4,440:0.7")))
+    (:clickable :target "#btn-typology-mode" (:seq (:set-var "viewMode" :val 2) (:tone "melody:wave=triangle;bpm=165;vol=0.18;h2=2;notes=392:0.35,493.88:0.35,587.33:0.7")))
+    (:clickable :target ".seder-btn" :set-var "sederItem" :from-attr "data-seder" :tone "patch:wave=sine;f0=523.25;f1=587.33;dur=0.22;a=0.01;d=0.06;s=0.35;r=0.1;vol=0.16")
+    (:clickable :target "#btn-typo-reset" (:seq (:action "reset-drop-zones" :pieces ".typo-piece" :zones ".typo-drop-zone" :count-var "typoMatched" :drop-var "lastMatch" :miss-var "typoMisses" :hover-zone-var "hoverZone") (:tone "patch:wave=triangle;f0=392;f1=329.63;dur=0.2;a=0.01;d=0.06;s=0.35;r=0.09;vol=0.15")))
+    (:clickable :target ".deep-link-btn" :action "load-cartridge" :from-attr "data-preset" :tone "patch:wave=triangle;f0=523.25;f1=659.25;dur=0.24;a=0.01;d=0.06;s=0.4;r=0.1;h2=2;vol=0.17")
+    (:key :code "Digit1" :set-var "covenant" :val 1 :tone "392")
+    (:key :code "Digit2" :set-var "covenant" :val 2 :tone "440")
+    (:key :code "Digit3" :set-var "covenant" :val 3 :tone "493.88")
+    (:key :code "Digit4" :set-var "covenant" :val 4 :tone "523.25")
+    (:key :code "Digit5" :set-var "covenant" :val 5 :tone "587.33")
+    (:key :code "KeyS" :set-var "viewMode" :val 1 :tone "440")
+    (:key :code "KeyM" :set-var "viewMode" :val 2 :tone "523.25")
+  ))
+
+  (:bindings
+    ;; Active layer visibility
+    (:target "#covenant-timeline-layer" :attr "opacity" :expr "(if (= (round viewMode) 0) 1 0)")
+    (:target "#covenant-timeline-layer" :attr "pointer-events" :expr "(if (= (round viewMode) 0) 'auto' 'none')")
+    (:target "#seder-dialogue-layer" :attr "opacity" :expr "(if (= (round viewMode) 1) 1 0)")
+    (:target "#seder-dialogue-layer" :attr "pointer-events" :expr "(if (= (round viewMode) 1) 'auto' 'none')")
+    (:target "#typology-match-layer" :attr "opacity" :expr "(if (= (round viewMode) 2) 1 0)")
+    (:target "#typology-match-layer" :attr "pointer-events" :expr "(if (= (round viewMode) 2) 'auto' 'none')")
+
+    ;; Beacon follows selected covenant node
+    (:target "#sh-active-beacon" :attr "cx" :expr "(cond ((= (round covenant) 1) 115) ((= (round covenant) 2) 255) ((= (round covenant) 3) 400) ((= (round covenant) 4) 545) (else 685))")
+    (:target "#sh-active-beacon" :attr "cy" :expr "(cond ((= (round covenant) 1) 196) ((= (round covenant) 2) 166) ((= (round covenant) 3) 152) ((= (round covenant) 4) 166) (else 196))")
+    (:target "#sh-active-beacon" :attr "opacity" :expr "(+ 0.45 (* 0.4 (abs (sin (* time 2.4)))))")
+
+    ;; Active Node & Button Rings
+    (:target "#cov-ring-1" :attr "stroke" :expr "(if (= (round covenant) 1) '#fbbf24' '#64748b')")
+    (:target "#cov-ring-2" :attr "stroke" :expr "(if (= (round covenant) 2) '#fbbf24' '#64748b')")
+    (:target "#cov-ring-3" :attr "stroke" :expr "(if (= (round covenant) 3) '#fbbf24' '#64748b')")
+    (:target "#cov-ring-4" :attr "stroke" :expr "(if (= (round covenant) 4) '#fbbf24' '#64748b')")
+    (:target "#cov-ring-5" :attr "stroke" :expr "(if (= (round covenant) 5) '#fbbf24' '#64748b')")
+
+    (:target "#btn-cov-bg-1" :attr "fill" :expr "(if (and (= (round viewMode) 0) (= (round covenant) 1)) '#d97706' '#1e293b')")
+    (:target "#btn-cov-bg-2" :attr "fill" :expr "(if (and (= (round viewMode) 0) (= (round covenant) 2)) '#d97706' '#1e293b')")
+    (:target "#btn-cov-bg-3" :attr "fill" :expr "(if (and (= (round viewMode) 0) (= (round covenant) 3)) '#d97706' '#1e293b')")
+    (:target "#btn-cov-bg-4" :attr "fill" :expr "(if (and (= (round viewMode) 0) (= (round covenant) 4)) '#d97706' '#1e293b')")
+    (:target "#btn-cov-bg-5" :attr "fill" :expr "(if (and (= (round viewMode) 0) (= (round covenant) 5)) '#d97706' '#1e293b')")
+
+    (:target "#btn-seder-bg" :attr "fill" :expr "(if (= (round viewMode) 1) '#2563eb' '#1e3a8a')")
+    (:target "#btn-typology-bg" :attr "fill" :expr "(if (= (round viewMode) 2) '#22c55e' '#d97706')")
+
+    ;; Covenant Details
+    (:target "#cov-card-sign" :attr "textContent"
+      :expr "(cond ((= (round covenant) 1) 'COVENANT SIGN: Rainbow in the Sky · Mediator: Noah (Genesis 9:8–17)') ((= (round covenant) 2) 'COVENANT SIGN: Stars & Circumcision · Mediator: Abraham (Genesis 12, 15, 17)') ((= (round covenant) 3) 'COVENANT SIGN: Passover Lamb & Two Stone Tablets · Mediator: Moses (Exodus 12–24)') ((= (round covenant) 4) 'COVENANT SIGN: Royal Throne & Temple · Mediator: King David (2 Samuel 7)') (else 'COVENANT SIGN: The Holy Eucharist & Cross · Mediator: Jesus Christ (Luke 22:20)'))")
+    (:target "#cov-card-link" :attr "textContent"
+      :expr "(cond ((= (round covenant) 1) 'Typology Bridge: Noah’s Ark & saving waters prefigure Baptism welcoming us into the Church (1 Peter 3:20).') ((= (round covenant) 2) 'Typology Bridge: Abraham’s trust in God makes him our Father in Faith; all nations are blessed in Christ.') ((= (round covenant) 3) 'Typology Bridge: The Passover Lamb & Manna in the desert prefigure Jesus, Lamb of God & Bread of Life.') ((= (round covenant) 4) 'Typology Bridge: Gabriel tells Mary that Jesus will inherit the eternal throne of His ancestor David (Lk 1:32).') (else 'Fulfilment: At the Last Supper during Passover, Jesus seals the New & Eternal Covenant in His Body and Blood.'))")
+
+    ;; Seder Dialogue Detail Panel
+    (:target "#seder-ring-1" :attr "stroke-width" :expr "(if (= (round sederItem) 1) 4 1.8)")
+    (:target "#seder-ring-2" :attr "stroke-width" :expr "(if (= (round sederItem) 2) 4 1.8)")
+    (:target "#seder-ring-3" :attr "stroke-width" :expr "(if (= (round sederItem) 3) 4 1.8)")
+    (:target "#seder-ring-4" :attr "stroke-width" :expr "(if (= (round sederItem) 4) 4 1.8)")
+    (:target "#seder-info-title" :attr "textContent"
+      :expr "(cond ((= (round sederItem) 1) '1. Matzah — Unleavened Bread of Liberation') ((= (round sederItem) 2) '2. Maror — Bitter Herbs of Remembrance') ((= (round sederItem) 3) '3. Charoset — Sweet Mortar & Hope of Freedom') (else '4. Zeroa & Torah — Pesach Lamb & Sacred Scroll'))")
+    (:target "#seder-info-body1" :attr "textContent"
+      :expr "(cond ((= (round sederItem) 1) 'During Pesach, Jewish families eat flat Matzah because Israel fled slavery in') ((= (round sederItem) 2) 'Bitter herbs (such as horseradish) remind each generation of the sharp pain') ((= (round sederItem) 3) 'This sweet paste of chopped apples, nuts, and cinnamon looks like the clay') (else 'The Zeroa (roasted shank bone) recalls the Passover offering in Exodus 12,'))")
+    (:target "#seder-info-body2" :attr "textContent"
+      :expr "(cond ((= (round sederItem) 1) 'Egypt so quickly that their bread dough had no time to rise (Exodus 12:39).') ((= (round sederItem) 2) 'of bondage in Egypt so nobody takes human dignity and freedom for granted.') ((= (round sederItem) 3) 'mortar Israelite slaves made — yet tastes sweet with the hope of liberation.') (else 'while the Torah scroll (Five Books of Moses) anchors synagogue worship.'))")
+    (:target "#seder-info-bridge" :attr "textContent"
+      :expr "(cond ((= (round sederItem) 1) 'Jesus celebrated Pesach at the Last Supper; Roman Rite altar hosts are unleavened.') ((= (round sederItem) 2) 'Both faiths teach empathy for the oppressed and grateful memory of God’s mercy.') ((= (round sederItem) 3) 'Remembering history together inspires Catholic–Jewish solidarity for justice.') (else 'Catholics revere the Torah as the first five books of the Bible (CCC 121–123).'))")
+
+    ;; Typology Match progress
+    (:target "#typo-progress-txt" :attr "textContent" :expr "(str (round typoMatched) ' / 4 Matched')")
+    (:target "#typo-complete-banner" :attr "opacity" :expr "(if (>= typoMatched 4) 1 0)")
+
+    ;; Hover Pill
+    (:target "#sh-hover-pill" :attr "opacity" :expr "(if (and (= (round viewMode) 0) (not (= hoverTip ''))) 1 0)")
+    (:target "#sh-hover-text" :attr "textContent" :expr "(str hoverTip)")
+
+    ;; Bottom HUD text
+    (:target "#sh-hud-title" :attr "textContent"
+      :expr "(cond ((= (round viewMode) 1) 'Dialogue & Encounter: Judaism, Passover Seder & Shared Spiritual Heritage') ((= (round viewMode) 2) 'Active Lab: Match Old Covenant Types to Their New Covenant Fulfilment') ((= (round covenant) 1) '1. Creation & Noah — Covenant with All Living Creatures (Gen 1–9)') ((= (round covenant) 2) '2. Abraham — Father in Faith & Blessing for All Nations (Gen 12–17)') ((= (round covenant) 3) '3. Moses & Sinai — Exodus Liberation, Passover & Ten Commandments') ((= (round covenant) 4) '4. King David & Prophets — Promise of an Everlasting Kingdom (2 Sam 7)') (else '5. Jesus Christ — The New & Eternal Covenant in the Eucharist (Lk 22:20)'))")
+    (:target "#sh-hud-desc" :attr "textContent"
+      :expr "(cond ((= (round viewMode) 1) 'Click Matzah, Maror, Charoset, or Torah on the Seder plate to study Jewish faith respectfully (Nostra Aetate 4).') ((= (round viewMode) 2) 'Drag each Old Testament sign (bottom) onto the matching New Covenant fulfilment (top) to see how Scripture fits together!') ((= (round covenant) 1) 'God creates the universe out of love and seals a rainbow covenant with Noah, promising faithful mercy to the whole Earth.') ((= (round covenant) 2) 'God calls Abraham to trust His promise: his descendants will outnumber the stars and bless every nation.') ((= (round covenant) 3) 'God rescues Israel through the Passover and Red Sea, forming a holy people guided by the Law at Mount Sinai.') ((= (round covenant) 4) 'God covenants with David that a Messiah from his royal line will reign forever in justice and peace.') (else 'Jesus unites every earlier promise: as the true Lamb of God, He gives His Body and Blood for the salvation of all.'))"))
+
+  (:interactive :pass-mark 80 :summary true
+    (:checkpoint :t 0.25 :topic "Biblical Covenants" :rewind-to 0.0
+      :prompt "What is the key difference between a business contract and a biblical covenant with God?"
+      :options (
+        "A covenant creates a sacred, faithful family bond of love between God and His people"
+        "A covenant is only a temporary trade deal for crops"
+        "A covenant ends as soon as one person forgets a date"
+        "A covenant only applies to kings and never to ordinary families")
+      :answer 0
+      :on-wrong (
+        (1 "Think of God’s promise to Abraham and Noah — it is a lasting bond of love, not a shop receipt.")
+        (2 "God remains faithful to His covenants across generations!")
+        (3 "God’s covenants progressively widen from one family to all nations of the Earth."))
+      :explanation "In Scripture, a covenant establishes a solemn family bond of faithful love culminating in Christ (CCC 54–73).")
+
+    (:checkpoint :t 0.52 :topic "Judaism & Passover Seder" :rewind-to 0.28
+      :prompt "During the Jewish Passover (Pesach) Seder meal, why do families eat flat unleavened bread called Matzah?"
+      :options (
+        "To remember leaving slavery in Egypt in such haste that their bread dough had no time to rise"
+        "Because yeast had never been invented in the ancient world"
+        "Because Matzah is only baked in royal palaces"
+        "To celebrate the harvest of autumn olives")
+      :answer 0
+      :on-wrong (
+        (1 "Open the ✡️ Passover Seder view and click Matzah — Exodus 12 tells us why the dough stayed flat!")
+        (2 "Matzah is eaten in every Jewish home during Pesach to remember liberation from Egypt.")
+        (3 "Passover celebrates God’s rescue of Israel from slavery in Egypt in the spring."))
+      :explanation "Matzah commemorates Israel’s hasty departure from bondage in Egypt and illuminates the Jewish roots of the Last Supper.")
+
+    (:checkpoint :t 0.76 :topic "Nostra Aetate Dialogue" :rewind-to 0.54
+      :prompt "How does Vatican II (Nostra Aetate 4) instruct Catholics to view the Jewish people and Judaism?"
+      :options (
+        "With deep reverence for our shared spiritual heritage, rejecting all antisemitism and seeking fraternal dialogue"
+        "By ignoring the Old Testament completely"
+        "By assuming Judaism and Christianity share no common scripture"
+        "By avoiding respectful interfaith learning")
+      :answer 0
+      :on-wrong (
+        (1 "Catholics revere the Torah, Psalms, and Prophets as inspired Sacred Scripture!")
+        (2 "Jesus Himself prayed the Psalms and read the Torah in the synagogue.")
+        (3 "Nostra Aetate warmly encourages mutual knowledge, esteem, and dialogue."))
+      :explanation "Nostra Aetate 4 affirms the Church’s enduring spiritual bond with the Jewish people and condemns every form of antisemitism.")
+
+    (:checkpoint :t 0.94 :topic "Passover to Eucharist Typology" :rewind-to 0.78
+      :prompt "How does Catholic Scripture typology link the Old Testament Passover Lamb and Manna to Jesus?"
+      :options (
+        "Jesus is the true Lamb of God and Living Bread from Heaven who seals the New Covenant in the Eucharist"
+        "They are unrelated stories from separate religions"
+        "Manna was a symbol of Roman soldiers"
+        "Passover was abolished before Jesus was born")
+      :answer 0
+      :on-wrong (
+        (1 "Try the 🔗 Typology Match lab! St Augustine wrote that the New Testament is hidden in the Old and revealed in Christ.")
+        (2 "Manna fed Israel in the desert — Jesus calls Himself the true Bread of Life in John 6.")
+        (3 "Jesus Himself celebrated Passover with His disciples on the night of the Last Supper!"))
+      :explanation "Christ fulfils the Passover Lamb (1 Cor 5:7) and heavenly Manna (John 6:35), establishing the New and Eternal Covenant.")))
