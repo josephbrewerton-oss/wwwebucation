@@ -246,7 +246,7 @@ Stamp reusable, empty/unfilled vector templates from `static/player/ast-primitiv
       :x {{i*90}} :y 420 :w 80 :h 32 :rx 8 :class "ctrl-btn" :data-slot "{{i}}" :role "button" :tabindex 0))
 ))
 ```
-Equivalent SVG stage placeholders (`<g id="info-card" data-primitive="card" data-w="240" data-h="130" .../>`) are also hydrated automatically on mount, preserving any custom child elements authored inside the `<g>`. Deterministic sub-part IDs (`#<id>-body`, `#<id>-header`, `#<id>-label`, `#<id>-face`/`-back`/`-rank-tl`/`-suit-tl`/`-pip`, `#<id>-value`/`-rim`/`-band`/`-seal`, `#<id>-nucleus`, `#<id>-orbit-0..5`, `#<id>-ring`, etc.) can be bound directly in `:bindings`. Compiles losslessly into `.astb` via `OP_SCENE_EXT` (`"shapes"`).
+Equivalent SVG stage placeholders (`<g id="info-card" data-primitive="card" data-w="240" data-h="130" .../>`) are also hydrated automatically on mount, preserving any custom child elements authored inside the `<g>`. Deterministic sub-part IDs (`#<id>-body`, `#<id>-header`, `#<id>-label`, `#<id>-face`/`-back`/`-rank-tl`/`-suit-tl`/`-pip`, `#<id>-value`/`-rim`/`-band`/`-seal`, `#<id>-nucleus`, `#<id>-orbit-0..5`, `#<id>-ring`, etc.) can be bound directly in `:bindings`. Compiles losslessly into `.astb` via `OP_SCENE_EXT` (`"shapes"`). User-captured or synced reusable SVG templates in the local `assets_vault` can be stamped the same way using `"vault:<id>"` (see Section 11).
 
 ---
 
@@ -541,4 +541,16 @@ Load on demand from any hosted instance of the Lumina AST Player:
 - **Accessibility & Mobile Input**: Honors OS `prefers-reduced-motion: reduce` (and `?reduced-motion=1`), auto-wires `role="button"`, `tabindex="0"`, and `Enter`/`Space` on interactive SVG controls, and auto-displays a multi-touch D-pad/action overlay (`#swf-touch-pad`, overridable via `?touchpad=1|0`) for keyboard-driven SWF/arcade cartridges on touch devices.
 - **W3C WebMCP (`navigator.modelContext`)**: Both the main `/player` portal (8 tools including site manifest/surface controls) and standalone `/player/index.html` embeds (4 additive tools: `ast_read_state`, `ast_set_var`, `ast_dispatch_action`, `ast_load_cartridge`) register structured JSON-Schema tools on `navigator.modelContext` so browser AI agents can inspect, clamp-safely mutate `:vars`, highlight SVG elements, or load HTTPS cartridges directly.
 
+---
 
+## 11. Unified IndexedDB Asset Vault (`vault:` URIs) & P2P Binary Sync
+
+Lumina ingests media on its own terms and lets cartridges reuse lifted or authored assets across scenes without duplicating markup or audio:
+
+- **IndexedDB v9 `assets_vault` (`EdgeLearningEngineDB`, `src/services/dbStore.ts` + `static/player/ast-local-store.js`)**: Content-addressed (FIPS 180-4 SHA-256) local store for reusable `shape`, `audio`, `skill`, and `defs` assets alongside `cartridges_vault`.
+- **On-Demand `vault:<id>` Resolution**:
+  - **Shapes**: `(:use-shape "vault:my-badge" :id "badge-0" :target "#layer")` or SVG `data-primitive="vault:my-badge"` — sanitized (zero `innerHTML`, stripped `<script>`/`on*`/`javascript:`) and registered with `ASTShapePrimitives` before mount.
+  - **Procedural Audio**: `:tone "vault:organ-fanfare"` or `ASTAudioSynth.playSpec("vault:organ-fanfare")` — resolves stored `patch:` / `melody:` specs synchronously on playback.
+  - **Reusable Skills**: `(:use-skill "vault:custom-drill")` — hydrates declarative S-expression skill definitions into the Gesture VM before control attachment.
+  - **Shared SVG `<defs>`**: Vault `<defs>` snippets referenced by a cartridge are safely injected via `createElementNS` (`data-vault-def="<id>"`) prior to primitive hydration.
+- **Portable Bundles & P2P Classroom Sync (`ast-webrtc-bus.js`)**: `ASTLocalStore.exportVaultBundleForScene()` / `importVaultBundle()` package a scene with all referenced `vault:` dependencies, while WebRTC DataChannel binary opcodes (`0x0A ASSET_MANIFEST`, `0x0B ASSET_REQUEST`, `0x0C ASSET_CHUNK` with 16 KiB slices & explicit `Uint32` byte offsets, `0x0D ASSET_ACK`) synchronize cartridges and vault assets peer-to-peer with SHA-256 integrity checks and canonical content-hash deduplication.
