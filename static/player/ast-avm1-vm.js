@@ -491,6 +491,15 @@
       this._dragOpts = null;
     }
 
+    _recordRtError(err) {
+      if (!this._rtErrors) return;
+      const raw = err && err.message !== undefined ? String(err.message) : String(err || '');
+      const normalized = raw.replace(/\s+/g, ' ').trim().slice(0, 120);
+      if (normalized && !this._rtErrors.has(normalized) && this._rtErrors.size < 16) {
+        this._rtErrors.add(normalized);
+      }
+    }
+
     /**
      * Advances the SWF runtime by `dtSec` (called from AST engine 60 FPS tick loop).
      * Paces Flash frames at the SWF's exact native FPS independently of monitor refresh rate,
@@ -500,7 +509,7 @@
       if (!this._mounted) return;
       try {
         const dt = Math.max(0, Math.min(0.1, Number(dtSec) || 0.0166667));
-        this._elapsedMs += dt * 1000;
+        const dtMs = dt * 1000;
         this._beginTickBudget(TICK_OPS_BUDGET, TICK_TIME_BUDGET_MS);
 
         if (this._scriptThrottled) {
@@ -512,7 +521,6 @@
 
         // Run setInterval timers (sound completion timers always advance even under script throttle)
         if (this._intervals.size > 0) {
-          const dtMs = dt * 1000;
           _intervalScratch.length = 0;
           this._intervals.forEach((rec, id) => {
             _intervalScratch.push(id, rec);
@@ -553,10 +561,9 @@
                 this._frameAcc = 0;
                 break;
               }
-              this._frameAcc -= this.frameStepSec;
-              this._tickCount++;
+              const nextFrameAcc = this._frameAcc - this.frameStepSec;
               const rtT0 = _nowMs();
-              const isLastExpectedStep = steps === 1 || (this._frameAcc < this.frameStepSec - 1e-5);
+              const isLastExpectedStep = steps === 1 || (nextFrameAcc < this.frameStepSec - 1e-5);
               if (dbgEnabled) {
                 this._dbgActiveThisTick = true;
                 this._tickSvgRenderMs = 0;
@@ -565,11 +572,13 @@
                   this.rootClip.stepFrame();
                 } finally {
                   this._inFrameStep = false;
+                  this._dbgActiveThisTick = false;
                   if (this._latchedKeysDown.size > 0) this._latchedKeysDown.clear();
                 }
+                this._frameAcc = nextFrameAcc;
+                this._tickCount++;
                 if (isLastExpectedStep) this._flushDirtySvgClips();
                 const totalMs = _nowMs() - rtT0;
-                this._dbgActiveThisTick = false;
                 this._recordDbgFrameTiming(totalMs, this._tickSvgRenderMs);
                 this._recordRtFrameTiming(totalMs);
               } else {
@@ -580,6 +589,8 @@
                   this._inFrameStep = false;
                   if (this._latchedKeysDown.size > 0) this._latchedKeysDown.clear();
                 }
+                this._frameAcc = nextFrameAcc;
+                this._tickCount++;
                 if (isLastExpectedStep) this._flushDirtySvgClips();
                 this._recordRtFrameTiming(_nowMs() - rtT0);
               }
@@ -593,6 +604,7 @@
         if (this._frameAcc > this.frameStepSec * 2) {
           this._frameAcc = 0;
         }
+        this._elapsedMs += dtMs;
 
         if (this._budgetExceededThisTick) {
           this._consecutiveBudgetExceeds++;
@@ -615,8 +627,7 @@
         }
       } catch (err) {
         this._dbgActiveThisTick = false;
-        const msg = err && err.message ? err.message : String(err);
-        if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+        this._recordRtError(err);
         this._maybeEmitRuntimeVerdict(true);
         if (!this._warnedStepErr) {
           this._warnedStepErr = true;
@@ -718,7 +729,7 @@
       if (svgNodeCount > this._rtPeakSvgNodes) this._rtPeakSvgNodes = svgNodeCount;
       const peakSvgNodes = this._rtPeakSvgNodes;
 
-      const sampleCount = this._rtFrameBufCount;
+      const sampleCount = Math.min(this._rtFrameMsBuf.length, Math.max(0, this._rtFrameBufCount | 0));
       let avgFrameMs = 0;
       let p95FrameMs = 0;
       if (sampleCount > 0) {
@@ -726,13 +737,17 @@
         const sorted = [];
         for (let i = 0; i < sampleCount; i++) {
           const v = this._rtFrameMsBuf[i];
-          sum += v;
-          sorted.push(v);
+          if (Number.isFinite(v) && v >= 0) {
+            sum += v;
+            sorted.push(v);
+          }
         }
-        sorted.sort((a, b) => a - b);
-        avgFrameMs = Math.round((sum / sampleCount) * 100) / 100;
-        const p95Idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95));
-        p95FrameMs = Math.round(sorted[p95Idx] * 100) / 100;
+        if (sorted.length > 0) {
+          sorted.sort((a, b) => a - b);
+          avgFrameMs = Math.round((sum / sorted.length) * 100) / 100;
+          const p95Idx = Math.max(0, Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1));
+          p95FrameMs = Math.round(sorted[p95Idx] * 100) / 100;
+        }
       }
       if (sampleCount >= 12 && p95FrameMs > 33) {
         if (verdict === 'playable') verdict = 'degraded';
@@ -813,8 +828,6 @@
      */
     stepOneSwfFrame() {
       if (!this._mounted) return;
-      this._elapsedMs += this.frameStepSec * 1000;
-      this._tickCount++;
       this._skipBgScriptsThisTick = false;
       this._beginTickBudget(BOOT_OPS_BUDGET, BOOT_TIME_BUDGET_MS);
       const rtT0 = _nowMs();
@@ -829,11 +842,13 @@
             this.rootClip.stepFrame();
           } finally {
             this._inFrameStep = false;
+            this._dbgActiveThisTick = false;
             if (this._latchedKeysDown.size > 0) this._latchedKeysDown.clear();
           }
+          this._elapsedMs += this.frameStepSec * 1000;
+          this._tickCount++;
           this._flushDirtySvgClips();
           const totalMs = _nowMs() - rtT0;
-          this._dbgActiveThisTick = false;
           this._recordDbgFrameTiming(totalMs, this._tickSvgRenderMs);
           this._recordRtFrameTiming(totalMs);
         } else {
@@ -844,6 +859,8 @@
             this._inFrameStep = false;
             if (this._latchedKeysDown.size > 0) this._latchedKeysDown.clear();
           }
+          this._elapsedMs += this.frameStepSec * 1000;
+          this._tickCount++;
           this._flushDirtySvgClips();
           this._recordRtFrameTiming(_nowMs() - rtT0);
         }
@@ -1164,6 +1181,24 @@
       this._scriptThrottled = false;
       this._skipBgScriptsThisTick = false;
       this._warnedThrottle = false;
+      this._warnedStepErr = false;
+      this._rtErrors.clear();
+      this._rtMissingApis.clear();
+      this._rtExternalCalls.clear();
+      this._dbgUnhandledOpcodes.clear();
+      this._dbgNanMap.clear();
+      this._dbgRuntimeErrors.length = 0;
+      this._dbgRuntimeErrorSet.clear();
+      this._dbgAvm1MsBuf.fill(0);
+      this._dbgSvgMsBuf.fill(0);
+      this._dbgBufIdx = 0;
+      this._dbgBufCount = 0;
+      this._dbgActiveDynamicNodes = 0;
+      this._rtFrameMsBuf.fill(0);
+      this._rtFrameBufIdx = 0;
+      this._rtFrameBufCount = 0;
+      this._rtLastSvgNodes = 0;
+      this._rtPeakSvgNodes = 0;
       this._rtVerdictSent = false;
       this._rtLastSeverity = 0;
       this._lastVerdictCheckMs = 0;
@@ -1222,6 +1257,7 @@
         }
         const rawTag = (el.tagName || el.nodeName || '').toLowerCase();
         if (rawTag === 'use') {
+          if (typeof this._resolveShapeUseTarget !== 'function') return '';
           const targetDef = this._resolveShapeUseTarget(el);
           if (!targetDef) return '';
           return serializeNode(targetDef, depth + 1);
@@ -1238,6 +1274,7 @@
 
         let attrsOut = '';
         if (el.attributes && typeof el.attributes.length === 'number') {
+          const pairs = [];
           for (let i = 0; i < el.attributes.length; i++) {
             const a = el.attributes[i];
             if (!a || !a.name) continue;
@@ -1247,10 +1284,14 @@
             if (!val) continue;
             if (name === 'opacity' && val === '1') continue;
             if (name === 'transform' && (val === 'matrix(1 0 0 1 0 0)' || val === 'translate(0, 0)')) continue;
-            attrsOut += ` ${name}="${escXml(val)}"`;
+            pairs.push([name, val]);
+          }
+          pairs.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+          for (let i = 0; i < pairs.length; i++) {
+            attrsOut += ` ${pairs[i][0]}="${escXml(pairs[i][1])}"`;
           }
         } else if (el.attrs && typeof el.attrs === 'object') {
-          const keys = Object.keys(el.attrs);
+          const keys = Object.keys(el.attrs).sort();
           for (let i = 0; i < keys.length; i++) {
             const name = keys[i].toLowerCase();
             if (!allowedAttrs.has(name)) continue;
@@ -1351,7 +1392,7 @@
       // Extract primitive _root variables (excluding internal keys and functions)
       const observedVars = {};
       const rootVars = (this.rootClip && this.rootClip._vars) ? this.rootClip._vars : {};
-      const varKeys = Object.keys(rootVars);
+      const varKeys = Object.keys(rootVars).sort();
       let varCount = 0;
       for (let i = 0; i < varKeys.length && varCount < 16; i++) {
         const k = varKeys[i];

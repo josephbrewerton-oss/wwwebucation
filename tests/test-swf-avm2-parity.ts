@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import zlib from 'node:zlib';
+import { createRequire } from 'node:module';
 import { loadAvm1RuntimeIntoSandbox, loadAvm2RuntimeIntoSandbox } from './invariants/harness';
 import { inspectSwfHeaderAndCensus, transpileSwfToAst } from '../src/utils/swfAstParser';
 import {
@@ -67,6 +68,15 @@ class MockSvgElement {
     if (idx >= 0) this.children.splice(idx, 1);
     child.parentNode = null;
     return child;
+  }
+  cloneNode(deep = false): MockSvgElement {
+    const copy = new MockSvgElement(this.tagName, this.ownerDocument);
+    this.attributes.forEach((v, k) => copy.setAttribute(k, v));
+    copy.textContent = this.textContent;
+    if (deep) {
+      for (const ch of this.children) copy.appendChild(ch.cloneNode(true));
+    }
+    return copy;
   }
   addEventListener(type: string, fn: Function) {
     if (!this.listeners.has(type)) this.listeners.set(type, new Set());
@@ -1096,6 +1106,212 @@ async function test7_XmpMetadataGzipAndLazyShapes() {
   console.log('  PASS: Tag 77 XMP metadata, native gz: roundtrip, and AVM1/AVM2 lazy prog.rsh decoding verified');
 }
 
+/**
+ * Test 8: AVM2 & AVM1 runtime audit regressions —
+ * (a) dual-runtime DOM isolation (scoped clipPath/filter/mask IDs, no cross-instance def wipe),
+ * (b) reset() + destroy() cleanup (dangling defs, _timelineByDepth, AVM1 watchdog state),
+ * (c) stepOneSwfFrame() determinism & no clock/tick drift on thrown stepFrame(),
+ * (d) headless Node require() compatibility, skewed matrix placement, transformed-container drag,
+ *     color/morph interpolation guards, distillation sanitization, and nearest-rank p95FrameMs.
+ */
+async function test8_RuntimeAuditRegressions() {
+  console.log('--- Test 8: AVM2/AVM1 Dual-Runtime Isolation, Cleanup, Transforms, Drag & Watchdog ---');
+
+  // (d) Headless Node require() compatibility for both runtimes
+  const cjsRequire = createRequire(import.meta.url);
+  const reqAvm2 = cjsRequire(path.resolve(process.cwd(), 'static/player/ast-avm2-vm.js'));
+  const reqAvm1 = cjsRequire(path.resolve(process.cwd(), 'static/player/ast-avm1-vm.js'));
+  assert.equal(typeof reqAvm2.ASTAVM2Runtime, 'function', 'Node require(ast-avm2-vm.js) must export ASTAVM2Runtime');
+  assert.equal(typeof reqAvm1.ASTAVM1Runtime, 'function', 'Node require(ast-avm1-vm.js) must export ASTAVM1Runtime');
+
+  const { win, doc } = loadRuntimeSandbox();
+  const { ASTAVM2Runtime } = win;
+  const { AS3Sprite, AS3TextField } = win.__AST_AVM2__;
+  const { ASTAVM1Runtime } = reqAvm1;
+
+  // (a) Dual AVM2 runtime mounting in one shared SVG DOM
+  const sharedSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const hostA = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+  const hostB = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+  sharedSvg.appendChild(hostA);
+  sharedSvg.appendChild(hostB);
+
+  const progWithSkewAndMask = {
+    v: 2, swfVer: 10, w: 400, h: 300, fps: 24, bg: '#0f172a', fc: 2, as3: 1, l: [],
+    sh: {
+      1: { bb: [0, 0, 60, 40], p: [['M 0 0 L 60 0 L 60 40 L 0 40 Z', '#38bdf8', 'none', 0]] },
+      2: { bb: [0, 0, 100, 100], p: [['M 0 0 L 100 0 L 100 100 L 0 100 Z', '#ffffff', 'none', 0]] },
+    },
+    fr: [
+      [
+        { d: 1, c: 2, cd: 3, m: [1, 0, 0, 1, 0, 0] },
+        { d: 2, c: 1, n: 'skewBox', m: [1, 0.5, 0.25, 1.5, 30, 40], fl: [{ t: 'bl', bx: 4, by: 4 }] },
+      ],
+      [
+        { d: 2, c: 1, n: 'skewBox', m: [1, 0.5, 0.25, 1.5, 30, 40] },
+      ],
+    ],
+    abc: [],
+  };
+
+  const rtA = new ASTAVM2Runtime(JSON.parse(JSON.stringify(progWithSkewAndMask)), { doc, stageSvg: sharedSvg, container: hostA });
+  const rtB = new ASTAVM2Runtime(JSON.parse(JSON.stringify(progWithSkewAndMask)), { doc, stageSvg: sharedSvg, container: hostB });
+  rtA.mount(hostA, sharedSvg);
+  rtB.mount(hostB, sharedSvg);
+
+  assert.notEqual(rtA._stageClipId, rtB._stageClipId, 'Dual AVM2 instances must have distinct stage clipPath IDs');
+  const defs = sharedSvg.querySelector('defs');
+  const clipIds = defs.children.filter((n: any) => n.tagName === 'clipPath').map((n: any) => n.getAttribute('id'));
+  assert.ok(clipIds.includes(rtA._stageClipId) && clipIds.includes(rtB._stageClipId), 'Both scoped stage clipPaths must coexist in shared <defs>');
+
+  const urlA1 = rtA._resolveFilterUrl([{ t: 'bl', bx: 6, by: 6 }], null);
+  const urlB1 = rtB._resolveFilterUrl([{ t: 'bl', bx: 6, by: 6 }], null);
+  assert.ok(urlA1 && urlB1 && urlA1 !== urlB1, 'Dual AVM2 filter URLs must be instance-scoped');
+
+  // Verify full 2D affine matrix (including skew m[1], m[2]) is preserved via transform.matrix setter
+  const skewChild = rtA.rootDoc.skewBox;
+  assert.ok(skewChild, 'Timeline child skewBox must be created');
+  const rawMat = skewChild._matrix;
+  assert.ok(rawMat, 'Timeline placement must delegate to transform.matrix (populating _matrix)');
+  assert.equal(rawMat.a, 1);
+  assert.equal(rawMat.b, 0.5, 'Timeline placement must preserve matrix b (skew/rotation)');
+  assert.equal(rawMat.c, 0.25, 'Timeline placement must preserve matrix c (skew/rotation)');
+  assert.equal(rawMat.d, 1.5);
+  assert.equal(rawMat.tx, 30);
+  assert.equal(rawMat.ty, 40);
+  assert.ok(Math.abs(skewChild.rotation - (Math.atan2(0.5, 1) * 180 / Math.PI)) < 1e-6, 'Timeline placement must decompose rotation instead of dropping m[1]');
+
+  // Verify morph color & path interpolation edge cases
+  assert.equal(rtA._interpolateHexColor('#000', '#fff', 0.5), '#808080', 'Short hex #rgb must interpolate cleanly');
+  assert.equal(rtA._interpolateHexColor('red', 'blue', 0.5), '#800080', 'Named CSS colors must interpolate cleanly');
+  assert.equal(rtA._interpolateHexColor('rgba(0,0,0,0)', 'rgba(255,0,0,1)', 0.5), 'rgba(128,0,0,0.5)', 'rgba colors must interpolate alpha');
+  assert.equal(rtA._interpolateHexColor('#ff0000', '#0000ff', Number.NaN), '#ff0000', 'NaN ratio must clamp safely to 0');
+  assert.equal(rtA._interpolateMorphPath('M0,0L10,20', 'M10,10L30,40', 0.5), 'M 5 5 L 20 30', 'Compact SVG paths must interpolate cleanly');
+  assert.equal(rtA._interpolateMorphPath('M 0 0 L 10 10', 'M 0 0 Q 5 5 10 10', 0.25), 'M 0 0 L 10 10', 'Mismatched morph paths must fall back deterministically');
+
+  // Verify transformed-container dragging converts stage coords into parent-local coords
+  const parentBox = new AS3Sprite(rtA);
+  parentBox.x = 100;
+  parentBox.y = 50;
+  parentBox.scaleX = 2;
+  parentBox.scaleY = 2;
+  const draggedChild = new AS3Sprite(rtA);
+  parentBox.addChild(draggedChild);
+  rtA.rootDoc.addChild(parentBox);
+  rtA._dragTarget = draggedChild;
+  rtA.handleUniversalMediaInput({ kind: 'pointer-move', stageX: 140, stageY: 110 });
+  assert.ok(Math.abs(draggedChild.x - 20) < 1e-6 && Math.abs(draggedChild.y - 30) < 1e-6, `Drag inside scaled/translated parent must map to local (20,30), got (${draggedChild.x},${draggedChild.y})`);
+  rtA._dragTarget = null;
+
+  // Verify AS3TextField focus works regardless of _type vs type
+  const inputTf = new AS3TextField(rtA, { x: 0, y: 0, w: 120, h: 30, t: 'A', ed: 1 });
+  rtA.stage.focus = inputTf;
+  rtA.handleUniversalMediaInput({ kind: 'key-down', key: 'B', keyCode: 66 });
+  assert.equal(inputTf.text, 'AB', 'Focused input AS3TextField must receive typed characters');
+
+  // Verify quality boundary & reset() cleanup on rtA without harming rtB
+  rtA.setQuality('LOW');
+  assert.equal(rtA._resolveFilterUrl([{ t: 'bl', bx: 6, by: 6 }], null), null, 'LOW quality must disable blur filters');
+  rtA.setQuality('HIGH');
+  const prevRootDocA = rtA.rootDoc;
+  rtA.reset();
+  assert.equal(prevRootDocA._timelineByDepth.size, 0, 'AVM2 reset() must clear _timelineByDepth on previous rootDoc');
+  const urlA2 = rtA._resolveFilterUrl([{ t: 'bl', bx: 6, by: 6 }], null);
+  assert.ok(urlA2 && urlA2 !== urlA1, 'AVM2 filter URL after reset() must point to a fresh mounted <filter>');
+  const filterIdA2 = urlA2.slice(5, -1);
+  assert.ok(defs.children.some((n: any) => n.getAttribute('id') === filterIdA2), 'Filter URL returned after reset() must exist in <defs>');
+  const filterIdB1 = urlB1.slice(5, -1);
+  assert.ok(defs.children.some((n: any) => n.getAttribute('id') === filterIdB1), 'Resetting rtA must NOT remove sibling rtB defs');
+
+  // Verify AVM2 distillation sanitization & NaN-bounds safety
+  const badBtn = new AS3Sprite(rtA);
+  badBtn.name = 'nanBtn';
+  badBtn.buttonMode = true;
+  badBtn.getBounds = () => ({ x: Number.NaN, y: Number.NaN, width: Number.NaN, height: Number.NaN });
+  rtA.rootDoc.addChild(badBtn);
+  const snapA = rtA.captureDistillationSnapshot();
+  assert.ok(!snapA.svgMarkup.includes('data-as3-name='), 'Distilled AVM2 SVG must strip transient data-* debug attributes');
+  const btnRec = snapA.observedButtons.find((b: any) => b.name === 'nanBtn');
+  assert.ok(btnRec && Number.isFinite(btnRec.x) && Number.isFinite(btnRec.width), 'Distilled AVM2 buttons must guard NaN getBounds()');
+
+  // Verify nearest-rank p95FrameMs & deduplicated normalized _rtErrors on AVM2
+  rtA._rtFrameMsBuf.fill(0);
+  for (let i = 0; i < 20; i++) rtA._rtFrameMsBuf[i] = i + 1;
+  rtA._rtFrameBufCount = 20;
+  rtA._recordRtError(new Error('  line1\n   line2  '));
+  rtA._recordRtError(new Error('line1 line2'));
+  const repA = rtA.getRuntimeHealthReport();
+  assert.equal(repA.p95FrameMs, 19, 'Nearest-rank p95 of [1..20] must be 19 (not off-by-one 20)');
+  assert.equal(repA.runtimeErrors.length, 1, 'Duplicate whitespace-variant errors must deduplicate');
+
+  rtA.destroy();
+  assert.equal(defs.children.filter((n: any) => n.getAttribute('data-swf-vm-owner') === rtA._defOwnerAttr).length, 0, 'destroy() must remove all owned defs');
+  assert.ok(defs.children.some((n: any) => n.getAttribute('id') === rtB._stageClipId), 'Destroying rtA must preserve rtB defs');
+  rtB.destroy();
+  assert.equal(defs.children.length, 0, 'Destroying both runtimes must leave zero owned defs');
+
+  // (b, c) AVM1 step/stepOneSwfFrame throw isolation, reset() watchdog cleanup & deterministic distillation
+  const avm1Svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const avm1Host = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+  avm1Svg.appendChild(avm1Host);
+  const avm1Prog = { v: 2, swfVer: 6, w: 320, h: 240, fps: 20, bg: '#111827', fc: 1, sh: {}, sp: {}, bt: {}, et: {}, fr: [[]], ac: [[]] };
+  const avm1 = new ASTAVM1Runtime(avm1Prog, { doc, stageSvg: avm1Svg, container: avm1Host });
+  avm1.mount(avm1Host, avm1Svg);
+
+  // Deterministic stepOneSwfFrame()
+  avm1.stepOneSwfFrame();
+  assert.equal(avm1._tickCount, 1);
+  const elapsedAfter1 = avm1._elapsedMs;
+  assert.ok(Math.abs(elapsedAfter1 - 50) < 1e-6);
+
+  // If rootClip.stepFrame() throws, _tickCount and _elapsedMs must NOT advance, and latched keys clear
+  const origStepFrame = avm1.rootClip.stepFrame.bind(avm1.rootClip);
+  avm1._latchedKeysDown.add(32);
+  avm1.rootClip.stepFrame = () => { throw new Error('boom\n  step'); };
+  let threw = false;
+  try { avm1.stepOneSwfFrame(); } catch (_) { threw = true; }
+  assert.equal(threw, true, 'stepOneSwfFrame must propagate unexpected stepFrame throw');
+  assert.equal(avm1._tickCount, 1, 'Failed stepOneSwfFrame must not increment _tickCount');
+  assert.equal(avm1._elapsedMs, elapsedAfter1, 'Failed stepOneSwfFrame must not advance _elapsedMs');
+  assert.equal(avm1._latchedKeysDown.size, 0, 'Latched keys must clear even when stepFrame throws');
+
+  // step() catches throws without advancing _tickCount/_elapsedMs and deduplicates error string
+  avm1.step(0.05);
+  avm1.step(0.05);
+  assert.equal(avm1._tickCount, 1, 'Failed step() must not increment _tickCount');
+  assert.equal(avm1._elapsedMs, elapsedAfter1, 'Failed step() must not advance _elapsedMs');
+  assert.equal(avm1._rtErrors.size, 1, 'Repeated identical step errors must deduplicate');
+
+  // Nearest-rank p95 on AVM1
+  avm1._rtFrameMsBuf.fill(0);
+  for (let i = 0; i < 20; i++) avm1._rtFrameMsBuf[i] = i + 1;
+  avm1._rtFrameBufCount = 20;
+  assert.equal(avm1.getRuntimeHealthReport().p95FrameMs, 19, 'AVM1 nearest-rank p95 of [1..20] must be 19');
+
+  // Restore & verify reset() clears all watchdog / timing buffers
+  avm1.rootClip.stepFrame = origStepFrame;
+  avm1._rtLastSvgNodes = 99;
+  avm1._rtPeakSvgNodes = 123;
+  avm1.reset();
+  assert.equal(avm1._rtErrors.size, 0, 'AVM1 reset() must clear _rtErrors');
+  assert.equal(avm1._rtLastSvgNodes, 0, 'AVM1 reset() must clear _rtLastSvgNodes');
+  assert.equal(avm1._rtPeakSvgNodes, 0, 'AVM1 reset() must clear _rtPeakSvgNodes');
+  assert.equal(avm1._rtFrameBufIdx, 0, 'AVM1 reset() must clear _rtFrameBufIdx');
+  assert.equal(avm1._rtFrameBufCount, 0, 'AVM1 reset() must clear _rtFrameBufCount');
+
+  // Verify AVM1 distillation guards missing _resolveShapeUseTarget and sorts observedVars deterministically
+  avm1.rootClip._vars.zeta = 1;
+  avm1.rootClip._vars.alpha = 2;
+  const savedResolver = avm1._resolveShapeUseTarget;
+  avm1._resolveShapeUseTarget = undefined;
+  const snap1 = avm1.captureDistillationSnapshot();
+  avm1._resolveShapeUseTarget = savedResolver;
+  assert.deepEqual(Object.keys(snap1.observedVars), ['alpha', 'zeta'], 'AVM1 observedVars keys must be deterministically sorted');
+
+  avm1.destroy();
+  console.log('  PASS: Dual-runtime isolation, reset/destroy cleanup, transforms, drag, distillation & p95 verified');
+}
+
 async function main() {
   await test1_As3LabEndToEnd();
   await test2_SharedEventDispatcherBubbling();
@@ -1104,7 +1320,8 @@ async function main() {
   await test5_NestedSwfUnwrapperAndLoaderLoadBytes();
   await test6_ClassCoercionPackagesForwardSuperAndTag88();
   await test7_XmpMetadataGzipAndLazyShapes();
-  console.log('\nALL 7 AVM2 / AS3 PARITY & SHARED EVENT/TRAIT TESTS PASSED!');
+  await test8_RuntimeAuditRegressions();
+  console.log('\nALL 8 AVM2 / AS3 PARITY & RUNTIME AUDIT REGRESSION TESTS PASSED!');
 }
 
 main().catch((err) => {

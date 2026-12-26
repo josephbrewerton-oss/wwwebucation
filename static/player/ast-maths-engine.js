@@ -3341,13 +3341,16 @@
           const nextHalfMove = (cap >= 0 || prevVal === 1 || prevVal === -1)
             ? 0
             : (continued ? initNoProgress : (initNoProgress + 1));
+          const jitterPad = jitter > 0 ? (jitter + Math.abs(backRankPenalty) + Math.abs(promoBonus) + 1) : 0;
+          const searchAlpha = jitter > 0 ? Math.max(-999999, alpha - jitterPad) : alpha;
           pathDrawTainted = false;
-          let val;
+          let rawVal;
           if (continued) {
-            val = negamaxDraughts(d, qMaxDepth, alpha, 999999, rootSide, to, 1, nextWhiteScore, nextHash, nextHalfMove);
+            rawVal = negamaxDraughts(d, qMaxDepth, searchAlpha, 999999, rootSide, to, 1, nextWhiteScore, nextHash, nextHalfMove);
           } else {
-            val = -negamaxDraughts(d - 1, qMaxDepth, -999999, -alpha, -rootSide, -1, 1, nextWhiteScore, nextHash ^ _zobSideKey, nextHalfMove);
+            rawVal = -negamaxDraughts(d - 1, qMaxDepth, -999999, -searchAlpha, -rootSide, -1, 1, nextWhiteScore, nextHash ^ _zobSideKey, nextHalfMove);
           }
+          let val = rawVal;
 
           if (backRankPenalty !== 0) {
             const fromRow = from >>> 3;
@@ -3360,12 +3363,13 @@
           if (cap >= 0) b88[sq64To88[cap]] = capVal;
 
           if (aborted) break;
-          rootScores[i] = val;
-          if (val > iterBestScore) {
+          const failedLow = i > 0 && rawVal <= searchAlpha;
+          rootScores[i] = failedLow ? -999999 : val;
+          if (!failedLow && val > iterBestScore) {
             iterBestScore = val;
             iterBestMove = mv;
           }
-          if (val > alpha) alpha = val;
+          if (!failedLow && val > alpha) alpha = val;
         }
 
         if (!aborted) {
@@ -3392,12 +3396,15 @@
 
       if (jitter > 0 && completedDepth > 0) {
         let noisyBest = -9999999;
+        const minEligible = bestRootScore - jitter;
         for (let i = 0; i < rootCount; i++) {
-          const sc = completedScores[i] + Math.random() * jitter;
+          const baseScore = completedScores[i];
+          if (baseScore <= -900000 || baseScore < minEligible) continue;
+          const sc = baseScore + Math.random() * jitter;
           if (sc > noisyBest) {
             noisyBest = sc;
             bestRootMove = rootMoves[i];
-            bestRootScore = completedScores[i];
+            bestRootScore = baseScore;
           }
         }
       }
@@ -4033,17 +4040,19 @@
         const nC = _stdNextCastle;
         const nEp = _stdNextEp;
         const nHm = _stdNextHalfMove;
+        const searchAlpha = jitter > 0 ? Math.max(-999999, alpha - jitter - 1) : alpha;
         pathDrawTainted = false;
-        const val = -negamaxStd(d - 1, -999999, -alpha, -rootSide, nEp, nC, 1, nSc, nH, nHm);
+        const val = -negamaxStd(d - 1, -999999, -searchAlpha, -rootSide, nEp, nC, 1, nSc, nH, nHm);
         unmakeStdMove(mv, 0);
 
         if (aborted) break;
-        rootScores[i] = val;
-        if (val > iterBestScore) {
+        const failedLow = i > 0 && val <= searchAlpha;
+        rootScores[i] = failedLow ? -999999 : val;
+        if (!failedLow && val > iterBestScore) {
           iterBestScore = val;
           iterBestMove = mv;
         }
-        if (val > alpha) alpha = val;
+        if (!failedLow && val > alpha) alpha = val;
       }
 
       if (!aborted) {
@@ -4071,12 +4080,15 @@
 
     if (jitter > 0 && completedDepth > 0) {
       let noisyBest = -9999999;
+      const minEligible = bestRootScore - jitter;
       for (let i = 0; i < rootCount; i++) {
-        const sc = completedScores[i] + Math.random() * jitter;
+        const baseScore = completedScores[i];
+        if (baseScore <= -900000 || baseScore < minEligible) continue;
+        const sc = baseScore + Math.random() * jitter;
         if (sc > noisyBest) {
           noisyBest = sc;
           bestRootMove = rootMoves[i];
-          bestRootScore = completedScores[i];
+          bestRootScore = baseScore;
         }
       }
     }

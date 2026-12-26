@@ -88,6 +88,8 @@
     _Avm2ExecMethods,
   } = NS;
 
+  let _avm2RuntimeSeq = 0;
+
   class ASTAVM2Runtime {
     constructor(programOrB64, opts) {
       const options = opts || {};
@@ -95,6 +97,13 @@
       this._doc = options.doc || (typeof document !== 'undefined' ? document : null);
       this._stageSvg = options.stageSvg || null;
       this._container = options.container || null;
+
+      this._runtimeId = ++_avm2RuntimeSeq;
+      this._defOwnerAttr = `avm2-${this._runtimeId}`;
+      this._stageClipId = `swf-stage-clip-${this._runtimeId}`;
+      this._filterPrefix = `as3-fx-${this._runtimeId}-`;
+      this._maskPrefix = `as3-tl-mask-${this._runtimeId}-`;
+      this._mountEpoch = 0;
 
       if (typeof programOrB64 === 'string') {
         this.program = SWF_SHARED.decodeBase64Json
@@ -121,6 +130,8 @@
       this._mouseX = 0;
       this._mouseY = 0;
       this._dragTarget = null;
+      this._pressedTarget = null;
+      this._hoverTarget = null;
       this._keysDown = new Set();
       this._traces = [];
       this._warnings = [];
@@ -190,6 +201,84 @@
       this._tickDeadlineMs = _nowMs() + timeBudgetMs;
     }
 
+    _recordRtError(err, prefix) {
+      if (!this._rtErrors) return;
+      const raw = err && err.message !== undefined ? String(err.message) : String(err || '');
+      const normalized = (prefix ? `${prefix}${raw}` : raw).replace(/\s+/g, ' ').trim().slice(0, 120);
+      if (normalized && !this._rtErrors.has(normalized) && this._rtErrors.size < 16) {
+        this._rtErrors.add(normalized);
+      }
+    }
+
+    _clearOwnedDefs(defsOverride) {
+      const defs = defsOverride || this._defsEl ||
+        (this._stageSvg && typeof this._stageSvg.querySelector === 'function' ? this._stageSvg.querySelector('defs') : null);
+      if (defs) {
+        const owner = this._defOwnerAttr;
+        const removed = new Set();
+        if (typeof defs.querySelectorAll === 'function') {
+          try {
+            const owned = Array.from(defs.querySelectorAll(`[data-swf-vm-owner="${owner}"]`));
+            for (let i = 0; i < owned.length; i++) {
+              const node = owned[i];
+              if (node && node.parentNode) {
+                node.parentNode.removeChild(node);
+                removed.add(node);
+              }
+            }
+          } catch (_) {}
+        }
+        const kids = Array.from(defs.childNodes || defs.children || []);
+        for (let i = 0; i < kids.length; i++) {
+          const node = kids[i];
+          if (!node || removed.has(node) || typeof node.getAttribute !== 'function') continue;
+          const nodeOwner = node.getAttribute('data-swf-vm-owner');
+          if (nodeOwner === owner) {
+            if (node.parentNode) node.parentNode.removeChild(node);
+          }
+        }
+      }
+      if (this._filterCache) this._filterCache.clear();
+    }
+
+    _clearTimelineTree(node) {
+      if (!node) return;
+      if (node._timelineByDepth && typeof node._timelineByDepth.forEach === 'function') {
+        node._timelineByDepth.forEach((slot) => {
+          if (slot && slot.maskEl && slot.maskEl.parentNode) {
+            slot.maskEl.parentNode.removeChild(slot.maskEl);
+          }
+        });
+        node._timelineByDepth.clear();
+      }
+      node._timelineClipPathId = null;
+      node._lastAppliedTlMaskId = null;
+      if (node._mask) {
+        if (node._mask._maskTarget === node) node._mask._maskTarget = null;
+        node._mask = null;
+      }
+      if (node._maskTarget) {
+        if (node._maskTarget._mask === node) node._maskTarget._mask = null;
+        node._maskTarget = null;
+      }
+      if (node._maskClipEl && node._maskClipEl.parentNode) {
+        node._maskClipEl.parentNode.removeChild(node._maskClipEl);
+      }
+      node._maskClipEl = null;
+      if (node._scrollClipEl && node._scrollClipEl.parentNode) {
+        node._scrollClipEl.parentNode.removeChild(node._scrollClipEl);
+      }
+      node._scrollClipEl = null;
+      if (node._svgEl && typeof node._svgEl.removeAttribute === 'function') {
+        node._svgEl.removeAttribute('clip-path');
+      }
+      if (Array.isArray(node._children)) {
+        for (let i = 0; i < node._children.length; i++) {
+          this._clearTimelineTree(node._children[i]);
+        }
+      }
+    }
+
     // -------------------------------------------------------------------------
     // 6. Pure-SVG Defs, Shapes, Filters & Timeline Hydration
     // -------------------------------------------------------------------------
@@ -200,16 +289,16 @@
         defs = doc.createElementNS(SVG_NS, 'defs');
         stageSvg.insertBefore(defs, stageSvg.firstChild);
       }
-      // Clean previous VM defs (idempotent on reset!)
-      const oldDefs = Array.from(defs.querySelectorAll('[data-swf-vm-def="1"]'));
-      for (let i = 0; i < oldDefs.length; i++) oldDefs[i].parentNode.removeChild(oldDefs[i]);
+      // Clean previous defs owned by this runtime instance (safe when multiple runtimes share a DOM)
+      this._mountEpoch++;
+      this._clearOwnedDefs(defs);
       this._defsEl = defs;
-      this._filterCache.clear();
 
-      // Flash Stage Viewport Clip (prevents off-stage tweens/physics bodies from bleeding past stage bounds)
+      // Flash Stage Viewport Clip (scoped per runtime instance to avoid cross-instance ID collisions)
       const stageClip = doc.createElementNS(SVG_NS, 'clipPath');
-      stageClip.setAttribute('id', 'swf-stage-clip');
+      stageClip.setAttribute('id', this._stageClipId);
       stageClip.setAttribute('data-swf-vm-def', '1');
+      stageClip.setAttribute('data-swf-vm-owner', this._defOwnerAttr);
       const clipRect = doc.createElementNS(SVG_NS, 'rect');
       clipRect.setAttribute('x', '0');
       clipRect.setAttribute('y', '0');
@@ -237,6 +326,7 @@
       const el = doc.createElementNS(SVG_NS, g.t === 'r' ? 'radialGradient' : 'linearGradient');
       el.setAttribute('id', g.id);
       el.setAttribute('data-swf-vm-def', '1');
+      el.setAttribute('data-swf-vm-owner', this._defOwnerAttr);
       el.setAttribute('gradientUnits', 'userSpaceOnUse');
       if (g.t === 'r') {
         el.setAttribute('cx', '0'); el.setAttribute('cy', '0'); el.setAttribute('r', '819.2');
@@ -266,6 +356,7 @@
       const pat = doc.createElementNS(SVG_NS, 'pattern');
       pat.setAttribute('id', p.id);
       pat.setAttribute('data-swf-vm-def', '1');
+      pat.setAttribute('data-swf-vm-owner', this._defOwnerAttr);
       pat.setAttribute('patternUnits', 'userSpaceOnUse');
       pat.setAttribute('width', String(bm.w || 64));
       pat.setAttribute('height', String(bm.h || 64));
@@ -396,14 +487,18 @@
     }
 
     _resolveFilterUrl(filters, colorTransform) {
+      const qualityTag = String(this._quality || 'HIGH').toLowerCase();
       // Delegate to shared pure-SVG filter engine (ASTFilterHelper in ast-render-boundary.js) when loaded
       const sharedFx = (typeof globalThis !== 'undefined' && globalThis.ASTFilterHelper) ||
         (typeof window !== 'undefined' && window.ASTFilterHelper) || null;
       if (sharedFx && typeof sharedFx.resolveSvgFilterUrl === 'function' && this._defsEl && this._doc) {
         return sharedFx.resolveSvgFilterUrl(this._doc, this._defsEl, filters, colorTransform, {
-          prefix: 'as3-fx-',
+          prefix: `${this._filterPrefix}e${this._mountEpoch}-${qualityTag}-`,
           quality: this._quality,
-          extraAttrs: { 'data-swf-vm-def': '1' },
+          extraAttrs: {
+            'data-swf-vm-def': '1',
+            'data-swf-vm-owner': this._defOwnerAttr,
+          },
           appendSurfaceFilter: SWF_SHARED && typeof SWF_SHARED.appendSurfaceFilterToSvgFilter === 'function'
             ? SWF_SHARED.appendSurfaceFilterToSvgFilter
             : null,
@@ -421,13 +516,26 @@
       if (!hasFilters && !hasCx) return null;
       if (!this._defsEl || !this._doc) return null;
 
-      const key = JSON.stringify({ f: hasFilters ? filters : null, c: hasCx ? cx : null });
-      if (this._filterCache.has(key)) return `url(#${this._filterCache.get(key)})`;
+      const key = JSON.stringify({
+        o: this._defOwnerAttr,
+        m: this._mountEpoch,
+        q: this._quality,
+        f: hasFilters ? filters : null,
+        c: hasCx ? cx : null,
+      });
+      if (this._filterCache.has(key)) {
+        const cached = this._filterCache.get(key);
+        if (cached && cached.el && cached.el.parentNode === this._defsEl) {
+          return `url(#${cached.id})`;
+        }
+        this._filterCache.delete(key);
+      }
 
-      const fid = `as3-fx-${++this._filterSeq}`;
+      const fid = `${this._filterPrefix}e${this._mountEpoch}-${++this._filterSeq}`;
       const flEl = this._doc.createElementNS(SVG_NS, 'filter');
       flEl.setAttribute('id', fid);
       flEl.setAttribute('data-swf-vm-def', '1');
+      flEl.setAttribute('data-swf-vm-owner', this._defOwnerAttr);
       flEl.setAttribute('x', '-35%');
       flEl.setAttribute('y', '-35%');
       flEl.setAttribute('width', '170%');
@@ -577,7 +685,7 @@
       }
 
       this._defsEl.appendChild(flEl);
-      this._filterCache.set(key, fid);
+      this._filterCache.set(key, { id: fid, el: flEl });
       return `url(#${fid})`;
     }
 
@@ -641,32 +749,145 @@
     }
 
     _interpolateMorphPath(startD, endD, t) {
-      if (!endD || t <= 0) return startD || '';
-      if (t >= 1) return endD;
-      const sTok = String(startD || '').trim().split(/\s+/);
-      const eTok = String(endD || '').trim().split(/\s+/);
-      if (sTok.length !== eTok.length) return t < 0.5 ? startD : endD;
+      const startStr = typeof startD === 'string' ? startD : '';
+      const endStr = typeof endD === 'string' ? endD : '';
+      const ratio = Number.isFinite(Number(t)) ? Math.max(0, Math.min(1, Number(t))) : 0;
+      if (!endStr || ratio <= 0) return startStr;
+      if (!startStr || ratio >= 1) return endStr;
+      const tokRe = /[a-zA-Z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
+      const sTok = startStr.match(tokRe);
+      const eTok = endStr.match(tokRe);
+      if (!sTok || !eTok || sTok.length !== eTok.length) {
+        return ratio < 0.5 ? startStr : endStr;
+      }
       const out = new Array(sTok.length);
       for (let i = 0; i < sTok.length; i++) {
+        const sIsCmd = /^[a-zA-Z]$/.test(sTok[i]);
+        const eIsCmd = /^[a-zA-Z]$/.test(eTok[i]);
+        if (sIsCmd || eIsCmd) {
+          if (sTok[i] !== eTok[i]) return ratio < 0.5 ? startStr : endStr;
+          out[i] = sTok[i];
+          continue;
+        }
         const sn = Number(sTok[i]);
         const en = Number(eTok[i]);
-        if (sTok[i] !== '' && eTok[i] !== '' && Number.isFinite(sn) && Number.isFinite(en)) {
-          out[i] = String(Math.round((sn + (en - sn) * t) * 100) / 100);
+        if (Number.isFinite(sn) && Number.isFinite(en)) {
+          const v = sn + (en - sn) * ratio;
+          out[i] = Number.isFinite(v) ? String(Math.round(v * 100) / 100) : sTok[i];
         } else {
-          out[i] = sTok[i];
+          out[i] = ratio < 0.5 ? sTok[i] : eTok[i];
         }
       }
       return out.join(' ');
     }
 
+    _parseCssColorRgba(color) {
+      if (typeof color !== 'string') return null;
+      const s = color.trim().toLowerCase();
+      if (!s || s === 'none') return null;
+      if (s === 'transparent') return [0, 0, 0, 0];
+      const NAMED = {
+        black: [0, 0, 0, 1],
+        white: [255, 255, 255, 1],
+        red: [255, 0, 0, 1],
+        green: [0, 128, 0, 1],
+        blue: [0, 0, 255, 1],
+        yellow: [255, 255, 0, 1],
+        cyan: [0, 255, 255, 1],
+        aqua: [0, 255, 255, 1],
+        magenta: [255, 0, 255, 1],
+        fuchsia: [255, 0, 255, 1],
+        gray: [128, 128, 128, 1],
+        grey: [128, 128, 128, 1],
+        silver: [192, 192, 192, 1],
+        orange: [255, 165, 0, 1],
+        purple: [128, 0, 128, 1],
+        pink: [255, 192, 203, 1],
+        brown: [165, 42, 42, 1],
+        navy: [0, 0, 128, 1],
+        teal: [0, 128, 128, 1],
+        lime: [0, 255, 0, 1],
+        maroon: [128, 0, 0, 1],
+        olive: [128, 128, 0, 1],
+      };
+      if (Object.prototype.hasOwnProperty.call(NAMED, s)) return NAMED[s];
+      if (s[0] === '#') {
+        const hex = s.slice(1);
+        if (/^[0-9a-f]{3}$/.test(hex) || /^[0-9a-f]{4}$/.test(hex)) {
+          const r = parseInt(hex[0] + hex[0], 16);
+          const g = parseInt(hex[1] + hex[1], 16);
+          const b = parseInt(hex[2] + hex[2], 16);
+          const a = hex.length === 4 ? parseInt(hex[3] + hex[3], 16) / 255 : 1;
+          return [r, g, b, a];
+        }
+        if (/^[0-9a-f]{6}$/.test(hex) || /^[0-9a-f]{8}$/.test(hex)) {
+          const r = parseInt(hex.slice(0, 2), 16);
+          const g = parseInt(hex.slice(2, 4), 16);
+          const b = parseInt(hex.slice(4, 6), 16);
+          const a = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1;
+          return [r, g, b, a];
+        }
+        return null;
+      }
+      const m = /^rgba?\(\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)(?:\s*,\s*([+-]?\d*\.?\d+))?\s*\)$/.exec(s);
+      if (m) {
+        const r = clampNum(Number(m[1]), 0, 255);
+        const g = clampNum(Number(m[2]), 0, 255);
+        const b = clampNum(Number(m[3]), 0, 255);
+        const a = m[4] !== undefined ? clampNum(Number(m[4]), 0, 1) : 1;
+        return [r, g, b, a];
+      }
+      return null;
+    }
+
     _interpolateHexColor(c1, c2, t) {
-      if (!c1 || !c2 || c1[0] !== '#' || c2[0] !== '#' || c1.length < 7 || c2.length < 7) return t < 0.5 ? (c1 || 'none') : (c2 || 'none');
-      const r1 = parseInt(c1.slice(1, 3), 16), g1 = parseInt(c1.slice(3, 5), 16), b1 = parseInt(c1.slice(5, 7), 16);
-      const r2 = parseInt(c2.slice(1, 3), 16), g2 = parseInt(c2.slice(3, 5), 16), b2 = parseInt(c2.slice(5, 7), 16);
-      const r = Math.round(r1 + (r2 - r1) * t);
-      const g = Math.round(g1 + (g2 - g1) * t);
-      const b = Math.round(b1 + (b2 - b1) * t);
+      const ratio = Number.isFinite(Number(t)) ? Math.max(0, Math.min(1, Number(t))) : 0;
+      const rgba1 = this._parseCssColorRgba(c1);
+      const rgba2 = this._parseCssColorRgba(c2);
+      if (!rgba1 || !rgba2) {
+        return ratio < 0.5 ? (c1 || 'none') : (c2 || 'none');
+      }
+      const r = Math.max(0, Math.min(255, Math.round(rgba1[0] + (rgba2[0] - rgba1[0]) * ratio)));
+      const g = Math.max(0, Math.min(255, Math.round(rgba1[1] + (rgba2[1] - rgba1[1]) * ratio)));
+      const b = Math.max(0, Math.min(255, Math.round(rgba1[2] + (rgba2[2] - rgba1[2]) * ratio)));
+      const a = Math.max(0, Math.min(1, rgba1[3] + (rgba2[3] - rgba1[3]) * ratio));
+      if (a < 0.999) {
+        return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
+      }
       return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+    }
+
+    _applyPlacementMatrix(obj, m, prevMat) {
+      if (!obj || !Array.isArray(m) || m.length !== 6) return prevMat || null;
+      const a = Number.isFinite(Number(m[0])) ? Number(m[0]) : 1;
+      const b = Number.isFinite(Number(m[1])) ? Number(m[1]) : 0;
+      const c = Number.isFinite(Number(m[2])) ? Number(m[2]) : 0;
+      const d = Number.isFinite(Number(m[3])) ? Number(m[3]) : 1;
+      const tx = Number.isFinite(Number(m[4])) ? Number(m[4]) : 0;
+      const ty = Number.isFinite(Number(m[5])) ? Number(m[5]) : 0;
+      if (
+        prevMat &&
+        prevMat[0] === a && prevMat[1] === b &&
+        prevMat[2] === c && prevMat[3] === d &&
+        prevMat[4] === tx && prevMat[5] === ty
+      ) {
+        return prevMat;
+      }
+      if (obj.transform && AS3Matrix) {
+        obj.transform.matrix = new AS3Matrix(a, b, c, d, tx, ty);
+      } else {
+        const sx = Math.hypot(a, b);
+        const det = a * d - b * c;
+        const sy = Math.hypot(c, d) * (det < 0 ? -1 : 1);
+        obj._x = tx;
+        obj._y = ty;
+        obj._scaleX = sx;
+        obj._scaleY = sy;
+        obj._rotation = Math.atan2(b, a) * (180 / Math.PI);
+        obj._transformDirty = true;
+        if (typeof obj._markSubtreeDirty === 'function') obj._markSubtreeDirty();
+      }
+      return [a, b, c, d, tx, ty];
     }
 
     _buildMorphDisplayObject(charId, ratio) {
@@ -716,12 +937,7 @@
         }
         if (!part) continue;
         if (Array.isArray(rec.m) && rec.m.length === 6) {
-          part._scaleX = rec.m[0];
-          part._scaleY = rec.m[3];
-          part._x = rec.m[4];
-          part._y = rec.m[5];
-          part._transformDirty = true;
-          part._markSubtreeDirty();
+          this._applyPlacementMatrix(part, rec.m, null);
         }
         if (rec.a !== undefined && rec.a < 1) {
           part.alpha = rec.a;
@@ -814,10 +1030,11 @@
             ? `matrix(${item.m.map(fmtN).join(' ')})`
             : '';
           if (!slot && this._doc && this._defsEl) {
-            const maskId = `as3-tl-mask-${++this._maskSeq}`;
+            const maskId = `${this._maskPrefix}e${this._mountEpoch}-${++this._maskSeq}`;
             const cp = this._doc.createElementNS(SVG_NS, 'clipPath');
             cp.setAttribute('id', maskId);
             cp.setAttribute('data-swf-vm-def', '1');
+            cp.setAttribute('data-swf-vm-owner', this._defOwnerAttr);
             const maskShape = isMorphMask
               ? this._buildMorphDisplayObject(item.c, nextRatio)
               : this._buildShapeDisplayObject(item.c);
@@ -899,37 +1116,52 @@
         }
 
         if (Array.isArray(item.m) && item.m.length === 6) {
-          if (
-            child._scaleX !== item.m[0] ||
-            child._scaleY !== item.m[3] ||
-            child._x !== item.m[4] ||
-            child._y !== item.m[5]
-          ) {
-            child._scaleX = item.m[0];
-            child._scaleY = item.m[3];
-            child._x = item.m[4];
-            child._y = item.m[5];
-            child._transformDirty = true;
-            child._markSubtreeDirty();
-          }
+          slot.lastMat = this._applyPlacementMatrix(child, item.m, slot.lastMat);
         }
-        if (item.a !== undefined) child.alpha = item.a;
-        if (item.bm && item.bm > 1) child.blendMode = item.bm;
-        if (item.vis === 0) child.visible = false;
-        if (Array.isArray(item.fl) && item.fl.length > 0) child.filters = item.fl;
+        if (item.a !== undefined && child.alpha !== item.a) child.alpha = item.a;
+        if (item.bm && item.bm > 1 && child.blendMode !== item.bm) child.blendMode = item.bm;
+        if (item.vis === 0 && child.visible !== false) child.visible = false;
+        if (Array.isArray(item.fl) && item.fl.length > 0) {
+          const flKey = JSON.stringify(item.fl);
+          if (slot.lastFlKey !== flKey) {
+            slot.lastFlKey = flKey;
+            slot.hadFl = true;
+            child.filters = item.fl;
+          }
+        } else if (slot.hadFl) {
+          slot.hadFl = false;
+          slot.lastFlKey = '';
+          child.filters = [];
+        }
         if (Array.isArray(item.cx) && item.cx.length >= 8) {
-          child.transform.colorTransform = new AS3ColorTransform(
-            item.cx[0] / 256, item.cx[1] / 256, item.cx[2] / 256, item.cx[3] / 256,
-            item.cx[4], item.cx[5], item.cx[6], item.cx[7]
-          );
+          const prevCx = slot.lastCx;
+          let cxChanged = !prevCx;
+          if (prevCx) {
+            for (let ci = 0; ci < 8; ci++) {
+              if (prevCx[ci] !== item.cx[ci]) { cxChanged = true; break; }
+            }
+          }
+          if (cxChanged) {
+            slot.lastCx = item.cx.slice(0, 8);
+            slot.hadCx = true;
+            child.transform.colorTransform = new AS3ColorTransform(
+              item.cx[0] / 256, item.cx[1] / 256, item.cx[2] / 256, item.cx[3] / 256,
+              item.cx[4], item.cx[5], item.cx[6], item.cx[7]
+            );
+          }
+        } else if (slot.hadCx) {
+          slot.hadCx = false;
+          slot.lastCx = null;
+          child.transform.colorTransform = new AS3ColorTransform();
         }
 
         child._timelineClipPathId = maskId;
-        if (!child._mask && this._doc) {
+        if (!child._mask && this._doc && child._lastAppliedTlMaskId !== maskId) {
           const el = child._ensureSvg(this._doc);
           if (el) {
             if (maskId) el.setAttribute('clip-path', `url(#${maskId})`);
             else el.removeAttribute('clip-path');
+            child._lastAppliedTlMaskId = maskId;
           }
         }
       }
@@ -992,7 +1224,7 @@
 
         const clipWrap = doc.createElementNS(SVG_NS, 'g');
         clipWrap.setAttribute('id', 'avm2-stage-clip-root');
-        clipWrap.setAttribute('clip-path', 'url(#swf-stage-clip)');
+        clipWrap.setAttribute('clip-path', `url(#${this._stageClipId})`);
 
         this._rootGroup = doc.createElementNS(SVG_NS, 'g');
         this._rootGroup.setAttribute('id', 'avm2-root');
@@ -1250,10 +1482,60 @@
       return null;
     }
 
+    _stageToParentLocal(parent, sx, sy) {
+      if (!parent || parent._isStage) return { x: sx, y: sy };
+      const chain = [];
+      let cur = parent;
+      while (cur && !cur._isStage) {
+        chain.push(cur);
+        cur = cur.parent;
+      }
+      // Compose world matrix M = M_top * ... * M_parent
+      let a = 1, b = 0, c = 0, d = 1, tx = 0, ty = 0;
+      for (let i = chain.length - 1; i >= 0; i--) {
+        const node = chain[i];
+        const lm = node.transform && node.transform.matrix;
+        let la, lb, lc, ld, ltx, lty;
+        if (lm) {
+          la = lm.a; lb = lm.b; lc = lm.c; ld = lm.d; ltx = lm.tx; lty = lm.ty;
+        } else {
+          const rad = ((node._rotation || 0) * Math.PI) / 180;
+          const cos = Math.cos(rad);
+          const sin = Math.sin(rad);
+          const scaleX = node._scaleX !== undefined ? node._scaleX : 1;
+          const scaleY = node._scaleY !== undefined ? node._scaleY : 1;
+          la = cos * scaleX;
+          lb = sin * scaleX;
+          lc = -sin * scaleY;
+          ld = cos * scaleY;
+          ltx = node._x || 0;
+          lty = node._y || 0;
+        }
+        const na = a * la + c * lb;
+        const nb = b * la + d * lb;
+        const nc = a * lc + c * ld;
+        const nd = b * lc + d * ld;
+        const ntx = a * ltx + c * lty + tx;
+        const nty = b * ltx + d * lty + ty;
+        a = na; b = nb; c = nc; d = nd; tx = ntx; ty = nty;
+      }
+      const det = a * d - b * c;
+      if (!Number.isFinite(det) || Math.abs(det) <= 1e-9) {
+        return { x: sx - tx, y: sy - ty };
+      }
+      const dx = sx - tx;
+      const dy = sy - ty;
+      return {
+        x: (d * dx - c * dy) / det,
+        y: (-b * dx + a * dy) / det,
+      };
+    }
+
     handleUniversalMediaInput(ev) {
       if (!this._mounted || !this.stage || !ev) return false;
       this._resetTickBudget();
       this._inTickBudget = true;
+      const isInputTextField = (tf) => Boolean(tf && (tf.type === 'input' || tf._type === 'input'));
       try {
         if (ev.kind === 'release-all') {
           this.releaseAllInputs();
@@ -1267,7 +1549,7 @@
           const ch = typeof ev.key === 'string' && ev.key.length === 1 ? ev.key.charCodeAt(0) : 0;
           if (ev.kind === 'key-down') {
             this._keysDown.add(kc);
-            if (this.stage.focus && this.stage.focus._type === 'input') {
+            if (isInputTextField(this.stage.focus) && typeof this.stage.focus._handleCharInput === 'function') {
               this.stage.focus._handleCharInput(ev.key);
             }
           } else {
@@ -1301,8 +1583,9 @@
           if (Number.isFinite(ev.stageY)) this._mouseY = ev.stageY;
 
           if (this._dragTarget && ev.kind === 'pointer-move') {
-            this._dragTarget.x = this._mouseX;
-            this._dragTarget.y = this._mouseY;
+            const localPt = this._stageToParentLocal(this._dragTarget.parent, this._mouseX, this._mouseY);
+            if (Number.isFinite(localPt.x)) this._dragTarget.x = localPt.x;
+            if (Number.isFinite(localPt.y)) this._dragTarget.y = localPt.y;
           }
 
           const target = this._hitTestDeepest(this.stage, this._mouseX, this._mouseY) || this.stage;
@@ -1316,7 +1599,7 @@
               if (target instanceof AS3SimpleButton && target.enabled) {
                 target._state = 'down';
               }
-              if (target instanceof AS3TextField && target.type === 'input') {
+              if (target instanceof AS3TextField && isInputTextField(target)) {
                 this.stage.focus = target;
               } else if (this.stage.focus) {
                 this.stage.focus = null;
@@ -1347,8 +1630,7 @@
               target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_WHEEL, true, false, lx, ly, this._mouseX, this._mouseY, ev.deltaY || 0));
             }
           } catch (err) {
-            const msg = err && err.message ? err.message : String(err);
-            if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+            this._recordRtError(err);
           }
           if (this._doc) this.stage._syncSvg(this._doc);
           if (this.rootDoc && ((this.rootDoc.currentFrame !== prevFrame) || (!prevPlaying && this.rootDoc._playing))) {
@@ -1421,8 +1703,7 @@
           this._timers.forEach((tmr) => {
             if (tmr && tmr.running) {
               try { tmr._step(dtMs); } catch (err) {
-                const msg = err && err.message ? err.message : String(err);
-                if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+                this._recordRtError(err);
               }
             }
           });
@@ -1476,8 +1757,7 @@
                 this.loaderInfo.dispatchEvent(new AS3Event(AS3Event.INIT, false));
                 this.loaderInfo.dispatchEvent(new AS3Event(AS3Event.COMPLETE, false));
               } catch (err) {
-                const msg = `loaderInfo COMPLETE dispatch error: ${err && err.message ? err.message : err}`;
-                if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+                this._recordRtError(err, 'loaderInfo COMPLETE dispatch error: ');
               }
             }
             // 5. Dispatch Event.ENTER_FRAME
@@ -1494,8 +1774,7 @@
               }
             }
           } catch (err) {
-            const msg = err && err.message ? err.message : String(err);
-            if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+            this._recordRtError(err);
           }
           const isLastExpectedStep = steps >= 4 || (this._frameAccSec < framePeriod - 1e-6);
           if (isLastExpectedStep && this._doc && this.stage._subtreeDirty) {
@@ -1617,7 +1896,7 @@
       if (svgNodeCount > this._rtPeakSvgNodes) this._rtPeakSvgNodes = svgNodeCount;
       const peakSvgNodes = this._rtPeakSvgNodes;
 
-      const sampleCount = this._rtFrameBufCount;
+      const sampleCount = Math.min(this._rtFrameMsBuf.length, Math.max(0, this._rtFrameBufCount | 0));
       let avgFrameMs = 0;
       let p95FrameMs = 0;
       if (sampleCount > 0) {
@@ -1625,13 +1904,17 @@
         const sorted = [];
         for (let i = 0; i < sampleCount; i++) {
           const v = this._rtFrameMsBuf[i];
-          sum += v;
-          sorted.push(v);
+          if (Number.isFinite(v) && v >= 0) {
+            sum += v;
+            sorted.push(v);
+          }
         }
-        sorted.sort((a, b) => a - b);
-        avgFrameMs = Math.round((sum / sampleCount) * 100) / 100;
-        const p95Idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95));
-        p95FrameMs = Math.round(sorted[p95Idx] * 100) / 100;
+        if (sorted.length > 0) {
+          sorted.sort((a, b) => a - b);
+          avgFrameMs = Math.round((sum / sorted.length) * 100) / 100;
+          const p95Idx = Math.max(0, Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1));
+          p95FrameMs = Math.round(sorted[p95Idx] * 100) / 100;
+        }
       }
       if (sampleCount >= 12 && p95FrameMs > 33) {
         if (verdict === 'playable') verdict = 'degraded';
@@ -1698,6 +1981,16 @@
       this._timers.clear();
       this._intervals.clear();
       this._keysDown.clear();
+      this._dragTarget = null;
+      this._pressedTarget = null;
+      this._hoverTarget = null;
+      this._enterFrameTargets.clear();
+      this._frameConstructedTargets.clear();
+      this._exitFrameTargets.clear();
+      this._renderTargets.clear();
+      this._clearTimelineTree(this.stage || this.rootDoc);
+      this._clearOwnedDefs();
+      this._mountEpoch++;
       this._tickCount = 0;
       this._elapsedMs = 0;
       this._frameAccSec = 0;
@@ -1712,11 +2005,11 @@
       this._rtLastSeverity = 0;
       this._lastVerdictCheckMs = 0;
       this._rtLastFaultCount = 0;
+      this._rtFrameMsBuf.fill(0);
       this._rtFrameBufIdx = 0;
       this._rtFrameBufCount = 0;
       this._rtLastSvgNodes = 0;
       this._rtPeakSvgNodes = 0;
-      this._filterCache.clear();
       this._filterSeq = 0;
       this._maskSeq = 0;
       this.mount(this._container, this._stageSvg);
@@ -1734,6 +2027,27 @@
       this._timers.clear();
       this._intervals.clear();
       this._keysDown.clear();
+      this._dragTarget = null;
+      this._pressedTarget = null;
+      this._hoverTarget = null;
+      this._enterFrameTargets.clear();
+      this._frameConstructedTargets.clear();
+      this._exitFrameTargets.clear();
+      this._renderTargets.clear();
+      this._clearTimelineTree(this.stage || this.rootDoc);
+      this._clearOwnedDefs();
+      this._mountEpoch++;
+      if (this._container) {
+        while (this._container.firstChild) this._container.removeChild(this._container.firstChild);
+      }
+      this._defsEl = null;
+      this._rootGroup = null;
+      this.stage = null;
+      this.rootDoc = null;
+      this.rootClip = null;
+      if (global.__SWF_DEBUG_STATE__ && global.__SWF_DEBUG_STATE__.activeRuntime === this) {
+        global.__SWF_DEBUG_STATE__.activeRuntime = null;
+      }
       if (this._gestureUnregister) {
         try { this._gestureUnregister(); } catch (_) {}
         this._gestureUnregister = null;
@@ -1756,19 +2070,31 @@
       return '';
     }
 
+    _sanitizeDistilledSvg(svgStr) {
+      if (!svgStr) return '';
+      return String(svgStr)
+        .replace(/\s+data-[a-z0-9_-]+="[^"]*"/gi, '')
+        .replace(/\s+data-[a-z0-9_-]+='[^']*'/gi, '')
+        .replace(/\s+style=""/gi, '');
+    }
+
     captureDistillationSnapshot(opts) {
       const options = opts || {};
       if (this._doc && this.stage) this.stage._syncSvg(this._doc);
 
       const vars = {};
       if (this.rootDoc && typeof this.rootDoc === 'object') {
-        Object.keys(this.rootDoc).forEach((k) => {
-          if (k.startsWith('_')) return;
+        const docKeys = Object.keys(this.rootDoc).sort();
+        for (let i = 0; i < docKeys.length; i++) {
+          const k = docKeys[i];
+          if (k.startsWith('_')) continue;
           const v = this.rootDoc[k];
-          if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') {
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            vars[k] = v;
+          } else if (typeof v === 'string' || typeof v === 'boolean') {
             vars[k] = v;
           }
-        });
+        }
       }
 
       const textSamples = [];
@@ -1778,25 +2104,33 @@
         if (node instanceof AS3TextField && node.text) textSamples.push(node.text);
         if (
           !node._isStage &&
-          (node instanceof AS3SimpleButton || node.buttonMode || node.hasEventListener(AS3MouseEvent.CLICK))
+          (node instanceof AS3SimpleButton || node.buttonMode || (typeof node.hasEventListener === 'function' && node.hasEventListener(AS3MouseEvent.CLICK)))
         ) {
-          const b = node.getBounds();
+          let b = null;
+          if (typeof node.getBounds === 'function') {
+            try { b = node.getBounds(); } catch (_) { b = null; }
+          }
+          const bx = b && Number.isFinite(b.x) ? b.x : (Number.isFinite(node._x) ? node._x : 0);
+          const by = b && Number.isFinite(b.y) ? b.y : (Number.isFinite(node._y) ? node._y : 0);
+          const bw = b && Number.isFinite(b.width) && b.width > 0 ? b.width : 100;
+          const bh = b && Number.isFinite(b.height) && b.height > 0 ? b.height : 36;
           observedButtons.push({
             id: node.name || `btn_${observedButtons.length + 1}`,
             name: node.name || `button_${observedButtons.length + 1}`,
             label: node.name || 'Action',
             charId: 0,
-            x: Math.round(b.x),
-            y: Math.round(b.y),
-            width: Math.max(24, Math.round(b.width || 100)),
-            height: Math.max(20, Math.round(b.height || 36)),
+            x: Math.round(bx),
+            y: Math.round(by),
+            width: Math.max(24, Math.round(bw)),
+            height: Math.max(20, Math.round(bh)),
           });
         }
         if (node._children) node._children.forEach(walkStage);
       };
       walkStage(this.stage);
 
-      const svgInner = this._rootGroup ? this._serializeSvgNode(this._rootGroup) : '';
+      const rawSvgInner = this._rootGroup ? this._serializeSvgNode(this._rootGroup) : '';
+      const svgInner = this._sanitizeDistilledSvg(rawSvgInner);
       const svgMarkup = `<svg xmlns="${SVG_NS}" viewBox="0 0 ${this.width} ${this.height}"><rect width="${this.width}" height="${this.height}" fill="${this.bgColor}"/>${svgInner}</svg>`;
       const pathMatches = svgInner.match(/<(path|rect|circle|ellipse|polygon)\b/g);
       const nodeMatches = svgInner.match(/<[a-zA-Z]+/g);

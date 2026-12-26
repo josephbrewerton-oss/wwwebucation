@@ -3210,9 +3210,16 @@ async function testAvm2GameplaySpecParity() {
   const rt = new ASTAVM2Runtime(prog, { engine: { vars: {} }, doc: mockDoc, stageSvg, container });
   rt.mount(container, stageSvg);
 
-  // 1) Stage viewport clipPath must wrap #avm2-root
+  // 1) Stage viewport clipPath must wrap #avm2-root with instance-scoped #swf-stage-clip-*
   const clipWrap = container.children.find((c: any) => c.getAttribute('id') === 'avm2-stage-clip-root');
-  assert.ok(clipWrap && clipWrap.getAttribute('clip-path') === 'url(#swf-stage-clip)', 'AVM2 must wrap #avm2-root in #swf-stage-clip');
+  const expectedStageClip = `url(#${rt._stageClipId})`;
+  assert.ok(
+    clipWrap && /^url\(#swf-stage-clip-\d+\)$/.test(String(clipWrap.getAttribute('clip-path') || '')) && clipWrap.getAttribute('clip-path') === expectedStageClip,
+    'AVM2 must wrap #avm2-root in an instance-scoped #swf-stage-clip-* clipPath'
+  );
+  const defsNode = stageSvg.querySelector('defs');
+  const stageClipEl = defsNode && defsNode.children.find((n: any) => n.getAttribute('id') === rt._stageClipId);
+  assert.ok(stageClipEl, 'AVM2 must mount matching scoped stage <clipPath> inside <defs>');
 
   // 2) DisplayObjectContainer empty-interior hit-testing must NOT block underlying TextField
   const tf = new AS3TextField(rt, { x: 0, y: 0, w: 180, h: 36, fs: 24, col: '#000000', al: 0, t: 'EDITME', ed: 1, mx: 8 });

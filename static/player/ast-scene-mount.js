@@ -766,8 +766,11 @@
             });
           } else {
             const directChildren = Array.from(container.children || []);
+            const nonRenderTags = new Set(['defs', 'style', 'title', 'desc', 'metadata', 'script']);
             directChildren.forEach(child => {
               if (child.id === 'annotation-ink-root' || child.id === 'dev-overlay-root') return;
+              const tag = (child.tagName || '').toLowerCase();
+              if (nonRenderTags.has(tag)) return;
               const containsDynamic = Array.from(dynamicTargets).some(dt => child.contains(dt));
               if (!containsDynamic && child.style) {
                 child.style.contain = 'paint layout';

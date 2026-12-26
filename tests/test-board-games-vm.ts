@@ -550,6 +550,29 @@ function testChess(ASTScriptVM: any, resetRng: (seed: number) => void) {
   assert.equal(scriptVm.call('onExportState').value.board[44], -3, 'e3 must hold Black Bishop (-3) after Hard AI Bxe3');
   assertChessVisualParity('Hard AI 50-move Black bishop captures White bishop');
 
+  // 6b-bis. White Bishop on a5 (sq 24) captured by Black Bishop across all diagonal squares in Medium & Hard AI + 2P:
+  // Regression guard for alpha-beta root-jitter fail-low bug and Ebony vs Ivory sprite slot parity on a5.
+  for (const diagSq of [17, 10, 3, 33, 42, 51, 60]) {
+    const a5Board = new Array(64).fill(0);
+    a5Board[63] = 6;       // White King h1
+    a5Board[7] = -6;       // Black King h8
+    a5Board[55] = 1;       // White Pawn h2 (keeps game active)
+    a5Board[24] = 3;       // White Bishop a5
+    a5Board[diagSq] = -3;  // Black Bishop on diagonal to a5
+    for (const lvl of [2, 3]) {
+      engine.vars.ai_level = lvl;
+      resetRng(CHESS_SEED ^ (diagSq * 31 + lvl));
+      callChecked('setTestBoard', a5Board, { turn: -1, castling: { wK: false, wQ: false, bK: false, bQ: false } }, `setup a5 bishop capture lvl=${lvl} from sq=${diagSq}`);
+      callChecked('onAiStep', undefined, undefined, `AI lvl=${lvl} Black bishop captures White bishop on a5 from sq=${diagSq}`);
+      assert.equal(
+        scriptVm.call('onExportState').value.board[24],
+        -3,
+        `AI lvl=${lvl} from sq=${diagSq} must capture free White Bishop on a5 with Black Bishop (-3)`
+      );
+      assertChessVisualParity(`AI lvl=${lvl} Black bishop captures White bishop on a5 from sq=${diagSq}`);
+    }
+  }
+
   // 6c. Threefold repetition draw detection + Undo rollback
   engine.vars.ai_level = 0;
   callChecked('onDifficultyChange', undefined, undefined, 'enter 2P for threefold repetition test');
