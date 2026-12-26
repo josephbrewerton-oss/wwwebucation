@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 97
+  :count 96
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -445,14 +445,6 @@
       :bytecode "bytecode/oak-data-states-of-matter.astb")
 
     (:cartridge
-      :id "ohms-law-lab"
-      :type "Sim"
-      :title "Ohm's Law Circuit Lab"
-      :stage "KS3/KS4 PHYSICS"
-      :oak-id "OAK-KS4-SCI-OHMSLAW"
-      :bytecode "bytecode/ohms-law-lab.astb")
-
-    (:cartridge
       :id "order-of-the-mass"
       :type "Sim"
       :title "The Order of the Holy Mass: Source & Summit of Catholic Life"
@@ -481,7 +473,7 @@
       :type "Sim"
       :title "Inverted Pendulum Dynamical System: Cart-Pole State Control"
       :stage "KS3 PHYSICS"
-      :oak-id "OAK-KS3-SCI-010"
+      :oak-id "OAK-KS3-SCI-011"
       :bytecode "bytecode/pendulum_dyno.astb")
 
     (:cartridge

@@ -3,6 +3,7 @@
 ;; Remix: vars=[voltage, resistance, switchClosed] | checkpoints=3 | zero-js .astb compatible
 (:scene 
   :id "electric-circuits" 
+  :aliases ("ohms-law-lab")
   :type "Sim" 
   :oak-id "OAK-KS2-SCI-ELECTRICC" 
   :title "Electrical Circuits & Ohm's Law (V = I × R)" 
