@@ -4,146 +4,420 @@
       <feGaussianBlur stdDeviation="3.5" result="blur" />
       <feComposite in="SourceGraphic" in2="blur" operator="over" />
     </filter>
-    <radialGradient id="altar-room-glow" cx="50%" cy="30%" r="70%">
+    <radialGradient id="altar-room-glow" cx="50%" cy="32%" r="68%">
       <stop offset="0%" stop-color="rgba(250, 204, 21, 0.22)" />
-      <stop offset="60%" stop-color="rgba(15, 23, 42, 0.08)" />
+      <stop offset="55%" stop-color="rgba(15, 23, 42, 0.12)" />
       <stop offset="100%" stop-color="transparent" />
+    </radialGradient>
+    <radialGradient id="altar-flame-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef9c3" stop-opacity="1" />
+      <stop offset="45%" stop-color="#f59e0b" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
     </radialGradient>
     <linearGradient id="gold-leaf" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#fef08a" />
       <stop offset="50%" stop-color="#eab308" />
       <stop offset="100%" stop-color="#a16207" />
     </linearGradient>
+    <linearGradient id="mensa-marble" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="55%" stop-color="#e2e8f0" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </linearGradient>
   </defs>
 
   <!-- Deep Sacred Sanctuary Interior Atmosphere -->
   <rect x="0" y="0" width="800" height="480" fill="#090d16" />
-  <circle cx="400" cy="200" r="320" fill="url(#altar-room-glow)" />
+  <circle cx="400" cy="205" r="325" fill="url(#altar-room-glow)" />
 
-  <!-- Sanctuary Stepped Dais (Suppedaneum - 3 Liturgical Steps) -->
-  <polygon points="80,440 720,440 680,390 120,390" fill="#1e293b" stroke="#334155" stroke-width="2" />
-  <polygon points="120,390 680,390 640,340 160,340" fill="#0f172a" stroke="#475569" stroke-width="2" />
-  <polygon points="160,340 640,340 600,290 200,290" fill="#1e293b" stroke="#64748b" stroke-width="2" />
-  <text x="400" y="420" fill="#64748b" font-size="10" font-weight="bold" letter-spacing="3" text-anchor="middle">
+  <!-- Subtle Gothic Apse Arch Backdrop -->
+  <path d="M 120 432 L 120 155 Q 400 32 680 155 L 680 432" fill="none" stroke="#1e293b" stroke-width="2" opacity="0.7" />
+  <path d="M 170 432 L 170 170 Q 400 66 630 170 L 630 432" fill="none" stroke="#1e293b" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.55" />
+
+  <!-- ======================================================================= -->
+  <!-- SANCTUARY STEPPED DAIS (SUPPEDANEUM — 3 LITURGICAL STEPS)               -->
+  <!-- ======================================================================= -->
+  <polygon points="74,432 726,432 684,386 116,386" fill="#1e293b" stroke="#334155" stroke-width="1.8" />
+  <polygon points="116,386 684,386 642,340 158,340" fill="#0f172a" stroke="#475569" stroke-width="1.8" />
+  <polygon points="158,340 642,340 600,296 200,296" fill="#1e293b" stroke="#64748b" stroke-width="1.8" />
+  <text x="400" y="416" fill="#64748b" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" letter-spacing="2.8" text-anchor="middle">
     THREE SANCTUARY STEPS: FAITH &bull; HOPE &bull; CHARITY
   </text>
 
-  <!-- Altar Solid Base & Carved Pillars -->
-  <rect x="230" y="220" width="340" height="90" rx="4" fill="#0b1120" stroke="#334155" stroke-width="2" />
+  <!-- ======================================================================= -->
+  <!-- ALTAR BASE & SEASONAL ANTEPENDIUM (STATION 3)                           -->
+  <!-- ======================================================================= -->
+  <rect x="228" y="226" width="344" height="90" rx="4" fill="#0b1120" stroke="#334155" stroke-width="2" />
 
-  <!-- Liturgical Antependium (Altar Frontal Fabric) — Clickable Station 3 -->
-  <g id="zone-antependium" cursor="pointer" role="button" tabindex="0" aria-label="Inspect Antependium and Altar Linens"
-     data-pedagogical="Altar Linens &amp; Antependium: Pure white linen recalls Christ's burial shroud; the seasonal frontal displays the liturgical colour (Green, White, Violet, Red).">
-    <rect x="238" y="224" width="324" height="82" rx="2" fill="#15803d" stroke="#22c55e" stroke-width="2" />
-    <line x1="238" y1="300" x2="562" y2="300" stroke="#facc15" stroke-width="3" stroke-dasharray="4 2" />
-    <circle cx="400" cy="265" r="22" fill="rgba(0,0,0,0.3)" stroke="#facc15" stroke-width="2" />
-    <text x="400" y="271" fill="#fef08a" font-size="16" font-weight="900" text-anchor="middle">IHS</text>
-    <text x="400" y="294" fill="#bbf7d0" font-size="8" font-weight="bold" text-anchor="middle">ANTEPENDIUM &bull; LITURGICAL FRONTAL</text>
+  <g id="zone-antependium" class="altar-zone" cursor="pointer" role="button" tabindex="0"
+     data-label="3. Altar Linens &amp; Seasonal Antependium"
+     aria-label="Inspect Antependium and Altar Linens"
+     data-pedagogical="Altar Linens &amp; Antependium: Pure white linen recalls Christ's burial shroud; the seasonal frontal displays the liturgical colour (Green, Violet, Gold/White, Red).">
+    <rect id="antependium-cloth" x="236" y="230" width="328" height="82" rx="2" fill="#15803d" stroke="#22c55e" stroke-width="2" />
+    <line id="antependium-trim" x1="236" y1="305" x2="564" y2="305" stroke="#facc15" stroke-width="3" stroke-dasharray="5 2.5" />
+    <circle cx="400" cy="270" r="22" fill="rgba(0,0,0,0.34)" stroke="#facc15" stroke-width="2" />
+    <text x="400" y="276" fill="#fef08a" font-family="Georgia, serif" font-size="16" font-weight="900" text-anchor="middle">IHS</text>
+    <text id="antependium-label" x="400" y="299" fill="#dcfce7" font-family="system-ui, sans-serif" font-size="8" font-weight="800" text-anchor="middle">
+      ORDINARY TIME (GREEN) &bull; ANTEPENDIUM
+    </text>
   </g>
 
-  <!-- Consecrated Stone Mensa — Clickable Station 1 -->
-  <g id="zone-mensa" cursor="pointer" role="button" tabindex="0" aria-label="Inspect Consecrated Mensa"
+  <!-- ======================================================================= -->
+  <!-- CONSECRATED STONE MENSA & LINEN LAYER (STATION 1)                       -->
+  <!-- ======================================================================= -->
+  <g id="zone-mensa" class="altar-zone" cursor="pointer" role="button" tabindex="0"
+     data-label="1. Consecrated Stone Mensa (Christ the Cornerstone)"
+     aria-label="Inspect Consecrated Mensa"
      data-pedagogical="Mensa Altaris (Consecrated Stone Table): Anointed with Sacred Chrism by the Bishop, representing Christ Himself as the living Cornerstone (GIRM 298).">
-    <polygon points="190,220 610,220 630,185 170,185" fill="#e2e8f0" stroke="#f8fafc" stroke-width="2" />
-    <text x="400" y="210" fill="#0f172a" font-size="11" font-weight="900" text-anchor="middle" letter-spacing="1">
+    <polygon points="188,226 612,226 632,190 168,190" fill="url(#mensa-marble)" stroke="#f8fafc" stroke-width="2" />
+    <text x="400" y="219" fill="#0f172a" font-family="system-ui, sans-serif" font-size="9.5" font-weight="900" text-anchor="middle" letter-spacing="1">
       MENSA ALTARIS &bull; CHRIST THE CORNERSTONE
     </text>
-    <!-- Pure White Altar Linens Falling on Sides -->
-    <polygon points="186,216 614,216 626,190 174,190" fill="#ffffff" opacity="0.95" stroke="#cbd5e1" stroke-width="1.5" />
-    <path d="M 186 216 L 186 255 Q 191 260, 196 255 L 196 216" fill="#ffffff" stroke="#94a3b8" />
-    <path d="M 614 216 L 614 255 Q 609 260, 604 255 L 604 216" fill="#ffffff" stroke="#94a3b8" />
+    <!-- Pure White Altar Linen Cloth (peels translucent during Relic X-Ray!) -->
+    <g id="altar-linen-layer" opacity="0.94">
+      <polygon points="184,221 616,221 628,194 172,194" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+      <path d="M 184 221 L 184 264 Q 189 269, 195 264 L 195 221" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+      <path d="M 616 221 L 616 264 Q 611 269, 605 264 L 605 221" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+    </g>
   </g>
 
-  <!-- Inset Consecrated Altar Stone (Ara) with 5 Crosses — Clickable Station 2 -->
-  <g id="zone-ara-relics" cursor="pointer" role="button" tabindex="0" aria-label="Inspect Altar Stone and Relics"
+  <!-- ======================================================================= -->
+  <!-- INSET ALTAR STONE (ARA) & RELICS X-RAY CUTAWAY (STATION 2)              -->
+  <!-- ======================================================================= -->
+  <g id="zone-ara-relics" class="altar-zone" cursor="pointer" role="button" tabindex="0"
+     data-label="2. Altar Stone (Ara) &amp; Martyrs' Relics"
+     aria-label="Inspect Altar Stone and Relics"
      data-pedagogical="Ara Sacra &amp; Martyrs' Relics: Five carved crosses represent Christ's Five Sacred Wounds, sealing relics of holy martyrs beneath the sacrifice (Rev 6:9).">
-    <rect x="340" y="194" width="120" height="20" rx="3" fill="#64748b" stroke="#ca8a04" stroke-width="1.5" />
-    <text x="350" y="208" fill="#facc15" font-size="8" font-weight="bold">✠</text>
-    <text x="442" y="208" fill="#facc15" font-size="8" font-weight="bold">✠</text>
-    <text x="400" y="208" fill="#ef4444" font-size="10" font-weight="bold" text-anchor="middle">✠</text>
-    <text x="365" y="208" fill="#facc15" font-size="7">✦</text>
-    <text x="428" y="208" fill="#facc15" font-size="7">✦</text>
-    <circle id="altar-relic-glow" cx="400" cy="204" r="26" fill="rgba(250, 204, 21, 0.35)" filter="url(#altar-glow)" opacity="0.0" />
+    <rect x="336" y="198" width="128" height="22" rx="3" fill="#475569" stroke="#ca8a04" stroke-width="1.6" />
+    <!-- Five Engraved Crosses (4 corners + central wound) -->
+    <text x="346" y="207" fill="#facc15" font-size="7.5" font-weight="bold">✠</text>
+    <text x="452" y="207" fill="#facc15" font-size="7.5" font-weight="bold">✠</text>
+    <text x="346" y="218" fill="#facc15" font-size="7.5" font-weight="bold">✠</text>
+    <text x="452" y="218" fill="#facc15" font-size="7.5" font-weight="bold">✠</text>
+    <text x="400" y="213" fill="#f87171" font-size="11" font-weight="bold" text-anchor="middle">✠</text>
+    <circle id="altar-relic-glow" cx="400" cy="209" r="30" fill="rgba(250, 204, 21, 0.38)" filter="url(#altar-glow)" opacity="0.0" pointer-events="none" />
+    <!-- Detailed X-Ray Sepulchrum Cutaway Callout (visible when xrayRelics = 1) -->
+    <g id="altar-relic-cutaway" opacity="0.0" pointer-events="none">
+      <rect x="352" y="226" width="96" height="30" rx="5" fill="rgba(15, 23, 42, 0.94)" stroke="#facc15" stroke-width="1.4" stroke-dasharray="3 2" />
+      <rect x="382" y="232" width="36" height="12" rx="2" fill="url(#gold-leaf)" stroke="#fef08a" stroke-width="1" />
+      <text x="400" y="241" fill="#451a03" font-family="system-ui, sans-serif" font-size="6.5" font-weight="900" text-anchor="middle">RELIQUIA</text>
+      <text x="400" y="252" fill="#fde047" font-family="system-ui, sans-serif" font-size="6.8" font-weight="800" text-anchor="middle">SEPULCHRUM (REV 6:9)</text>
+    </g>
   </g>
 
-  <!-- The Corporal, Chalice, Paten & Pall — Clickable Station 5 -->
-  <g id="zone-sacred-vessels" cursor="pointer" role="button" tabindex="0" aria-label="Inspect Corporal, Chalice, and Paten"
-     data-pedagogical="Corporal, Chalice, Paten &amp; Pall: The nine-square linen Corporal guards every sacred particle of the Eucharist; the Chalice holds the Precious Blood.">
-    <polygon points="364,204 436,204 442,180 358,180" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
-    <line x1="388" y1="180" x2="388" y2="204" stroke="#e2e8f0" stroke-dasharray="1 2" />
-    <line x1="412" y1="180" x2="412" y2="204" stroke="#e2e8f0" stroke-dasharray="1 2" />
-    <polygon points="412,192 426,192 421,180 417,180" fill="#eab308" />
-    <path d="M 412 180 Q 419 170, 419 160 Q 426 170, 426 180 Z" fill="#facc15" stroke="#ca8a04" stroke-width="0.8" />
-    <rect x="410" y="156" width="18" height="5" rx="1" fill="#ffffff" stroke="#94a3b8" stroke-width="1" />
-    <text x="419" y="160" fill="#ca8a04" font-size="4" font-weight="bold" text-anchor="middle">+</text>
-    <ellipse cx="384" cy="194" rx="10" ry="4" fill="#eab308" stroke="#ca8a04" stroke-width="1" />
-    <ellipse cx="384" cy="192" rx="7" ry="2.8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8" />
-    <text x="384" y="193" fill="#78350f" font-size="4" font-weight="bold" text-anchor="middle">+</text>
+  <!-- ======================================================================= -->
+  <!-- CENTRAL CRUCIFIX & LIVE 2 / 6 / 7 BEESWAX CANDLES (STATION 4, GIRM 117) -->
+  <!-- ======================================================================= -->
+  <g id="zone-crucifix-candles" class="altar-zone" cursor="pointer" role="button" tabindex="0"
+     data-label="4. Crucifix &amp; Beeswax Candles (2 / 6 / 7 GIRM 117)"
+     aria-label="Inspect Crucifix and Beeswax Candles"
+     data-pedagogical="Altar Crucifix &amp; Beeswax Candles (GIRM 117): 2 candles for weekday Mass, 6 for Sunday/Solemnity, and 7 whenever the Diocesan Bishop celebrates.">
+    <!-- 7th Central Bishop's Candle (behind/elevated beside the Crucifix — visible ONLY when candleRubric = 7) -->
+    <g id="candle-bishop-7" opacity="0.0">
+      <rect x="394" y="150" width="12" height="14" rx="1" fill="#ca8a04" />
+      <rect x="397" y="96" width="6" height="54" fill="#fef9c3" stroke="#eab308" stroke-width="0.9" />
+      <circle id="altar-candle-glow-7" cx="400" cy="91" r="10" fill="url(#altar-flame-halo)" />
+      <circle cx="400" cy="91" r="3" fill="#fef08a" />
+      <text x="400" y="81" fill="#fde047" font-family="system-ui, sans-serif" font-size="7" font-weight="900" text-anchor="middle">7TH (BISHOP)</text>
+    </g>
+
+    <!-- Central Golden Altar Crucifix -->
+    <polygon points="388,184 412,184 408,174 392,174" fill="#ca8a04" stroke="#eab308" stroke-width="1" />
+    <rect x="397" y="98" width="6" height="76" fill="#ca8a04" stroke="#eab308" stroke-width="1" />
+    <rect x="380" y="114" width="40" height="6" fill="#ca8a04" stroke="#eab308" stroke-width="1" />
+    <line x1="400" y1="109" x2="400" y2="132" stroke="#f8fafc" stroke-width="2.8" />
+    <line x1="386" y1="117" x2="414" y2="117" stroke="#f8fafc" stroke-width="2.3" />
+    <circle cx="400" cy="105" r="3.2" fill="#f8fafc" />
+    <circle cx="400" cy="116" r="24" fill="rgba(250, 204, 21, 0.14)" filter="url(#altar-glow)" />
+
+    <!-- OUTER LEFT CANDLE (#3 — Sunday 6 / Bishop 7) -->
+    <g id="candle-outer-l" opacity="1">
+      <rect x="192" y="174" width="12" height="18" fill="#ca8a04" />
+      <rect x="195" y="122" width="6" height="52" fill="#fef08a" stroke="#ca8a04" stroke-width="0.8" />
+      <circle id="altar-candle-glow-3" cx="198" cy="117" r="9" fill="url(#altar-flame-halo)" />
+      <circle cx="198" cy="117" r="2.6" fill="#fef08a" />
+    </g>
+    <!-- MID LEFT CANDLE (#5 — Sunday 6 / Bishop 7) -->
+    <g id="candle-mid-l" opacity="1">
+      <rect x="228" y="176" width="12" height="18" fill="#ca8a04" />
+      <rect x="231" y="128" width="6" height="48" fill="#fef08a" stroke="#ca8a04" stroke-width="0.8" />
+      <circle id="altar-candle-glow-5" cx="234" cy="123" r="8.5" fill="url(#altar-flame-halo)" />
+      <circle cx="234" cy="123" r="2.5" fill="#fef08a" />
+    </g>
+    <!-- INNER LEFT CANDLE (#1 — Always lit for 2, 6, 7) -->
+    <g id="candle-inner-l" opacity="1">
+      <rect x="264" y="178" width="12" height="18" fill="#ca8a04" />
+      <rect x="267" y="134" width="6" height="44" fill="#fef08a" stroke="#ca8a04" stroke-width="0.8" />
+      <circle id="altar-candle-glow-1" cx="270" cy="129" r="9" fill="url(#altar-flame-halo)" />
+      <circle cx="270" cy="129" r="2.7" fill="#fef08a" />
+    </g>
+
+    <!-- INNER RIGHT CANDLE (#2 — Always lit for 2, 6, 7) -->
+    <g id="candle-inner-r" opacity="1">
+      <rect x="524" y="178" width="12" height="18" fill="#ca8a04" />
+      <rect x="527" y="134" width="6" height="44" fill="#fef08a" stroke="#ca8a04" stroke-width="0.8" />
+      <circle id="altar-candle-glow-2" cx="530" cy="129" r="9" fill="url(#altar-flame-halo)" />
+      <circle cx="530" cy="129" r="2.7" fill="#fef08a" />
+    </g>
+    <!-- MID RIGHT CANDLE (#6 — Sunday 6 / Bishop 7) -->
+    <g id="candle-mid-r" opacity="1">
+      <rect x="560" y="176" width="12" height="18" fill="#ca8a04" />
+      <rect x="563" y="128" width="6" height="48" fill="#fef08a" stroke="#ca8a04" stroke-width="0.8" />
+      <circle id="altar-candle-glow-6" cx="566" cy="123" r="8.5" fill="url(#altar-flame-halo)" />
+      <circle cx="566" cy="123" r="2.5" fill="#fef08a" />
+    </g>
+    <!-- OUTER RIGHT CANDLE (#4 — Sunday 6 / Bishop 7) -->
+    <g id="candle-outer-r" opacity="1">
+      <rect x="596" y="174" width="12" height="18" fill="#ca8a04" />
+      <rect x="599" y="122" width="6" height="52" fill="#fef08a" stroke="#ca8a04" stroke-width="0.8" />
+      <circle id="altar-candle-glow-4" cx="602" cy="117" r="9" fill="url(#altar-flame-halo)" />
+      <circle cx="602" cy="117" r="2.6" fill="#fef08a" />
+    </g>
   </g>
 
-  <!-- The Central Altar Crucifix & Candles — Clickable Station 4 -->
-  <g id="zone-crucifix-candles" cursor="pointer" role="button" tabindex="0" aria-label="Inspect Crucifix and Beeswax Candles"
-     data-pedagogical="Altar Crucifix &amp; Beeswax Candles (GIRM 117): 2 candles for weekday Mass, 4 or 6 for Sunday Mass, and 7 whenever the Diocesan Bishop celebrates.">
-    <polygon points="388,165 412,165 408,155 392,155" fill="#ca8a04" stroke="#eab308" stroke-width="1" />
-    <rect x="397" y="70" width="6" height="85" fill="#ca8a04" stroke="#eab308" stroke-width="1" />
-    <rect x="380" y="90" width="40" height="6" fill="#ca8a04" stroke="#eab308" stroke-width="1" />
-    <line x1="400" y1="84" x2="400" y2="110" stroke="#f8fafc" stroke-width="3" />
-    <line x1="386" y1="93" x2="414" y2="93" stroke="#f8fafc" stroke-width="2.5" />
-    <circle cx="400" cy="80" r="3.5" fill="#f8fafc" />
-    <circle cx="400" cy="90" r="25" fill="rgba(250, 204, 21, 0.12)" filter="url(#altar-glow)" />
-    <!-- Four Beeswax Altar Candles -->
-    <rect x="210" y="170" width="12" height="20" fill="#ca8a04" />
-    <rect x="213" y="115" width="6" height="55" fill="#fef08a" stroke="#ca8a04" stroke-width="0.8" />
-    <circle id="altar-candle-glow-1" cx="216" cy="110" r="6" fill="#f97316" filter="url(#altar-glow)" />
-    <circle cx="216" cy="109" r="2.5" fill="#fef08a" />
-    <rect x="255" y="175" width="12" height="20" fill="#ca8a04" />
-    <rect x="258" y="125" width="6" height="50" fill="#fef08a" stroke="#ca8a04" stroke-width="0.8" />
-    <circle cx="261" cy="120" r="5.5" fill="#f97316" filter="url(#altar-glow)" />
-    <circle cx="261" cy="119" r="2.5" fill="#fef08a" />
-    <rect x="535" y="175" width="12" height="20" fill="#ca8a04" />
-    <rect x="538" y="125" width="6" height="50" fill="#fef08a" stroke="#ca8a04" stroke-width="0.8" />
-    <circle cx="541" cy="120" r="5.5" fill="#f97316" filter="url(#altar-glow)" />
-    <circle cx="541" cy="119" r="2.5" fill="#fef08a" />
-    <rect x="580" y="170" width="12" height="20" fill="#ca8a04" />
-    <rect x="583" y="115" width="6" height="55" fill="#fef08a" stroke="#ca8a04" stroke-width="0.8" />
-    <circle id="altar-candle-glow-2" cx="586" cy="110" r="6" fill="#f97316" filter="url(#altar-glow)" />
-    <circle cx="586" cy="109" r="2.5" fill="#fef08a" />
+  <!-- ======================================================================= -->
+  <!-- EXPLORE-MODE SACRED VESSELS (STATION 5) & MISSAL/CREDENCE (STATION 6)   -->
+  <!-- ======================================================================= -->
+  <g id="explore-vessels-layer">
+    <g id="zone-sacred-vessels" class="altar-zone" cursor="pointer" role="button" tabindex="0"
+       data-label="5. Corporal, Chalice, Paten &amp; Pall"
+       aria-label="Inspect Corporal, Chalice, and Paten"
+       data-pedagogical="Corporal, Chalice, Paten &amp; Pall: The nine-square linen Corporal guards every sacred particle of the Eucharist; the Chalice holds the Precious Blood.">
+      <polygon points="362,210 438,210 444,184 356,184" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+      <line x1="386" y1="184" x2="386" y2="210" stroke="#cbd5e1" stroke-dasharray="1.5 2" />
+      <line x1="414" y1="184" x2="414" y2="210" stroke="#cbd5e1" stroke-dasharray="1.5 2" />
+      <!-- Golden Chalice & Pall -->
+      <polygon points="414,199 428,199 423,187 419,187" fill="#eab308" />
+      <path d="M 413 187 Q 421 176, 421 165 Q 429 176, 429 187 Z" fill="#facc15" stroke="#ca8a04" stroke-width="0.9" />
+      <rect x="411" y="161" width="20" height="5" rx="1" fill="#ffffff" stroke="#94a3b8" stroke-width="1" />
+      <text x="421" y="165" fill="#ca8a04" font-size="4.5" font-weight="bold" text-anchor="middle">+</text>
+      <!-- Golden Paten & Host -->
+      <ellipse cx="382" cy="199" rx="11" ry="4.5" fill="#eab308" stroke="#ca8a04" stroke-width="1" />
+      <ellipse cx="382" cy="197" rx="7.5" ry="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8" />
+      <text x="382" y="198.5" fill="#78350f" font-size="4.5" font-weight="bold" text-anchor="middle">+</text>
+    </g>
   </g>
 
-  <!-- The Roman Missal & Credence Table — Clickable Station 6 -->
-  <g id="zone-missal-credence" cursor="pointer" role="button" tabindex="0" aria-label="Inspect Roman Missal and Credence Table"
+  <g id="zone-missal-credence" class="altar-zone" cursor="pointer" role="button" tabindex="0"
+     data-label="6. Roman Missal, Credence Table &amp; Sanctus Bells"
+     aria-label="Inspect Roman Missal and Credence Table"
      data-pedagogical="Roman Missal &amp; Credence Table: Holds the liturgical prayers of Mass, water and wine cruets, lavabo bowl and towel, and Sanctus bells.">
-    <polygon points="295,195 330,195 338,180 303,180" fill="#991b1b" stroke="#facc15" stroke-width="1.5" />
-    <polygon points="298,193 327,193 335,182 306,182" fill="#f8fafc" />
-    <text x="316" y="189" fill="#991b1b" font-size="8" font-weight="900" text-anchor="middle">📖</text>
-    <text x="316" y="206" fill="#cbd5e1" font-size="6" font-weight="bold" text-anchor="middle">MISSAL</text>
-    <rect x="660" y="240" width="90" height="60" rx="3" fill="#1e293b" stroke="#475569" stroke-width="2" />
-    <rect x="655" y="235" width="100" height="7" rx="1" fill="#f8fafc" />
-    <ellipse cx="685" cy="228" rx="4" ry="8" fill="#38bdf8" stroke="#0284c7" stroke-width="1" />
-    <ellipse cx="705" cy="228" rx="4" ry="8" fill="#b91c1c" stroke="#991b1b" stroke-width="1" />
-    <text x="705" y="265" fill="#f8fafc" font-size="8" font-weight="bold" text-anchor="middle">CREDENCE TABLE</text>
-    <text x="705" y="278" fill="#94a3b8" font-size="7" text-anchor="middle">Cruets &bull; Lavabo &bull; Bells</text>
-    <circle cx="630" cy="365" r="14" fill="#ca8a04" stroke="#facc15" stroke-width="2" />
-    <text x="630" y="370" fill="#ffffff" font-size="12" text-anchor="middle">🔔</text>
-    <text x="630" y="392" fill="#cbd5e1" font-size="7" font-weight="bold" text-anchor="middle">SANCTUS BELLS</text>
+    <g id="explore-missal-layer">
+      <polygon points="292,203 330,203 338,186 300,186" fill="#991b1b" stroke="#facc15" stroke-width="1.5" />
+      <polygon points="295,200 327,200 334,188 303,188" fill="#f8fafc" />
+      <text x="314" y="196" fill="#991b1b" font-size="8.5" font-weight="900" text-anchor="middle">📖</text>
+      <text x="314" y="213" fill="#0f172a" font-family="system-ui, sans-serif" font-size="6.5" font-weight="900" text-anchor="middle">MISSAL</text>
+    </g>
+    <!-- Credence Table -->
+    <rect x="656" y="246" width="96" height="62" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1.8" />
+    <rect x="651" y="240" width="106" height="8" rx="1.5" fill="#f8fafc" />
+    <g id="explore-cruets-layer">
+      <ellipse cx="688" cy="232" rx="5" ry="9" fill="#38bdf8" stroke="#0284c7" stroke-width="1.2" />
+      <ellipse cx="712" cy="232" rx="5" ry="9" fill="#b91c1c" stroke="#991b1b" stroke-width="1.2" />
+    </g>
+    <text x="704" y="272" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="8.5" font-weight="900" text-anchor="middle">CREDENCE TABLE</text>
+    <text x="704" y="286" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="7.2" text-anchor="middle">Cruets &bull; Lavabo &bull; Towel</text>
   </g>
 
-  <!-- Interactive Moving Liturgical Probe Spotlight -->
-  <circle id="altar-probe-halo" cx="400" cy="210" r="32" fill="rgba(250, 204, 21, 0.15)" stroke="#facc15" stroke-width="2" stroke-dasharray="4 3" filter="url(#altar-glow)" pointer-events="none" />
-  <circle id="altar-probe" cx="400" cy="210" r="7" fill="#facc15" filter="url(#altar-glow)" pointer-events="none" />
+  <!-- Dedicated Interactive Sanctus Bells Chime Button (synthesized bronze bell triad!) -->
+  <g id="btn-sanctus-bells" cursor="pointer" role="button" tabindex="0"
+     data-label="Ring Sanctus Bells (Synthesized Bronze Chime)"
+     aria-label="Ring Sanctus Bells"
+     data-pedagogical="Sanctus Bells: Rung by the altar server during the Consecration to call the faithful to reverence at the Elevation of the Host and Chalice.">
+    <circle id="sanctus-bell-ring" cx="696" cy="356" r="24" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="4 3" opacity="0.25" />
+    <circle cx="696" cy="356" r="16" fill="#b45309" stroke="#facc15" stroke-width="2" />
+    <text x="696" y="361" fill="#ffffff" font-size="13" text-anchor="middle">🔔</text>
+    <text x="696" y="384" fill="#fde047" font-family="system-ui, sans-serif" font-size="7.8" font-weight="900" text-anchor="middle">RING BELLS (B)</text>
+  </g>
 
-  <!-- Top Pedagogical HUD Station Banner -->
-  <rect x="44" y="12" width="712" height="46" rx="8" fill="#090d16" stroke="#facc15" stroke-width="1.5" />
-  <text id="altar-step-title" x="62" y="31" fill="#fef08a" font-size="12" font-weight="900" font-family="Georgia, serif">
+  <!-- ======================================================================= -->
+  <!-- INTERACTIVE "PREPARE THE ALTAR" DRAG-AND-DROP LAYER (prepMode = 1)      -->
+  <!-- ======================================================================= -->
+  <g id="prep-altar-layer" opacity="0" pointer-events="none">
+    <!-- 5 Glowing Target Drop Zones (positioned directly in 800x480 viewBox for exact :drop-zone snapping) -->
+    <g id="drop-missal" class="altar-drop-zone" data-match="missal">
+      <rect x="282" y="182" width="58" height="32" rx="6" fill="rgba(239, 68, 68, 0.16)" stroke="#f87171" stroke-width="1.8" stroke-dasharray="4 3" />
+      <text x="311" y="201" fill="#fecaca" font-family="system-ui, sans-serif" font-size="7.5" font-weight="800" text-anchor="middle">MISSAL</text>
+    </g>
+    <g id="drop-corporal" class="altar-drop-zone" data-match="corporal">
+      <rect x="356" y="182" width="88" height="32" rx="6" fill="rgba(248, 250, 252, 0.16)" stroke="#f8fafc" stroke-width="1.8" stroke-dasharray="4 3" />
+      <text x="400" y="201" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="7.5" font-weight="800" text-anchor="middle">CORPORAL</text>
+    </g>
+    <g id="drop-paten" class="altar-drop-zone" data-match="paten">
+      <rect x="356" y="148" width="42" height="30" rx="6" fill="rgba(250, 204, 21, 0.15)" stroke="#facc15" stroke-width="1.6" stroke-dasharray="4 3" />
+      <text x="377" y="166" fill="#fef08a" font-family="system-ui, sans-serif" font-size="7" font-weight="800" text-anchor="middle">PATEN</text>
+    </g>
+    <g id="drop-chalice" class="altar-drop-zone" data-match="chalice">
+      <rect x="404" y="148" width="46" height="30" rx="6" fill="rgba(250, 204, 21, 0.18)" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3" />
+      <text x="427" y="166" fill="#fde047" font-family="system-ui, sans-serif" font-size="7" font-weight="800" text-anchor="middle">CHALICE</text>
+    </g>
+    <g id="drop-cruets" class="altar-drop-zone" data-match="cruets">
+      <rect x="668" y="210" width="72" height="32" rx="6" fill="rgba(56, 189, 248, 0.16)" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 3" />
+      <text x="704" y="229" fill="#bae6fd" font-family="system-ui, sans-serif" font-size="7.5" font-weight="800" text-anchor="middle">CRUETS</text>
+    </g>
+
+    <!-- Sacristy Preparation Tray Backdrop -->
+    <rect x="44" y="330" width="600" height="104" rx="12" fill="rgba(9, 13, 22, 0.94)" stroke="#f59e0b" stroke-width="1.6" />
+    <text x="62" y="350" fill="#fde047" font-family="system-ui, sans-serif" font-size="10" font-weight="900" letter-spacing="0.6">
+      SACRISTY PREPARATION TRAY — DRAG EACH ITEM TO ITS PLACE ON THE ALTAR OR CREDENCE TABLE
+    </text>
+    <text id="prep-progress-txt" x="62" y="365" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9" font-weight="700">
+      Placed: 0 / 5 • Keyboard: Tab to an item, Space to grab, Arrows to move, Space to drop
+    </text>
+    <text id="prep-status-txt" x="510" y="350" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="9" font-weight="800" text-anchor="end">
+      Ready to prepare
+    </text>
+    <g id="btn-prep-reset" cursor="pointer" role="button" tabindex="0" aria-label="Reset Altar Preparation Tray">
+      <rect x="536" y="338" width="94" height="22" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+      <text x="583" y="352.5" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="9" font-weight="800" text-anchor="middle">↺ Reset Tray</text>
+    </g>
+
+    <!-- 5 Draggable Pure-SVG Sacred Pieces -->
+    <g id="piece-corporal" class="altar-piece" data-match="corporal" cursor="grab" role="button" tabindex="0" aria-label="Corporal linen cloth">
+      <rect x="58" y="376" width="102" height="46" rx="8" fill="#1e293b" stroke="#e2e8f0" stroke-width="1.5" />
+      <rect x="70" y="385" width="22" height="18" rx="2" fill="#ffffff" stroke="#94a3b8" stroke-width="1" />
+      <line x1="77" y1="385" x2="77" y2="403" stroke="#cbd5e1" stroke-width="0.8" />
+      <line x1="85" y1="385" x2="85" y2="403" stroke="#cbd5e1" stroke-width="0.8" />
+      <text x="126" y="396" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="9" font-weight="900" text-anchor="middle">Corporal</text>
+      <text x="126" y="408" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="7.5" text-anchor="middle">Centre Mensa</text>
+    </g>
+
+    <g id="piece-paten" class="altar-piece" data-match="paten" cursor="grab" role="button" tabindex="0" aria-label="Golden Paten and Host">
+      <rect x="170" y="376" width="102" height="46" rx="8" fill="#1e293b" stroke="#facc15" stroke-width="1.5" />
+      <ellipse cx="192" cy="396" rx="12" ry="6" fill="#eab308" stroke="#fef08a" stroke-width="1" />
+      <ellipse cx="192" cy="394" rx="7" ry="3.5" fill="#f8fafc" />
+      <text x="238" y="396" fill="#fef08a" font-family="system-ui, sans-serif" font-size="9" font-weight="900" text-anchor="middle">Paten</text>
+      <text x="238" y="408" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="7.5" text-anchor="middle">Host Dish</text>
+    </g>
+
+    <g id="piece-chalice" class="altar-piece" data-match="chalice" cursor="grab" role="button" tabindex="0" aria-label="Golden Chalice and Pall">
+      <rect x="282" y="376" width="102" height="46" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5" />
+      <polygon points="298,408 310,408 306,399 302,399" fill="#eab308" />
+      <path d="M 297 399 Q 304 390, 304 383 Q 311 390, 311 399 Z" fill="#facc15" stroke="#ca8a04" stroke-width="0.9" />
+      <text x="350" y="396" fill="#fde047" font-family="system-ui, sans-serif" font-size="9" font-weight="900" text-anchor="middle">Chalice</text>
+      <text x="350" y="408" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="7.5" text-anchor="middle">Sacred Cup</text>
+    </g>
+
+    <g id="piece-missal" class="altar-piece" data-match="missal" cursor="grab" role="button" tabindex="0" aria-label="Roman Missal book">
+      <rect x="394" y="376" width="102" height="46" rx="8" fill="#1e293b" stroke="#f87171" stroke-width="1.5" />
+      <rect x="404" y="386" width="22" height="18" rx="2" fill="#991b1b" stroke="#facc15" stroke-width="1.1" />
+      <text x="415" y="399" fill="#fef08a" font-size="10" text-anchor="middle">📖</text>
+      <text x="462" y="396" fill="#fecaca" font-family="system-ui, sans-serif" font-size="9" font-weight="900" text-anchor="middle">Missal</text>
+      <text x="462" y="408" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="7.5" text-anchor="middle">Left Mensa</text>
+    </g>
+
+    <g id="piece-cruets" class="altar-piece" data-match="cruets" cursor="grab" role="button" tabindex="0" aria-label="Water and Wine Cruets">
+      <rect x="506" y="376" width="124" height="46" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+      <ellipse cx="523" cy="396" rx="4.5" ry="9" fill="#38bdf8" stroke="#0284c7" stroke-width="1" />
+      <ellipse cx="536" cy="396" rx="4.5" ry="9" fill="#b91c1c" stroke="#991b1b" stroke-width="1" />
+      <text x="586" y="396" fill="#bae6fd" font-family="system-ui, sans-serif" font-size="9" font-weight="900" text-anchor="middle">Cruets</text>
+      <text x="586" y="408" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="7.5" text-anchor="middle">Credence Table</text>
+    </g>
+
+    <!-- Celebratory Completion Banner (shown when placedCount >= 5) -->
+    <g id="prep-complete-badge" opacity="0" pointer-events="none">
+      <rect x="190" y="256" width="420" height="46" rx="10" fill="rgba(6, 78, 59, 0.96)" stroke="#34d399" stroke-width="2" />
+      <text x="400" y="276" fill="#ecfdf5" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" text-anchor="middle">
+        ✝ ALTAR PREPARED FOR HOLY MASS (5 / 5)!
+      </text>
+      <text x="400" y="292" fill="#a7f3d0" font-family="system-ui, sans-serif" font-size="9" font-weight="700" text-anchor="middle">
+        Corporal, Paten, Chalice, Roman Missal &amp; Cruets placed according to GIRM rubrics
+      </text>
+    </g>
+  </g>
+
+  <!-- Interactive Moving Liturgical Probe Spotlight (Explore Mode) -->
+  <circle id="altar-probe-halo" cx="400" cy="206" r="30" fill="rgba(250, 204, 21, 0.14)" stroke="#facc15" stroke-width="2" stroke-dasharray="4 3" filter="url(#altar-glow)" pointer-events="none" />
+  <circle id="altar-probe" cx="400" cy="206" r="6.5" fill="#facc15" filter="url(#altar-glow)" pointer-events="none" />
+
+  <!-- ======================================================================= -->
+  <!-- TOP PEDAGOGICAL HUD BANNER & CROSS-CARTRIDGE NAVIGATION                 -->
+  <!-- ======================================================================= -->
+  <rect x="18" y="8" width="764" height="46" rx="9" fill="rgba(9, 13, 22, 0.94)" stroke="#facc15" stroke-width="1.4" />
+  <circle cx="38" cy="31" r="12" fill="#b45309" stroke="#fde047" stroke-width="1.2" />
+  <text x="38" y="35" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle">✝</text>
+  <text id="altar-step-title" x="58" y="26" fill="#fef08a" font-size="11.5" font-weight="900" font-family="Georgia, serif">
     1. THE CONSECRATED MENSA (CHRIST THE CORNERSTONE)
   </text>
-  <text id="altar-step-desc" x="62" y="47" fill="#cbd5e1" font-size="10.2" font-family="system-ui, sans-serif">
+  <text id="altar-step-desc" x="58" y="43" fill="#cbd5e1" font-size="9.6" font-family="system-ui, sans-serif">
     Mensa Altaris &bull; Anointed with Holy Chrism representing Christ Himself (Click any part of the altar)
   </text>
-  <circle cx="732" cy="35" r="12" fill="#b45309" />
-  <text x="732" y="39" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle">✝</text>
 
-  <!-- Bottom 6-Appointment Clickable Selector Strip -->
+  <!-- Mode Switcher & Back-to-Basilica Portal Link -->
+  <g font-family="system-ui, sans-serif" font-size="9" font-weight="800" text-anchor="middle">
+    <g id="btn-mode-explore" cursor="pointer" role="button" tabindex="0" transform="translate(514, 18)">
+      <rect id="btn-mode-explore-bg" width="66" height="26" rx="6" fill="#b45309" stroke="#facc15" stroke-width="1.3" />
+      <text x="33" y="16.5" fill="#fef9c3">Explore</text>
+    </g>
+    <g id="btn-mode-prep" cursor="pointer" role="button" tabindex="0" transform="translate(585, 18)">
+      <rect id="btn-mode-prep-bg" width="84" height="26" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text x="42" y="16.5" fill="#cbd5e1">Prepare Altar</text>
+    </g>
+    <g id="btn-goto-church" data-preset="church-tour" cursor="pointer" role="button" tabindex="0" transform="translate(674, 18)"
+       data-pedagogical="Jump back to the interactive 3D Basilica Floorplan (church-tour) via Lumina's cross-cartridge portal bridge.">
+      <rect width="100" height="26" rx="6" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.2" />
+      <text x="50" y="16.5" fill="#e0f2fe">← Basilica Tour</text>
+    </g>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- SUB-BARS: GIRM 117 CANDLE RUBRIC (LEFT) & SEASON + X-RAY (RIGHT)        -->
+  <!-- ======================================================================= -->
+  <g transform="translate(18, 60)" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800">
+    <rect width="246" height="44" rx="8" fill="rgba(15, 23, 42, 0.9)" stroke="#334155" stroke-width="1.2" />
+    <text x="10" y="13" fill="#fde047" font-size="7.8" letter-spacing="0.6">CANDLE RUBRIC (GIRM 117):</text>
+    <g id="btn-candles-2" cursor="pointer" transform="translate(8, 18)">
+      <rect id="btn-candles-2-bg" width="72" height="20" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1" />
+      <text x="36" y="13" fill="#e2e8f0" text-anchor="middle">2 Weekday</text>
+    </g>
+    <g id="btn-candles-6" cursor="pointer" transform="translate(86, 18)">
+      <rect id="btn-candles-6-bg" width="72" height="20" rx="5" fill="#b45309" stroke="#facc15" stroke-width="1.2" />
+      <text x="36" y="13" fill="#fef9c3" text-anchor="middle">6 Sunday</text>
+    </g>
+    <g id="btn-candles-7" cursor="pointer" transform="translate(164, 18)">
+      <rect id="btn-candles-7-bg" width="74" height="20" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1" />
+      <text x="37" y="13" fill="#e2e8f0" text-anchor="middle">7 Bishop</text>
+    </g>
+  </g>
+  <text id="candle-rubric-caption" x="24" y="116" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="8.2" font-weight="700">
+    6 Beeswax Candles lit for Sunday &amp; Solemnity Mass (GIRM 117)
+  </text>
+
+  <!-- Right Controls: Seasonal Antependium Colour & Relic Stone X-Ray -->
+  <g transform="translate(494, 60)" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800">
+    <rect width="288" height="44" rx="8" fill="rgba(15, 23, 42, 0.9)" stroke="#334155" stroke-width="1.2" />
+    <text x="10" y="13" fill="#94a3b8" font-size="7.8" letter-spacing="0.6">LITURGICAL SEASON &amp; RELIC X-RAY:</text>
+    <g id="btn-altar-season-1" cursor="pointer" transform="translate(8, 18)">
+      <rect id="btn-altar-season-1-bg" width="42" height="20" rx="5" fill="#15803d" stroke="#4ade80" stroke-width="1.3" />
+      <text x="21" y="13" fill="#ffffff" text-anchor="middle">Green</text>
+    </g>
+    <g id="btn-altar-season-2" cursor="pointer" transform="translate(54, 18)">
+      <rect id="btn-altar-season-2-bg" width="44" height="20" rx="5" fill="#1e293b" stroke="#7e22ce" stroke-width="1.1" />
+      <text x="22" y="13" fill="#e9d5ff" text-anchor="middle">Violet</text>
+    </g>
+    <g id="btn-altar-season-3" cursor="pointer" transform="translate(102, 18)">
+      <rect id="btn-altar-season-3-bg" width="42" height="20" rx="5" fill="#1e293b" stroke="#eab308" stroke-width="1.1" />
+      <text x="21" y="13" fill="#fef08a" text-anchor="middle">Gold</text>
+    </g>
+    <g id="btn-altar-season-4" cursor="pointer" transform="translate(148, 18)">
+      <rect id="btn-altar-season-4-bg" width="38" height="20" rx="5" fill="#1e293b" stroke="#dc2626" stroke-width="1.1" />
+      <text x="19" y="13" fill="#fecaca" text-anchor="middle">Red</text>
+    </g>
+    <g id="btn-toggle-xray" cursor="pointer" transform="translate(192, 18)">
+      <rect id="btn-xray-bg" width="88" height="20" rx="5" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+      <text id="btn-xray-txt" x="44" y="13" fill="#cbd5e1" text-anchor="middle">✦ X-Ray: OFF</text>
+    </g>
+  </g>
+
+  <!-- Subtle Live Hover Indicator Pill (driven by :hoverable) -->
+  <g id="altar-hover-pill" opacity="0" pointer-events="none" transform="translate(268, 66)">
+    <rect width="218" height="22" rx="6" fill="rgba(15, 23, 42, 0.92)" stroke="#38bdf8" stroke-width="1.1" />
+    <text id="altar-hover-txt" x="109" y="14.5" fill="#bae6fd" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" text-anchor="middle">Hover to inspect</text>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- BOTTOM 6-APPOINTMENT CLICKABLE SELECTOR STRIP                           -->
+  <!-- ======================================================================= -->
   <g transform="translate(44, 444)" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800">
     <g id="btn-altar-1" cursor="pointer" role="button" tabindex="0" aria-label="1. Mensa">
       <rect id="btn-altar-bg-1" x="0" y="0" width="114" height="26" rx="6" fill="#451a03" stroke="#facc15" stroke-width="1.5" />

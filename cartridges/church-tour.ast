@@ -1,12 +1,13 @@
 ;; Cartridge: Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces (church-tour)
 ;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: declarative-gestures
 ;; Remix: vars=[candleGlow, season, showVault] | checkpoints=3 | zero-js .astb compatible
-(:scene :id "church-tour" :type "Slide" :oak-id "OAK-KS2-RE-001" :oak-unit "ks2-re-catholic-sacred-architecture" :title "Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces" :stage "CATHOLIC LIFE" :duration 60.0
+(:scene :id "church-tour" :type "Slide" :min-engine "2.7.0" :oak-id "OAK-KS2-RE-001" :oak-unit "ks2-re-catholic-sacred-architecture" :title "Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces" :stage "CATHOLIC LIFE" :duration 60.0
   (:use-skill "scroll-viewport" :target "#basilica-viewport" :cx 275 :cy 245 :width 512 :height 376 :max-zoom 2.6)
   (:vars (
     (:var :name "candleGlow" :val 1.0 :min 0.2 :max 1.5 :step 0.1 :label "Sanctuary Lamp & Candlelight")
     (:var :name "season" :val 1 :min 1 :max 4 :step 1 :label "Liturgical Season (1: Ordinary, 2: Advent/Lent, 3: Feast, 4: Pentecost)")
     (:var :name "showVault" :val 1 :min 0 :max 1 :step 1 :label "Gothic Cruciform Vault Plan (0=OFF, 1=ON)")
+    (:var :name "hoverStop" :val "" :label "Hovered Sacred Space")
   ))
   (:inputs (
     (:slider :var "candleGlow" :label "Sanctuary Candlelight & Glow" :min 0.2 :max 1.5 :step 0.1)
@@ -14,31 +15,46 @@
     (:slider :var "showVault" :label "Cruciform Vault Overlay (0/1)" :min 0 :max 1 :step 1)
   ))
   (:gestures (
-    ;; Direct Clickable Sacred Space Hotspots on the Basilica Floorplan
-    (:clickable :target "#spot-narthex"   :action "seek" :val 0.00 :tone "392")
-    (:clickable :target "#spot-nave"      :action "seek" :val 0.20 :tone "440")
-    (:clickable :target "#spot-ambo"      :action "seek" :val 0.40 :tone "493.88")
-    (:clickable :target "#spot-altar"     :action "seek" :val 0.60 :tone "523.25")
-    (:clickable :target "#spot-tabernacle" :action "seek" :val 0.80 :tone "587.33")
-    (:clickable :target "#spot-lady"      :action "seek" :val 0.93 :tone "659.25")
-    (:clickable :target "#spot-font"      :action "seek" :val 1.00 :tone "659.25")
+    ;; Live Hover Feedback on Basilica Floorplan Hotspots
+    (:hoverable :target ".ast-hotspot" :hover-var "hoverStop" :from-attr "data-label" :leave-val "")
+
+    ;; Direct Clickable Sacred Space Hotspots on the Basilica Floorplan (Procedural Organ, Water & Sanctuary Bell Synth)
+    (:clickable :target "#spot-narthex"    :action "seek" :val 0.00 :tone "patch:wave=sine;f0=587.33;f1=880;dur=0.26;a=0.006;d=0.07;s=0.32;r=0.14;vol=0.17")
+    (:clickable :target "#spot-nave"       :action "seek" :val 0.20 :tone "patch:wave=triangle;f0=392;f1=392;dur=0.32;a=0.02;d=0.09;s=0.52;r=0.16;filter=lowpass;fc=1750;h2=2;vol=0.18")
+    (:clickable :target "#spot-ambo"       :action "seek" :val 0.40 :tone "patch:wave=triangle;f0=440;f1=440;dur=0.32;a=0.02;d=0.09;s=0.52;r=0.16;filter=lowpass;fc=1800;h2=2;vol=0.18")
+    (:clickable :target "#spot-altar"      :action "seek" :val 0.60 :tone "patch:wave=triangle;f0=523.25;f1=523.25;dur=0.36;a=0.02;d=0.1;s=0.55;r=0.18;filter=lowpass;fc=1850;h2=2;vol=0.19")
+    (:clickable :target "#spot-tabernacle" :action "seek" :val 0.80 :tone "patch:wave=sine;f0=1046.5;f1=1046.5;dur=0.46;a=0.005;d=0.15;s=0.36;r=0.26;h2=2.76;vol=0.16")
+    (:clickable :target "#spot-lady"       :action "seek" :val 0.93 :tone "patch:wave=triangle;f0=587.33;f1=587.33;dur=0.34;a=0.02;d=0.09;s=0.5;r=0.17;filter=lowpass;fc=1800;h2=2;vol=0.17")
+    (:clickable :target "#spot-font"       :action "seek" :val 1.00 :tone "patch:wave=sine;f0=659.25;f1=987.77;dur=0.28;a=0.006;d=0.08;s=0.32;r=0.14;vol=0.17")
 
     ;; Right Panel 6-Stop Quick Navigator Pills
-    (:clickable :target "#nav-stop-1" :action "seek" :val 0.00 :tone "392")
-    (:clickable :target "#nav-stop-2" :action "seek" :val 0.20 :tone "440")
-    (:clickable :target "#nav-stop-3" :action "seek" :val 0.40 :tone "493.88")
-    (:clickable :target "#nav-stop-4" :action "seek" :val 0.60 :tone "523.25")
-    (:clickable :target "#nav-stop-5" :action "seek" :val 0.80 :tone "587.33")
-    (:clickable :target "#nav-stop-6" :action "seek" :val 0.94 :tone "659.25")
+    (:clickable :target "#nav-stop-1" :action "seek" :val 0.00 :tone "patch:wave=sine;f0=587.33;f1=880;dur=0.24;a=0.006;d=0.07;s=0.3;r=0.12;vol=0.16")
+    (:clickable :target "#nav-stop-2" :action "seek" :val 0.20 :tone "patch:wave=triangle;f0=392;f1=392;dur=0.28;a=0.02;d=0.08;s=0.48;r=0.14;filter=lowpass;fc=1750;h2=2;vol=0.17")
+    (:clickable :target "#nav-stop-3" :action "seek" :val 0.40 :tone "patch:wave=triangle;f0=440;f1=440;dur=0.28;a=0.02;d=0.08;s=0.48;r=0.14;filter=lowpass;fc=1800;h2=2;vol=0.17")
+    (:clickable :target "#nav-stop-4" :action "seek" :val 0.60 :tone "patch:wave=triangle;f0=523.25;f1=523.25;dur=0.32;a=0.02;d=0.08;s=0.52;r=0.16;filter=lowpass;fc=1850;h2=2;vol=0.18")
+    (:clickable :target "#nav-stop-5" :action "seek" :val 0.80 :tone "patch:wave=sine;f0=1046.5;f1=1046.5;dur=0.42;a=0.005;d=0.14;s=0.34;r=0.24;h2=2.76;vol=0.16")
+    (:clickable :target "#nav-stop-6" :action "seek" :val 0.94 :tone "patch:wave=triangle;f0=587.33;f1=587.33;dur=0.3;a=0.02;d=0.08;s=0.48;r=0.15;filter=lowpass;fc=1800;h2=2;vol=0.17")
 
     ;; Liturgical Season Altar Colour Switcher (1=Green, 2=Purple, 3=Gold, 4=Red)
-    (:clickable :target "#btn-season-1" (:seq (:set-var "season" :val 1) (:tone "440")))
-    (:clickable :target "#btn-season-2" (:seq (:set-var "season" :val 2) (:tone "493.88")))
-    (:clickable :target "#btn-season-3" (:seq (:set-var "season" :val 3) (:tone "523.25")))
-    (:clickable :target "#btn-season-4" (:seq (:set-var "season" :val 4) (:tone "587.33")))
+    (:clickable :target "#btn-season-1" (:seq (:set-var "season" :val 1) (:tone "patch:wave=triangle;f0=392;f1=392;dur=0.25;a=0.015;d=0.07;s=0.42;r=0.12;filter=lowpass;fc=1700;h2=2;vol=0.16")))
+    (:clickable :target "#btn-season-2" (:seq (:set-var "season" :val 2) (:tone "patch:wave=triangle;f0=440;f1=440;dur=0.25;a=0.015;d=0.07;s=0.42;r=0.12;filter=lowpass;fc=1700;h2=2;vol=0.16")))
+    (:clickable :target "#btn-season-3" (:seq (:set-var "season" :val 3) (:tone "patch:wave=triangle;f0=523.25;f1=523.25;dur=0.28;a=0.015;d=0.07;s=0.45;r=0.14;filter=lowpass;fc=1800;h2=2;vol=0.17")))
+    (:clickable :target "#btn-season-4" (:seq (:set-var "season" :val 4) (:tone "patch:wave=triangle;f0=587.33;f1=587.33;dur=0.28;a=0.015;d=0.07;s=0.45;r=0.14;filter=lowpass;fc=1800;h2=2;vol=0.17")))
 
     ;; Toggle Cruciform Gothic Vault Overlay
-    (:clickable :target "#btn-toggle-vault" (:seq (:toggle-var "showVault") (:tone "523.25")))
+    (:clickable :target "#btn-toggle-vault" (:seq (:toggle-var "showVault") (:tone "patch:wave=triangle;f0=523.25;f1=659.25;dur=0.22;a=0.01;d=0.06;s=0.4;r=0.1;h2=2;vol=0.16")))
+
+    ;; Cross-Cartridge Companion Deep Links (High Altar Anatomy, 14 Stations, Holy Water & Thurible)
+    (:clickable :target ".deep-link-btn" :action "load-cartridge" :from-attr "data-preset" :tone "melody:wave=triangle;bpm=168;vol=0.18;filter=lowpass;fc=1950;h2=2;notes=523.25:0.35,659.25:0.35,783.99:0.65")
+
+    ;; Keyboard Shortcuts (1–6 Sacred Stops, V for Vault Plan)
+    (:key :code "Digit1" :action "seek" :val 0.00)
+    (:key :code "Digit2" :action "seek" :val 0.20)
+    (:key :code "Digit3" :action "seek" :val 0.40)
+    (:key :code "Digit4" :action "seek" :val 0.60)
+    (:key :code "Digit5" :action "seek" :val 0.80)
+    (:key :code "Digit6" :action "seek" :val 0.94)
+    (:key :code "KeyV" :toggle-var "showVault")
   ))
   (:subtitles (
     (:start 0.00 :end 0.20 :en "We enter through the Narthex, blessing ourselves with Holy Water in the Name of the Father, Son, and Holy Spirit." :es "Entramos por el Nártex, bendiciéndonos con Agua Bendita en el Nombre del Padre, del Hijo y del Espíritu Santo." :la "In nomine Patris, et Filii, et Spiritus Sancti. Aqua benedicta ad memoriam baptismi.")
@@ -56,21 +72,36 @@
     (:t 0.80 :title "5. Tabernacle & Sanctuary Lamp" :rule "Tabernaculum: Houses the Blessed Sacrament; red lamp indicates Christ's Real Presence.")
     (:t 0.92 :title "6. Lady Chapel & Baptismal Font" :rule "Fons & Sacellum: Devotional side chapel of Our Lady and the waters of new birth.")
   ))
-  (:interactive (
+  (:interactive :pass-mark 80 :summary true (
     (:checkpoint :t 0.20
+      :topic "Nave & Genuflection"
+      :rewind-to 0.20
       :prompt "Why do Catholics genuflect on the right knee toward the Tabernacle when entering the Nave?"
       :options ("To adore Jesus Christ truly and substantially present in the Blessed Sacrament" "As a greeting to the choir in the loft" "To test the church kneeler alignment" "To stretch before long liturgies")
       :answer 0
+      :on-wrong ((1 "Look up toward the sanctuary apse — genuflection is directed specifically to Christ in the golden Tabernacle, not the choir.")
+                 (2 "Genuflection is a posture of royal adoration before the Real Presence of Jesus in the Eucharist.")
+                 (3 "Revisit Stop 2 (The Nave): bending the right knee honours Jesus Christ truly present in the Blessed Sacrament."))
       :explanation "Genuflecting on our right knee is a sacred act of adoration directed specifically to Jesus Christ physically and divinely present in the consecrated Eucharist within the Tabernacle.")
     (:checkpoint :t 0.60
+      :topic "The High Altar"
+      :rewind-to 0.60
       :prompt "What does the High Altar represent in Catholic sacred architecture?"
       :options ("Christ Himself, the living stone and center of the Eucharistic Sacrifice" "A podium for secular parish announcements" "A storage table exclusively for liturgical books" "A commemorative plaque to ancient benefactors")
       :answer 0
+      :on-wrong ((1 "Revisit Stop 4 (High Altar): Latin 'Altare est Christus' teaches that the altar represents Christ Himself.")
+                 (2 "Liturgical books rest on the Ambo or Credence Table; the consecrated stone Altar is the centre of the Mass.")
+                 (3 "The Altar is anointed with Chrism to represent Christ the Cornerstone, where the Eucharist is offered."))
       :explanation "The altar represents Christ Himself, who is Priest, Altar, and Lamb of Sacrifice. The General Instruction of the Roman Missal emphasizes that the altar is the center of the thanksgiving accomplished through the Eucharist.")
     (:checkpoint :t 0.81
+      :topic "Tabernacle & Sanctuary Lamp"
+      :rewind-to 0.80
       :prompt "Why does a red Sanctuary Lamp burn day and night beside the Catholic Tabernacle?"
       :options ("To signify the Real Presence of Jesus Christ in the Blessed Sacrament" "To provide night illumination for the sacristan" "To mark where incense is stored" "As an architectural fire exit indicator")
       :answer 0
+      :on-wrong ((1 "Look at Stop 5 (Tabernacle): the red lamp is a liturgical sign of Christ's Real Presence in the consecrated Host.")
+                 (2 "Incense is kept in the Sacristy; the Sanctuary Lamp burns continually beside the Tabernacle.")
+                 (3 "Canon Law requires this lamp specifically to honour and signal the Real Presence of Christ in the Eucharist."))
       :explanation "Canon Law specifies that a special lamp or candle must shine continuously beside the Tabernacle to honor and signify the Eucharistic Real Presence of Christ.")
   ))
   (:bindings (
@@ -138,6 +169,12 @@
     (:target "#nav-stop-5-bg" :attr "fill" :expr "(if (and (>= t 0.80) (< t 0.92)) '#ca8a04' '#1e293b')")
     (:target "#nav-stop-6-bg" :attr "fill" :expr "(if (>= t 0.92) '#059669' '#1e293b')")
     (:target "#vp-zoom-readout" :attr "textContent" :expr "(str (fixed vpZoom 1) '×')")
+
+    ;; Live Floorplan Hover Preview Pill & Contextual High Altar Deep-Link Highlight
+    (:target "#hover-stop-pill" :attr "opacity" :expr "(if (and hoverStop (!= hoverStop '')) 1 0)")
+    (:target "#hover-stop-label" :attr "textContent" :expr "(or hoverStop '')")
+    (:target "#btn-deep-altar-bg" :attr "fill" :expr "(if (and (>= t 0.58) (< t 0.80)) '#b45309' '#451a03')")
+    (:target "#btn-deep-altar-bg" :attr "stroke" :expr "(if (and (>= t 0.58) (< t 0.80)) '#fef08a' '#facc15')")
   ))
   (:camera-stops (
     (:stop :id "entrance" :aliases "nave" :yaw 0 :pitch 18 :scale 1.05 :t 0.05 :toast "⛪ Nave Entrance 3D Perspective")
