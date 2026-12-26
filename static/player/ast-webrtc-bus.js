@@ -55,6 +55,7 @@
     ASSET_ACK: 0x0D
   };
 
+  const PROTOCOL_VERSION = 1;
   const CHUNK_HEADER_BYTES = 21;
   const DEFAULT_CHUNK_SIZE = 16384; // 16 KiB SCTP-safe WebRTC DataChannel slice
   const MAX_TRANSFER_BYTES = 16 * 1024 * 1024; // 16 MiB transfer safety cap
@@ -535,6 +536,7 @@
       const items = await this.buildLocalAssetManifest(extraRecords);
       const payload = JSON.stringify({
         op: OP.ASSET_MANIFEST,
+        protocolVersion: PROTOCOL_VERSION,
         peerId: this.peerId,
         items
       });
@@ -656,8 +658,19 @@
     }
 
     async _handleAssetManifest(msg) {
+      const protocolVersion = Number(msg.protocolVersion || 1);
       const items = Array.isArray(msg.items) ? msg.items : [];
-      this.emit('assetManifest', { peerId: msg.peerId || 'remote', items });
+      this.emit('assetManifest', { peerId: msg.peerId || 'remote', protocolVersion, items });
+      if (!Number.isFinite(protocolVersion) || protocolVersion > PROTOCOL_VERSION) {
+        this.emit('assetSyncError', {
+          scope: 'manifest',
+          id: msg.peerId || 'remote',
+          error: 'unsupported-protocol-version',
+          protocolVersion,
+          supportedVersion: PROTOCOL_VERSION
+        });
+        return;
+      }
       if (!this.autoSyncAssets || items.length === 0) return;
 
       const store = this._getStore();
@@ -1099,6 +1112,7 @@
   }
 
   ASTWebRTCBus.OP = Object.freeze(OP);
+  ASTWebRTCBus.PROTOCOL_VERSION = PROTOCOL_VERSION;
   ASTWebRTCBus.DEFAULT_CHUNK_SIZE = DEFAULT_CHUNK_SIZE;
 
   // Export to Global Window & CommonJS scope

@@ -186,6 +186,33 @@
       const mountGen = (this._mountGeneration = (this._mountGeneration || 0) + 1);
       this._mountedContainer = container || null;
       this._mountedSceneId = this.activePresetId || scene.id;
+      this._versionWarning = null;
+      if (scene.minEngine && this.constructor && typeof this.constructor.isCompatible === 'function') {
+        const compat = this.constructor.isCompatible(scene.minEngine);
+        if (!compat.compatible) {
+          this._versionWarning = {
+            sceneId: this._mountedSceneId,
+            requiredVersion: compat.requiredVersion,
+            engineVersion: compat.engineVersion
+          };
+          console.warn(
+            `[AST Engine] Cartridge "${this._mountedSceneId}" requires Lumina Player >= ${compat.requiredVersion} (current: ${compat.engineVersion}).`
+          );
+          if (typeof this.emit === 'function') {
+            try { this.emit('versionWarning', this._versionWarning); } catch (_) {}
+          }
+          if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+            try {
+              window.parent.postMessage({
+                type: 'ENGINE_VERSION_WARNING',
+                sceneId: this._mountedSceneId,
+                requiredVersion: compat.requiredVersion,
+                engineVersion: compat.engineVersion
+              }, '*');
+            } catch (_) {}
+          }
+        }
+      }
       this.setupBackdropVideo(scene);
       if (container && container.style) {
         container.style.isolation = 'isolate';

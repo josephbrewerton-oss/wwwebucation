@@ -801,7 +801,7 @@ export function getCartridge(idOrAlias: string): CartridgeDefinition | null {
       source: 'builtin',
       svgFile: `cartridges/${canonicalId}.svg`,
       astFile: `cartridges/${canonicalId}.ast`,
-      version: '2.6.0',
+      version: '2.7.0',
     };
   }
 

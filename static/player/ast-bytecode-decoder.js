@@ -1197,6 +1197,7 @@
     else if (extKey === 'cameraStops' && Array.isArray(parsed)) scene.cameraStops = parsed;
     else if (extKey === 'quests') scene.quests = parsed;
     else if (extKey === 'bootSound') scene.bootSound = String(parsed);
+    else if (extKey === 'minEngine') scene.minEngine = String(parsed);
     else if (extKey === 'interactiveDisabled') scene.interactiveDisabled = Boolean(parsed);
     else if (extKey === 'actors' && Array.isArray(parsed)) scene.actors = parsed;
     else if (extKey === 'staticElements' && Array.isArray(parsed)) scene.staticElements = parsed;

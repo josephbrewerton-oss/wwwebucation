@@ -188,7 +188,8 @@ export function parsedSceneToBytecodeScene(
         parsed?.controls ||
         parsed?.cameraStops ||
         parsed?.quests ||
-        parsed?.bootSound
+        parsed?.bootSound ||
+        parsed?.minEngine
       );
 
   const rawSvg = options?.svgMarkup;
@@ -242,6 +243,7 @@ export function parsedSceneToBytecodeScene(
     cameraStops: Array.isArray(parsed?.cameraStops) ? parsed.cameraStops : null,
     quests: parsed?.quests || null,
     bootSound: parsed?.bootSound || null,
+    ...(parsed?.minEngine ? { minEngine: parsed.minEngine } : {}),
     interactiveDisabled,
     actors: Array.isArray(parsed?.actors) ? parsed.actors : [],
     staticElements: Array.isArray(parsed?.staticElements) ? parsed.staticElements : [],

@@ -503,9 +503,15 @@ export function generateScenesManifest(options = {}) {
     return a.title.localeCompare(b.title);
   });
 
+  let playerVersion = '2.7.0';
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'static', 'player', 'package.json'), 'utf8'));
+    if (pkg && typeof pkg.version === 'string' && pkg.version.trim()) playerVersion = pkg.version.trim();
+  } catch {}
+
   // 1. Output canonical compact AST runtime manifest (replaces 4 redundant ~80KB JSON files)
   const playerOutput = {
-    version: '2.6.0',
+    version: playerVersion,
     generatedAt: new Date().toISOString(),
     totalScenes: manifest.length,
     inputDirs: inputDirs.map((d) => path.relative(rootDir, d) || '.'),
@@ -546,7 +552,7 @@ export function generateScenesManifest(options = {}) {
   });
 
   const oakManifest = {
-    version: '2.6.0',
+    version: playerVersion,
     authority: "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
     generatedAt: new Date().toISOString(),
     totalCartridges: manifest.length,
@@ -779,7 +785,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = ${JSON.stringify(presetEntrie
 
   const promptSpecsPath = path.join(rootDir, 'static', 'player', 'prompt-specs.json');
   const promptSpecsPayload = {
-    version: '2.6.0',
+    version: playerVersion,
     generatedAt: new Date().toISOString(),
     count: playableSpecCount,
     avgTokens: playableSpecCount > 0 ? Math.round(totalSpecTokens / playableSpecCount) : 0,

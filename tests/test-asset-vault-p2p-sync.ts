@@ -384,6 +384,18 @@ async function run() {
   assert((await storeD.getVaultAsset('large-diagram')) === null, 'Corrupted asset was NOT written to Peer D vault');
   assert(tamperAcks.some((a) => a.ok === false && a.error === 'sha256-mismatch'), 'Peer A received negative ASSET_ACK for sha256-mismatch');
 
+  // 4e. WebRTC P2P Protocol Version negotiation
+  assert(ASTWebRTCBus.PROTOCOL_VERSION === 1, 'ASTWebRTCBus.PROTOCOL_VERSION is 1');
+  const seenManifests: any[] = [];
+  const protoErrors: any[] = [];
+  peerB.on('assetManifest', (ev: any) => seenManifests.push(ev));
+  peerB.on('assetSyncError', (ev: any) => protoErrors.push(ev));
+  await peerA.broadcastAssetManifest();
+  await new Promise((r) => setTimeout(r, 20));
+  assert(seenManifests.some((m) => m.protocolVersion === 1), 'ASSET_MANIFEST stamps and exposes protocolVersion: 1');
+  await peerB._handleAssetManifest({ protocolVersion: 99, peerId: 'future-peer', items: [{ scope: 'asset', id: 'future-x', sha256: 'abc' }] });
+  assert(protoErrors.some((e) => e.error === 'unsupported-protocol-version' && e.protocolVersion === 99), 'Future protocolVersion > 1 emits unsupported-protocol-version error without crashing');
+
   // 5. Footprint Budgets
   console.log('\n5. Checking Gzipped Size Budgets...');
   const primGz = zlib.gzipSync(fs.readFileSync(path.join(ROOT, 'static/player/ast-primitives.js'))).byteLength;

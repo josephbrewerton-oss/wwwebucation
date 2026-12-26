@@ -524,6 +524,7 @@ export interface BytecodeCompiledScene {
   cameraStops?: Array<any> | null;
   quests?: any;
   bootSound?: string | null;
+  minEngine?: string | null;
   interactiveDisabled?: boolean;
   actors?: Array<any>;
   staticElements?: Array<any>;

@@ -809,6 +809,9 @@
                 if (textParsed.bootSound && !parsedAst.bootSound) {
                   parsedAst.bootSound = textParsed.bootSound;
                 }
+                if (textParsed.minEngine && !parsedAst.minEngine) {
+                  parsedAst.minEngine = textParsed.minEngine;
+                }
                 if (textParsed.cameraStops && (!parsedAst.cameraStops || parsedAst.cameraStops.length === 0)) {
                   parsedAst.cameraStops = textParsed.cameraStops;
                 }
@@ -886,6 +889,7 @@
           desc: (parsedAst && parsedAst.desc) || registryScene.desc || '',
           duration: (parsedAst && parsedAst.duration) || registryScene.duration || 10.0,
           bootSound: (parsedAst && parsedAst.bootSound) || registryScene.bootSound || null,
+          minEngine: (parsedAst && parsedAst.minEngine) || registryScene.minEngine || null,
           video: (parsedAst && parsedAst.video) || registryScene.video || null,
           videoFit: (parsedAst && parsedAst.videoFit) || registryScene.videoFit || 'contain',
           hasVideo: Boolean((parsedAst && parsedAst.video) || registryScene.video),
@@ -1340,6 +1344,7 @@
       cartridgeType: resolvedType,
       duration: parseFloat(sceneData.duration || (parsedAst && parsedAst.duration)) || 10.0,
       bootSound: sceneData.bootSound || (parsedAst && parsedAst.bootSound) || null,
+      minEngine: sceneData.minEngine || (parsedAst && parsedAst.minEngine) || null,
       video: sceneData.video || (parsedAst && parsedAst.video) || null,
       videoFit: sceneData.videoFit || (parsedAst && parsedAst.videoFit) || 'contain',
       hasVideo: Boolean(sceneData.hasVideo || sceneData.video || (parsedAst && (parsedAst.hasVideo || parsedAst.video))),

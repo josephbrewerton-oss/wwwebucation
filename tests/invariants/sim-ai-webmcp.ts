@@ -22,6 +22,7 @@ import {
   type EppTelemetryDossier,
 } from '../../src/engine/eppContentionBench';
 import { createHeadlessEngine, loadAstPlayerRuntimeIntoSandbox } from './harness';
+import { compileAstTextToBytecode, decompileBytecodeToScene } from '../../src/utils/astBytecode';
 
 export async function runAiWebMcpInvariants(): Promise<number> {
   let passedTests = 0;
@@ -384,14 +385,46 @@ export async function runAiWebMcpInvariants(): Promise<number> {
     const csvResp = postedMessages.find((m) => m.msg.type === 'JOTTER_CSV_RESPONSE')?.msg;
     assert(csvResp && csvResp.sceneId === 'rates-of-reaction' && csvResp.csv.length > 0, 'REQUEST_JOTTER_CSV must return lab CSV payload');
 
-    // 19c. Release Candidate 1 version & UI hygiene check
+    // 19c. Release Candidate 1 & Lumina Player SemVer single-source-of-truth parity check
     const pkgJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
     assert.strictEqual(pkgJson.version, '1.0.0', `Expected package.json version 1.0.0, got ${pkgJson.version}`);
+    const playerPkg = JSON.parse(fs.readFileSync('static/player/package.json', 'utf8'));
+    const expectedPlayerVersion = String(playerPkg.version || '').trim();
+    assert(/^\d+\.\d+\.\d+$/.test(expectedPlayerVersion), `static/player/package.json must have valid SemVer, got "${expectedPlayerVersion}"`);
+    const engineJsSrc = fs.readFileSync('static/player/ast-engine.js', 'utf8');
+    assert(
+      engineJsSrc.includes(`static VERSION = '${expectedPlayerVersion}'`),
+      `ast-engine.js VERSION must match static/player/package.json (${expectedPlayerVersion})`
+    );
+    const staticSitemapAst = fs.readFileSync('static/sitemap.ast', 'utf8');
+    const pagesSitemapAst = fs.readFileSync('src/pages/sitemap.ast', 'utf8');
+    assert(staticSitemapAst.includes(`:version "${expectedPlayerVersion}"`), `static/sitemap.ast must match player version ${expectedPlayerVersion}`);
+    assert(pagesSitemapAst.includes(`:version "${expectedPlayerVersion}"`), `src/pages/sitemap.ast must match player version ${expectedPlayerVersion}`);
+
+    // Verify SemVer comparator, isCompatible(), and :min-engine AST -> ASTB round-trip
+    const EngineCls = bridgeSb.ASTVectorPlayerEngine;
+    assert.strictEqual(EngineCls.VERSION, expectedPlayerVersion, 'Runtime ASTVectorPlayerEngine.VERSION must match package.json');
+    assert.strictEqual(EngineCls.compareSemver('2.7.0', '2.6.0'), 1, '2.7.0 > 2.6.0');
+    assert.strictEqual(EngineCls.compareSemver('2.7.0', '2.7.0'), 0, '2.7.0 === 2.7.0');
+    assert.strictEqual(EngineCls.compareSemver('2.7.0', '3.0.0'), -1, '2.7.0 < 3.0.0');
+    assert.strictEqual(EngineCls.isCompatible(null).compatible, true, 'Omitted :min-engine is always compatible');
+    assert.strictEqual(EngineCls.isCompatible('2.6.0').compatible, true, 'Older :min-engine is compatible');
+    assert.strictEqual(EngineCls.isCompatible(expectedPlayerVersion).compatible, true, 'Current :min-engine is compatible');
+    assert.strictEqual(EngineCls.isCompatible('9.0.0').compatible, false, 'Future :min-engine flags incompatible');
+    const verAst = `(:scene :id "ver-check" :title "Version Check" :type "Sim" :min-engine "2.7.0" :duration 5.0 (:vars (:var :name "x" :val 1)))`;
+    const parsedVer = bridgeSb.parseAst(verAst);
+    assert.strictEqual(parsedVer?.minEngine, '2.7.0', 'parseAst must extract :min-engine');
+    const verAstb = compileAstTextToBytecode(verAst);
+    const decodedTsVer = decompileBytecodeToScene(verAstb);
+    const decodedJsVer = bridgeSb.decompileBytecode(verAstb);
+    assert.strictEqual(decodedTsVer?.minEngine, '2.7.0', 'TS astbDecoder must preserve minEngine');
+    assert.strictEqual(decodedJsVer?.minEngine, '2.7.0', 'JS ast-bytecode-decoder must preserve minEngine');
+
     const settingsUi = fs.readFileSync('src/components/player/PlayerSettingsModal.ts', 'utf8');
     assert(!settingsUi.includes('[Beta]'), 'PlayerSettingsModal must be promoted from [Beta] to [RC1]');
     assert(fs.existsSync('static/lumina-vector-player.zip'), 'Offline vector player archive static/lumina-vector-player.zip must exist');
 
-    console.log('[✅ PASS] Sim 19: Additive WebMCP coexistence (5+3=8 tools), E2E postMessage round-trips, & RC1 version parity verified.');
+    console.log(`[✅ PASS] Sim 19: Additive WebMCP coexistence (5+3=8 tools), E2E postMessage round-trips, & Lumina v${expectedPlayerVersion} version parity verified.`);
     passedTests++;
   }
 

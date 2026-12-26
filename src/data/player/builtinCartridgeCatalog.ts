@@ -75,7 +75,7 @@ function buildDataCartridgeDefs(): CartridgeDefinition[] {
     dataPayload: d.dataPayload,
     isCore: true,
     tier: 'core',
-    version: '2.6.0',
+    version: '2.7.0',
     invariants: ['Modular Decentralized Data Cartridge', 'Zero LLM Heap Overhead', 'Sub-1ms Retrieval'],
   }));
 }

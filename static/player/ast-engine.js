@@ -264,8 +264,40 @@
 )`;
 
   class ASTVectorPlayerEngine {
-    static VERSION = '2.6.0';
+    static VERSION = '2.7.0';
+    static ASTB_VERSION = 1;
+    static PROTOCOL_VERSION = 1;
     static LICENSE = 'AGPL-3.0-or-later';
+
+    static compareSemver(a, b) {
+      const parse = (v) => {
+        if (typeof v !== 'string') return null;
+        const m = v.trim().match(/^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/i);
+        if (!m) return null;
+        return [parseInt(m[1], 10) || 0, parseInt(m[2], 10) || 0, parseInt(m[3], 10) || 0];
+      };
+      const pa = parse(a);
+      const pb = parse(b);
+      if (!pa || !pb) return 0;
+      for (let i = 0; i < 3; i++) {
+        if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
+      }
+      return 0;
+    }
+
+    static isCompatible(minEngine) {
+      const req = typeof minEngine === 'string' ? minEngine.trim() : '';
+      if (!req) {
+        return { compatible: true, engineVersion: ASTVectorPlayerEngine.VERSION, requiredVersion: null };
+      }
+      const cmp = ASTVectorPlayerEngine.compareSemver(ASTVectorPlayerEngine.VERSION, req);
+      return {
+        compatible: cmp >= 0,
+        engineVersion: ASTVectorPlayerEngine.VERSION,
+        requiredVersion: req
+      };
+    }
+
     constructor(options = {}) {
       this.options = Object.assign({
         preset: 'welcome',

@@ -475,7 +475,12 @@
     const stage = extractSlot(/:stage\s+"([^"]+)"/i) || 'CURRICULUM';
     const durationStr = extractSlot(/:duration\s+([\d\.]+)/i);
     const duration = durationStr ? parseFloat(durationStr) : 10.0;
-    const bootSound = extractQuoted(astContent, 'boot-sound') || extractQuoted(astContent, 'bootSound') || null;
+    const bootSound = (astContent.indexOf('boot-sound') !== -1 || astContent.indexOf('bootSound') !== -1)
+      ? (extractQuoted(astContent, 'boot-sound') || extractQuoted(astContent, 'bootSound') || null)
+      : null;
+    const minEngine = (astContent.indexOf('min-engine') !== -1 || astContent.indexOf('minEngine') !== -1)
+      ? (extractQuoted(astContent, 'min-engine') || extractQuoted(astContent, 'minEngine') || null)
+      : null;
 
     const skipWsAndComments = (text, pos) => {
       let idx = pos;
@@ -3474,6 +3479,7 @@
       cartridgeType: type,
       duration,
       bootSound,
+      ...(minEngine ? { minEngine } : {}),
       video: video || null,
       videoFit: videoFit || 'contain',
       hasVideo: Boolean(video),

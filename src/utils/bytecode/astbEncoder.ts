@@ -725,7 +725,10 @@ function _compileSceneWithStringOrder(
       appendExt('staticElements', scene.staticElements);
     }
   }
-  // Declarative skills and native game/simulation primitives are always emitted when declared
+  // Declarative skills, engine compatibility, and native game/simulation primitives are always emitted when declared
+  if (scene.minEngine) {
+    appendExt('minEngine', String(scene.minEngine));
+  }
   if (Array.isArray(scene.skills) && scene.skills.length > 0) {
     appendExt('skills', scene.skills);
   }

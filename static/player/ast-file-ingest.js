@@ -395,6 +395,7 @@
           stage: `DUAL PAIR (${astFile.name} + ${svgFile.name})`,
           duration,
           bootSound: (parsed && parsed.bootSound) || null,
+          minEngine: (parsed && parsed.minEngine) || null,
           camera: (parsed && parsed.camera) || null,
           cameraStops: (parsed && parsed.cameraStops) || null,
           quests: (parsed && parsed.quests) || null,
