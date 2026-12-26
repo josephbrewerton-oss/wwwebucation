@@ -2,6 +2,7 @@
 // Lazy-loaded KS3 National Curriculum Knowledge Pack (offline-first)
 import type { CurriculumTopicKnowledge } from './types';
 import { CATHOLIC_KS3_KNOWLEDGE } from '../catholic/reKs3CurriculumKnowledge';
+import { CATHOLIC_KS3_DIALOGUE_SCRIPTURE_KNOWLEDGE } from '../catholic/reDialogueScriptureKnowledge';
 
 export const KS3_CURRICULUM_KNOWLEDGE: Record<string, CurriculumTopicKnowledge> = {
   "ks3:science:atomic-structure": {
@@ -2020,5 +2021,6 @@ export const KS3_CURRICULUM_KNOWLEDGE: Record<string, CurriculumTopicKnowledge> 
       }
     ]
   },
-  ...CATHOLIC_KS3_KNOWLEDGE
+  ...CATHOLIC_KS3_KNOWLEDGE,
+  ...CATHOLIC_KS3_DIALOGUE_SCRIPTURE_KNOWLEDGE
 };

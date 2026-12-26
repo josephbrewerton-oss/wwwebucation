@@ -722,5 +722,53 @@ export const CURRICULUM_TOPIC_INDEX: readonly CurriculumTopicIndexEntry[] = [
     "topicKey": "simultaneous-equations",
     "topicId": "simultaneous-equations",
     "title": "Simultaneous Equations"
+  },
+  {
+    "key": "ks1:religious-education-catholic:creation-and-covenant",
+    "stageId": "ks1",
+    "subjectKey": "religious-education-catholic",
+    "topicKey": "creation-and-covenant",
+    "topicId": "creation-and-covenant",
+    "title": "God's Wonderful World: Creation & Stewardship"
+  },
+  {
+    "key": "ks1:religious-education-catholic:parables-of-jesus",
+    "stageId": "ks1",
+    "subjectKey": "religious-education-catholic",
+    "topicKey": "parables-of-jesus",
+    "topicId": "parables-of-jesus",
+    "title": "Parables of Jesus: Good Samaritan, Lost Sheep & Mustard Seed"
+  },
+  {
+    "key": "ks1:religious-education-catholic:nativity-and-holy-family",
+    "stageId": "ks1",
+    "subjectKey": "religious-education-catholic",
+    "topicKey": "nativity-and-holy-family",
+    "topicId": "nativity-and-holy-family",
+    "title": "The Nativity, Holy Family & Belonging to God's Family"
+  },
+  {
+    "key": "ks2:religious-education-catholic:salvation-history-covenants",
+    "stageId": "ks2",
+    "subjectKey": "religious-education-catholic",
+    "topicKey": "salvation-history-covenants",
+    "topicId": "salvation-history-covenants",
+    "title": "Salvation History & Covenants: Creation, Abraham, Moses & New Covenant"
+  },
+  {
+    "key": "ks2:religious-education-catholic:judaism-passover-dialogue",
+    "stageId": "ks2",
+    "subjectKey": "religious-education-catholic",
+    "topicKey": "judaism-passover-dialogue",
+    "topicId": "judaism-passover-dialogue",
+    "title": "Dialogue & Encounter: Judaism, Passover Seder & Torah"
+  },
+  {
+    "key": "ks3:religious-education-catholic:beatitudes-works-of-mercy",
+    "stageId": "ks3",
+    "subjectKey": "religious-education-catholic",
+    "topicKey": "beatitudes-works-of-mercy",
+    "topicId": "beatitudes-works-of-mercy",
+    "title": "The Beatitudes & Corporal/Spiritual Works of Mercy"
   }
 ];

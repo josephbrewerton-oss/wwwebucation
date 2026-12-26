@@ -1,0 +1,266 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%" role="img" aria-label="Parables of Jesus KS1 Story Lab">
+  <defs>
+    <linearGradient id="jp-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f294a"/>
+      <stop offset="55%" stop-color="#1e4976"/>
+      <stop offset="100%" stop-color="#fef3c7"/>
+    </linearGradient>
+    <linearGradient id="jp-hill-a" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+    <linearGradient id="jp-hill-b" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <radialGradient id="jp-sun-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#fbbf24" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="jp-hud-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#1e293b" stop-opacity="0.98"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sky & Warm Galilee Backdrop -->
+  <rect width="800" height="480" fill="url(#jp-sky)"/>
+  <circle id="jp-sun-halo" cx="690" cy="92" r="78" fill="url(#jp-sun-glow)"/>
+  <circle cx="690" cy="92" r="28" fill="#fef08a" stroke="#f59e0b" stroke-width="2.5"/>
+
+  <!-- Soft Clouds -->
+  <g fill="#ffffff" fill-opacity="0.82">
+    <ellipse cx="145" cy="92" rx="38" ry="15"/><ellipse cx="170" cy="86" rx="28" ry="13"/>
+    <ellipse cx="480" cy="84" rx="44" ry="14"/><ellipse cx="512" cy="80" rx="26" ry="12"/>
+  </g>
+
+  <!-- Top Title Banner -->
+  <rect x="0" y="0" width="800" height="54" fill="#0f172a" fill-opacity="0.9"/>
+  <text x="18" y="24" fill="#fde68a" font-family="system-ui, sans-serif" font-size="16" font-weight="900">PARABLES OF JESUS · KS1 STORY LAB</text>
+  <text x="18" y="42" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600">Earthly stories with heavenly meaning · Luke 10, Luke 15 &amp; Matthew 13</text>
+
+  <!-- Mode & Companion Buttons (Top Right) -->
+  <g id="btn-toggle-act" class="mode-btn" role="button" tabindex="0" cursor="pointer" data-pedagogical="Switch between Parable Stories and the Act Like Jesus Drag-and-Drop Game">
+    <rect id="btn-toggle-act-bg" x="486" y="12" width="146" height="30" rx="8" fill="#f59e0b" stroke="#fef08a" stroke-width="1.5"/>
+    <text id="btn-toggle-act-label" x="559" y="31" text-anchor="middle" fill="#0f172a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">✨ Act Like Jesus</text>
+  </g>
+  <g id="btn-goto-covenants" class="deep-link-btn" data-preset="salvation-history" role="button" tabindex="0" cursor="pointer" data-pedagogical="Explore God's Covenants and Creation in Salvation History">
+    <rect x="642" y="12" width="144" height="30" rx="8" fill="#1e293b" stroke="#60a5fa" stroke-width="1.4"/>
+    <text x="714" y="31" text-anchor="middle" fill="#93c5fd" font-family="system-ui, sans-serif" font-size="11" font-weight="800">🌈 Covenants →</text>
+  </g>
+
+  <!-- SCENE 1: THE GOOD SAMARITAN (Luke 10:25-37) -->
+  <g id="scene-samaritan" opacity="1">
+    <path d="M0,255 Q200,210 420,248 T800,235 L800,340 L0,340 Z" fill="url(#jp-hill-b)"/>
+    <!-- Winding Jericho Road -->
+    <path d="M0,330 Q220,275 430,295 T800,260 L800,340 L0,340 Z" fill="#d97706" stroke="#fde68a" stroke-width="2"/>
+    <path d="M0,322 Q220,268 430,288 T800,252" fill="none" stroke="#fef3c7" stroke-width="3" stroke-dasharray="10,8" opacity="0.65"/>
+
+    <!-- Inn of Care (Right) -->
+    <g id="sam-inn" class="story-hotspot" data-tip="The Inn: The Samaritan paid two silver coins so the hurt traveller could rest and heal safely.">
+      <rect x="615" y="180" width="128" height="92" rx="6" fill="#fef3c7" stroke="#92400e" stroke-width="2.5"/>
+      <polygon points="602,182 679,138 756,182" fill="#b45309" stroke="#78350f" stroke-width="2.5"/>
+      <rect x="662" y="220" width="34" height="52" rx="16" fill="#78350f"/>
+      <rect x="628" y="200" width="22" height="22" rx="4" fill="#fde047" stroke="#92400e" stroke-width="1.5"/>
+      <rect x="708" y="200" width="22" height="22" rx="4" fill="#fde047" stroke="#92400e" stroke-width="1.5"/>
+      <text x="679" y="172" text-anchor="middle" fill="#fef3c7" font-family="system-ui, sans-serif" font-size="10" font-weight="900">INN OF MERCY</text>
+    </g>
+
+    <!-- Passing Figures in Background -->
+    <g opacity="0.72" class="story-hotspot" data-tip="Two travellers hurried past on the far side of the road instead of stopping to help.">
+      <circle cx="152" cy="222" r="10" fill="#e2e8f0"/>
+      <path d="M140,262 L146,232 L158,232 L164,262 Z" fill="#64748b"/>
+      <circle cx="204" cy="226" r="10" fill="#e2e8f0"/>
+      <path d="M192,266 L198,236 L210,236 L216,266 Z" fill="#475569"/>
+      <text x="178" y="205" text-anchor="middle" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700">Walked past</text>
+    </g>
+
+    <!-- Good Samaritan & Injured Traveller (Center Hero) -->
+    <g id="sam-hero" class="story-hotspot" data-tip="The Good Samaritan stopped with compassion, cleaned the traveller's wounds with oil, and carried him to safety.">
+      <!-- Gentle Donkey -->
+      <ellipse cx="475" cy="264" rx="34" ry="18" fill="#94a3b8" stroke="#475569" stroke-width="2"/>
+      <circle cx="508" cy="248" r="12" fill="#94a3b8" stroke="#475569" stroke-width="2"/>
+      <ellipse cx="504" cy="232" rx="4" ry="10" fill="#64748b"/>
+      <ellipse cx="513" cy="232" rx="4" ry="10" fill="#64748b"/>
+      <line x1="454" y1="278" x2="452" y2="306" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+      <line x1="494" y1="278" x2="496" y2="306" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+      <!-- Good Samaritan kneeling kindly -->
+      <circle cx="352" cy="232" r="15" fill="#fde68a" stroke="#92400e" stroke-width="2"/>
+      <path d="M337,228 Q352,212 367,228 Z" fill="#0d9488"/>
+      <path d="M332,296 Q336,248 352,248 Q372,248 378,296 Z" fill="#0f766e" stroke="#99f6e4" stroke-width="1.8"/>
+      <!-- Injured Traveller receiving bandage -->
+      <circle cx="406" cy="260" r="13" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+      <path d="M388,302 Q406,274 428,298 Z" fill="#dc2626" stroke="#fecaca" stroke-width="1.5"/>
+      <!-- Glowing Heart of Compassion -->
+      <circle id="sam-heart-glow" cx="378" cy="252" r="16" fill="#fef08a" opacity="0.5"/>
+      <text x="378" y="257" text-anchor="middle" font-size="16">💛</text>
+      <rect x="304" y="308" width="160" height="22" rx="11" fill="#0f172a" fill-opacity="0.88" stroke="#fbbf24" stroke-width="1.2"/>
+      <text x="384" y="323" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">"Go and do likewise!" (Lk 10:37)</text>
+    </g>
+  </g>
+
+  <!-- SCENE 2: THE LOST SHEEP (Luke 15:1-7) -->
+  <g id="scene-sheep" opacity="0" pointer-events="none">
+    <path d="M0,240 Q220,190 440,235 T800,220 L800,340 L0,340 Z" fill="url(#jp-hill-a)"/>
+    <!-- Safe Sheepfold (Left) -->
+    <g class="story-hotspot" data-tip="The 99 safe sheep rest peacefully inside the shepherd's stone fold while he searches for the 1 lost lamb.">
+      <rect x="64" y="236" width="220" height="66" rx="12" fill="#166534" fill-opacity="0.65" stroke="#fef3c7" stroke-width="3" stroke-dasharray="14,6"/>
+      <!-- Little Fluffy Sheep Cluster -->
+      <g fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5">
+        <ellipse cx="110" cy="272" rx="18" ry="12"/><circle cx="127" cy="268" r="6" fill="#334155"/>
+        <ellipse cx="164" cy="264" rx="18" ry="12"/><circle cx="181" cy="260" r="6" fill="#334155"/>
+        <ellipse cx="218" cy="276" rx="18" ry="12"/><circle cx="235" cy="272" r="6" fill="#334155"/>
+        <ellipse cx="142" cy="288" rx="16" ry="10"/><circle cx="158" cy="285" r="5" fill="#334155"/>
+      </g>
+      <rect x="96" y="212" width="156" height="22" rx="11" fill="#0f172a" fill-opacity="0.86"/>
+      <text x="174" y="227" text-anchor="middle" fill="#bbf7d0" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">99 Safe Sheep in the Fold</text>
+    </g>
+
+    <!-- Good Shepherd Finding the 1 Lost Lamb (Right) -->
+    <g id="sheep-hero" class="story-hotspot" data-tip="Jesus is the Good Shepherd who searches until He finds the 1 lost lamb and lifts it joyfully onto His shoulders!">
+      <!-- Shepherd -->
+      <circle cx="510" cy="188" r="17" fill="#fde68a" stroke="#92400e" stroke-width="2"/>
+      <path d="M482,298 L492,208 L528,208 L538,298 Z" fill="#1d4ed8" stroke="#bfdbfe" stroke-width="2"/>
+      <path d="M492,208 L528,208 L518,246 L502,246 Z" fill="#f8fafc" opacity="0.85"/>
+      <!-- Shepherd's Crook -->
+      <path d="M466,302 L466,184 Q466,164 484,164 Q496,164 496,178" fill="none" stroke="#92400e" stroke-width="6" stroke-linecap="round"/>
+      <!-- Rescued Lamb Glowing Gently -->
+      <circle id="sheep-joy-glow" cx="585" cy="252" r="36" fill="#fef08a" opacity="0.55"/>
+      <ellipse cx="585" cy="260" rx="24" ry="16" fill="#ffffff" stroke="#f59e0b" stroke-width="2.5"/>
+      <circle cx="561" cy="252" r="9" fill="#334155"/>
+      <circle cx="558" cy="250" r="2" fill="#ffffff"/>
+      <line x1="572" y1="274" x2="572" y2="292" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+      <line x1="598" y1="274" x2="598" y2="292" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+      <rect x="444" y="308" width="222" height="22" rx="11" fill="#0f172a" fill-opacity="0.88" stroke="#fde047" stroke-width="1.2"/>
+      <text x="555" y="323" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">"Rejoice! I found my lost sheep!" (Lk 15:6)</text>
+    </g>
+  </g>
+
+  <!-- SCENE 3: THE MUSTARD SEED (Matthew 13:31-32) -->
+  <g id="scene-seed" opacity="0" pointer-events="none">
+    <path d="M0,262 Q260,238 520,260 T800,250 L800,340 L0,340 Z" fill="#16a34a"/>
+    <rect x="0" y="294" width="800" height="46" fill="#78350f"/>
+
+    <!-- Tiny Seed (Left) -->
+    <g class="story-hotspot" data-tip="The mustard seed is tiny — just like a small prayer or kind word — yet God makes it grow!">
+      <circle cx="165" cy="294" r="24" fill="#fef08a" opacity="0.45"/>
+      <circle cx="165" cy="294" r="6" fill="#451a03" stroke="#fde047" stroke-width="2"/>
+      <rect x="86" y="232" width="158" height="26" rx="12" fill="#0f172a" fill-opacity="0.88"/>
+      <text x="165" y="249" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11" font-weight="800">1. Tiny Mustard Seed</text>
+      <path d="M235,274 L322,274" stroke="#fef08a" stroke-width="3" stroke-dasharray="6,5"/>
+      <polygon points="322,268 336,274 322,280" fill="#fef08a"/>
+    </g>
+
+    <!-- Great Sheltering Mustard Tree with Nesting Birds (Right) -->
+    <g id="seed-tree-hero" class="story-hotspot" data-tip="God's Kingdom grows from tiny acts of faith into a welcoming shelter where all creatures find a home.">
+      <path d="M510,308 Q514,244 504,200 L534,200 Q524,244 532,308 Z" fill="#78350f" stroke="#451a03" stroke-width="2"/>
+      <circle id="tree-canopy-glow" cx="518" cy="166" r="78" fill="#fef08a" opacity="0.22"/>
+      <circle cx="468" cy="176" r="44" fill="#15803d" stroke="#4ade80" stroke-width="2"/>
+      <circle cx="566" cy="176" r="44" fill="#15803d" stroke="#4ade80" stroke-width="2"/>
+      <circle cx="518" cy="142" r="52" fill="#22c55e" stroke="#86efac" stroke-width="2"/>
+      <!-- Little Birds & Nest -->
+      <path d="M452,168 Q468,180 484,168 Z" fill="#b45309"/>
+      <circle cx="464" cy="162" r="7" fill="#38bdf8"/><polygon points="470,162 477,164 470,166" fill="#f59e0b"/>
+      <circle cx="562" cy="160" r="7" fill="#fb7185"/><polygon points="555,160 548,162 555,164" fill="#f59e0b"/>
+      <rect x="406" y="308" width="234" height="22" rx="11" fill="#0f172a" fill-opacity="0.88" stroke="#86efac" stroke-width="1.2"/>
+      <text x="523" y="323" text-anchor="middle" fill="#bbf7d0" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">2. Great Tree of God's Kingdom (Mt 13:32)</text>
+    </g>
+  </g>
+
+  <!-- MODE 2: "ACT LIKE JESUS" DRAG-AND-DROP LAYER (800x480 root coords, NO ancestor transform!) -->
+  <g id="act-jesus-layer" opacity="0" pointer-events="none">
+    <rect x="16" y="64" width="768" height="268" rx="14" fill="#0f172a" fill-opacity="0.93" stroke="#f59e0b" stroke-width="2"/>
+    <text x="34" y="89" fill="#fde68a" font-family="system-ui, sans-serif" font-size="14" font-weight="900">ACT LIKE JESUS: DRAG EACH GIFT OF LOVE TO THE RIGHT PERSON</text>
+    <text id="act-progress-txt" x="612" y="89" fill="#86efac" font-family="system-ui, sans-serif" font-size="12.5" font-weight="900">0 / 4 Acts of Love</text>
+
+    <!-- Reset Button -->
+    <g id="btn-act-reset" role="button" tabindex="0" cursor="pointer" data-pedagogical="Reset all Acts of Love cards to try again">
+      <rect x="716" y="72" width="56" height="24" rx="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+      <text x="744" y="88" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">↺ Reset</text>
+    </g>
+
+    <!-- 4 DROP ZONES (Top Row inside 800x480 coords) -->
+    <g id="drop-samaritan" class="parable-drop-zone" data-match="samaritan" data-label="Hurt Traveller">
+      <rect x="34" y="106" width="170" height="96" rx="12" fill="#1e293b" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6,4"/>
+      <text x="119" y="132" text-anchor="middle" font-size="22">🤕</text>
+      <text x="119" y="156" text-anchor="middle" fill="#fef3c7" font-family="system-ui, sans-serif" font-size="12" font-weight="900">Hurt Traveller</text>
+      <text x="119" y="174" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10">Needs care on the road</text>
+    </g>
+    <g id="drop-sheep" class="parable-drop-zone" data-match="sheep" data-label="Lost Little Lamb">
+      <rect x="220" y="106" width="170" height="96" rx="12" fill="#1e293b" stroke="#4ade80" stroke-width="2" stroke-dasharray="6,4"/>
+      <text x="305" y="132" text-anchor="middle" font-size="22">🐑</text>
+      <text x="305" y="156" text-anchor="middle" fill="#dcfce7" font-family="system-ui, sans-serif" font-size="12" font-weight="900">Lost Little Lamb</text>
+      <text x="305" y="174" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10">Wandering far from home</text>
+    </g>
+    <g id="drop-seed" class="parable-drop-zone" data-match="seed" data-label="Garden Soil">
+      <rect x="406" y="106" width="170" height="96" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6,4"/>
+      <text x="491" y="132" text-anchor="middle" font-size="22">🌱</text>
+      <text x="491" y="156" text-anchor="middle" fill="#e0f2fe" font-family="system-ui, sans-serif" font-size="12" font-weight="900">Warm Garden Soil</text>
+      <text x="491" y="174" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10">Ready to grow God's tree</text>
+    </g>
+    <g id="drop-neighbour" class="parable-drop-zone" data-match="neighbour" data-label="Lonely New Friend">
+      <rect x="592" y="106" width="174" height="96" rx="12" fill="#1e293b" stroke="#f472b6" stroke-width="2" stroke-dasharray="6,4"/>
+      <text x="679" y="132" text-anchor="middle" font-size="22">🧒</text>
+      <text x="679" y="156" text-anchor="middle" fill="#fce7f3" font-family="system-ui, sans-serif" font-size="12" font-weight="900">Lonely New Friend</text>
+      <text x="679" y="174" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10">Sitting alone at playtime</text>
+    </g>
+
+    <!-- 4 DRAGGABLE PIECES (Bottom Tray — deliberately shuffled order!) -->
+    <g id="piece-seed" class="parable-piece" data-match="seed" role="button" tabindex="0" cursor="grab" data-pedagogical="Tiny Mustard Seed — small faith that grows huge">
+      <rect x="38" y="232" width="162" height="72" rx="12" fill="#0369a1" stroke="#7dd3fc" stroke-width="2"/>
+      <text x="119" y="261" text-anchor="middle" font-size="19">🌰</text>
+      <text x="119" y="283" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Tiny Mustard Seed</text>
+    </g>
+    <g id="piece-neighbour" class="parable-piece" data-match="neighbour" role="button" tabindex="0" cursor="grab" data-pedagogical="Kind Welcome — invite a lonely child to play">
+      <rect x="224" y="232" width="162" height="72" rx="12" fill="#be185d" stroke="#f9a8d4" stroke-width="2"/>
+      <text x="305" y="261" text-anchor="middle" font-size="19">🤝</text>
+      <text x="305" y="283" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Kind Welcome</text>
+    </g>
+    <g id="piece-samaritan" class="parable-piece" data-match="samaritan" role="button" tabindex="0" cursor="grab" data-pedagogical="Bandage & Healing Oil — Samaritan compassion">
+      <rect x="410" y="232" width="162" height="72" rx="12" fill="#b45309" stroke="#fde68a" stroke-width="2"/>
+      <text x="491" y="261" text-anchor="middle" font-size="19">🩹</text>
+      <text x="491" y="283" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Bandage &amp; Oil</text>
+    </g>
+    <g id="piece-sheep" class="parable-piece" data-match="sheep" role="button" tabindex="0" cursor="grab" data-pedagogical="Good Shepherd's Crook — gently bringing the lost sheep home">
+      <rect x="596" y="232" width="166" height="72" rx="12" fill="#15803d" stroke="#86efac" stroke-width="2"/>
+      <text x="679" y="261" text-anchor="middle" font-size="19">🪝</text>
+      <text x="679" y="283" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Shepherd's Crook</text>
+    </g>
+
+    <!-- Completion Banner -->
+    <g id="act-complete-banner" opacity="0" pointer-events="none">
+      <rect x="170" y="230" width="460" height="76" rx="14" fill="#065f46" stroke="#fde047" stroke-width="2.5"/>
+      <text x="400" y="261" text-anchor="middle" fill="#fef08a" font-family="system-ui, sans-serif" font-size="16" font-weight="900">🌟 WELL DONE! YOU LIVED JESUS'S PARABLES! 🌟</text>
+      <text x="400" y="284" text-anchor="middle" fill="#dcfce7" font-family="system-ui, sans-serif" font-size="12" font-weight="700">"Love your neighbour as yourself" — every small act of love shines brightly!</text>
+    </g>
+  </g>
+
+  <!-- Live Hover Preview Pill -->
+  <g id="jp-hover-pill" opacity="0" pointer-events="none">
+    <rect x="140" y="60" width="520" height="24" rx="12" fill="#0f172a" fill-opacity="0.92" stroke="#fde047" stroke-width="1.2"/>
+    <text id="jp-hover-text" x="400" y="76" text-anchor="middle" fill="#fef3c7" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700"></text>
+  </g>
+
+  <!-- Bottom HUD Narration & Parable Switcher -->
+  <rect x="0" y="340" width="800" height="140" fill="url(#jp-hud-bg)"/>
+  <line x1="0" y1="340" x2="800" y2="340" stroke="#fbbf24" stroke-width="2" opacity="0.65"/>
+
+  <text id="jp-story-title" x="22" y="366" fill="#fde68a" font-family="system-ui, sans-serif" font-size="15" font-weight="900">1. The Good Samaritan (Luke 10:25–37)</text>
+  <text id="jp-story-desc" x="22" y="388" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600">Jesus teaches that EVERY person in need is our neighbour. The Samaritan stopped, cared for the hurt traveller, and showed mercy.</text>
+  <text id="jp-story-verse" x="22" y="408" fill="#93c5fd" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700">Key Message: Compassion turns love into gentle action. Keys: 1–3 Stories · A Act Game</text>
+
+  <!-- 3 Parable Story Buttons -->
+  <g id="btn-story-1" class="story-btn" data-story="1" role="button" tabindex="0" cursor="pointer">
+    <rect id="btn-story-bg-1" x="22" y="424" width="240" height="40" rx="10" fill="#f59e0b" stroke="#fef08a" stroke-width="1.8"/>
+    <text x="142" y="449" text-anchor="middle" fill="#0f172a" font-family="system-ui, sans-serif" font-size="12.5" font-weight="900">1 · 💛 The Good Samaritan</text>
+  </g>
+  <g id="btn-story-2" class="story-btn" data-story="2" role="button" tabindex="0" cursor="pointer">
+    <rect id="btn-story-bg-2" x="280" y="424" width="240" height="40" rx="10" fill="#1e293b" stroke="#4ade80" stroke-width="1.5"/>
+    <text x="400" y="449" text-anchor="middle" fill="#dcfce7" font-family="system-ui, sans-serif" font-size="12.5" font-weight="900">2 · 🐑 The Lost Sheep</text>
+  </g>
+  <g id="btn-story-3" class="story-btn" data-story="3" role="button" tabindex="0" cursor="pointer">
+    <rect id="btn-story-bg-3" x="538" y="424" width="240" height="40" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="658" y="449" text-anchor="middle" fill="#e0f2fe" font-family="system-ui, sans-serif" font-size="12.5" font-weight="900">3 · 🌱 The Mustard Seed</text>
+  </g>
+</svg>

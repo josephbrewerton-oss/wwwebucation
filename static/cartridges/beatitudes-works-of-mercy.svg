@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%" role="img" aria-label="The Beatitudes and Works of Mercy Explorer">
+  <defs>
+    <linearGradient id="bm-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="52%" stop-color="#1e3a5f"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="bm-mount" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+    <radialGradient id="bm-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="480" fill="url(#bm-sky)"/>
+  <!-- Sea of Galilee Horizon -->
+  <rect x="0" y="218" width="800" height="58" fill="#0369a1" opacity="0.72"/>
+  <path d="M0,256 Q220,214 410,236 T800,224 L800,342 L0,342 Z" fill="url(#bm-mount)"/>
+
+  <!-- Header Bar -->
+  <rect x="0" y="0" width="800" height="54" fill="#090d1a" fill-opacity="0.94"/>
+  <text x="18" y="23" fill="#fde68a" font-family="system-ui, sans-serif" font-size="15.5" font-weight="900">THE BEATITUDES &amp; WORKS OF MERCY</text>
+  <text x="18" y="41" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10.2" font-weight="600">Sermon on the Mount (Matthew 5:1–12) &amp; Corporal/Spiritual Works of Mercy (Matthew 25:31–46 · CCC 1716, 2447)</text>
+
+  <!-- Mode & Cross-Cartridge Buttons -->
+  <g id="btn-mercy-lab" role="button" tabindex="0" cursor="pointer" data-pedagogical="Switch to the Works of Mercy Drag-and-Drop Lab">
+    <rect id="btn-mercy-bg" x="484" y="12" width="148" height="30" rx="8" fill="#f59e0b" stroke="#fef08a" stroke-width="1.5"/>
+    <text id="btn-mercy-lbl" x="558" y="31" text-anchor="middle" fill="#0f172a" font-family="system-ui, sans-serif" font-size="11" font-weight="900">💛 Works of Mercy</text>
+  </g>
+  <g id="btn-link-cst" class="deep-link-btn" data-preset="cst-virtues" role="button" tabindex="0" cursor="pointer" data-pedagogical="Continue to Catholic Social Teaching &amp; Virtues">
+    <rect x="642" y="12" width="144" height="30" rx="8" fill="#1e293b" stroke="#4ade80" stroke-width="1.4"/>
+    <text x="714" y="31" text-anchor="middle" fill="#bbf7d0" font-family="system-ui, sans-serif" font-size="10.8" font-weight="800">🌱 CST Virtues →</text>
+  </g>
+
+  <!-- VIEW 0: 8 BEATITUDES SERMON ON THE MOUNT STAGE -->
+  <g id="beatitudes-stage" opacity="1">
+    <circle id="bm-active-glow" cx="112" cy="144" r="46" fill="url(#bm-halo)" opacity="0.65"/>
+
+    <!-- Top Row (Beatitudes 1–4) -->
+    <g id="beat-node-1" class="beat-node" data-beat="1" data-tip="1. Poor in Spirit: Humility and total trust in God above wealth or pride." role="button" tabindex="0" cursor="pointer">
+      <rect id="beat-card-1" x="28" y="100" width="172" height="74" rx="12" fill="#0f172a" fill-opacity="0.92" stroke="#fbbf24" stroke-width="2.5"/>
+      <text x="114" y="125" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">1 · Poor in Spirit</text>
+      <text x="114" y="144" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="9.5">Theirs is the Kingdom</text>
+      <text x="114" y="160" text-anchor="middle" fill="#86efac" font-family="system-ui, sans-serif" font-size="9" font-weight="700">Virtue: Humility</text>
+    </g>
+    <g id="beat-node-2" class="beat-node" data-beat="2" data-tip="2. Those Who Mourn: Compassion for sorrow and trust in God’s healing comfort." role="button" tabindex="0" cursor="pointer">
+      <rect id="beat-card-2" x="216" y="100" width="172" height="74" rx="12" fill="#0f172a" fill-opacity="0.92" stroke="#475569" stroke-width="1.6"/>
+      <text x="302" y="125" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">2 · Those Who Mourn</text>
+      <text x="302" y="144" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="9.5">They shall be comforted</text>
+      <text x="302" y="160" text-anchor="middle" fill="#93c5fd" font-family="system-ui, sans-serif" font-size="9" font-weight="700">Virtue: Empathy</text>
+    </g>
+    <g id="beat-node-3" class="beat-node" data-beat="3" data-tip="3. The Meek: Gentle strength — not weakness, but patience and self-control." role="button" tabindex="0" cursor="pointer">
+      <rect id="beat-card-3" x="404" y="100" width="172" height="74" rx="12" fill="#0f172a" fill-opacity="0.92" stroke="#475569" stroke-width="1.6"/>
+      <text x="490" y="125" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">3 · The Meek</text>
+      <text x="490" y="144" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="9.5">Shall inherit the Earth</text>
+      <text x="490" y="160" text-anchor="middle" fill="#86efac" font-family="system-ui, sans-serif" font-size="9" font-weight="700">Virtue: Gentle Strength</text>
+    </g>
+    <g id="beat-node-4" class="beat-node" data-beat="4" data-tip="4. Hunger for Righteousness: Deep longing for justice, fairness, and holiness." role="button" tabindex="0" cursor="pointer">
+      <rect id="beat-card-4" x="592" y="100" width="180" height="74" rx="12" fill="#0f172a" fill-opacity="0.92" stroke="#475569" stroke-width="1.6"/>
+      <text x="682" y="125" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">4 · Hunger for Justice</text>
+      <text x="682" y="144" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="9.5">They shall be satisfied</text>
+      <text x="682" y="160" text-anchor="middle" fill="#fcd34d" font-family="system-ui, sans-serif" font-size="9" font-weight="700">Virtue: Justice</text>
+    </g>
+
+    <!-- Bottom Row (Beatitudes 5–8) -->
+    <g id="beat-node-5" class="beat-node" data-beat="5" data-tip="5. The Merciful: Forgiving freely and helping the vulnerable with tender love." role="button" tabindex="0" cursor="pointer">
+      <rect id="beat-card-5" x="28" y="192" width="172" height="74" rx="12" fill="#0f172a" fill-opacity="0.92" stroke="#475569" stroke-width="1.6"/>
+      <text x="114" y="217" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">5 · The Merciful</text>
+      <text x="114" y="236" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="9.5">Shall obtain mercy</text>
+      <text x="114" y="252" text-anchor="middle" fill="#f9a8d4" font-family="system-ui, sans-serif" font-size="9" font-weight="700">Virtue: Forgiveness</text>
+    </g>
+    <g id="beat-node-6" class="beat-node" data-beat="6" data-tip="6. Pure in Heart: Honest, undivided love for God without hypocrisy." role="button" tabindex="0" cursor="pointer">
+      <rect id="beat-card-6" x="216" y="192" width="172" height="74" rx="12" fill="#0f172a" fill-opacity="0.92" stroke="#475569" stroke-width="1.6"/>
+      <text x="302" y="217" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">6 · Pure in Heart</text>
+      <text x="302" y="236" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="9.5">They shall see God</text>
+      <text x="302" y="252" text-anchor="middle" fill="#93c5fd" font-family="system-ui, sans-serif" font-size="9" font-weight="700">Virtue: Integrity</text>
+    </g>
+    <g id="beat-node-7" class="beat-node" data-beat="7" data-tip="7. Peacemakers: Actively reconciling divided people as children of God." role="button" tabindex="0" cursor="pointer">
+      <rect id="beat-card-7" x="404" y="192" width="172" height="74" rx="12" fill="#0f172a" fill-opacity="0.92" stroke="#475569" stroke-width="1.6"/>
+      <text x="490" y="217" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">7 · Peacemakers</text>
+      <text x="490" y="236" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="9.5">Called children of God</text>
+      <text x="490" y="252" text-anchor="middle" fill="#86efac" font-family="system-ui, sans-serif" font-size="9" font-weight="700">Virtue: Reconciliation</text>
+    </g>
+    <g id="beat-node-8" class="beat-node" data-beat="8" data-tip="8. Persecuted for Righteousness: Courageous fidelity to Christ even when mocked." role="button" tabindex="0" cursor="pointer">
+      <rect id="beat-card-8" x="592" y="192" width="180" height="74" rx="12" fill="#0f172a" fill-opacity="0.92" stroke="#475569" stroke-width="1.6"/>
+      <text x="682" y="217" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">8 · Persecuted</text>
+      <text x="682" y="236" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="9.5">Theirs is the Kingdom</text>
+      <text x="682" y="252" text-anchor="middle" fill="#fca5a5" font-family="system-ui, sans-serif" font-size="9" font-weight="700">Virtue: Courage</text>
+    </g>
+
+    <!-- Counter-Cultural Contrast Strip -->
+    <rect x="28" y="280" width="744" height="50" rx="10" fill="#0f172a" fill-opacity="0.92" stroke="#fbbf24" stroke-width="1.3"/>
+    <text id="beat-contrast-txt" x="46" y="301" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">GOSPEL CONTRAST: World says “Accumulate wealth &amp; pride” → Jesus says “Trust God humbly with an open heart.”</text>
+    <text id="beat-work-link" x="46" y="320" fill="#86efac" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700">Living It Out (Matthew 25): Share generously with the hungry and welcome the outsider without boasting.</text>
+  </g>
+
+  <!-- VIEW 1: WORKS OF MERCY DRAG-AND-DROP LAB (800x480 root coords, NO ancestor transform!) -->
+  <g id="mercy-lab-layer" opacity="0" pointer-events="none">
+    <rect x="16" y="64" width="768" height="270" rx="14" fill="#0f172a" fill-opacity="0.95" stroke="#fbbf24" stroke-width="2"/>
+    <text x="34" y="88" fill="#fde68a" font-family="system-ui, sans-serif" font-size="13.5" font-weight="900">MATTHEW 25 LAB: DRAG EACH CORPORAL OR SPIRITUAL WORK OF MERCY TO THE RIGHT NEED</text>
+    <text id="mercy-progress-txt" x="612" y="88" fill="#86efac" font-family="system-ui, sans-serif" font-size="12" font-weight="900">0 / 4 Works Done</text>
+
+    <g id="btn-mercy-reset" role="button" tabindex="0" cursor="pointer">
+      <rect x="716" y="71" width="56" height="24" rx="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+      <text x="744" y="87" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">↺ Reset</text>
+    </g>
+
+    <!-- 4 Real-World Need Drop Zones -->
+    <g id="mzone-hungry" class="mercy-drop-zone" data-match="hungry" data-label="Family at Foodbank">
+      <rect x="34" y="106" width="170" height="96" rx="12" fill="#1e293b" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6,4"/>
+      <text x="119" y="132" text-anchor="middle" font-size="20">🥫</text>
+      <text x="119" y="155" text-anchor="middle" fill="#fef3c7" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Family at Foodbank</text>
+      <text x="119" y="173" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5">Corporal Need (Body)</text>
+    </g>
+    <g id="mzone-sick" class="mercy-drop-zone" data-match="sick" data-label="Elderly Neighbour">
+      <rect x="220" y="106" width="170" height="96" rx="12" fill="#1e293b" stroke="#4ade80" stroke-width="2" stroke-dasharray="6,4"/>
+      <text x="305" y="132" text-anchor="middle" font-size="20">🏥</text>
+      <text x="305" y="155" text-anchor="middle" fill="#dcfce7" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Housebound &amp; Ill</text>
+      <text x="305" y="173" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5">Corporal Need (Body)</text>
+    </g>
+    <g id="mzone-forgive" class="mercy-drop-zone" data-match="forgive" data-label="Friend Who Apologised">
+      <rect x="406" y="106" width="170" height="96" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6,4"/>
+      <text x="491" y="132" text-anchor="middle" font-size="20">🤝</text>
+      <text x="491" y="155" text-anchor="middle" fill="#e0f2fe" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Sorry Classmate</text>
+      <text x="491" y="173" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5">Spiritual Need (Soul)</text>
+    </g>
+    <g id="mzone-comfort" class="mercy-drop-zone" data-match="comfort" data-label="Grieving Friend">
+      <rect x="592" y="106" width="174" height="96" rx="12" fill="#1e293b" stroke="#f472b6" stroke-width="2" stroke-dasharray="6,4"/>
+      <text x="679" y="132" text-anchor="middle" font-size="20">🕊️</text>
+      <text x="679" y="155" text-anchor="middle" fill="#fce7f3" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Grieving Friend</text>
+      <text x="679" y="173" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5">Spiritual Need (Soul)</text>
+    </g>
+
+    <!-- 4 Works of Mercy Draggable Cards (shuffled!) -->
+    <g id="mpiece-forgive" class="mercy-piece" data-match="forgive" role="button" tabindex="0" cursor="grab">
+      <rect x="38" y="232" width="162" height="72" rx="12" fill="#0369a1" stroke="#7dd3fc" stroke-width="2"/>
+      <text x="119" y="259" text-anchor="middle" fill="#e0f2fe" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">SPIRITUAL WORK</text>
+      <text x="119" y="281" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Forgive Injuries</text>
+    </g>
+    <g id="mpiece-comfort" class="mercy-piece" data-match="comfort" role="button" tabindex="0" cursor="grab">
+      <rect x="224" y="232" width="162" height="72" rx="12" fill="#be185d" stroke="#f9a8d4" stroke-width="2"/>
+      <text x="305" y="259" text-anchor="middle" fill="#fce7f3" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">SPIRITUAL WORK</text>
+      <text x="305" y="281" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Comfort Sorrowful</text>
+    </g>
+    <g id="mpiece-hungry" class="mercy-piece" data-match="hungry" role="button" tabindex="0" cursor="grab">
+      <rect x="410" y="232" width="162" height="72" rx="12" fill="#b45309" stroke="#fde68a" stroke-width="2"/>
+      <text x="491" y="259" text-anchor="middle" fill="#fef3c7" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">CORPORAL WORK</text>
+      <text x="491" y="281" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Feed the Hungry</text>
+    </g>
+    <g id="mpiece-sick" class="mercy-piece" data-match="sick" role="button" tabindex="0" cursor="grab">
+      <rect x="596" y="232" width="166" height="72" rx="12" fill="#15803d" stroke="#86efac" stroke-width="2"/>
+      <text x="679" y="259" text-anchor="middle" fill="#dcfce7" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">CORPORAL WORK</text>
+      <text x="679" y="281" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Visit the Sick</text>
+    </g>
+
+    <g id="mercy-complete-banner" opacity="0" pointer-events="none">
+      <rect x="136" y="230" width="528" height="76" rx="14" fill="#065f46" stroke="#fde047" stroke-width="2.5"/>
+      <text x="400" y="261" text-anchor="middle" fill="#fef08a" font-family="system-ui, sans-serif" font-size="15" font-weight="900">💛 FAITH IN ACTION COMPLETE (4 / 4)! 💛</text>
+      <text x="400" y="283" text-anchor="middle" fill="#dcfce7" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700">“Whatever you did for one of the least of these, you did for Me.” (Matthew 25:40)</text>
+    </g>
+  </g>
+
+  <!-- Hover Pill -->
+  <g id="bm-hover-pill" opacity="0" pointer-events="none">
+    <rect x="120" y="60" width="560" height="24" rx="12" fill="#090d1a" fill-opacity="0.94" stroke="#fbbf24" stroke-width="1.2"/>
+    <text id="bm-hover-text" x="400" y="76" text-anchor="middle" fill="#fef3c7" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700"></text>
+  </g>
+
+  <!-- Bottom HUD -->
+  <rect x="0" y="342" width="800" height="138" fill="#090d1a" fill-opacity="0.96"/>
+  <line x1="0" y1="342" x2="800" y2="342" stroke="#fbbf24" stroke-width="1.8" opacity="0.6"/>
+
+  <text id="bm-hud-title" x="20" y="368" fill="#fde68a" font-family="system-ui, sans-serif" font-size="14.5" font-weight="900">Beatitude 1: “Blessed are the poor in spirit, for theirs is the kingdom of heaven.” (Mt 5:3)</text>
+  <text id="bm-hud-desc" x="20" y="390" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="11.4" font-weight="600">Poverty of spirit means humble dependence on God rather than greed, arrogance, or treating possessions as our ultimate security.</text>
+
+  <!-- Quick Companion & Navigation Strip -->
+  <g id="btn-bm-prev" role="button" tabindex="0" cursor="pointer">
+    <rect x="20" y="408" width="96" height="30" rx="7" fill="#1e293b" stroke="#fbbf24" stroke-width="1.3"/>
+    <text x="68" y="427" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11" font-weight="800">← Prev</text>
+  </g>
+  <g id="btn-bm-next" role="button" tabindex="0" cursor="pointer">
+    <rect x="124" y="408" width="96" height="30" rx="7" fill="#1e293b" stroke="#fbbf24" stroke-width="1.3"/>
+    <text x="172" y="427" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11" font-weight="800">Next →</text>
+  </g>
+
+  <g id="btn-link-commandments" class="deep-link-btn" data-preset="ten-commandments" role="button" tabindex="0" cursor="pointer">
+    <rect x="466" y="408" width="150" height="30" rx="7" fill="#1e293b" stroke="#60a5fa" stroke-width="1.2"/>
+    <text x="541" y="427" text-anchor="middle" fill="#93c5fd" font-family="system-ui, sans-serif" font-size="10.2" font-weight="800">📖 10 Commandments →</text>
+  </g>
+  <g id="btn-link-salvation" class="deep-link-btn" data-preset="salvation-history" role="button" tabindex="0" cursor="pointer">
+    <rect x="626" y="408" width="154" height="30" rx="7" fill="#1e293b" stroke="#fbbf24" stroke-width="1.2"/>
+    <text x="703" y="427" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="10.2" font-weight="800">📜 Covenants &amp; Seder →</text>
+  </g>
+
+  <text x="20" y="460" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10" font-weight="600">Shortcuts: 1–8 Beatitudes · ← / → Step · M Works of Mercy Lab</text>
+</svg>

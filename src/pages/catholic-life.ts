@@ -72,7 +72,8 @@ function sanitizeTab(tab: unknown): CatholicTab {
 const VALID_CATHOLIC_SIMS = new Set([
   'church-tour', 'altar-anatomy', 'holy-oils', 'holy-water-thurifer',
   'latin-mass-prayers', 'order-of-the-mass', 'stations-of-the-cross',
-  'first-communion', 'liturgical-calendar', 'liturgical-postures'
+  'first-communion', 'liturgical-calendar', 'liturgical-postures',
+  'seven-sacraments', 'jesus-parables-ks1', 'salvation-history', 'beatitudes-works-of-mercy'
 ]);
 
 function sanitizeSimPreset(preset: unknown): string {
@@ -384,9 +385,13 @@ export function renderCatholicLifePage(): HTMLElement {
       { id: 'holy-water-thurifer', label: '💧 Holy Water & Thurible' },
       { id: 'latin-mass-prayers', label: '🇻🇦 Latin Mass Prayers' },
       { id: 'order-of-the-mass', label: '🍞 Order of the Mass' },
-      { id: 'stations-of-the-cross', label: '✝️ Stations of the Cross' },
-      { id: 'first-communion', label: '🕊️ First Holy Communion' },
+      { id: 'seven-sacraments', label: '🕊️ Seven Sacraments' },
       { id: 'liturgical-calendar', label: '🌿 Liturgical Calendar' },
+      { id: 'jesus-parables-ks1', label: '🐑 KS1 Parables of Jesus' },
+      { id: 'salvation-history', label: '📜 Covenants & Passover' },
+      { id: 'beatitudes-works-of-mercy', label: '💛 Beatitudes & Mercy' },
+      { id: 'stations-of-the-cross', label: '✝️ Stations of the Cross' },
+      { id: 'first-communion', label: '✨ First Holy Communion' },
       { id: 'liturgical-postures', label: '🛐 Liturgical Postures' },
     ];
 

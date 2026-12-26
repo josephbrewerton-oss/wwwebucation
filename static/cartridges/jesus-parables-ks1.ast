@@ -1,0 +1,131 @@
+;; Cartridge: Parables of Jesus — KS1 Story & Compassion Lab (jesus-parables-ks1)
+;; CES Religious Education Directory (RED) Key Stage 1 (Ages 5–7) | Lumina v2.7.0
+
+(:scene :id "jesus-parables-ks1" :type "Slide" :min-engine "2.7.0"
+  :oak-id "OAK-KS1-RE-001"
+  :oak-unit "ks1-re-catholic-parables-of-jesus"
+  :title "Parables of Jesus: Good Samaritan, Lost Sheep & Mustard Seed"
+  :stage "KS1 CATHOLIC RE"
+  :duration 24.0
+  :summary "Discover three beloved KS1 parables of Jesus — The Good Samaritan, The Lost Sheep, and The Mustard Seed — plus a hands-on Act Like Jesus drag-and-drop compassion game."
+
+  (:use-skill "stage-drop-zone"
+    :target ".parable-piece"
+    :zones ".parable-drop-zone"
+    :snap true
+    :snap-radius 52
+    :bring-to-front true
+    :lock-on-drop true
+    :match-attr "data-match"
+    :zone-attr "data-match"
+    :return-on-miss true
+    :hover-zone-var "hoverZone"
+    :drop-var "lastAct"
+    :count-var "actsPlaced"
+    :miss-var "actMisses"
+    :drop-tone "patch:wave=triangle;f0=523.25;f1=783.99;dur=0.28;a=0.01;d=0.08;s=0.45;r=0.14;h2=2;vol=0.20"
+    :miss-tone "patch:wave=triangle;f0=196;f1=146.8;dur=0.18;a=0.008;d=0.06;s=0.3;r=0.08;vol=0.16")
+
+  (:vars (
+    (:var :name "story" :val 1 :min 1 :max 3 :step 1 :label "Parable Story (1–3)")
+    (:var :name "actMode" :val 0 :min 0 :max 1 :step 1 :label "Act Like Jesus Game")
+    (:var :name "actsPlaced" :val 0 :min 0 :max 4 :step 1)
+    (:var :name "hoverTip" :val "")
+  ))
+
+  (:gestures (
+    (:hoverable :target ".story-hotspot" :hover-var "hoverTip" :from-attr "data-tip" :leave-val "")
+    (:clickable :target "#btn-story-1" (:seq (:set-var "story" :val 1) (:set-var "actMode" :val 0) (:tone "melody:wave=triangle;bpm=165;vol=0.18;h2=2;notes=523.25:0.4,659.25:0.4,783.99:0.7")))
+    (:clickable :target "#btn-story-2" (:seq (:set-var "story" :val 2) (:set-var "actMode" :val 0) (:tone "melody:wave=triangle;bpm=165;vol=0.18;h2=2;notes=587.33:0.4,739.99:0.4,880:0.7")))
+    (:clickable :target "#btn-story-3" (:seq (:set-var "story" :val 3) (:set-var "actMode" :val 0) (:tone "melody:wave=triangle;bpm=165;vol=0.18;h2=2;notes=659.25:0.4,783.99:0.4,1046.5:0.7")))
+    (:clickable :target "#btn-toggle-act" (:seq (:toggle-var "actMode") (:tone "patch:wave=triangle;f0=523.25;f1=659.25;dur=0.24;a=0.01;d=0.06;s=0.4;r=0.1;h2=2;vol=0.18")))
+    (:clickable :target "#btn-act-reset" (:seq (:action "reset-drop-zones" :pieces ".parable-piece" :zones ".parable-drop-zone" :count-var "actsPlaced" :drop-var "lastAct" :miss-var "actMisses" :hover-zone-var "hoverZone") (:tone "patch:wave=triangle;f0=392;f1=329.63;dur=0.2;a=0.01;d=0.06;s=0.35;r=0.09;vol=0.15")))
+    (:clickable :target "#btn-goto-covenants" :action "load-cartridge" :from-attr "data-preset" :tone "patch:wave=triangle;f0=523.25;f1=659.25;dur=0.24;a=0.01;d=0.06;s=0.4;r=0.1;h2=2;vol=0.17")
+    (:key :code "Digit1" :set-var "story" :val 1 :tone "523.25")
+    (:key :code "Digit2" :set-var "story" :val 2 :tone "587.33")
+    (:key :code "Digit3" :set-var "story" :val 3 :tone "659.25")
+    (:key :code "KeyA" :toggle-var "actMode" :tone "523.25")
+  ))
+
+  (:bindings
+    ;; Gentle sunlight & heart pulse
+    (:target "#jp-sun-halo" :attr "opacity" :expr "(+ 0.72 (* 0.24 (sin (* time 1.8))))")
+    (:target "#sam-heart-glow" :attr "opacity" :expr "(+ 0.35 (* 0.45 (abs (sin (* time 2.6)))))")
+    (:target "#sheep-joy-glow" :attr "opacity" :expr "(+ 0.32 (* 0.42 (abs (sin (* time 2.4)))))")
+    (:target "#tree-canopy-glow" :attr "opacity" :expr "(+ 0.16 (* 0.22 (abs (sin (* time 1.9)))))")
+
+    ;; Active Scene Visibility
+    (:target "#scene-samaritan" :attr "opacity" :expr "(if (and (= actMode 0) (= (round story) 1)) 1 0)")
+    (:target "#scene-samaritan" :attr "pointer-events" :expr "(if (and (= actMode 0) (= (round story) 1)) 'auto' 'none')")
+    (:target "#scene-sheep" :attr "opacity" :expr "(if (and (= actMode 0) (= (round story) 2)) 1 0)")
+    (:target "#scene-sheep" :attr "pointer-events" :expr "(if (and (= actMode 0) (= (round story) 2)) 'auto' 'none')")
+    (:target "#scene-seed" :attr "opacity" :expr "(if (and (= actMode 0) (= (round story) 3)) 1 0)")
+    (:target "#scene-seed" :attr "pointer-events" :expr "(if (and (= actMode 0) (= (round story) 3)) 'auto' 'none')")
+
+    ;; Act Like Jesus Drag-and-Drop Layer
+    (:target "#act-jesus-layer" :attr "opacity" :expr "(if (= actMode 1) 1 0)")
+    (:target "#act-jesus-layer" :attr "pointer-events" :expr "(if (= actMode 1) 'auto' 'none')")
+    (:target "#btn-toggle-act-bg" :attr "fill" :expr "(if (= actMode 1) '#22c55e' '#f59e0b')")
+    (:target "#btn-toggle-act-label" :attr "textContent" :expr "(if (= actMode 1) '📖 Back to Stories' '✨ Act Like Jesus')")
+    (:target "#act-progress-txt" :attr "textContent" :expr "(str (round actsPlaced) ' / 4 Acts of Love')")
+    (:target "#act-complete-banner" :attr "opacity" :expr "(if (>= actsPlaced 4) 1 0)")
+
+    ;; Hover Preview Pill
+    (:target "#jp-hover-pill" :attr "opacity" :expr "(if (and (= actMode 0) (not (= hoverTip ''))) 1 0)")
+    (:target "#jp-hover-text" :attr "textContent" :expr "(str hoverTip)")
+
+    ;; Story Switcher Highlights
+    (:target "#btn-story-bg-1" :attr "fill" :expr "(if (and (= actMode 0) (= (round story) 1)) '#f59e0b' '#1e293b')")
+    (:target "#btn-story-bg-2" :attr "fill" :expr "(if (and (= actMode 0) (= (round story) 2)) '#15803d' '#1e293b')")
+    (:target "#btn-story-bg-3" :attr "fill" :expr "(if (and (= actMode 0) (= (round story) 3)) '#0284c7' '#1e293b')")
+
+    ;; Dynamic Story Narration
+    (:target "#jp-story-title" :attr "textContent"
+      :expr "(if (= actMode 1) '✨ Act Like Jesus: Put the Parables into Practice!' (cond ((= (round story) 1) '1. The Good Samaritan (Luke 10:25–37)') ((= (round story) 2) '2. The Parable of the Lost Sheep (Luke 15:1–7)') (else '3. The Parable of the Mustard Seed (Matthew 13:31–32)')))")
+    (:target "#jp-story-desc" :attr "textContent"
+      :expr "(if (= actMode 1) 'Drag each loving gift from the bottom tray onto the matching person or place above to live out Jesus’s stories!' (cond ((= (round story) 1) 'Jesus teaches that EVERY person in need is our neighbour. The Samaritan stopped, cared for the hurt traveller, and showed mercy.') ((= (round story) 2) 'Jesus is the Good Shepherd who leaves 99 safe sheep to search gently for the 1 lost lamb and rejoices when it is found!') (else 'Even a tiny mustard seed of faith or kindness grows with God’s love into a big sheltering tree where everyone belongs.')))")
+    (:target "#jp-story-verse" :attr "textContent"
+      :expr "(if (= actMode 1) (if (>= actsPlaced 4) '🎉 Amazing! You matched all 4 Acts of Love — Jesus calls us to love God and our neighbour!' 'Tip: Drag a card onto its dashed box! Press Reset anytime to practise again.') (cond ((= (round story) 1) 'Catechism & Gospel: Go and do likewise. (Luke 10:37) · Hover the picture to explore!') ((= (round story) 2) 'Catechism & Gospel: God loves every single child and never gives up on us (CCC 546).') (else 'Catechism & Gospel: Small acts of prayer and kindness grow God’s Kingdom every day.')))"))
+
+  (:interactive :pass-mark 80 :summary true
+    (:checkpoint :t 0.30 :topic "The Good Samaritan" :rewind-to 0.0
+      :prompt "In Jesus's Parable of the Good Samaritan (Luke 10), who showed true neighbourly love?"
+      :options (
+        "The Samaritan, who stopped, bandaged the hurt traveller, and took him to safety"
+        "The people who crossed the road and hurried past"
+        "The robbers who took his cloak"
+        "Nobody stopped to help")
+      :answer 0
+      :on-wrong (
+        (1 "Look closely at the Jericho road — crossing past does not show mercy. Who stopped to care?")
+        (2 "Robbers caused the harm! Jesus praises the person who stopped with a kind heart.")
+        (3 "Look in the middle of the picture — someone knelt down with bandages and a gentle donkey!"))
+      :explanation "Jesus teaches that anyone who needs our help is our neighbour, and love shows itself in kind action.")
+
+    (:checkpoint :t 0.62 :topic "The Lost Sheep" :rewind-to 0.32
+      :prompt "What does the Parable of the Lost Sheep (Luke 15) teach us about God's love?"
+      :options (
+        "God is like a loving Good Shepherd who cares deeply for every single person and rejoices when we come home"
+        "God only cares about big crowds and forgets one little lamb"
+        "Shepherds should never look for a lost sheep"
+        "The Good Shepherd gets angry if a lamb wanders off")
+      :answer 0
+      :on-wrong (
+        (1 "Remember the Good Shepherd left the 99 safe sheep specifically to rescue the 1 lost lamb!")
+        (2 "In Jesus's story, the shepherd searched lovingly until the lamb was safe on his shoulders.")
+        (3 "Jesus says the shepherd REJOICES with joy when the lost sheep is found!"))
+      :explanation "Every single child is precious to God — Jesus the Good Shepherd always welcomes us with mercy and joy.")
+
+    (:checkpoint :t 0.92 :topic "The Mustard Seed" :rewind-to 0.64
+      :prompt "Why did Jesus compare God's Kingdom to a tiny mustard seed (Matthew 13)?"
+      :options (
+        "Because even small acts of faith and kindness grow with God into a big, welcoming home for others"
+        "Because God's Kingdom stays tiny forever"
+        "Because mustard seeds do not grow in soil"
+        "Because birds are not allowed in the tree")
+      :answer 0
+      :on-wrong (
+        (1 "Look at the right side of Story 3 — that tiny seed grew into a huge sheltering tree!")
+        (2 "When planted in good soil, a mustard seed sprouts into a large branching bush.")
+        (3 "Jesus specially mentions that birds come to build their nests in its welcoming branches!"))
+      :explanation "Even a child's smallest prayer or kind act grows through God's grace into something wonderful.")))

@@ -2,6 +2,7 @@
 // Lazy-loaded KS2 National Curriculum Knowledge Pack (offline-first)
 import type { CurriculumTopicKnowledge } from './types';
 import { CATHOLIC_KS2_KNOWLEDGE } from '../catholic/reCurriculumKnowledge';
+import { CATHOLIC_KS2_DIALOGUE_SCRIPTURE_KNOWLEDGE } from '../catholic/reDialogueScriptureKnowledge';
 
 export const KS2_CURRICULUM_KNOWLEDGE: Record<string, CurriculumTopicKnowledge> = {
   "ks2:maths:fractions-decimals": {
@@ -2482,5 +2483,6 @@ export const KS2_CURRICULUM_KNOWLEDGE: Record<string, CurriculumTopicKnowledge> 
       }
     ]
   },
-  ...CATHOLIC_KS2_KNOWLEDGE
+  ...CATHOLIC_KS2_KNOWLEDGE,
+  ...CATHOLIC_KS2_DIALOGUE_SCRIPTURE_KNOWLEDGE
 };

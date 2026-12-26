@@ -1,6 +1,7 @@
 // src/data/knowledge/ks1.ts
 // Lazy-loaded KS1 National Curriculum Knowledge Pack (offline-first)
 import type { CurriculumTopicKnowledge } from './types';
+import { CATHOLIC_KS1_KNOWLEDGE } from '../catholic/reKs1CurriculumKnowledge';
 
 export const KS1_CURRICULUM_KNOWLEDGE: Record<string, CurriculumTopicKnowledge> = {
   "ks1:science:seasonal-changes": {
@@ -1250,5 +1251,6 @@ export const KS1_CURRICULUM_KNOWLEDGE: Record<string, CurriculumTopicKnowledge> 
         "explanation": "Fog is essentially a cloud touching the ground, formed when moisture condenses into suspended water droplets in cold ground air."
       }
     ]
-  }
+  },
+  ...CATHOLIC_KS1_KNOWLEDGE
 };

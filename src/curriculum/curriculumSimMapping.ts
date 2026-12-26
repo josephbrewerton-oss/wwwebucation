@@ -71,6 +71,11 @@ const EXACT_TOPIC_MAP: Record<string, SimPresetBadge> = {
   'nicene-creed': { presetId: 'nicene-creed', label: 'The Nicene Creed Vector Sim', type: 'Slide', icon: '📜' },
   'ten-commandments': { presetId: 'ten-commandments', label: 'The Decalogue & Moral Law', type: 'Slide', icon: '📖' },
   'cst-virtues': { presetId: 'cst-virtues', label: 'Catholic Social Teaching Virtues', type: 'Slide', icon: '🌱' },
+  'parables-of-jesus': { presetId: 'jesus-parables-ks1', label: 'KS1 Parables of Jesus Story Lab', type: 'Slide', icon: '🐑' },
+  'creation-and-covenant': { presetId: 'salvation-history', label: 'Creation & Salvation Covenants', type: 'Slide', icon: '🌈' },
+  'salvation-history-covenants': { presetId: 'salvation-history', label: 'Salvation History & Covenants', type: 'Slide', icon: '📜' },
+  'judaism-passover-dialogue': { presetId: 'salvation-history', label: 'Judaism, Passover Seder & Covenant', type: 'Slide', icon: '✡️' },
+  'beatitudes-works-of-mercy': { presetId: 'beatitudes-works-of-mercy', label: 'Beatitudes & Works of Mercy Lab', type: 'Slide', icon: '💛' },
 };
 
 export function resolveTopicSimulator(topicId: string, topicTitle: string, subjectTitle: string): SimPresetBadge | null {

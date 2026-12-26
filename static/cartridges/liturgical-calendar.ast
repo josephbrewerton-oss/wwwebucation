@@ -1,11 +1,37 @@
 ;; Cartridge: The Catholic Liturgical Year: Sacred Seasons & Colors (liturgical-calendar)
-;; Stage: CATHOLIC LIFE | Mode: Sim | Skills: declarative-gestures
-;; Remix: vars=[seasonAngle, vestmentGlow, sundayCycle] | checkpoints=3 | zero-js .astb compatible
-(:scene :id "liturgical-calendar" :type "Sim" :oak-id "OAK-KS2-RE-009" :oak-unit "ks2-re-catholic-liturgical-seasons" :title "The Catholic Liturgical Year: Sacred Seasons & Colors" :stage "CATHOLIC LIFE" :duration 26.0
+;; Stage: CATHOLIC LIFE | Mode: Sim | Lumina v2.7.0 | Active Vestment Colour Lab + Remediation
+
+(:scene :id "liturgical-calendar" :type "Sim" :min-engine "2.7.0"
+  :oak-id "OAK-KS2-RE-009"
+  :oak-unit "ks2-re-catholic-liturgical-seasons"
+  :title "The Catholic Liturgical Year: Sacred Seasons & Colors"
+  :stage "CATHOLIC LIFE"
+  :duration 26.0
+  :summary "Spin the Catholic Liturgical Year wheel across all sacred seasons, listen to Latin and English seasonal chants, cycle Lectionary Years A/B/C, and master vestment colours in the Colour Match lab."
+
+  (:use-skill "stage-drop-zone"
+    :target ".cal-piece"
+    :zones ".cal-drop-zone"
+    :snap true
+    :snap-radius 52
+    :bring-to-front true
+    :lock-on-drop true
+    :match-attr "data-match"
+    :zone-attr "data-match"
+    :return-on-miss true
+    :hover-zone-var "hoverZone"
+    :drop-var "lastCol"
+    :count-var "calMatched"
+    :miss-var "calMisses"
+    :drop-tone "patch:wave=triangle;f0=523.25;f1=783.99;dur=0.28;a=0.01;d=0.08;s=0.45;r=0.14;h2=2;vol=0.20"
+    :miss-tone "patch:wave=triangle;f0=196;f1=146.8;dur=0.18;a=0.008;d=0.06;s=0.3;r=0.08;vol=0.16")
+
   (:vars (
     (:var :name "seasonAngle" :val 28.0 :min 0.0 :max 360.0 :step 1.0 :label "Liturgical Year Wheel Dial")
     (:var :name "vestmentGlow" :val 1.0 :min 0.4 :max 2.0 :step 0.1 :label "Liturgical Color Intensity")
     (:var :name "sundayCycle" :val 0.0 :min 0.0 :max 2.0 :step 1.0 :label "Lectionary Cycle (Year A, B, C)")
+    (:var :name "matchMode" :val 0 :min 0 :max 1 :step 1 :label "Vestment Colour Lab")
+    (:var :name "calMatched" :val 0 :min 0 :max 4 :step 1)
   ))
   (:inputs (
     (:slider :var "seasonAngle" :label "Year Wheel Angle (0° Advent -> 360° Christ the King)" :min 0.0 :max 360.0 :step 1.0)
@@ -23,14 +49,25 @@
   ))
   (:gestures (
     (:rotatable :target "#liturgical-dial-needle" :cx 400 :cy 232 :var "seasonAngle")
-    (:clickable :target ".season-slice" :set-var "seasonAngle" :from-attr "data-angle" :tone "440")
+    (:clickable :target ".season-slice" :set-var "seasonAngle" :from-attr "data-angle" :tone "patch:wave=triangle;f0=440;f1=440;dur=0.22;a=0.01;d=0.06;s=0.4;r=0.1;h2=2;vol=0.16")
     (:clickable :target "#btn-cycle-sunday" :set-var "sundayCycle" :val-expr "(% (+ (round (num (or sundayCycle 0))) 1) 3)" :tone "523.25")
     (:clickable :target "#btn-cal-latin" :speak-var "latinSpeech" :speak-lang "la" :speak-rate 0.82 :tone "523.25,659.25")
     (:clickable :target "#btn-cal-english" :speak-var "englishSpeech" :speak-lang "en" :speak-rate 0.92 :tone "440,523.25")
+    (:clickable :target "#btn-cal-match" (:seq (:toggle-var "matchMode") (:tone "melody:wave=triangle;bpm=165;vol=0.18;h2=2;notes=392:0.35,523.25:0.35,659.25:0.7")))
+    (:clickable :target "#btn-cal-reset" (:seq (:action "reset-drop-zones" :pieces ".cal-piece" :zones ".cal-drop-zone" :count-var "calMatched" :drop-var "lastCol" :miss-var "calMisses" :hover-zone-var "hoverZone") (:tone "patch:wave=triangle;f0=392;f1=329.63;dur=0.2;a=0.01;d=0.06;s=0.35;r=0.09;vol=0.15")))
+    (:clickable :target ".deep-link-btn" :action "load-cartridge" :from-attr "data-preset" :tone "patch:wave=triangle;f0=523.25;f1=659.25;dur=0.24;a=0.01;d=0.06;s=0.4;r=0.1;h2=2;vol=0.17")
     (:key :code "ArrowRight" :step-var "seasonAngle" :delta 10.0 :min 0.0 :max 360.0)
     (:key :code "ArrowLeft" :step-var "seasonAngle" :delta -10.0 :min 0.0 :max 360.0)
     (:key :code "ArrowUp" :step-var "vestmentGlow" :delta 0.1 :min 0.4 :max 2.0)
     (:key :code "ArrowDown" :step-var "vestmentGlow" :delta -0.1 :min 0.4 :max 2.0)
+    (:key :code "Digit1" :set-var "seasonAngle" :val 28.0)
+    (:key :code "Digit2" :set-var "seasonAngle" :val 86.0)
+    (:key :code "Digit3" :set-var "seasonAngle" :val 144.0)
+    (:key :code "Digit4" :set-var "seasonAngle" :val 204.0)
+    (:key :code "Digit5" :set-var "seasonAngle" :val 258.0)
+    (:key :code "Digit6" :set-var "seasonAngle" :val 289.0)
+    (:key :code "Digit7" :set-var "seasonAngle" :val 328.0)
+    (:key :code "KeyM" :toggle-var "matchMode" :tone "523.25")
   ))
   (:subtitles (
     (:start 0.00 :end 0.16 :en "Advent (Violet / Purple): Four weeks of joyful expectation, preparation, and penance awaiting the twofold coming of Christ: His birth in Bethlehem and His return in glory. Third Sunday: Rose (Gaudete)." :es "Adviento (Morado): Cuatro semanas de preparación alegre y penitencia esperando la venida de Cristo. Tercer domingo: Rosa (Gaudete)." :la "Tempus Adventus: Veni, veni Emmanuel, captivum solve Israel. Gaudete in Domino semper: iterum dico, gaudete.")
@@ -48,24 +85,45 @@
     (:t 0.65 :title "V. Triduum & Easter Season (Gold / Red)" :rule "Pascha & Pentecoste • 50 days of resurrection; Red flames on Pentecost.")
     (:t 0.82 :title "VI. Christ the King (Apex of the Year)" :rule "Christus Rex • Final Sunday of Ordinary Time crowning the sacred year.")
   ))
-  (:interactive (
-    (:checkpoint :t 0.14
+  (:interactive :pass-mark 80 :summary true
+    (:checkpoint :t 0.14 :topic "Rose Vestment Sundays" :rewind-to 0.0
       :prompt "On which two specific Sundays of the liturgical year is the priest permitted to wear Rose-colored vestments?"
       :options ("Gaudete Sunday (3rd Sunday of Advent) and Laetare Sunday (4th Sunday of Lent)" "Easter Sunday and Pentecost Sunday" "Ash Wednesday and Good Friday" "Christmas Day and Epiphany")
       :answer 0
+      :on-wrong (
+        (1 "Easter is White/Gold and Pentecost is Red! Check the Vestment Colours legend card on the left.")
+        (2 "Ash Wednesday is Violet and Good Friday is Red — Rose marks a midpoint of joyful anticipation.")
+        (3 "Christmas and Epiphany are bright White and Gold solemnities."))
       :explanation "Under GIRM 346, Rose vestments may be worn on Gaudete Sunday in Advent and Laetare Sunday in Lent to signify an anticipation of joyful celebration amidst a penitential season.")
-    (:checkpoint :t 0.46
+    (:checkpoint :t 0.46 :topic "Green in Ordinary Time" :rewind-to 0.30
       :prompt "What is the primary spiritual symbolism of the color Green worn during Ordinary Time?"
       :options ("Hope, spiritual life, and growth in grace following Christ's earthly teaching (GIRM 346f)" "Penance and interior mortification" "Martyrdom and the shedding of blood" "Mourning and sorrow for human sins")
       :answer 0
+      :on-wrong (
+        (1 "Penance is symbolised by Violet during Advent and Lent — try the 🎨 Colour Match lab!")
+        (2 "Martyrdom and the fire of the Holy Spirit are symbolised by Red.")
+        (3 "Ordinary Time is NOT boring or sad — it is the living green season of growth in discipleship!"))
       :explanation "Green is the color of living vegetation, sprouts, and springtime growth. In the liturgy, green signifies hope and the continuous daily growth of the Christian soul through the Gospel teachings.")
-    (:checkpoint :t 0.78
+    (:checkpoint :t 0.78 :topic "50 Days of Easter" :rewind-to 0.62
       :prompt "How many days does the Church celebrate the Easter Season from Easter Sunday to Pentecost?"
       :options ("50 Days (The Great 'Pentecost' Fifty Days of Joy)" "40 Days" "7 Days (The Octave only)" "100 Days")
       :answer 0
-      :explanation "Easter is celebrated for 50 uninterrupted days ('as one feast day, indeed as one great Sunday', General Norms for the Liturgical Year §22), culminating in the descent of the Holy Spirit on Pentecost.")
-  ))
+      :on-wrong (
+        (1 "Lent is 40 days of fasting, while Easter is even longer — 50 days of resurrection joy!")
+        (2 "The first 8 days are the Easter Octave, and the full Easter Season continues all the way to Pentecost!")
+        (3 "Check the golden slice on the Liturgical Wheel labelled EASTER (50D)."))
+      :explanation "Easter is celebrated for 50 uninterrupted days ('as one feast day, indeed as one great Sunday', General Norms for the Liturgical Year §22), culminating in the descent of the Holy Spirit on Pentecost."))
   (:bindings (
+    ;; Explore vs Colour Match Lab
+    (:target "#cal-explore-stage" :attr "opacity" :expr "(if (= matchMode 0) 1 0)")
+    (:target "#cal-explore-stage" :attr "pointer-events" :expr "(if (= matchMode 0) 'auto' 'none')")
+    (:target "#cal-match-layer" :attr "opacity" :expr "(if (= matchMode 1) 1 0)")
+    (:target "#cal-match-layer" :attr "pointer-events" :expr "(if (= matchMode 1) 'auto' 'none')")
+    (:target "#btn-cal-match-bg" :attr "fill" :expr "(if (= matchMode 1) '#22c55e' '#d97706')")
+    (:target "#btn-cal-match-lbl" :attr "textContent" :expr "(if (= matchMode 1) '🎡 Back to Wheel' '🎨 Colour Match')")
+    (:target "#cal-match-progress" :attr "textContent" :expr "(str (round calMatched) ' / 4 Matched')")
+    (:target "#cal-match-complete" :attr "opacity" :expr "(if (>= calMatched 4) 1 0)")
+
     (:target "#liturgical-dial-needle" :attr "transform"
       :expr "(str 'rotate(' (fixed activeAngle 1) ' 0 0)')")
     (:target "#season-glow-halo" :attr "stroke"
@@ -75,9 +133,9 @@
     (:target "#season-glow-halo" :attr "stroke-width"
       :expr "(str (* 4 (or vestmentGlow 1.0)) 'px')")
     (:target "#season-name-display" :attr "textContent"
-      :expr "(nth seasonIdx 'ADVENT (VIOLET · GAUDETE ROSE)' 'CHRISTMASTIDE (WHITE & GOLD)' 'ORDINARY TIME PART I (GREEN)' 'LENT & PASSIONTIDE (VIOLET · LAETARE ROSE)' 'EASTER SEASON — 50 DAYS (WHITE & GOLD)' 'PENTECOST SUNDAY (RED)' 'ORDINARY TIME PART II & CHRIST THE KING (GREEN)')")
+      :expr "(if (= matchMode 1) 'VESTMENT COLOUR LAB — DRAG EACH SEASON TO ITS LITURGICAL COLOUR' (nth seasonIdx 'ADVENT (VIOLET · GAUDETE ROSE)' 'CHRISTMASTIDE (WHITE & GOLD)' 'ORDINARY TIME PART I (GREEN)' 'LENT & PASSIONTIDE (VIOLET · LAETARE ROSE)' 'EASTER SEASON — 50 DAYS (WHITE & GOLD)' 'PENTECOST SUNDAY (RED)' 'ORDINARY TIME PART II & CHRIST THE KING (GREEN)'))")
     (:target "#season-detail-display" :attr "textContent"
-      :expr "(nth seasonIdx '4 weeks awaiting Christ · Prepare the way of the Lord' 'Nativity, Holy Family, Epiphany & Baptism of the Lord' 'Tempus per Annum · Hope, parables & Christ’s public ministry' '40 days of prayer, fasting & almsgiving from Ash Wednesday' 'Triduum & 50 joyful days celebrating the Resurrection' 'Descent of the Holy Spirit in tongues of fire (Acts 2)' 'Growing in discipleship to the Solemnity of Christ the King')")
+      :expr "(if (= matchMode 1) 'Match all 4 seasonal vestment colours under GIRM §346 · Press Reset anytime to practise again!' (nth seasonIdx '4 weeks awaiting Christ · Prepare the way of the Lord' 'Nativity, Holy Family, Epiphany & Baptism of the Lord' 'Tempus per Annum · Hope, parables & Christ’s public ministry' '40 days of prayer, fasting & almsgiving from Ash Wednesday' 'Triduum & 50 joyful days celebrating the Resurrection' 'Descent of the Holy Spirit in tongues of fire (Acts 2)' 'Growing in discipleship to the Solemnity of Christ the King'))")
     (:target "#cycle-year-title" :attr "textContent"
       :expr "(nth cycleIdx 'Year A — St Matthew' 'Year B — St Mark' 'Year C — St Luke')")
   ))

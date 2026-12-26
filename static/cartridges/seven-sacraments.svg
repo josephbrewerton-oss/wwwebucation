@@ -1,4 +1,4 @@
-<svg viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The Seven Holy Sacraments Interactive Explorer">
   <defs>
     <radialGradient id="sacrament-glory" cx="28%" cy="48%" r="48%">
       <stop offset="0%" stop-color="#fef08a" stop-opacity="0.34" />
@@ -24,210 +24,239 @@
     </filter>
   </defs>
 
-  <!-- Deep Sacred Sanctuary Background -->
   <rect x="0" y="0" width="800" height="480" fill="#090e1a" />
   <rect x="0" y="0" width="800" height="480" fill="url(#sacrament-glory)" />
 
-  <!-- Top Header Banner -->
-  <g transform="translate(22, 12)">
-    <rect x="0" y="0" width="756" height="32" rx="8" fill="#0d1527" stroke="#ca8a04" stroke-opacity="0.5" stroke-width="1.3" />
-    <text x="16" y="21" fill="#fef08a" font-size="13" font-weight="800" font-family="Georgia, serif" letter-spacing="0.8">
-      THE SEVEN HOLY SACRAMENTS &bull; VISIBLE SIGNS OF INVISIBLE GRACE
-    </text>
-    <text x="740" y="20" text-anchor="end" fill="#94a3b8" font-size="9.5" font-weight="700" font-family="system-ui, sans-serif">
-      CLICK ANY MEDALLION TO INSPECT MATTER, FORM &amp; MINISTER
-    </text>
+  <!-- Top Header Banner with v2.7.0 Mode & Companion Controls -->
+  <rect x="22" y="10" width="756" height="34" rx="8" fill="#0d1527" stroke="#ca8a04" stroke-opacity="0.55" stroke-width="1.3" />
+  <text x="36" y="31" fill="#fef08a" font-size="12.5" font-weight="800" font-family="Georgia, serif" letter-spacing="0.5">THE SEVEN HOLY SACRAMENTS &bull; SIGNS OF GRACE</text>
+
+  <g id="btn-sac-match" role="button" tabindex="0" cursor="pointer" data-pedagogical="Toggle the Match Matter to Sacrament drag-and-drop challenge (Key M)">
+    <rect id="btn-sac-match-bg" x="454" y="14" width="136" height="26" rx="6" fill="#d97706" stroke="#fde68a" stroke-width="1.3" />
+    <text id="btn-sac-match-lbl" x="522" y="31" text-anchor="middle" fill="#0f172a" font-size="10.2" font-weight="900" font-family="system-ui, sans-serif">🧩 Match Matter</text>
+  </g>
+  <g id="btn-sac-oils" class="deep-link-btn" data-preset="holy-oils" role="button" tabindex="0" cursor="pointer" data-pedagogical="Explore the Three Holy Oils &amp; Sacred Ambry">
+    <rect x="598" y="14" width="84" height="26" rx="6" fill="#1e293b" stroke="#4ade80" stroke-width="1.2" />
+    <text x="640" y="31" text-anchor="middle" fill="#bbf7d0" font-size="9.8" font-weight="800" font-family="system-ui, sans-serif">🌿 Holy Oils</text>
+  </g>
+  <g id="btn-sac-mass" class="deep-link-btn" data-preset="order-of-the-mass" role="button" tabindex="0" cursor="pointer" data-pedagogical="Explore the Order of the Holy Mass">
+    <rect x="688" y="14" width="80" height="26" rx="6" fill="#1e293b" stroke="#fbbf24" stroke-width="1.2" />
+    <text x="728" y="31" text-anchor="middle" fill="#fde68a" font-size="9.8" font-weight="800" font-family="system-ui, sans-serif">🍞 Mass</text>
   </g>
 
-  <!-- LEFT STAGE: Wheel of the Seven Sacraments Centered on Christ (Fons et Culmen) -->
-  <g id="sacrament-wheel-root">
-    <!-- Seven Radiant Streams of Grace -->
-    <g id="seven-rays-radiance" stroke="#facc15" stroke-width="2" opacity="0.6" stroke-dasharray="3 3">
-      <line x1="224" y1="234" x2="106" y2="146" />
-      <line x1="224" y1="234" x2="224" y2="96" />
-      <line x1="224" y1="234" x2="342" y2="146" />
-      <line x1="224" y1="234" x2="366" y2="262" />
-      <line x1="224" y1="234" x2="298" y2="358" />
-      <line x1="224" y1="234" x2="150" y2="358" />
-      <line x1="224" y1="234" x2="82" y2="262" />
-    </g>
-
-    <!-- Moving Active Selection Halo -->
-    <circle id="active-sac-ring" cx="106" cy="146" r="46" fill="url(#active-sac-halo)" opacity="0.9" pointer-events="none" />
-
-    <!-- CENTER: The Holy Eucharist — Source & Summit -->
-    <g id="sacramental-grace-source" transform="translate(224, 234)" cursor="pointer"
-       data-pedagogical="Fons et Culmen (Source and Summit): All seven Sacraments flow from the Paschal Mystery of Christ and are oriented toward the Holy Eucharist (CCC 1324).">
-      <circle id="indelible-seal-glow" cx="0" cy="0" r="56" fill="none" stroke="#38bdf8" stroke-width="3" opacity="0.85" stroke-dasharray="5 3" />
-      <circle cx="0" cy="0" r="46" fill="#0f172a" stroke="url(#gold-grad)" stroke-width="2.4" />
-      <circle cx="0" cy="0" r="39" fill="#f59e0b" fill-opacity="0.12" stroke="#ca8a04" stroke-width="1" />
-      <g id="sacrament-center-icon">
-        <path d="M -13 22 L 13 22 L 8 15 L -8 15 Z" fill="url(#gold-grad)" />
-        <rect x="-2.5" y="7" width="5" height="9" fill="#d97706" />
-        <path d="M -12 7 Q -13 -4 0 -4 Q 13 -4 12 7 Z" fill="url(#gold-grad)" stroke="#92400e" stroke-width="1" />
-        <circle cx="0" cy="-16" r="13.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3" />
-        <text x="0" y="-12" fill="#d97706" font-size="8.5" font-weight="900" text-anchor="middle">IHS</text>
-        <text x="0" y="-21" fill="#ef4444" font-size="7" font-weight="900" text-anchor="middle">✠</text>
+  <!-- EXPLORE STAGE: WHEEL + DOSSIER CARD -->
+  <g id="sac-explore-stage" opacity="1">
+    <g id="sacrament-wheel-root">
+      <g id="seven-rays-radiance" stroke="#facc15" stroke-width="2" opacity="0.6" stroke-dasharray="3 3">
+        <line x1="224" y1="234" x2="106" y2="146" />
+        <line x1="224" y1="234" x2="224" y2="96" />
+        <line x1="224" y1="234" x2="342" y2="146" />
+        <line x1="224" y1="234" x2="366" y2="262" />
+        <line x1="224" y1="234" x2="298" y2="358" />
+        <line x1="224" y1="234" x2="150" y2="358" />
+        <line x1="224" y1="234" x2="82" y2="262" />
       </g>
-      <text x="0" y="34" fill="#fef08a" font-size="6.8" font-weight="800" letter-spacing="0.8" text-anchor="middle">FONS ET CULMEN</text>
+
+      <circle id="active-sac-ring" cx="106" cy="146" r="46" fill="url(#active-sac-halo)" opacity="0.9" pointer-events="none" />
+
+      <!-- CENTER: Holy Eucharist -->
+      <g id="sacramental-grace-source" transform="translate(224, 234)" cursor="pointer"
+         data-pedagogical="Fons et Culmen (Source and Summit): All seven Sacraments flow from the Paschal Mystery of Christ and are oriented toward the Holy Eucharist (CCC 1324).">
+        <circle id="indelible-seal-glow" cx="0" cy="0" r="56" fill="none" stroke="#38bdf8" stroke-width="3" opacity="0.85" stroke-dasharray="5 3" />
+        <circle cx="0" cy="0" r="46" fill="#0f172a" stroke="url(#gold-grad)" stroke-width="2.4" />
+        <circle cx="0" cy="0" r="39" fill="#f59e0b" fill-opacity="0.12" stroke="#ca8a04" stroke-width="1" />
+        <g id="sacrament-center-icon">
+          <path d="M -13 22 L 13 22 L 8 15 L -8 15 Z" fill="url(#gold-grad)" />
+          <rect x="-2.5" y="7" width="5" height="9" fill="#d97706" />
+          <path d="M -12 7 Q -13 -4 0 -4 Q 13 -4 12 7 Z" fill="url(#gold-grad)" stroke="#92400e" stroke-width="1" />
+          <circle cx="0" cy="-16" r="13.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3" />
+          <text x="0" y="-12" fill="#d97706" font-size="8.5" font-weight="900" text-anchor="middle">IHS</text>
+          <text x="0" y="-21" fill="#ef4444" font-size="7" font-weight="900" text-anchor="middle">✠</text>
+        </g>
+        <text x="0" y="34" fill="#fef08a" font-size="6.8" font-weight="800" letter-spacing="0.8" text-anchor="middle">FONS ET CULMEN</text>
+      </g>
+
+      <g id="sac-node-0" transform="translate(106, 146)" cursor="pointer" role="button" tabindex="0" aria-label="Select Baptism"
+         data-pedagogical="Baptism (Initiation): Gateway to life in the Spirit. Matter: water; Form: Trinitarian formula. Confers an indelible spiritual character (CCC 1272).">
+        <circle id="sac-ring-0" cx="0" cy="0" r="33" fill="#0f172a" stroke="#38bdf8" stroke-width="3" />
+        <path d="M -14 5 Q 0 18 14 5 Q 9 -10 0 -12 Q -9 -10 -14 5 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.4" />
+        <circle cx="0" cy="-3" r="2.6" fill="#38bdf8" /><circle cx="-5" cy="2" r="2.2" fill="#38bdf8" /><circle cx="5" cy="2" r="2.2" fill="#38bdf8" />
+        <text x="0" y="21" fill="#38bdf8" font-size="6.5" font-weight="800" text-anchor="middle">SEAL ✠</text>
+        <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">BAPTISM</text>
+      </g>
+
+      <g id="sac-node-1" transform="translate(224, 96)" cursor="pointer" role="button" tabindex="0" aria-label="Select Confirmation"
+         data-pedagogical="Confirmation (Initiation): Anointing with Sacred Chrism and laying on of hands, sealing the faithful with the seven gifts of the Holy Spirit (CCC 1285).">
+        <circle id="sac-ring-1" cx="0" cy="0" r="33" fill="#0f172a" stroke="#ef4444" stroke-width="2" />
+        <path d="M 0 -13 Q -14 -2 -7 7 Q 0 3 7 7 Q 14 -2 0 -13 Z" fill="#ffffff" stroke="#fca5a5" stroke-width="1" />
+        <circle cx="0" cy="11" r="3.5" fill="#fbbf24" stroke="#d97706" />
+        <text x="0" y="23" fill="#fca5a5" font-size="6.5" font-weight="800" text-anchor="middle">SEAL ✠</text>
+        <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">CONFIRMATION</text>
+      </g>
+
+      <g id="sac-node-2" transform="translate(342, 146)" cursor="pointer" role="button" tabindex="0" aria-label="Select Holy Eucharist"
+         data-pedagogical="Holy Eucharist (Initiation): Unleavened wheat bread and grape wine become the true Body and Blood of Jesus Christ through transubstantiation (CCC 1376).">
+        <circle id="sac-ring-2" cx="0" cy="0" r="33" fill="#0f172a" stroke="#eab308" stroke-width="2" />
+        <circle cx="0" cy="-7" r="9.5" fill="#ffffff" stroke="#eab308" stroke-width="1.4" />
+        <text x="0" y="-4" fill="#ca8a04" font-size="7" font-weight="900" text-anchor="middle">✠</text>
+        <circle cx="-5" cy="9" r="2.7" fill="#818cf8" /><circle cx="0" cy="9" r="2.7" fill="#818cf8" /><circle cx="5" cy="9" r="2.7" fill="#818cf8" />
+        <circle cx="-2.5" cy="14" r="2.7" fill="#6366f1" /><circle cx="2.5" cy="14" r="2.7" fill="#6366f1" /><circle cx="0" cy="18.5" r="2.3" fill="#4f46e5" />
+        <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">EUCHARIST</text>
+      </g>
+
+      <g id="sac-node-3" transform="translate(366, 262)" cursor="pointer" role="button" tabindex="0" aria-label="Select Reconciliation"
+         data-pedagogical="Penance &amp; Reconciliation (Healing): Through contrition, confession to a priest, penance, and absolution, Christ forgives post-baptismal sins (John 20:23).">
+        <circle id="sac-ring-3" cx="0" cy="0" r="33" fill="#0f172a" stroke="#a855f7" stroke-width="2" />
+        <line x1="-10" y1="-10" x2="10" y2="10" stroke="#facc15" stroke-width="2.2" />
+        <circle cx="-10" cy="-10" r="4" fill="none" stroke="#facc15" stroke-width="1.5" />
+        <line x1="10" y1="-10" x2="-10" y2="10" stroke="#cbd5e1" stroke-width="2.2" />
+        <circle cx="10" cy="-10" r="4" fill="none" stroke="#cbd5e1" stroke-width="1.5" />
+        <text x="0" y="45" fill="#f8fafc" font-size="9.2" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">RECONCILIATION</text>
+      </g>
+
+      <g id="sac-node-4" transform="translate(298, 358)" cursor="pointer" role="button" tabindex="0" aria-label="Select Anointing of the Sick"
+         data-pedagogical="Anointing of the Sick (Healing): Anointing with Oil of the Sick (O.I.) on forehead and hands gives Christ's comfort, fortitude, and forgiveness in serious illness (James 5:14).">
+        <circle id="sac-ring-4" cx="0" cy="0" r="33" fill="#0f172a" stroke="#22c55e" stroke-width="2" />
+        <rect x="-8" y="-11" width="16" height="22" rx="3" fill="#fef08a" stroke="#ca8a04" stroke-width="1.4" />
+        <text x="0" y="3" fill="#713f12" font-size="7.5" font-weight="900" text-anchor="middle">O.I.</text>
+        <path d="M -15 -4 Q -11 -11 0 -9 M 15 -4 Q 11 -11 0 -9" stroke="#4ade80" stroke-width="1.4" fill="none" />
+        <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">ANOINTING</text>
+      </g>
+
+      <g id="sac-node-5" transform="translate(150, 358)" cursor="pointer" role="button" tabindex="0" aria-label="Select Holy Orders"
+         data-pedagogical="Holy Orders (Service of Communion): Laying on of hands by a Bishop ordaining Deacons, Priests, and Bishops in apostolic succession with an indelible character (CCC 1536).">
+        <circle id="sac-ring-5" cx="0" cy="0" r="33" fill="#0f172a" stroke="#f59e0b" stroke-width="2" />
+        <path d="M -10 12 L -10 -6 Q -10 -15 0 -15 Q 9 -15 9 -6 Q 9 1 2 1" fill="none" stroke="url(#gold-grad)" stroke-width="2.2" />
+        <text x="0" y="21" fill="#fbbf24" font-size="6.5" font-weight="800" text-anchor="middle">SEAL ✠</text>
+        <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">HOLY ORDERS</text>
+      </g>
+
+      <g id="sac-node-6" transform="translate(82, 262)" cursor="pointer" role="button" tabindex="0" aria-label="Select Holy Matrimony"
+         data-pedagogical="Holy Matrimony (Service of Communion): A baptised man and woman mutually confer an indissoluble covenant of faithful love and openness to life (CCC 1601).">
+        <circle id="sac-ring-6" cx="0" cy="0" r="33" fill="#0f172a" stroke="#ec4899" stroke-width="2" />
+        <circle cx="-5.5" cy="1" r="9.5" fill="none" stroke="url(#gold-grad)" stroke-width="2.3" />
+        <circle cx="5.5" cy="1" r="9.5" fill="none" stroke="url(#gold-grad)" stroke-width="2.3" />
+        <text x="0" y="-12" fill="#fbbf24" font-size="8" font-weight="bold" text-anchor="middle">✠</text>
+        <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">MATRIMONY</text>
+      </g>
     </g>
 
-    <!-- 0. BAPTISM (Initiation • Indelible Seal) -->
-    <g id="sac-node-0" transform="translate(106, 146)" cursor="pointer" role="button" tabindex="0" aria-label="Select Baptism"
-       data-pedagogical="Baptism (Initiation): Gateway to life in the Spirit. Matter: water; Form: Trinitarian formula. Confers an indelible spiritual character (CCC 1272).">
-      <circle id="sac-ring-0" cx="0" cy="0" r="33" fill="#0f172a" stroke="#38bdf8" stroke-width="3" />
-      <path d="M -14 5 Q 0 18 14 5 Q 9 -10 0 -12 Q -9 -10 -14 5 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.4" />
-      <circle cx="0" cy="-3" r="2.6" fill="#38bdf8" /><circle cx="-5" cy="2" r="2.2" fill="#38bdf8" /><circle cx="5" cy="2" r="2.2" fill="#38bdf8" />
-      <text x="0" y="21" fill="#38bdf8" font-size="6.5" font-weight="800" text-anchor="middle">SEAL ✠</text>
-      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">BAPTISM</text>
-    </g>
+    <!-- RIGHT STAGE: Live Sacramental Theology Dossier Card -->
+    <g id="sacrament-dossier-card" transform="translate(434, 54)">
+      <rect x="0" y="0" width="344" height="366" rx="12" fill="#0d1527" stroke="#334155" stroke-width="1.6" />
 
-    <!-- 1. CONFIRMATION (Initiation • Indelible Seal) -->
-    <g id="sac-node-1" transform="translate(224, 96)" cursor="pointer" role="button" tabindex="0" aria-label="Select Confirmation"
-       data-pedagogical="Confirmation (Initiation): Anointing with Sacred Chrism and laying on of hands, sealing the faithful with the seven gifts of the Holy Spirit (CCC 1285).">
-      <circle id="sac-ring-1" cx="0" cy="0" r="33" fill="#0f172a" stroke="#ef4444" stroke-width="2" />
-      <path d="M 0 -13 Q -14 -2 -7 7 Q 0 3 7 7 Q 14 -2 0 -13 Z" fill="#ffffff" stroke="#fca5a5" stroke-width="1" />
-      <circle cx="0" cy="11" r="3.5" fill="#fbbf24" stroke="#d97706" />
-      <text x="0" y="23" fill="#fca5a5" font-size="6.5" font-weight="800" text-anchor="middle">SEAL ✠</text>
-      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">CONFIRMATION</text>
-    </g>
+      <rect id="sac-cat-bg" x="14" y="12" width="164" height="22" rx="5" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1" />
+      <text id="sac-cat-label" x="96" y="26.5" text-anchor="middle" fill="#e0f2fe" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.6">SACRAMENT OF INITIATION</text>
+      <rect id="sac-seal-bg" x="186" y="12" width="144" height="22" rx="5" fill="#172554" stroke="#60a5fa" stroke-width="1" />
+      <text id="sac-seal-label" x="258" y="26.5" text-anchor="middle" fill="#93c5fd" font-size="8.8" font-weight="800" font-family="system-ui, sans-serif">✠ INDELIBLE SEAL (ONCE)</text>
 
-    <!-- 2. EUCHARIST (Initiation • Source & Summit) -->
-    <g id="sac-node-2" transform="translate(342, 146)" cursor="pointer" role="button" tabindex="0" aria-label="Select Holy Eucharist"
-       data-pedagogical="Holy Eucharist (Initiation): Unleavened wheat bread and grape wine become the true Body and Blood of Jesus Christ through transubstantiation (CCC 1376).">
-      <circle id="sac-ring-2" cx="0" cy="0" r="33" fill="#0f172a" stroke="#eab308" stroke-width="2" />
-      <circle cx="0" cy="-7" r="9.5" fill="#ffffff" stroke="#eab308" stroke-width="1.4" />
-      <text x="0" y="-4" fill="#ca8a04" font-size="7" font-weight="900" text-anchor="middle">✠</text>
-      <circle cx="-5" cy="9" r="2.7" fill="#818cf8" /><circle cx="0" cy="9" r="2.7" fill="#818cf8" /><circle cx="5" cy="9" r="2.7" fill="#818cf8" />
-      <circle cx="-2.5" cy="14" r="2.7" fill="#6366f1" /><circle cx="2.5" cy="14" r="2.7" fill="#6366f1" /><circle cx="0" cy="18.5" r="2.3" fill="#4f46e5" />
-      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">EUCHARIST</text>
-    </g>
+      <text id="sac-title" x="16" y="58" fill="#fef08a" font-size="18" font-weight="800" font-family="Georgia, serif">1. Holy Baptism</text>
+      <text id="sac-latin" x="16" y="75" fill="#94a3b8" font-size="10.5" font-style="italic" font-family="Georgia, serif">Baptismus &bull; Gateway to Life in the Spirit</text>
 
-    <!-- 3. PENANCE & RECONCILIATION (Healing) -->
-    <g id="sac-node-3" transform="translate(366, 262)" cursor="pointer" role="button" tabindex="0" aria-label="Select Reconciliation"
-       data-pedagogical="Penance &amp; Reconciliation (Healing): Through contrition, confession to a priest, penance, and absolution, Christ forgives post-baptismal sins (John 20:23).">
-      <circle id="sac-ring-3" cx="0" cy="0" r="33" fill="#0f172a" stroke="#a855f7" stroke-width="2" />
-      <line x1="-10" y1="-10" x2="10" y2="10" stroke="#facc15" stroke-width="2.2" />
-      <circle cx="-10" cy="-10" r="4" fill="none" stroke="#facc15" stroke-width="1.5" />
-      <line x1="10" y1="-10" x2="-10" y2="10" stroke="#cbd5e1" stroke-width="2.2" />
-      <circle cx="10" cy="-10" r="4" fill="none" stroke="#cbd5e1" stroke-width="1.5" />
-      <text x="0" y="45" fill="#f8fafc" font-size="9.2" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">RECONCILIATION</text>
-    </g>
+      <rect x="14" y="88" width="316" height="46" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+      <text x="24" y="104" fill="#38bdf8" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">MATTER (VISIBLE SIGN)</text>
+      <text id="sac-matter" x="24" y="122" fill="#f8fafc" font-size="11" font-family="system-ui, sans-serif">Natural water poured 3 times (or immersion)</text>
 
-    <!-- 4. ANOINTING OF THE SICK (Healing) -->
-    <g id="sac-node-4" transform="translate(298, 358)" cursor="pointer" role="button" tabindex="0" aria-label="Select Anointing of the Sick"
-       data-pedagogical="Anointing of the Sick (Healing): Anointing with Oil of the Sick (O.I.) on forehead and hands gives Christ's comfort, fortitude, and forgiveness in serious illness (James 5:14).">
-      <circle id="sac-ring-4" cx="0" cy="0" r="33" fill="#0f172a" stroke="#22c55e" stroke-width="2" />
-      <rect x="-8" y="-11" width="16" height="22" rx="3" fill="#fef08a" stroke="#ca8a04" stroke-width="1.4" />
-      <text x="0" y="3" fill="#713f12" font-size="7.5" font-weight="900" text-anchor="middle">O.I.</text>
-      <path d="M -15 -4 Q -11 -11 0 -9 M 15 -4 Q 11 -11 0 -9" stroke="#4ade80" stroke-width="1.4" fill="none" />
-      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">ANOINTING</text>
-    </g>
+      <rect x="14" y="142" width="316" height="54" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+      <text x="24" y="158" fill="#fde047" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">FORM (ESSENTIAL SACRED WORDS)</text>
+      <text id="sac-form-1" x="24" y="175" fill="#f8fafc" font-size="10.6" font-style="italic" font-family="Georgia, serif">"I baptise you in the name of the Father, and of</text>
+      <text id="sac-form-2" x="24" y="190" fill="#fef08a" font-size="10.6" font-style="italic" font-family="Georgia, serif">the Son, and of the Holy Spirit."</text>
 
-    <!-- 5. HOLY ORDERS (Service of Communion • Indelible Seal) -->
-    <g id="sac-node-5" transform="translate(150, 358)" cursor="pointer" role="button" tabindex="0" aria-label="Select Holy Orders"
-       data-pedagogical="Holy Orders (Service of Communion): Laying on of hands by a Bishop ordaining Deacons, Priests, and Bishops in apostolic succession with an indelible character (CCC 1536).">
-      <circle id="sac-ring-5" cx="0" cy="0" r="33" fill="#0f172a" stroke="#f59e0b" stroke-width="2" />
-      <path d="M -10 12 L -10 -6 Q -10 -15 0 -15 Q 9 -15 9 -6 Q 9 1 2 1" fill="none" stroke="url(#gold-grad)" stroke-width="2.2" />
-      <text x="0" y="21" fill="#fbbf24" font-size="6.5" font-weight="800" text-anchor="middle">SEAL ✠</text>
-      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">HOLY ORDERS</text>
-    </g>
+      <rect x="14" y="204" width="316" height="46" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+      <text x="24" y="220" fill="#6ee7b7" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">ORDINARY MINISTER</text>
+      <text id="sac-minister" x="24" y="238" fill="#f8fafc" font-size="10.8" font-family="system-ui, sans-serif">Bishop, Priest, or Deacon (anyone in emergency)</text>
 
-    <!-- 6. HOLY MATRIMONY (Service of Communion) -->
-    <g id="sac-node-6" transform="translate(82, 262)" cursor="pointer" role="button" tabindex="0" aria-label="Select Holy Matrimony"
-       data-pedagogical="Holy Matrimony (Service of Communion): A baptised man and woman mutually confer an indissoluble covenant of faithful love and openness to life (CCC 1601).">
-      <circle id="sac-ring-6" cx="0" cy="0" r="33" fill="#0f172a" stroke="#ec4899" stroke-width="2" />
-      <circle cx="-5.5" cy="1" r="9.5" fill="none" stroke="url(#gold-grad)" stroke-width="2.3" />
-      <circle cx="5.5" cy="1" r="9.5" fill="none" stroke="url(#gold-grad)" stroke-width="2.3" />
-      <text x="0" y="-12" fill="#fbbf24" font-size="8" font-weight="bold" text-anchor="middle">✠</text>
-      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">MATRIMONY</text>
+      <rect x="14" y="258" width="316" height="60" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+      <text x="24" y="274" fill="#f9a8d4" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">GRACE CONFERRED &amp; CATECHISM SOURCE</text>
+      <text id="sac-grace" x="24" y="292" fill="#e2e8f0" font-size="10.5" font-family="system-ui, sans-serif">Washes away Original Sin; adopts us as children of God.</text>
+      <text id="sac-source" x="24" y="309" fill="#94a3b8" font-size="9.5" font-weight="700" font-family="system-ui, sans-serif">Scripture: Matthew 28:19 &bull; CCC 1213&ndash;1284</text>
+
+      <g transform="translate(14, 326)" font-family="system-ui, sans-serif" font-weight="800">
+        <g id="btn-prev-sac" cursor="pointer" role="button" tabindex="0" aria-label="Previous Sacrament">
+          <rect x="0" y="0" width="94" height="28" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+          <text x="47" y="18" text-anchor="middle" fill="#e2e8f0" font-size="10">&larr; Previous</text>
+        </g>
+        <rect x="102" y="0" width="112" height="28" rx="6" fill="#090e1a" stroke="#ca8a04" stroke-opacity="0.45" stroke-width="1" />
+        <text id="sac-counter" x="158" y="18" text-anchor="middle" fill="#fef08a" font-size="10">Sacrament 1 of 7</text>
+        <g id="btn-next-sac" transform="translate(222, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Next Sacrament">
+          <rect x="0" y="0" width="94" height="28" rx="6" fill="#1e293b" stroke="#eab308" stroke-width="1.2" />
+          <text x="47" y="18" text-anchor="middle" fill="#fef08a" font-size="10">Next &rarr;</text>
+        </g>
+      </g>
     </g>
   </g>
 
-  <!-- RIGHT STAGE: Live Sacramental Theology Dossier Card (x=434..778) -->
-  <g id="sacrament-dossier-card" transform="translate(434, 54)">
-    <rect x="0" y="0" width="344" height="366" rx="12" fill="#0d1527" stroke="#334155" stroke-width="1.6" />
+  <!-- ACTIVE MODE: MATCH SACRAMENTAL MATTER LAB (800x480 root coords, NO ancestor transform!) -->
+  <g id="sac-match-layer" opacity="0" pointer-events="none">
+    <rect x="22" y="54" width="756" height="366" rx="14" fill="#0d1527" fill-opacity="0.97" stroke="#facc15" stroke-width="2" />
+    <text x="40" y="82" fill="#fde68a" font-family="system-ui, sans-serif" font-size="14" font-weight="900">SACRAMENTAL MATTER LAB: DRAG EACH VISIBLE SIGN ONTO ITS MATCHING SACRAMENT</text>
+    <text id="sac-match-progress" x="612" y="82" fill="#86efac" font-family="system-ui, sans-serif" font-size="12" font-weight="900">0 / 4 Matched</text>
 
-    <!-- Category + Indelible Seal Status Pills -->
-    <rect id="sac-cat-bg" x="14" y="12" width="164" height="22" rx="5" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1" />
-    <text id="sac-cat-label" x="96" y="26.5" text-anchor="middle" fill="#e0f2fe" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.6">
-      SACRAMENT OF INITIATION
-    </text>
-    <rect id="sac-seal-bg" x="186" y="12" width="144" height="22" rx="5" fill="#172554" stroke="#60a5fa" stroke-width="1" />
-    <text id="sac-seal-label" x="258" y="26.5" text-anchor="middle" fill="#93c5fd" font-size="8.8" font-weight="800" font-family="system-ui, sans-serif">
-      ✠ INDELIBLE SEAL (ONCE)
-    </text>
+    <g id="btn-sac-reset" role="button" tabindex="0" cursor="pointer">
+      <rect x="708" y="65" width="56" height="24" rx="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2" />
+      <text x="736" y="81" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">↺ Reset</text>
+    </g>
 
-    <!-- Sacrament Title & Latin Name -->
-    <text id="sac-title" x="16" y="58" fill="#fef08a" font-size="18" font-weight="800" font-family="Georgia, serif">
-      1. Holy Baptism
-    </text>
-    <text id="sac-latin" x="16" y="75" fill="#94a3b8" font-size="10.5" font-style="italic" font-family="Georgia, serif">
-      Baptismus &bull; Gateway to Life in the Spirit
-    </text>
+    <!-- 4 Sacrament Drop Zones -->
+    <g id="szone-baptism" class="sac-drop-zone" data-match="baptism" data-label="Holy Baptism">
+      <rect x="38" y="108" width="168" height="114" rx="12" fill="#131c31" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6,4" />
+      <text x="122" y="138" text-anchor="middle" font-size="22">💧</text>
+      <text x="122" y="164" text-anchor="middle" fill="#e0f2fe" font-family="system-ui, sans-serif" font-size="12" font-weight="900">Holy Baptism</text>
+      <text x="122" y="182" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5">Initiation · Indelible Seal</text>
+    </g>
+    <g id="szone-confirmation" class="sac-drop-zone" data-match="confirmation" data-label="Confirmation">
+      <rect x="222" y="108" width="168" height="114" rx="12" fill="#131c31" stroke="#f87171" stroke-width="2" stroke-dasharray="6,4" />
+      <text x="306" y="138" text-anchor="middle" font-size="22">🕊️</text>
+      <text x="306" y="164" text-anchor="middle" fill="#fee2e2" font-family="system-ui, sans-serif" font-size="12" font-weight="900">Confirmation</text>
+      <text x="306" y="182" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5">Initiation · 7 Gifts of Spirit</text>
+    </g>
+    <g id="szone-eucharist" class="sac-drop-zone" data-match="eucharist" data-label="Holy Eucharist">
+      <rect x="406" y="108" width="168" height="114" rx="12" fill="#131c31" stroke="#facc15" stroke-width="2" stroke-dasharray="6,4" />
+      <text x="490" y="138" text-anchor="middle" font-size="22">🍞</text>
+      <text x="490" y="164" text-anchor="middle" fill="#fef08a" font-family="system-ui, sans-serif" font-size="12" font-weight="900">Holy Eucharist</text>
+      <text x="490" y="182" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5">Source &amp; Summit of Faith</text>
+    </g>
+    <g id="szone-anointing" class="sac-drop-zone" data-match="anointing" data-label="Anointing of Sick">
+      <rect x="590" y="108" width="172" height="114" rx="12" fill="#131c31" stroke="#4ade80" stroke-width="2" stroke-dasharray="6,4" />
+      <text x="676" y="138" text-anchor="middle" font-size="22">🌿</text>
+      <text x="676" y="164" text-anchor="middle" fill="#dcfce7" font-family="system-ui, sans-serif" font-size="12" font-weight="900">Anointing of Sick</text>
+      <text x="676" y="182" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5">Healing · James 5:14</text>
+    </g>
 
-    <!-- MATTER Box -->
-    <rect x="14" y="88" width="316" height="46" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
-    <text x="24" y="104" fill="#38bdf8" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
-      MATTER (VISIBLE SIGN)
-    </text>
-    <text id="sac-matter" x="24" y="122" fill="#f8fafc" font-size="11" font-family="system-ui, sans-serif">
-      Natural water poured 3 times (or immersion)
-    </text>
+    <!-- 4 Shuffled Matter Draggable Pieces -->
+    <g id="spiece-eucharist" class="sac-piece" data-match="eucharist" role="button" tabindex="0" cursor="grab">
+      <rect x="42" y="266" width="160" height="78" rx="12" fill="#a16207" stroke="#fef08a" stroke-width="2" />
+      <text x="122" y="295" text-anchor="middle" fill="#fef3c7" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">VISIBLE MATTER</text>
+      <text x="122" y="317" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Wheat Bread &amp; Wine</text>
+    </g>
+    <g id="spiece-anointing" class="sac-piece" data-match="anointing" role="button" tabindex="0" cursor="grab">
+      <rect x="226" y="266" width="160" height="78" rx="12" fill="#15803d" stroke="#86efac" stroke-width="2" />
+      <text x="306" y="295" text-anchor="middle" fill="#dcfce7" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">VISIBLE MATTER</text>
+      <text x="306" y="317" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Oil of Sick (O.I.)</text>
+    </g>
+    <g id="spiece-baptism" class="sac-piece" data-match="baptism" role="button" tabindex="0" cursor="grab">
+      <rect x="410" y="266" width="160" height="78" rx="12" fill="#0369a1" stroke="#7dd3fc" stroke-width="2" />
+      <text x="490" y="295" text-anchor="middle" fill="#e0f2fe" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">VISIBLE MATTER</text>
+      <text x="490" y="317" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Water Poured 3×</text>
+    </g>
+    <g id="spiece-confirmation" class="sac-piece" data-match="confirmation" role="button" tabindex="0" cursor="grab">
+      <rect x="594" y="266" width="164" height="78" rx="12" fill="#b91c1c" stroke="#fca5a5" stroke-width="2" />
+      <text x="676" y="295" text-anchor="middle" fill="#fee2e2" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">VISIBLE MATTER</text>
+      <text x="676" y="317" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">Sacred Chrism (S.C.)</text>
+    </g>
 
-    <!-- FORM Box -->
-    <rect x="14" y="142" width="316" height="54" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
-    <text x="24" y="158" fill="#fde047" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
-      FORM (ESSENTIAL SACRED WORDS)
-    </text>
-    <text id="sac-form-1" x="24" y="175" fill="#f8fafc" font-size="10.6" font-style="italic" font-family="Georgia, serif">
-      "I baptise you in the name of the Father, and of
-    </text>
-    <text id="sac-form-2" x="24" y="190" fill="#fef08a" font-size="10.6" font-style="italic" font-family="Georgia, serif">
-      the Son, and of the Holy Spirit."
-    </text>
-
-    <!-- ORDINARY MINISTER Box -->
-    <rect x="14" y="204" width="316" height="46" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
-    <text x="24" y="220" fill="#6ee7b7" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
-      ORDINARY MINISTER
-    </text>
-    <text id="sac-minister" x="24" y="238" fill="#f8fafc" font-size="10.8" font-family="system-ui, sans-serif">
-      Bishop, Priest, or Deacon (anyone in emergency)
-    </text>
-
-    <!-- GRACE & SCRIPTURE Box -->
-    <rect x="14" y="258" width="316" height="60" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
-    <text x="24" y="274" fill="#f9a8d4" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
-      GRACE CONFERRED &amp; CATECHISM SOURCE
-    </text>
-    <text id="sac-grace" x="24" y="292" fill="#e2e8f0" font-size="10.5" font-family="system-ui, sans-serif">
-      Washes away Original Sin; adopts us as children of God.
-    </text>
-    <text id="sac-source" x="24" y="309" fill="#94a3b8" font-size="9.5" font-weight="700" font-family="system-ui, sans-serif">
-      Scripture: Matthew 28:19 &bull; CCC 1213&ndash;1284
-    </text>
-
-    <!-- Prev / Next Sacrament Buttons -->
-    <g transform="translate(14, 326)" font-family="system-ui, sans-serif" font-weight="800">
-      <g id="btn-prev-sac" cursor="pointer" role="button" tabindex="0" aria-label="Previous Sacrament">
-        <rect x="0" y="0" width="94" height="28" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
-        <text x="47" y="18" text-anchor="middle" fill="#e2e8f0" font-size="10">&larr; Previous</text>
-      </g>
-      <rect x="102" y="0" width="112" height="28" rx="6" fill="#090e1a" stroke="#ca8a04" stroke-opacity="0.45" stroke-width="1" />
-      <text id="sac-counter" x="158" y="18" text-anchor="middle" fill="#fef08a" font-size="10">Sacrament 1 of 7</text>
-      <g id="btn-next-sac" transform="translate(222, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Next Sacrament">
-        <rect x="0" y="0" width="94" height="28" rx="6" fill="#1e293b" stroke="#eab308" stroke-width="1.2" />
-        <text x="47" y="18" text-anchor="middle" fill="#fef08a" font-size="10">Next &rarr;</text>
-      </g>
+    <g id="sac-match-complete" opacity="0" pointer-events="none">
+      <rect x="148" y="264" width="504" height="82" rx="14" fill="#065f46" stroke="#fde047" stroke-width="2.5" />
+      <text x="400" y="296" text-anchor="middle" fill="#fef08a" font-family="system-ui, sans-serif" font-size="15" font-weight="900">✨ SACRAMENTAL MATTER MASTERED (4 / 4)! ✨</text>
+      <text x="400" y="320" text-anchor="middle" fill="#dcfce7" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700">Sacraments are outward signs of inward grace, instituted by Christ (CCC 1131).</text>
     </g>
   </g>
 
   <!-- Bottom Liturgical Legend Banner -->
   <g transform="translate(22, 434)">
     <rect x="0" y="0" width="756" height="32" rx="7" fill="#0b1222" stroke="#334155" stroke-width="1.2" />
-    <text x="378" y="20" fill="#e2e8f0" font-size="10.2" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif" letter-spacing="0.7">
-      INITIATION (Baptism, Confirmation, Eucharist) &bull; HEALING (Reconciliation, Anointing) &bull; SERVICE (Holy Orders, Matrimony)
+    <text x="378" y="20" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif" letter-spacing="0.5">
+      INITIATION (Baptism, Confirmation, Eucharist) &bull; HEALING (Reconciliation, Anointing) &bull; SERVICE (Orders, Matrimony) &bull; Keys: 1–7, M
     </text>
   </g>
 </svg>

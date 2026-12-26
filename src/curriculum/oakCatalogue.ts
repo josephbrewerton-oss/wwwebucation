@@ -136,6 +136,15 @@ export const OAK_CURRICULUM_CATALOGUE: Record<string, OakStage> = {
           { id: 'weather-patterns', title: 'The Four Seasons & Weather Patterns' },
         ],
       },
+      {
+        id: 'religious-education-catholic',
+        title: 'Religious Education (Catholic)',
+        topics: [
+          { id: 'creation-and-covenant', title: "God's Wonderful World: Creation & Stewardship" },
+          { id: 'parables-of-jesus', title: 'Parables of Jesus: Good Samaritan, Lost Sheep & Mustard Seed' },
+          { id: 'nativity-and-holy-family', title: "The Nativity, Holy Family & Belonging to God's Family" },
+        ],
+      },
     ],
   },
   'ks2': {
@@ -337,6 +346,22 @@ export const OAK_CURRICULUM_CATALOGUE: Record<string, OakStage> = {
               { id: 'oom-l2-concluding-rites-mission', title: 'Lesson 2: The Final Blessing & "Go in Peace to Love and Serve the Lord"', lessonNumber: 2 },
             ],
           },
+          {
+            id: 'salvation-history-covenants',
+            title: 'Salvation History & Covenants: Creation, Abraham, Moses & New Covenant',
+            lessons: [
+              { id: 'shc-l1-abraham-moses-david', title: 'Lesson 1: God\'s Faithful Covenants from Creation to Sinai & David', lessonNumber: 1 },
+              { id: 'shc-l2-passover-new-covenant', title: 'Lesson 2: Passover Typology & Jesus\'s New Covenant at the Last Supper', lessonNumber: 2 },
+            ],
+          },
+          {
+            id: 'judaism-passover-dialogue',
+            title: 'Dialogue & Encounter: Judaism, Passover Seder & Torah',
+            lessons: [
+              { id: 'jpd-l1-shema-torah-synagogue', title: 'Lesson 1: The Shema, Torah Scrolls, Shabbat & Synagogue', lessonNumber: 1 },
+              { id: 'jpd-l2-pesach-seder-nostra-aetate', title: 'Lesson 2: The Passover Seder Plate & Nostra Aetate Mutual Respect', lessonNumber: 2 },
+            ],
+          },
         ],
       },
       {
@@ -492,6 +517,7 @@ export const OAK_CURRICULUM_CATALOGUE: Record<string, OakStage> = {
           { id: 'holy-trinity-creed', title: 'The Holy Trinity & The Nicene Creed' },
           { id: 'paschal-mystery', title: 'The Paschal Mystery: Passion, Death & Resurrection' },
           { id: 'mary-and-rosary', title: 'Mary, Mother of God & The Rosary' },
+          { id: 'beatitudes-works-of-mercy', title: 'The Beatitudes & Corporal/Spiritual Works of Mercy' },
         ],
       },
     ],

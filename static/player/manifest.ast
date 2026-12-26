@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 96
+  :count 99
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -75,6 +75,14 @@
       :stage "KS2 & KS3 COMPUTING"
       :oak-id "OAK-KS2-COM-012"
       :bytecode "bytecode/bbc-model-b.astb")
+
+    (:cartridge
+      :id "beatitudes-works-of-mercy"
+      :type "Slide"
+      :title "The Beatitudes & Corporal/Spiritual Works of Mercy"
+      :stage "CATHOLIC LIFE & RE"
+      :oak-id "OAK-KS3-RE-022"
+      :bytecode "bytecode/beatitudes-works-of-mercy.astb")
 
     (:cartridge
       :id "bodmas"
@@ -278,6 +286,14 @@
       :stage "KS2/KS3 MATHEMATICS"
       :oak-id "OAK-KS3-MAT-099"
       :bytecode "bytecode/jacobs-ladder-primes.astb")
+
+    (:cartridge
+      :id "jesus-parables-ks1"
+      :type "Slide"
+      :title "Parables of Jesus: Good Samaritan, Lost Sheep & Mustard Seed"
+      :stage "KS1 CATHOLIC RE"
+      :oak-id "OAK-KS1-RE-001"
+      :bytecode "bytecode/jesus-parables-ks1.astb")
 
     (:cartridge
       :id "kinetic-gas"
@@ -626,6 +642,14 @@
       :stage "CATHOLIC LIFE"
       :oak-id "OAK-KS2-RE-017"
       :bytecode "bytecode/sacred-objects.astb")
+
+    (:cartridge
+      :id "salvation-history"
+      :type "Slide"
+      :title "Salvation History, Covenants & Passover Dialogue (Judaism)"
+      :stage "CATHOLIC LIFE & RE"
+      :oak-id "OAK-KS2-RE-021"
+      :bytecode "bytecode/salvation-history.astb")
 
     (:cartridge
       :id "science-crossword"
