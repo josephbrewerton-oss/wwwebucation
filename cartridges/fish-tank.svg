@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%" role="img" aria-label="Aquarium Hardware Stress Benchmark with 12 Animated Reef Fish">
   <defs>
     <!-- Deep Water Aquarium Gradient -->
     <linearGradient id="tank-water" x1="0" y1="0" x2="0" y2="1">
@@ -73,7 +73,7 @@
   <!-- Interactive Dynamic Fish School Layer -->
   <g id="fish-school-group">
     <!-- Fish 1: Clownfish (Orange Anemonefish with white stripes) -->
-    <g id="fish-1" transform="translate(280, 260)" style="cursor: pointer;">
+    <g id="fish-1" role="button" tabindex="0" aria-label="Inspect Clownfish" transform="translate(280, 260)" style="cursor: pointer;">
       <polygon points="-24,0 -38,-10 -38,10" fill="url(#fish-clown)" stroke="#c2410c" stroke-width="1" />
       <polygon points="-24,0 -34,-6 -34,6" fill="#ffffff" opacity="0.8" />
       <ellipse cx="0" cy="0" rx="26" ry="15" fill="url(#fish-clown)" stroke="#c2410c" stroke-width="1.5" />
@@ -86,7 +86,7 @@
     </g>
 
     <!-- Fish 2: Royal Blue Tang (Azure body with yellow tail &amp; black swirl) -->
-    <g id="fish-2" transform="translate(450, 190)" style="cursor: pointer;">
+    <g id="fish-2" role="button" tabindex="0" aria-label="Inspect Royal Blue Tang" transform="translate(450, 190)" style="cursor: pointer;">
       <polygon points="-26,0 -42,-12 -42,12" fill="#eab308" stroke="#ca8a04" stroke-width="1" />
       <ellipse cx="0" cy="0" rx="28" ry="17" fill="url(#fish-blue)" stroke="#0369a1" stroke-width="1.5" />
       <path d="M -20,-6 Q 0,-14 12,-10 Q 0,-4 -12,-2 Z" fill="#0f172a" />
@@ -97,7 +97,7 @@
     </g>
 
     <!-- Fish 3: Yellow Tang (Bright lemon disc body with dorsal crest) -->
-    <g id="fish-3" transform="translate(620, 310)" style="cursor: pointer;">
+    <g id="fish-3" role="button" tabindex="0" aria-label="Inspect Yellow Tang" transform="translate(620, 310)" style="cursor: pointer;">
       <polygon points="-24,0 -38,-14 -38,14" fill="#facc15" stroke="#eab308" stroke-width="1" />
       <ellipse cx="0" cy="0" rx="25" ry="20" fill="url(#fish-tang)" stroke="#ca8a04" stroke-width="1.5" />
       <ellipse cx="-18" cy="0" rx="3" ry="1.5" fill="#ffffff" />
@@ -108,7 +108,7 @@
     </g>
 
     <!-- Fish 4: Neon Tetra (Slender glowing pink and cyan schooling fish) -->
-    <g id="fish-4" transform="translate(210, 340)" style="cursor: pointer;">
+    <g id="fish-4" role="button" tabindex="0" aria-label="Inspect Neon Tetra" transform="translate(210, 340)" style="cursor: pointer;">
       <polygon points="-18,0 -28,-7 -28,7" fill="#8b5cf6" opacity="0.8" />
       <ellipse cx="0" cy="0" rx="20" ry="8" fill="#0f172a" />
       <path d="M -18,-2 L 14,-2 L 18,2 L -18,2 Z" fill="url(#fish-neon)" />
@@ -118,7 +118,7 @@
     </g>
 
     <!-- Fish 5: Regal Angelfish (Tall emerald &amp; lime triangular silhouette) -->
-    <g id="fish-5" transform="translate(380, 140)" style="cursor: pointer;">
+    <g id="fish-5" role="button" tabindex="0" aria-label="Inspect Regal Angelfish" transform="translate(380, 140)" style="cursor: pointer;">
       <polygon points="-6,-18 2,-36 12,-16" fill="#10b981" stroke="#059669" stroke-width="1" />
       <polygon points="-6,18 2,36 12,16" fill="#10b981" stroke="#059669" stroke-width="1" />
       <polygon points="-26,0 -40,-12 -40,12" fill="#34d399" />
@@ -130,7 +130,7 @@
     </g>
 
     <!-- Fish 6: Purple Fairy Basslet (Violet &amp; gold reef dweller) -->
-    <g id="fish-6" transform="translate(530, 270)" style="cursor: pointer;">
+    <g id="fish-6" role="button" tabindex="0" aria-label="Inspect Purple Fairy Basslet" transform="translate(530, 270)" style="cursor: pointer;">
       <polygon points="-20,0 -32,-8 -32,8" fill="#facc15" />
       <ellipse cx="0" cy="0" rx="22" ry="11" fill="url(#fish-neon)" stroke="#a855f7" stroke-width="1" />
       <path d="M -6,0 L 22,0" stroke="#facc15" stroke-width="2" opacity="0.7" />
@@ -139,7 +139,7 @@
     </g>
 
     <!-- Fish 7: Baby Clownfish (Playful companion swimming in tandem) -->
-    <g id="fish-7" transform="translate(240, 285)" style="cursor: pointer;">
+    <g id="fish-7" role="button" tabindex="0" aria-label="Inspect Baby Clownfish" transform="translate(240, 285)" style="cursor: pointer;">
       <polygon points="-14,0 -24,-6 -24,6" fill="url(#fish-clown)" />
       <ellipse cx="0" cy="0" rx="16" ry="9" fill="url(#fish-clown)" stroke="#c2410c" stroke-width="1" />
       <path d="M -5,-8 Q -3,0 -5,8 Z" fill="#ffffff" />
@@ -149,7 +149,7 @@
     </g>
 
     <!-- Fish 8: Azure Damselfish (Vibrant electric sapphire blue) -->
-    <g id="fish-8" transform="translate(150, 220)" style="cursor: pointer;">
+    <g id="fish-8" role="button" tabindex="0" aria-label="Inspect Azure Damselfish" transform="translate(150, 220)" style="cursor: pointer;">
       <polygon points="-16,0 -26,-7 -26,7" fill="#0284c7" />
       <ellipse cx="0" cy="0" rx="18" ry="10" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2" />
       <polygon points="0,2 8,6 4,10" fill="#38bdf8" opacity="0.8" />
@@ -158,7 +158,7 @@
     </g>
 
     <!-- Fish 9: Golden Guppy (Shimmering flowing fin) -->
-    <g id="fish-9" transform="translate(670, 180)" style="cursor: pointer;">
+    <g id="fish-9" role="button" tabindex="0" aria-label="Inspect Golden Guppy" transform="translate(670, 180)" style="cursor: pointer;">
       <path d="M -14,0 Q -28,-14 -38,-6 Q -30,0 -38,6 Q -28,14 -14,0 Z" fill="#f59e0b" opacity="0.85" />
       <ellipse cx="0" cy="0" rx="17" ry="8" fill="url(#fish-tang)" stroke="#b45309" stroke-width="1" />
       <circle cx="10" cy="-2" r="2.2" fill="#ffffff" />
@@ -166,7 +166,7 @@
     </g>
 
     <!-- Fish 10: Neon Tetra Beta (Schooling companion in lower depths) -->
-    <g id="fish-10" transform="translate(330, 390)" style="cursor: pointer;">
+    <g id="fish-10" role="button" tabindex="0" aria-label="Inspect Neon Tetra Beta" transform="translate(330, 390)" style="cursor: pointer;">
       <polygon points="-16,0 -24,-6 -24,6" fill="#a855f7" opacity="0.75" />
       <ellipse cx="0" cy="0" rx="17" ry="7" fill="#0f172a" />
       <path d="M -15,-2 L 12,-2 L 15,2 L -15,2 Z" fill="#ec4899" />
@@ -176,7 +176,7 @@
     </g>
 
     <!-- Fish 11: Turquoise Discus (Circular disc reef fish) -->
-    <g id="fish-11" transform="translate(480, 360)" style="cursor: pointer;">
+    <g id="fish-11" role="button" tabindex="0" aria-label="Inspect Turquoise Discus" transform="translate(480, 360)" style="cursor: pointer;">
       <polygon points="-22,0 -34,-10 -34,10" fill="#06b6d4" />
       <ellipse cx="0" cy="0" rx="24" ry="18" fill="#0891b2" stroke="#22d3ee" stroke-width="1.5" />
       <path d="M -10,-14 Q 0,-6 -10,0 Q 0,6 -10,14" fill="none" stroke="#67e8f9" stroke-width="1.5" />
@@ -186,7 +186,7 @@
     </g>
 
     <!-- Fish 12: Sunset Platy (Coral orange with dark fin tips) -->
-    <g id="fish-12" transform="translate(590, 220)" style="cursor: pointer;">
+    <g id="fish-12" role="button" tabindex="0" aria-label="Inspect Sunset Platy" transform="translate(590, 220)" style="cursor: pointer;">
       <polygon points="-18,0 -30,-8 -30,8" fill="#ea580c" />
       <ellipse cx="0" cy="0" rx="20" ry="11" fill="#f97316" stroke="#c2410c" stroke-width="1.2" />
       <polygon points="2,-12 8,-4 0,-4" fill="#0f172a" opacity="0.6" />
@@ -226,34 +226,54 @@
   <!-- On-Canvas HUD Glassmorphic Diagnostics Panel -->
   <g id="benchmark-hud" transform="translate(16, 16)">
     <!-- Panel Backdrop -->
-    <rect x="0" y="0" width="310" height="152" rx="10" fill="#0f172a" fill-opacity="0.88" stroke="#334155" stroke-width="1.5" />
+    <rect x="0" y="0" width="322" height="162" rx="10" fill="#0f172a" fill-opacity="0.9" stroke="#334155" stroke-width="1.5" />
     
     <!-- Title &amp; Badge -->
-    <text x="14" y="24" fill="#38bdf8" font-size="12" font-weight="bold" font-family="system-ui, sans-serif">🐠 HARDWARE STRESS BENCHMARK</text>
-    <rect x="238" y="12" width="58" height="16" rx="4" fill="rgba(16, 185, 129, 0.2)" stroke="#10b981" stroke-width="1" />
-    <text id="hud-status-badge" x="267" y="24" fill="#34d399" font-size="9" font-weight="bold" text-anchor="middle" font-family="system-ui, sans-serif">60 FPS</text>
+    <text x="14" y="23" fill="#38bdf8" font-size="11.5" font-weight="bold" font-family="system-ui, sans-serif">🐠 HARDWARE STRESS BENCHMARK</text>
+    <rect x="234" y="10" width="76" height="17" rx="4" fill="rgba(16, 185, 129, 0.2)" stroke="#10b981" stroke-width="1" />
+    <text id="hud-status-badge" x="272" y="22" fill="#34d399" font-size="9" font-weight="bold" text-anchor="middle" font-family="system-ui, sans-serif">60 FPS OK</text>
 
     <!-- Metrics Grid -->
-    <!-- FPS &amp; Frame Time -->
-    <text x="14" y="48" fill="#94a3b8" font-size="10" font-family="system-ui, sans-serif">Render Performance:</text>
-    <text id="hud-fps-val" x="120" y="48" fill="#34d399" font-size="12" font-weight="bold" font-family="monospace">60.0 FPS</text>
-    <text id="hud-frametime-val" x="200" y="48" fill="#94a3b8" font-size="10" font-family="monospace">(16.6ms)</text>
+    <text x="14" y="45" fill="#94a3b8" font-size="10" font-family="system-ui, sans-serif">Render Performance:</text>
+    <text id="hud-fps-val" x="118" y="45" fill="#34d399" font-size="11.5" font-weight="bold" font-family="monospace">60.0 FPS</text>
+    <text id="hud-frametime-val" x="184" y="45" fill="#94a3b8" font-size="9.5" font-family="monospace">(7.1ms / 16.7ms)</text>
 
     <!-- Active Entities &amp; Points Count -->
-    <text x="14" y="68" fill="#94a3b8" font-size="10" font-family="system-ui, sans-serif">Active Animated Fish:</text>
-    <text id="hud-fish-count" x="120" y="68" fill="#f8fafc" font-size="11" font-weight="bold" font-family="monospace">80 Fish</text>
-    <text x="175" y="68" fill="#94a3b8" font-size="10" font-family="system-ui, sans-serif">Points:</text>
-    <text id="hud-points-count" x="220" y="68" fill="#38bdf8" font-size="11" font-weight="bold" font-family="monospace">1,920 pts</text>
+    <text x="14" y="65" fill="#94a3b8" font-size="10" font-family="system-ui, sans-serif">Active Boids:</text>
+    <text id="hud-fish-count" x="92" y="65" fill="#f8fafc" font-size="11" font-weight="bold" font-family="monospace">12 Boids</text>
+    <text x="166" y="65" fill="#94a3b8" font-size="10" font-family="system-ui, sans-serif">Vertices:</text>
+    <text id="hud-points-count" x="218" y="65" fill="#38bdf8" font-size="11" font-weight="bold" font-family="monospace">408 pts</text>
 
     <!-- Frame Render Budget Bar -->
-    <rect x="14" y="78" width="282" height="6" rx="3" fill="#1e293b" />
-    <rect id="hud-budget-fill" x="14" y="78" width="80" height="6" rx="3" fill="#10b981" />
+    <rect x="14" y="75" width="294" height="7" rx="3.5" fill="#1e293b" />
+    <rect id="hud-budget-fill" x="14" y="75" width="110" height="7" rx="3.5" fill="#10b981" />
 
-    <!-- Safe Hardware Ceiling Recommendation -->
-    <rect x="14" y="92" width="282" height="24" rx="4" fill="rgba(30, 41, 59, 0.7)" stroke="#334155" stroke-width="1" />
-    <text id="hud-recommendation" x="22" y="108" fill="#cbd5e1" font-size="9.5" font-family="system-ui, sans-serif">Safe Device Limit: ~4,200 points (~175 fish)</text>
+    <!-- Species Inspector / Recommendation Readout -->
+    <rect x="14" y="89" width="294" height="24" rx="5" fill="rgba(30, 41, 59, 0.78)" stroke="#334155" stroke-width="1" />
+    <text id="hud-recommendation" x="22" y="105" fill="#e2e8f0" font-size="9.2" font-weight="600" font-family="system-ui, sans-serif">Tap any fish to inspect SVG vector path budget</text>
 
-    <!-- Quick Control Hint -->
-    <text x="14" y="132" fill="#64748b" font-size="8.5" font-family="system-ui, sans-serif">Use slider below or click Auto-Calibrate to determine limit</text>
+    <!-- Interactive Density &amp; Current Presets -->
+    <g transform="translate(14, 121)">
+      <g id="btn-load-low" role="button" tabindex="0" aria-label="Set low fish load 6 boids" style="cursor: pointer;">
+        <rect id="btn-load-low-bg" width="52" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1" />
+        <text x="26" y="16.5" fill="#e2e8f0" font-size="9.5" font-weight="800" text-anchor="middle" pointer-events="none">6 Fish</text>
+      </g>
+      <g id="btn-load-med" role="button" tabindex="0" aria-label="Set medium fish load 12 boids" transform="translate(57, 0)" style="cursor: pointer;">
+        <rect id="btn-load-med-bg" width="56" height="26" rx="5" fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
+        <text x="28" y="16.5" fill="#ffffff" font-size="9.5" font-weight="800" text-anchor="middle" pointer-events="none">12 Fish</text>
+      </g>
+      <g id="btn-load-high" role="button" tabindex="0" aria-label="Set max fish load 30 boids" transform="translate(118, 0)" style="cursor: pointer;">
+        <rect id="btn-load-high-bg" width="56" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1" />
+        <text x="28" y="16.5" fill="#e2e8f0" font-size="9.5" font-weight="800" text-anchor="middle" pointer-events="none">30 Max</text>
+      </g>
+      <g id="btn-flow-calm" role="button" tabindex="0" aria-label="Set calm water current" transform="translate(182, 0)" style="cursor: pointer;">
+        <rect id="btn-flow-calm-bg" width="52" height="26" rx="5" fill="#059669" stroke="#34d399" stroke-width="1" />
+        <text x="26" y="16.5" fill="#ffffff" font-size="9.5" font-weight="800" text-anchor="middle" pointer-events="none">Calm</text>
+      </g>
+      <g id="btn-flow-surge" role="button" tabindex="0" aria-label="Set surge water current" transform="translate(239, 0)" style="cursor: pointer;">
+        <rect id="btn-flow-surge-bg" width="55" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1" />
+        <text x="27.5" y="16.5" fill="#e2e8f0" font-size="9.5" font-weight="800" text-anchor="middle" pointer-events="none">Surge</text>
+      </g>
+    </g>
   </g>
 </svg>

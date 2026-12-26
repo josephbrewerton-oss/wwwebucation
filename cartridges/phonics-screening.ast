@@ -1,39 +1,152 @@
 ;; Cartridge: Year 1 Phonics Screening Check & Alien Words (phonics-screening)
 ;; Stage: EARLY YEARS & KS1 PHONICS | Mode: Sim | Skills: declarative-gestures
-;; Remix: vars=[wordIdx, sweepProgress] | checkpoints=0 | zero-js .astb compatible
-(:scene :id "phonics-screening" :type "Sim" :oak-id "OAK-KS1-ENG-002" :oak-unit "ks1-english-reading-phonics-alien-words" :title "Year 1 Phonics Screening Check & Alien Words" :stage "EARLY YEARS & KS1 PHONICS" :duration 18.0
-  (:camera :distance 400 :pitch 0 :yaw 0 :fov 60)
+;; Remix: vars=[wordIdx, sweepProgress, showButtons, passedCount, attemptedCount, activeDot] | checkpoints=2 | zero-js .astb compatible
+(:scene :id "phonics-screening" :type "Sim" :min-engine "2.7.0" :oak-id "OAK-KS1-ENG-002" :oak-unit "ks1-english-reading-phonics-alien-words" :title "Year 1 Phonics Screening Check & Alien Words" :stage "EARLY YEARS & KS1 PHONICS" :duration 18.0
   (:vars (
     (:var :name "wordIdx" :val 0 :min 0 :max 39 :step 1 :label "Word Number (1–40)")
-    (:var :name "sweepProgress" :val 0.0 :min 0.0 :max 1.0 :step 0.05 :label "Sound Sweep")
+    (:var :name "sweepProgress" :val 0.0 :min 0.0 :max 1.0 :step 0.05 :label "Blending Sweep (0–1)")
+    (:var :name "showButtons" :val 1 :min 0 :max 1 :step 1 :label "Show Sound Buttons (1=ON, 0=Exam)")
+    (:var :name "passedCount" :val 0 :min 0 :max 40 :step 1 :label "Decoded Correctly (Target 32/40)")
+    (:var :name "attemptedCount" :val 0 :min 0 :max 40 :step 1 :label "Words Checked")
+    (:var :name "activeDot" :val 0 :min 0 :max 4 :step 1 :label "Active Phoneme Button")
   ))
   (:inputs (
     (:slider :var "wordIdx" :label "Screening Pool Word (1 to 40)" :min 0 :max 39 :step 1)
+    (:slider :var "sweepProgress" :label "Blending Finger Sweep" :min 0.0 :max 1.0 :step 0.05)
+    (:slider :var "showButtons" :label "Sound Buttons Guide (1=ON, 0=Exam)" :min 0 :max 1 :step 1)
+  ))
+  (:computed (
+    ;; Authentic 40-word DfE structure: Section 1 (0..11 Alien, 12..19 Real) | Section 2 (20..27 Alien, 28..39 Real)
+    (:name "isAlien" :expr "(if (or (< wordIdx 12) (and (>= wordIdx 20) (< wordIdx 28))) 1 0)")
+    (:name "isSec2" :expr "(if (>= wordIdx 20) 1 0)")
+    (:name "wordText" :expr "(nth wordIdx 'vap' 'fop' 'bim' 'zul' 'jex' 'quib' 'chog' 'shum' 'thab' 'blost' 'crint' 'stelp' 'cat' 'dog' 'ship' 'chin' 'moth' 'ring' 'frog' 'plum' 'troad' 'spoy' 'fleep' 'plawn' 'zight' 'quair' 'strab' 'splike' 'rain' 'boat' 'night' 'coin' 'cloud' 'shirt' 'storm' 'cake' 'strike' 'flute' 'phone' 'crayon')")
+    (:name "segmentedWord" :expr "(nth wordIdx 'v · a · p' 'f · o · p' 'b · i · m' 'z · u · l' 'j · e · x' 'qu · i · b' 'ch · o · g' 'sh · u · m' 'th · a · b' 'b · l · o · s · t' 'c · r · i · n · t' 's · t · e · l · p' 'c · a · t' 'd · o · g' 'sh · i · p' 'ch · i · n' 'm · o · th' 'r · i · ng' 'f · r · o · g' 'p · l · u · m' 't · r · oa · d' 's · p · oy' 'f · l · ee · p' 'p · l · aw · n' 'z · igh · t' 'qu · air' 's · t · r · a · b' 's · p · l · i-e · k' 'r · ai · n' 'b · oa · t' 'n · igh · t' 'c · oi · n' 'c · l · ou · d' 'sh · ir · t' 's · t · or · m' 'c · a-e · k' 's · t · r · i-e · k' 'f · l · u-e · t' 'ph · o-e · n' 'c · r · ay · o · n')")
+    (:name "phonicsFocus" :expr "(cond ((< wordIdx 5) 'Section 1 · Phase 2 CVC Short Vowels') ((< wordIdx 9) 'Section 1 · Phase 3 Consonant Digraphs (qu, ch, sh, th)') ((< wordIdx 12) 'Section 1 · Phase 4 Adjacent Consonants (CCVCC)') ((< wordIdx 14) 'Section 1 · Real CVC Word Decoding') ((< wordIdx 18) 'Section 1 · Real Digraphs (sh, ch, th, ng)') ((< wordIdx 20) 'Section 1 · Real Consonant Blends (fr, pl)') ((< wordIdx 26) 'Section 2 · Phase 3/5 Vowel Digraphs & Trigraphs') ((< wordIdx 28) 'Section 2 · Phase 5 Blends & Split Digraph (i–e)') ((< wordIdx 35) 'Section 2 · Real Phase 3/5 Vowel Digraphs') (else 'Section 2 · Real Split Digraphs & Polysyllabic'))")
+    (:name "dotCount" :expr "(nth wordIdx 3 3 3 3 3 3 3 3 3 4 4 4 3 3 3 3 3 3 4 4 4 3 4 4 3 2 4 4 3 3 3 3 4 3 4 3 4 3 3 4)")
+    (:name "sweepEff" :expr "(if (> sweepProgress 0) sweepProgress (% (* t 2) 1))")
   ))
   (:gestures (
+    (:key :code "ArrowRight" :step-var "wordIdx" :delta 1 :min 0 :max 39 :tone "523.25")
+    (:key :code "ArrowLeft" :step-var "wordIdx" :delta -1 :min 0 :max 39 :tone "440")
     (:draggable :target "#blend-sweep-pointer" :axis "x" :min -165 :max 165 :var "sweepProgress")
+
+    (:clickable :target "#btn-prev-word" :tone "440"
+      (:seq (:step-var "wordIdx" :delta -1 :min 0 :max 39) (:set-var "sweepProgress" :val 0) (:set-var "activeDot" :val 0)))
+    (:clickable :target "#btn-next-word" :tone "523.25"
+      (:seq (:step-var "wordIdx" :delta 1 :min 0 :max 39) (:set-var "sweepProgress" :val 0) (:set-var "activeDot" :val 0)))
+    (:clickable :target "#btn-sec-1" :tone "493.88"
+      (:seq (:set-var "wordIdx" :val 0) (:set-var "sweepProgress" :val 0) (:set-var "activeDot" :val 0)))
+    (:clickable :target "#btn-sec-2" :tone "587.33"
+      (:seq (:set-var "wordIdx" :val 20) (:set-var "sweepProgress" :val 0) (:set-var "activeDot" :val 0)))
+    (:clickable :target "#btn-toggle-dots" :toggle-var "showButtons" :tone "440")
+    (:clickable :target "#btn-hear-word" :tone "523.25,659.25" :speak-expr "wordText")
+
+    ;; Teacher Mark Buttons (Check & Advance)
+    (:clickable :target "#btn-mark-pass" :tone "523.25,659.25,783.99"
+      (:seq
+        (:step-var "passedCount" :delta 1 :min 0 :max 40)
+        (:step-var "attemptedCount" :delta 1 :min 0 :max 40)
+        (:step-var "wordIdx" :delta 1 :min 0 :max 39)
+        (:set-var "sweepProgress" :val 0)))
+    (:clickable :target "#btn-mark-retry" :tone "330,293.66"
+      (:seq
+        (:step-var "attemptedCount" :delta 1 :min 0 :max 40)
+        (:step-var "wordIdx" :delta 1 :min 0 :max 39)
+        (:set-var "sweepProgress" :val 0)))
+    (:clickable :target "#btn-reset-check" :tone "392"
+      (:seq
+        (:set-var "wordIdx" :val 0)
+        (:set-var "passedCount" :val 0)
+        (:set-var "attemptedCount" :val 0)
+        (:set-var "sweepProgress" :val 0)
+        (:set-var "activeDot" :val 0)))
+
+    ;; Interactive Sound Buttons (1..4)
+    (:for d (1 4)
+      (:clickable :target "#sound-dot-{{d}}" :tone-expr "(+ 320 (* {{d}} 85))"
+        (:seq (:set-var "activeDot" :val {{d}}) (:set-var "sweepProgress" :val-expr "(/ {{d}} 4)"))))
   ))
   (:subtitles (
-    (:start 0.00 :end 0.25 :en "The official Year 1 Phonics Screening Check assesses whether pupils have learned phonic decoding to an age-appropriate standard (32/40 threshold)." :es "La prueba oficial de fonética de Year 1 evalúa si los alumnos dominan la decodificación fonética (umbral de 32/40).")
-    (:start 0.25 :end 0.50 :en "Pseudo-words ('alien words') are marked with friendly monster pictures. They test pure decoding without relying on sight memory." :es "Las pseudopalabras ('palabras alienígenas') llevan dibujos de monstruos. Evalúan la decodificación pura sin memorización visual.")
-    (:start 0.50 :end 0.75 :en "Press the sound buttons underneath each grapheme: dots for single letters, dashes for consonant digraphs, and arches for split digraphs." :es "Presione los botones de sonido: puntos para letras simples, guiones para dígrafos y arcos para dígrafos divididos.")
-    (:start 0.75 :end 1.00 :en "Drag the green blending arrow from left to right to sweep across the phonemes and blend the pure sounds into the complete word." :es "Arrastre la flecha verde de izquierda a derecha para unir los fonemas en la palabra completa.")
+    (:start 0.00 :end 0.25 :en "The official Year 1 Phonics Screening Check assesses 40 words: 20 pseudo-words ('alien words') and 20 real words, with a 32/40 pass threshold." :es "La prueba oficial de fonética de Year 1 evalúa 40 palabras: 20 palabras alienígenas y 20 palabras reales, con un umbral de 32/40.")
+    (:start 0.25 :end 0.50 :en "Alien words carry a friendly monster badge so pupils know to decode purely by phonics rather than guessing from sight memory." :es "Las palabras alienígenas llevan un monstruo amigable para que los alumnos decodifiquen puramente por fonética.")
+    (:start 0.50 :end 0.75 :en "Tap each sound button underneath the graphemes to segment phonemes, then drag the green blending pointer smoothly from left to right." :es "Toca cada botón de sonido debajo de los grafemas y arrastra el puntero verde de izquierda a derecha para unir los sonidos.")
+    (:start 0.75 :end 1.00 :en "Switch off Sound Buttons for authentic DfE exam mode, and use the tick and cross buttons to tally your score toward 32/40!" :es "Desactiva los botones de sonido para el modo examen oficial y usa los botones de puntuación para llegar a 32/40.")
   ))
   (:keyframes (
-    (:t 0.00 :title "1. Section 1: Simple CVC & Short Vowels" :rule "Words like 'cat', 'ship', and pseudo-words like 'vap' and 'fop'.")
-    (:t 0.25 :title "2. Alien Words & Monster Badges" :rule "Monster picture signifies an alien word that must be decoded purely by sound.")
-    (:t 0.50 :title "3. Section 2: Phase 5 Alternative Graphemes" :rule "Split digraphs (a-e, i-e) and vowel digraphs (ea, oi, igh, oy).")
-    (:t 0.75 :title "4. The 32/40 Mastery Threshold" :rule "Achieving 32 or more out of 40 confirms secure phonetic decoding skills.")
+    (:t 0.00 :title "1. Section 1: CVC & Digraphs (1–20)" :rule "12 alien words and 8 real words testing Phase 2–4 grapheme-phoneme correspondences.")
+    (:t 0.25 :title "2. Alien Words & Monster Badges" :rule "A monster picture marks a pseudo-word that cannot be read by whole-word sight memory.")
+    (:t 0.50 :title "3. Section 2: Phase 5 Graphemes (21–40)" :rule "8 alien words and 12 real words with vowel digraphs, trigraphs (igh, air) and split digraphs (a-e, i-e).")
+    (:t 0.75 :title "4. The 32/40 Statutory Threshold" :rule "Scoring 32 or more out of 40 confirms secure Year 1 phonetic decoding.")
   ))
-  (:interactive false)
-  (:questions false)
+  (:interactive (
+    (:checkpoint :t 0.45
+      :prompt "Why do pseudo-words ('alien words') like 'vap' and 'blost' include a monster illustration in the Year 1 Phonics Screening Check?"
+      :options (
+        "So pupils know it is a made-up creature name and decode it purely using phonics rather than guessing a real word"
+        "Because monster words are worth double marks on the test"
+        "To tell pupils they should skip the word without reading it"
+        "Because alien words always use silent letters"
+      )
+      :answer 0
+      :explanation "The monster picture gives a friendly context ('the alien's name') so children apply pure grapheme-phoneme decoding without trying to autocorrect it into a familiar sight word.")
+    (:checkpoint :t 0.85
+      :prompt "In Section 2 of the Year 1 Phonics Screening Check, what is the statutory threshold score and what grapheme appears in 'strike'?"
+      :options (
+        "32 out of 40; 'strike' uses the Phase 5 split digraph i–e"
+        "20 out of 40; 'strike' uses a short vowel sound"
+        "40 out of 40; 'strike' has no digraphs"
+        "15 out of 40; 'strike' is an alien word"
+      )
+      :answer 0
+      :explanation "Pupils meet the expected standard at 32/40 (across 20 Section 1 and 20 Section 2 words). 'Strike' contains the Phase 5 split digraph i–e making the long /igh/ sound.")
+  ))
   (:bindings (
-    (:target "#alien-monster-badge" :attr "opacity" :expr "(if (< t 0.5) '1' '0.15')")
-    (:target "#blend-sweep-pointer" :attr "cx" :expr "(str (+ -165 (* (% (* t 4) 1) 330)))")
-    (:target "#sound-dot-1" :attr "fill" :expr "(if (< (% (* t 4) 1) 0.33) '#10b981' '#38bdf8')")
-    (:target "#sound-dot-2" :attr "fill" :expr "(if (and (>= (% (* t 4) 1) 0.33) (< (% (* t 4) 1) 0.66)) '#10b981' '#38bdf8')")
-    (:target "#sound-dot-3" :attr "fill" :expr "(if (>= (% (* t 4) 1) 0.66) '#10b981' '#38bdf8')")
-    (:target "#current-word-display" :attr "textContent" :expr "(cond ((< t 0.25) 'v  a  p') ((< t 0.5) 's  h  i  p') ((< t 0.75) 'b  l  o  s  t') (else 's  t  r  i  k  e'))")
-    (:target "#word-type-tag" :attr "textContent" :expr "(cond ((< t 0.25) '👾 PSEUDO / ALIEN WORD') ((< t 0.5) '📖 REAL ENGLISH WORD') ((< t 0.75) '👾 PSEUDO / ALIEN WORD') (else '📖 REAL ENGLISH WORD'))")
+    ;; Section Tabs & Toggle Highlights
+    (:target "#btn-sec-1-bg"
+      (:attr "fill" "(if (= isSec2 0) '#059669' '#1e293b')")
+      (:attr "stroke" "(if (= isSec2 0) '#34d399' '#334155')"))
+    (:target "#btn-sec-2-bg"
+      (:attr "fill" "(if (= isSec2 1) '#0284c7' '#1e293b')")
+      (:attr "stroke" "(if (= isSec2 1) '#38bdf8' '#334155')"))
+    (:target "#btn-toggle-dots-bg"
+      (:attr "fill" "(if (= showButtons 1) '#0f766e' '#334155')")
+      (:attr "stroke" "(if (= showButtons 1) '#2dd4bf' '#64748b')"))
+    (:target "#btn-toggle-dots-txt"
+      (:text "(if (= showButtons 1) '🔵 Sound Dots: ON' '📝 Exam Mode (Hidden)')"))
+
+    ;; Left Context Card: Alien Monster vs Real Book Badge (display="none" cleanly swaps!)
+    (:target "#alien-monster-badge" (:attr "display" "(if (= isAlien 1) 'inline' 'none')"))
+    (:target "#real-word-badge"    (:attr "display" "(if (= isAlien 0) 'inline' 'none')"))
+
+    ;; Central Flashcard Readouts
+    (:target "#word-counter-pill" (:text "(str 'WORD ' (+ wordIdx 1) ' / 40  •  ' (if (= isSec2 1) 'SECTION 2' 'SECTION 1'))"))
+    (:target "#word-type-tag"
+      (:text "(if (= isAlien 1) '👾 PSEUDO / ALIEN WORD — DECODE BY SOUND' '📖 REAL ENGLISH WORD — BLEND & READ')")
+      (:attr "fill" "(if (= isAlien 1) '#047857' '#0369a1')"))
+    (:target "#current-word-display"
+      (:text "(if (= showButtons 1) segmentedWord wordText)")
+      (:attr "font-size" "(if (= showButtons 1) '46' '62')"))
+    (:target "#phonics-focus-tag" (:text "phonicsFocus"))
+
+    ;; Tactile Sound Buttons (1..4 via Compile-Time Loop)
+    (:target "#sound-buttons-row" (:attr "display" "(if (= showButtons 1) 'inline' 'none')"))
+    (:for d (1 4)
+      (:target "#sound-dot-{{d}}"
+        (:attr "display" "(if (<= {{d}} dotCount) 'inline' 'none')")
+        (:attr "fill" "(if (or (= activeDot {{d}}) (>= sweepEff (/ (- {{d}} 0.5) dotCount))) '#10b981' '#38bdf8')")
+        (:attr "r" "(if (= activeDot {{d}}) '14' '11')")))
+
+    ;; Blending Finger Pointer & Progress Track Fill
+    (:target "#blend-sweep-pointer" (:attr "cx" "(str (+ -165 (* sweepEff 330)))"))
+    (:target "#blend-sweep-fill" (:attr "x2" "(str (+ -165 (* sweepEff 330)))"))
+
+    ;; Score & 32/40 Threshold Meter
+    (:target "#score-tally-txt" (:text "(str 'Score: ' passedCount ' / ' attemptedCount ' checked  (Pass: 32/40)')"))
+    (:target "#score-bar-fill"
+      (:attr "width" "(str (* (/ passedCount 40) 260))")
+      (:attr "fill" "(if (>= passedCount 32) '#10b981' '#38bdf8')"))
+    (:target "#score-status-badge"
+      (:text "(if (>= passedCount 32) '★ EXPECTED STANDARD MET (≥32/40)' (if (> attemptedCount 0) (str (- 32 passedCount) ' more to reach 32/40 pass mark') 'Tap ✓ or ✗ after each word to track 32/40'))")
+      (:attr "fill" "(if (>= passedCount 32) '#34d399' '#94a3b8')"))
   ))
 )

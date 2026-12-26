@@ -1,7 +1,7 @@
 ;; Cartridge: Math Pond: Number Bonds Fishing Game (math-fishing)
 ;; Stage: KS1/KS2 MATHS | Mode: App | Skills: declarative-gestures
-;; Remix: vars=[targetSum, caughtA, caughtB, bondsCount, streakCount, hookX (+6 more)] | checkpoints=0 | zero-js .astb compatible
-(:scene :id "math-fishing" :type "App" :category "Games" :oak-id "OAK-KS1-MAT-007" :oak-unit "ks1-maths-arithmetic-number-bonds" :title "Math Pond: Number Bonds Fishing Game" :stage "KS1/KS2 MATHS" :duration 28.0
+;; Remix: vars=[targetSum, caughtA, caughtB, bondsCount, streakCount, hookX (+6 more)] | checkpoints=2 | zero-js .astb compatible
+(:scene :id "math-fishing" :type "App" :min-engine "2.7.0" :category "Games" :oak-id "OAK-KS1-MAT-007" :oak-unit "ks1-maths-arithmetic-number-bonds" :title "Math Pond: Number Bonds Fishing Game" :stage "KS1/KS2 MATHS" :duration 28.0
   (:vars (
     (:var :name "targetSum" :val 10 :min 5 :max 20 :step 1 :label "Target Bond Goal")
     (:var :name "caughtA" :val 0 :min 0 :max 20 :step 1 :label "First Fish Caught")
@@ -44,25 +44,23 @@
     (:draggable :target "#fishing-bobber-rig" :axis "x" :min-x 80 :max-x 740 :var-x "hookX")
     (:draggable :target "#fishing-hook" :axis "xy" :min-x 80 :max-x 740 :min-y 165 :max-y 440 :var-x "hookX" :var-y "hookY")
 
-    ;; Target Presets, Bucket & Release (now wired to matching SVG data-action buttons)
-    (:clickable :target "[data-action='pond-target-5']" :tone "523.25" (:seq (:set-var "targetSum" :val 5) (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
+    ;; Target Presets, Bucket & Release
+    (:clickable :target "[data-action='pond-target-5']"  :tone "523.25" (:seq (:set-var "targetSum" :val 5)  (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
     (:clickable :target "[data-action='pond-target-10']" :tone "587.33" (:seq (:set-var "targetSum" :val 10) (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
     (:clickable :target "[data-action='pond-target-20']" :tone "659.25" (:seq (:set-var "targetSum" :val 20) (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
-    (:clickable :target "[data-action='pond-restock']" :tone "440" (:seq (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0) (:set-var "hookX" :val 400) (:set-var "hookY" :val 178)))
-    (:clickable :target "#tackle-bucket" :tone "440" (:seq (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
-    (:clickable :target "#hook-release-btn" :tone "392" (:seq (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
+    (:clickable :target "[data-action='pond-restock']"   :tone "440"    (:seq (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0) (:set-var "hookX" :val 400) (:set-var "hookY" :val 178)))
+    (:clickable :target "#tackle-bucket"                 :tone "440"    (:seq (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
+    (:clickable :target "#hook-release-btn"              :tone "392"    (:seq (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
 
-    ;; All 10 Fish Clickable Catch Handlers (100% Zero-JS Declarative AST with Auto-Next-Round Flow)
-    (:clickable :target "#fish-1" :tone "523.25,659.25" (:if "(or (= caughtA 0) (> caughtB 0))" (:seq (:set-var "caughtA" :val 4) (:set-var "caughtB" :val 0)) (:seq (:set-var "caughtB" :val 4) (:if "(= (+ caughtA 4) targetSum)" (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99)) (:set-var "streakCount" :val 0)))))
-    (:clickable :target "#fish-2" :tone "523.25,659.25" (:if "(or (= caughtA 0) (> caughtB 0))" (:seq (:set-var "caughtA" :val 6) (:set-var "caughtB" :val 0)) (:seq (:set-var "caughtB" :val 6) (:if "(= (+ caughtA 6) targetSum)" (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99)) (:set-var "streakCount" :val 0)))))
-    (:clickable :target "#fish-3" :tone "523.25,659.25" (:if "(or (= caughtA 0) (> caughtB 0))" (:seq (:set-var "caughtA" :val 3) (:set-var "caughtB" :val 0)) (:seq (:set-var "caughtB" :val 3) (:if "(= (+ caughtA 3) targetSum)" (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99)) (:set-var "streakCount" :val 0)))))
-    (:clickable :target "#fish-4" :tone "523.25,659.25" (:if "(or (= caughtA 0) (> caughtB 0))" (:seq (:set-var "caughtA" :val 7) (:set-var "caughtB" :val 0)) (:seq (:set-var "caughtB" :val 7) (:if "(= (+ caughtA 7) targetSum)" (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99)) (:set-var "streakCount" :val 0)))))
-    (:clickable :target "#fish-5" :tone "523.25,659.25" (:if "(or (= caughtA 0) (> caughtB 0))" (:seq (:set-var "caughtA" :val 2) (:set-var "caughtB" :val 0)) (:seq (:set-var "caughtB" :val 2) (:if "(= (+ caughtA 2) targetSum)" (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99)) (:set-var "streakCount" :val 0)))))
-    (:clickable :target "#fish-6" :tone "523.25,659.25" (:if "(or (= caughtA 0) (> caughtB 0))" (:seq (:set-var "caughtA" :val 8) (:set-var "caughtB" :val 0)) (:seq (:set-var "caughtB" :val 8) (:if "(= (+ caughtA 8) targetSum)" (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99)) (:set-var "streakCount" :val 0)))))
-    (:clickable :target "#fish-7" :tone "523.25,659.25" (:if "(or (= caughtA 0) (> caughtB 0))" (:seq (:set-var "caughtA" :val 1) (:set-var "caughtB" :val 0)) (:seq (:set-var "caughtB" :val 1) (:if "(= (+ caughtA 1) targetSum)" (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99)) (:set-var "streakCount" :val 0)))))
-    (:clickable :target "#fish-8" :tone "523.25,659.25" (:if "(or (= caughtA 0) (> caughtB 0))" (:seq (:set-var "caughtA" :val 5) (:set-var "caughtB" :val 0)) (:seq (:set-var "caughtB" :val 5) (:if "(= (+ caughtA 5) targetSum)" (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99)) (:set-var "streakCount" :val 0)))))
-    (:clickable :target "#fish-9" :tone "523.25,659.25" (:if "(or (= caughtA 0) (> caughtB 0))" (:seq (:set-var "caughtA" :val 9) (:set-var "caughtB" :val 0)) (:seq (:set-var "caughtB" :val 9) (:if "(= (+ caughtA 9) targetSum)" (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99)) (:set-var "streakCount" :val 0)))))
-    (:clickable :target "#fish-10" :tone "523.25,659.25" (:if "(or (= caughtA 0) (> caughtB 0))" (:seq (:set-var "caughtA" :val 10) (:set-var "caughtB" :val 0)) (:seq (:set-var "caughtB" :val 10) (:if "(= (+ caughtA 10) targetSum)" (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99)) (:set-var "streakCount" :val 0)))))
+    ;; All 10 Fish Clickable Catch Handlers (Compile-Time Loop, Zero-JS Declarative AST)
+    (:for f (1 10)
+      (:clickable :target "#fish-{{f}}" :tone "523.25,659.25"
+        (:if "(or (= caughtA 0) (> caughtB 0))"
+          (:seq (:set-var "caughtA" :val-expr "(nth {{f-1}} 4 6 3 7 2 8 1 5 9 10)") (:set-var "caughtB" :val 0))
+          (:seq (:set-var "caughtB" :val-expr "(nth {{f-1}} 4 6 3 7 2 8 1 5 9 10)")
+            (:if "(= (+ caughtA (nth {{f-1}} 4 6 3 7 2 8 1 5 9 10)) targetSum)"
+              (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99))
+              (:set-var "streakCount" :val 0))))))
   ))
   (:subtitles (
     (:start 0.00 :end 0.35 :en "Welcome to the Math Pond! Tap a fish OR drag the hook onto two swimming fish whose numbers add up to the target." :es "¡Bienvenidos a la laguna matemática! Toca un pez o arrastra el anzuelo sobre dos peces que sumen el objetivo." :fr "Bienvenue dans l'étang des maths ! Touchez un poisson ou faites glisser l'hameçon sur deux poissons dont la somme atteint la cible." :la "Bene veneritis ad stagnum mathematicum! Duos pisces capite quorum numeri summam efficiunt.")
@@ -75,135 +73,67 @@
     (:t 0.70 :title "Step 3: Number Bond Match" :rule "Completing the pair (e.g. 4 + 6 = 10 or 10 + 10 = 20) to build your streak")
     (:t 1.00 :title "Step 4: Mastery Victory" :rule "Bonds to 5, 10, and 20 build fast mental arithmetic fluency")
   ))
-  (:interactive true)
-  (:questions false)
+  (:interactive (
+    (:checkpoint :t 0.45
+      :prompt "Your target bond is 10, and you just caught the 4 fish. Which partner fish completes the number bond to 10?"
+      :options ("6 (because 4 + 6 = 10)" "5 (because 4 + 5 = 9)" "7 (because 4 + 7 = 11)" "4 (because 4 + 4 = 8)")
+      :answer 0
+      :explanation "Filling 4 dots on a ten-frame leaves exactly 6 empty slots, showing visually that 4 + 6 = 10 (and 10 − 4 = 6)!")
+    (:checkpoint :t 0.85
+      :prompt "If you know 3 + 7 = 10, how does that number bond help you solve 13 + 7 instantly?"
+      :options ("13 + 7 = 20 because the ones digits (3 + 7) make another complete ten!" "13 + 7 = 17 because you ignore the 3" "13 + 7 = 23" "13 + 7 = 10")
+      :answer 0
+      :explanation "Number bonds to 10 scale directly to bonds to 20 and 100: 13 + 7 = 10 + (3 + 7) = 10 + 10 = 20.")
+  ))
   (:bindings (
-    ;; Gentle Water Surface Waves & Rising Bubbles
-    (:target "#water-wave-1" :attr "d" :expr "(str 'M 0,' (fixed (+ 155 (* (sin (* t PI 1.5 (or bobberSpeed 0.5))) 2.5)) 1) ' Q 100,' (fixed (+ 151 (* (cos (* t PI 1.5 (or bobberSpeed 0.5))) 3)) 1) ' 200,155 T 400,155 T 600,155 T 800,155')")
-    (:target "#water-wave-2" :attr "d" :expr "(str 'M 0,' (fixed (+ 164 (* (cos (* t PI 1.2 (or bobberSpeed 0.5))) 2.5)) 1) ' Q 150,' (fixed (+ 160 (* (sin (* t PI 1.2 (or bobberSpeed 0.5))) 2.5)) 1) ' 300,164 T 600,164 T 800,164')")
-    (:target "#pond-bubble-1" :attr "cy" :expr "(fixed (- 445 (* (% (* t 2.2) 1) 280)) 1)")
-    (:target "#pond-bubble-2" :attr "cy" :expr "(fixed (- 445 (* (% (+ (* t 1.9) 0.32) 1) 280)) 1)")
-    (:target "#pond-bubble-3" :attr "cy" :expr "(fixed (- 445 (* (% (+ (* t 2.5) 0.65) 1) 280)) 1)")
-    (:target "#pond-bubble-4" :attr "cy" :expr "(fixed (- 445 (* (% (+ (* t 1.7) 0.18) 1) 280)) 1)")
-    (:target "#pond-bubble-5" :attr "cy" :expr "(fixed (- 445 (* (% (+ (* t 2.1) 0.51) 1) 280)) 1)")
-    (:target "#pond-bubble-6" :attr "cy" :expr "(fixed (- 445 (* (% (+ (* t 2.4) 0.84) 1) 280)) 1)")
+    ;; Gentle Water Surface Waves & 6 Rising Bubbles (Compile-Time Loop)
+    (:target "#water-wave-1" (:attr "d" "(str 'M 0,' (fixed (+ 155 (* (sin (* t PI 1.5 (or bobberSpeed 0.5))) 2.5)) 1) ' Q 100,' (fixed (+ 151 (* (cos (* t PI 1.5 (or bobberSpeed 0.5))) 3)) 1) ' 200,155 T 400,155 T 600,155 T 800,155')"))
+    (:target "#water-wave-2" (:attr "d" "(str 'M 0,' (fixed (+ 164 (* (cos (* t PI 1.2 (or bobberSpeed 0.5))) 2.5)) 1) ' Q 150,' (fixed (+ 160 (* (sin (* t PI 1.2 (or bobberSpeed 0.5))) 2.5)) 1) ' 300,164 T 600,164 T 800,164')"))
+    (:for b (1 6)
+      (:target "#pond-bubble-{{b}}"
+        (:attr "cy" "(fixed (- 445 (* (% (+ (* t (nth {{b-1}} 2.2 1.9 2.5 1.7 2.1 2.4)) (nth {{b-1}} 0 0.32 0.65 0.18 0.51 0.84)) 1) 280)) 1)")))
 
     ;; Fishing Rod, Bobber & Line Piped to hookX / hookY
-    (:target "#fishing-rod" :attr "d" :expr "(str 'M 326,130 Q ' (fixed (* (+ 326 hookX) 0.5) 1) ',94 ' hookX ',110')")
-    (:target "#fishing-line" :attr "x1" :expr "(str hookX)")
-    (:target "#fishing-line" :attr "x2" :expr "(str hookX)")
-    (:target "#fishing-line" :attr "y2" :expr "(str hookY)")
-    (:target "#fishing-bobber-rig" :attr "transform" :expr "(str 'translate(' hookX ', ' (fixed (+ 155 (* (sin (* t PI 2)) 2)) 1) ')')")
-    (:target "#fishing-hook" :attr "transform" :expr "(str 'translate(' hookX ', ' hookY ')')")
+    (:target "#fishing-rod"        (:attr "d" "(str 'M 326,130 Q ' (fixed (* (+ 326 hookX) 0.5) 1) ',94 ' hookX ',110')"))
+    (:target "#fishing-line"       (:attr "x1" "(str hookX)") (:attr "x2" "(str hookX)") (:attr "y2" "(str hookY)"))
+    (:target "#fishing-bobber-rig" (:attr "transform" "(str 'translate(' hookX ', ' (fixed (+ 155 (* (sin (* t PI 2)) 2)) 1) ')')"))
+    (:target "#fishing-hook"       (:attr "transform" "(str 'translate(' hookX ', ' hookY ')')"))
 
     ;; Catch Splash Ring & Bucket Fish Tails
-    (:target "#catch-splash-ring" :attr "transform" :expr "(str 'translate(' (or splashX 400) ', ' (or splashY 178) ')')")
-    (:target "#catch-splash-ring" :attr "opacity" :expr "(if (and (> caughtA 0) (> caughtB 0) (= (+ caughtA caughtB) targetSum)) 0.92 (if (> hookTouchVal 0) 0.72 0))")
-    (:target "#bucket-fish-tail" :attr "opacity" :expr "(if (>= bondsCount 1) 1 0)")
-    (:target "#bucket-fish-tail-2" :attr "opacity" :expr "(if (>= bondsCount 2) 1 0)")
+    (:target "#catch-splash-ring"
+      (:attr "transform" "(str 'translate(' (or splashX 400) ', ' (or splashY 178) ')')")
+      (:attr "opacity" "(if (and (> caughtA 0) (> caughtB 0) (= (+ caughtA caughtB) targetSum)) 0.92 (if (> hookTouchVal 0) 0.72 0))"))
+    (:target "#bucket-fish-tail"   (:attr "opacity" "(if (>= bondsCount 1) 1 0)"))
+    (:target "#bucket-fish-tail-2" (:attr "opacity" "(if (>= bondsCount 2) 1 0)"))
 
     ;; Active Preset Highlights on Bank
-    (:target "#preset-bg-5" :attr "fill" :expr "(if (= targetSum 5) '#0284c7' '#1e293b')")
-    (:target "#preset-bg-10" :attr "fill" :expr "(if (= targetSum 10) '#0284c7' '#1e293b')")
-    (:target "#preset-bg-20" :attr "fill" :expr "(if (= targetSum 20) '#0284c7' '#1e293b')")
-    (:target "#math-hud-card" :attr "stroke" :expr "(if (and (> caughtA 0) (> caughtB 0)) (if (= (+ caughtA caughtB) targetSum) '#10b981' '#f59e0b') '#0284c7')")
+    (:target "#preset-bg-5"  (:attr "fill" "(if (= targetSum 5) '#0284c7' '#1e293b')"))
+    (:target "#preset-bg-10" (:attr "fill" "(if (= targetSum 10) '#0284c7' '#1e293b')"))
+    (:target "#preset-bg-20" (:attr "fill" "(if (= targetSum 20) '#0284c7' '#1e293b')"))
+    (:target "#math-hud-card" (:attr "stroke" "(if (and (> caughtA 0) (> caughtB 0)) (if (= (+ caughtA caughtB) targetSum) '#10b981' '#f59e0b') '#0284c7')"))
 
-    ;; All 10 Swimming Fish (Only -body flips so numbers stay upright + live selection halos!)
-    ;; Fish 1 (Value 4)
-    (:target "#fish-1" :attr "transform" :expr "(str 'translate(' (fixed (+ 400 (* (sin (* t PI 0.5 (or bobberSpeed 0.5))) 270)) 1) ', ' (fixed (+ 226 (* (cos (* t PI 1.0)) 6)) 1) ')')")
-    (:target "#fish-1-body" :attr "transform" :expr "(str 'scale(' (if (>= (cos (* t PI 0.5 (or bobberSpeed 0.5))) 0) 1 -1) ', 1)')")
-    (:target "#fish-1-ring" :attr "opacity" :expr "(if (or (= caughtA 4) (= caughtB 4)) 0.95 0)")
-
-    ;; Fish 2 (Value 6)
-    (:target "#fish-2" :attr "transform" :expr "(str 'translate(' (fixed (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 2.1)) 260)) 1) ', ' (fixed (+ 276 (* (sin (* t PI 1.0)) 7)) 1) ')')")
-    (:target "#fish-2-body" :attr "transform" :expr "(str 'scale(' (if (>= (cos (+ (* t PI 0.5 (or bobberSpeed 0.5)) 2.1)) 0) 1 -1) ', 1)')")
-    (:target "#fish-2-ring" :attr "opacity" :expr "(if (or (= caughtA 6) (= caughtB 6)) 0.95 0)")
-
-    ;; Fish 3 (Value 3)
-    (:target "#fish-3" :attr "transform" :expr "(str 'translate(' (fixed (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 4.2)) 280)) 1) ', ' (fixed (+ 326 (* (cos (* t PI 0.8)) 6)) 1) ')')")
-    (:target "#fish-3-body" :attr "transform" :expr "(str 'scale(' (if (>= (cos (+ (* t PI 0.5 (or bobberSpeed 0.5)) 4.2)) 0) 1 -1) ', 1)')")
-    (:target "#fish-3-ring" :attr "opacity" :expr "(if (or (= caughtA 3) (= caughtB 3)) 0.95 0)")
-
-    ;; Fish 4 (Value 7)
-    (:target "#fish-4" :attr "transform" :expr "(str 'translate(' (fixed (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 1.0)) 250)) 1) ', ' (fixed (+ 372 (* (sin (* t PI 0.8)) 5)) 1) ')')")
-    (:target "#fish-4-body" :attr "transform" :expr "(str 'scale(' (if (>= (cos (+ (* t PI 0.5 (or bobberSpeed 0.5)) 1.0)) 0) 1 -1) ', 1)')")
-    (:target "#fish-4-ring" :attr "opacity" :expr "(if (or (= caughtA 7) (= caughtB 7)) 0.95 0)")
-
-    ;; Fish 5 (Value 2)
-    (:target "#fish-5" :attr "transform" :expr "(str 'translate(' (fixed (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 3.1)) 275)) 1) ', ' (fixed (+ 418 (* (cos (* t PI 1.0)) 5)) 1) ')')")
-    (:target "#fish-5-body" :attr "transform" :expr "(str 'scale(' (if (>= (cos (+ (* t PI 0.5 (or bobberSpeed 0.5)) 3.1)) 0) 1 -1) ', 1)')")
-    (:target "#fish-5-ring" :attr "opacity" :expr "(if (or (= caughtA 2) (= caughtB 2)) 0.95 0)")
-
-    ;; Fish 6 (Value 8)
-    (:target "#fish-6" :attr "transform" :expr "(str 'translate(' (fixed (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 5.2)) 245)) 1) ', ' (fixed (+ 252 (* (sin (* t PI 1.2)) 5)) 1) ')')")
-    (:target "#fish-6-body" :attr "transform" :expr "(str 'scale(' (if (>= (cos (+ (* t PI 0.5 (or bobberSpeed 0.5)) 5.2)) 0) 1 -1) ', 1)')")
-    (:target "#fish-6-ring" :attr "opacity" :expr "(if (or (= caughtA 8) (= caughtB 8)) 0.95 0)")
-
-    ;; Fish 7 (Value 1)
-    (:target "#fish-7" :attr "transform" :expr "(str 'translate(' (fixed (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 0.7)) 265)) 1) ', ' (fixed (+ 204 (* (sin (* t PI 0.8)) 5)) 1) ')')")
-    (:target "#fish-7-body" :attr "transform" :expr "(str 'scale(' (if (>= (cos (+ (* t PI 0.5 (or bobberSpeed 0.5)) 0.7)) 0) 1 -1) ', 1)')")
-    (:target "#fish-7-ring" :attr "opacity" :expr "(if (or (= caughtA 1) (= caughtB 1)) 0.95 0)")
-
-    ;; Fish 8 (Value 5)
-    (:target "#fish-8" :attr "transform" :expr "(str 'translate(' (fixed (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 2.6)) 255)) 1) ', ' (fixed (+ 302 (* (cos (* t PI 1.0)) 6)) 1) ')')")
-    (:target "#fish-8-body" :attr "transform" :expr "(str 'scale(' (if (>= (cos (+ (* t PI 0.5 (or bobberSpeed 0.5)) 2.6)) 0) 1 -1) ', 1)')")
-    (:target "#fish-8-ring" :attr "opacity" :expr "(if (or (= caughtA 5) (= caughtB 5)) 0.95 0)")
-
-    ;; Fish 9 (Value 9)
-    (:target "#fish-9" :attr "transform" :expr "(str 'translate(' (fixed (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 4.8)) 270)) 1) ', ' (fixed (+ 350 (* (sin (* t PI 0.8)) 5)) 1) ')')")
-    (:target "#fish-9-body" :attr "transform" :expr "(str 'scale(' (if (>= (cos (+ (* t PI 0.5 (or bobberSpeed 0.5)) 4.8)) 0) 1 -1) ', 1)')")
-    (:target "#fish-9-ring" :attr "opacity" :expr "(if (or (= caughtA 9) (= caughtB 9)) 0.95 0)")
-
-    ;; Fish 10 (Value 10)
-    (:target "#fish-10" :attr "transform" :expr "(str 'translate(' (fixed (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 1.6)) 240)) 1) ', ' (fixed (+ 396 (* (cos (* t PI 0.8)) 5)) 1) ')')")
-    (:target "#fish-10-body" :attr "transform" :expr "(str 'scale(' (if (>= (cos (+ (* t PI 0.5 (or bobberSpeed 0.5)) 1.6)) 0) 1 -1) ', 1)')")
-    (:target "#fish-10-ring" :attr "opacity" :expr "(if (or (= caughtA 10) (= caughtB 10)) 0.95 0)")
+    ;; All 10 Swimming Fish (Compile-Time Loop: upright numbers + auto-flip bodies + selection halos)
+    (:for f (1 10)
+      (:target "#fish-{{f}}"
+        (:attr "transform" "(let ((ph (+ (* t PI 0.5 (or bobberSpeed 0.5)) (nth {{f-1}} 0 2.1 4.2 1.0 3.1 5.2 0.7 2.6 4.8 1.6)))) (str 'translate(' (fixed (+ 400 (* (sin ph) (nth {{f-1}} 270 260 280 250 275 245 265 255 270 240))) 1) ', ' (fixed (+ (nth {{f-1}} 226 276 326 372 418 252 204 302 350 396) (* (if (= (% {{f}} 2) 1) (cos (* t PI (nth {{f-1}} 1.0 1.0 0.8 0.8 1.0 1.2 0.8 1.0 0.8 0.8))) (sin (* t PI (nth {{f-1}} 1.0 1.0 0.8 0.8 1.0 1.2 0.8 1.0 0.8 0.8)))) (nth {{f-1}} 6 7 6 5 5 5 5 6 5 5))) 1) ')'))"))
+      (:target "#fish-{{f}}-body"
+        (:attr "transform" "(str 'scale(' (if (>= (cos (+ (* t PI 0.5 (or bobberSpeed 0.5)) (nth {{f-1}} 0 2.1 4.2 1.0 3.1 5.2 0.7 2.6 4.8 1.6))) 0) 1 -1) ', 1)')"))
+      (:target "#fish-{{f}}-ring"
+        (:attr "opacity" "(let ((v (nth {{f-1}} 4 6 3 7 2 8 1 5 9 10))) (if (or (= caughtA v) (= caughtB v)) 0.95 0))")))
 
     ;; Live HUD Text & Counters
-    (:target "#math-hud-title" :attr "textContent" :expr "(str 'NUMBER BONDS TARGET: ' targetSum)")
-    (:target "#math-hud-equation" :attr "textContent" :expr "(if (= caughtA 0) (str 'Tap or hook two fish to make ' targetSum '! (e.g. ' (min 4 (- targetSum 1)) ' + ' (- targetSum (min 4 (- targetSum 1))) ' = ' targetSum ')') (if (= caughtB 0) (str caughtA ' + ? = ' targetSum (if (>= targetSum caughtA) (str '  (Need ' (- targetSum caughtA) ')') '  (Too big! Tap Release or another fish)')) (str caughtA ' + ' caughtB (if (= (+ caughtA caughtB) targetSum) (str ' = ' targetSum '  ★ BOND! Tap next fish!') (str ' = ' (+ caughtA caughtB) '  (Target ' targetSum ' — tap next fish!)')))))")
-    (:target "#math-hud-equation" :attr "fill" :expr "(if (and (> caughtA 0) (> caughtB 0)) (if (= (+ caughtA caughtB) targetSum) '#34d399' '#fbbf24') '#38bdf8')")
-    (:target "#score-bonds-count" :attr "textContent" :expr "(str bondsCount)")
-    (:target "#score-streak-text" :attr "textContent" :expr "(str 'Streak: ' streakCount (if (>= streakCount 3) ' ★' ''))")
-    (:target "#hook-release-btn" :attr "display" :expr "(if (> caughtA 0) 'inline' 'none')")
+    (:target "#math-hud-title" (:text "(str 'NUMBER BONDS TARGET: ' targetSum)"))
+    (:target "#math-hud-equation"
+      (:text "(if (= caughtA 0) (str 'Tap or hook two fish to make ' targetSum '! (e.g. ' (min 4 (- targetSum 1)) ' + ' (- targetSum (min 4 (- targetSum 1))) ' = ' targetSum ')') (if (= caughtB 0) (str caughtA ' + ? = ' targetSum (if (>= targetSum caughtA) (str '  (Need ' (- targetSum caughtA) ')') '  (Too big! Tap Release or another fish)')) (str caughtA ' + ' caughtB (if (= (+ caughtA caughtB) targetSum) (str ' = ' targetSum '  ★ BOND! Tap next fish!') (str ' = ' (+ caughtA caughtB) '  (Target ' targetSum ' — tap next fish!)')))))")
+      (:attr "fill" "(if (and (> caughtA 0) (> caughtB 0)) (if (= (+ caughtA caughtB) targetSum) '#34d399' '#fbbf24') '#38bdf8')"))
+    (:target "#score-bonds-count" (:text "(str bondsCount)"))
+    (:target "#score-streak-text" (:text "(str 'Streak: ' streakCount (if (>= streakCount 3) ' ★' ''))"))
+    (:target "#hook-release-btn"  (:attr "display" "(if (> caughtA 0) 'inline' 'none')"))
 
-    ;; Dual Ten-Frame Dots (1..20) with Target Boundary Dimming & Match Glow
-    (:target "#tf-dot-1"  :attr "fill" :expr "(if (>= (+ caughtA caughtB) 1) (if (>= caughtA 1) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-2"  :attr "fill" :expr "(if (>= (+ caughtA caughtB) 2) (if (>= caughtA 2) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-3"  :attr "fill" :expr "(if (>= (+ caughtA caughtB) 3) (if (>= caughtA 3) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-4"  :attr "fill" :expr "(if (>= (+ caughtA caughtB) 4) (if (>= caughtA 4) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-5"  :attr "fill" :expr "(if (>= (+ caughtA caughtB) 5) (if (>= caughtA 5) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-6"  :attr "fill" :expr "(if (>= (+ caughtA caughtB) 6) (if (>= caughtA 6) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-7"  :attr "fill" :expr "(if (>= (+ caughtA caughtB) 7) (if (>= caughtA 7) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-8"  :attr "fill" :expr "(if (>= (+ caughtA caughtB) 8) (if (>= caughtA 8) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-9"  :attr "fill" :expr "(if (>= (+ caughtA caughtB) 9) (if (>= caughtA 9) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-10" :attr "fill" :expr "(if (>= (+ caughtA caughtB) 10) (if (>= caughtA 10) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-11" :attr "fill" :expr "(if (>= (+ caughtA caughtB) 11) (if (>= caughtA 11) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-12" :attr "fill" :expr "(if (>= (+ caughtA caughtB) 12) (if (>= caughtA 12) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-13" :attr "fill" :expr "(if (>= (+ caughtA caughtB) 13) (if (>= caughtA 13) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-14" :attr "fill" :expr "(if (>= (+ caughtA caughtB) 14) (if (>= caughtA 14) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-15" :attr "fill" :expr "(if (>= (+ caughtA caughtB) 15) (if (>= caughtA 15) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-16" :attr "fill" :expr "(if (>= (+ caughtA caughtB) 16) (if (>= caughtA 16) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-17" :attr "fill" :expr "(if (>= (+ caughtA caughtB) 17) (if (>= caughtA 17) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-18" :attr "fill" :expr "(if (>= (+ caughtA caughtB) 18) (if (>= caughtA 18) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-19" :attr "fill" :expr "(if (>= (+ caughtA caughtB) 19) (if (>= caughtA 19) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-    (:target "#tf-dot-20" :attr "fill" :expr "(if (>= (+ caughtA caughtB) 20) (if (>= caughtA 20) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-
-    ;; Show active target slot boundary cleanly across all 20 slots
-    (:target "#tf-dot-6"  :attr "opacity" :expr "(if (>= targetSum 6) 1 0.2)")
-    (:target "#tf-dot-7"  :attr "opacity" :expr "(if (>= targetSum 7) 1 0.2)")
-    (:target "#tf-dot-8"  :attr "opacity" :expr "(if (>= targetSum 8) 1 0.2)")
-    (:target "#tf-dot-9"  :attr "opacity" :expr "(if (>= targetSum 9) 1 0.2)")
-    (:target "#tf-dot-10" :attr "opacity" :expr "(if (>= targetSum 10) 1 0.2)")
-    (:target "#tf-dot-11" :attr "opacity" :expr "(if (>= targetSum 11) 1 0.18)")
-    (:target "#tf-dot-12" :attr "opacity" :expr "(if (>= targetSum 12) 1 0.18)")
-    (:target "#tf-dot-13" :attr "opacity" :expr "(if (>= targetSum 13) 1 0.18)")
-    (:target "#tf-dot-14" :attr "opacity" :expr "(if (>= targetSum 14) 1 0.18)")
-    (:target "#tf-dot-15" :attr "opacity" :expr "(if (>= targetSum 15) 1 0.18)")
-    (:target "#tf-dot-16" :attr "opacity" :expr "(if (>= targetSum 16) 1 0.18)")
-    (:target "#tf-dot-17" :attr "opacity" :expr "(if (>= targetSum 17) 1 0.18)")
-    (:target "#tf-dot-18" :attr "opacity" :expr "(if (>= targetSum 18) 1 0.18)")
-    (:target "#tf-dot-19" :attr "opacity" :expr "(if (>= targetSum 19) 1 0.18)")
-    (:target "#tf-dot-20" :attr "opacity" :expr "(if (>= targetSum 20) 1 0.18)")
+    ;; Dual Ten-Frame Dots (1..20 via Compile-Time Loop)
+    (:for d (1 20)
+      (:target "#tf-dot-{{d}}"
+        (:attr "fill" "(if (>= (+ caughtA caughtB) {{d}}) (if (>= caughtA {{d}}) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
+        (:attr "opacity" "(if (<= {{d}} 5) 1 (if (>= targetSum {{d}}) 1 (if (<= {{d}} 10) 0.2 0.18)))")))
   ))
 )

@@ -1,16 +1,117 @@
-;; =============================================================================
-;; St Joseph's Curriculum Portal — Canonical AST Curriculum Cartridge
-;; Cartridge ID: pipeline-sample | Category: STEM
-;; Title: Sample Physics Knowledge Nodes
-;; Zero-Cloud Invariant: 100% Client-Side Decoupled Knowledge Substrate
-;; =============================================================================
-(:cartridge :id "pipeline-sample" :category "STEM" :title "Sample Physics Knowledge Nodes" :version "1.0.0" :count 3
-  (topic :code "PHYS-01" :title "Boyle's Law" :law "P1V1 = P2V2" :stage "KS3" :interactiveTarget "#piston" :summary "At constant temperature, pressure is inversely proportional to volume."
-  )
+;; Cartridge: KS3 Physics Core Laws: Boyle's, Hooke's & Ohm's Apparatus (pipeline-sample)
+;; Stage: KS3 PHYSICS | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[gasVolume, springForce, voltage, resistance] | checkpoints=3 | zero-js .astb compatible
+(:scene :id "pipeline-sample" :type "Sim" :min-engine "2.7.0" :oak-id "OAK-KS3-PHY-000" :oak-unit "ks3-physics-conservation-laws-apparatus" :title "KS3 Physics Core Laws: Boyle's, Hooke's & Ohm's Apparatus" :stage "KS3 PHYSICS" :duration 16.0
+  (:vars (
+    (:var :name "gasVolume" :val 50 :min 20 :max 100 :step 5 :label "Boyle's Gas Volume V (L)")
+    (:var :name "springForce" :val 10 :min 2 :max 20 :step 2 :label "Hooke's Applied Force F (N)")
+    (:var :name "voltage" :val 12 :min 2 :max 24 :step 2 :label "Ohm's Potential Difference V (V)")
+    (:var :name "resistance" :val 4 :min 2 :max 12 :step 2 :label "Ohm's Resistance R (Ω)")
+  ))
+  (:inputs (
+    (:slider :var "gasVolume" :label "Boyle's Law — Volume V (20–100 L)" :min 20 :max 100 :step 5)
+    (:slider :var "springForce" :label "Hooke's Law — Force F (2–20 N)" :min 2 :max 20 :step 2)
+    (:slider :var "voltage" :label "Ohm's Law — Voltage V (2–24 V)" :min 2 :max 24 :step 2)
+    (:slider :var "resistance" :label "Ohm's Law — Resistance R (2–12 Ω)" :min 2 :max 12 :step 2)
+  ))
+  (:computed (
+    ;; Boyle's Law: P * V = 5000 kPa·L (so at V=50 L, P=100 kPa; at V=25 L, P=200 kPa)
+    (:name "gasPressure" :expr "(/ 5000 (max 20 (or gasVolume 50)))")
+    (:name "pistonY" :expr "(- 148 (* (/ (or gasVolume 50) 100) 118))")
+    (:name "gasSpeed" :expr "(+ 1.0 (* (/ 100 (max 20 (or gasVolume 50))) 1.6))")
 
-  (topic :code "PHYS-02" :title "Hooke's Law" :law "F = kx" :stage "KS3" :interactiveTarget "#spring" :summary "The extension of a spring is directly proportional to the force applied."
-  )
+    ;; Hooke's Law: F = k * x with k = 2.0 N/cm -> x = F / 2 cm
+    (:name "springExtCm" :expr "(/ (or springForce 10) 2)")
+    (:name "springEndY" :expr "(+ 64 (* (or springForce 10) 4.6))")
+    (:name "elasticJ" :expr "(* 0.5 200 (pow (/ springExtCm 100) 2))")
 
-  (topic :code "PHYS-03" :title "Ohm's Law" :law "V = IR" :stage "KS3" :interactiveTarget "#circuit-resistor" :summary "Current through a conductor is directly proportional to potential difference."
-  )
+    ;; Ohm's Law: I = V / R, P = V * I
+    (:name "currentA" :expr "(/ (or voltage 12) (max 1 (or resistance 4)))")
+    (:name "powerW" :expr "(* (or voltage 12) currentA)")
+  ))
+  (:gestures (
+    ;; Boyle's Law Controls & Direct Piston Drag
+    (:draggable :target "#piston-head" :axis "y" :min 30 :max 124 :var "gasVolume")
+    (:clickable :target "#btn-boyle-compress" :step-var "gasVolume" :delta -10 :min 20 :max 100 :tone-expr "(+ 320 (* (- 100 gasVolume) 4))")
+    (:clickable :target "#btn-boyle-expand"   :step-var "gasVolume" :delta 10  :min 20 :max 100 :tone-expr "(+ 320 (* (- 100 gasVolume) 4))")
+
+    ;; Hooke's Law Controls & Direct Weight Drag
+    (:draggable :target "#hooke-weight" :axis "y" :min 72 :max 156 :var "springForce")
+    (:clickable :target "#btn-hooke-dec" :step-var "springForce" :delta -2 :min 2 :max 20 :tone-expr "(+ 280 (* springForce 18))")
+    (:clickable :target "#btn-hooke-inc" :step-var "springForce" :delta 2  :min 2 :max 20 :tone-expr "(+ 280 (* springForce 18))")
+
+    ;; Ohm's Law Voltage & Resistance Steppers
+    (:clickable :target "#btn-ohm-v-dec" :step-var "voltage"    :delta -2 :min 2 :max 24 :tone "392")
+    (:clickable :target "#btn-ohm-v-inc" :step-var "voltage"    :delta 2  :min 2 :max 24 :tone "523.25")
+    (:clickable :target "#btn-ohm-r-dec" :step-var "resistance" :delta -2 :min 2 :max 12 :tone "440")
+    (:clickable :target "#btn-ohm-r-inc" :step-var "resistance" :delta 2  :min 2 :max 12 :tone "587.33")
+  ))
+  (:subtitles (
+    (:start 0.00 :end 0.34 :en "Boyle's Law (P₁V₁ = P₂V₂): Compressing a fixed mass of gas halves its volume and doubles collision pressure!" :es "Ley de Boyle (P₁V₁ = P₂V₂): ¡Comprimir un gas a la mitad de su volumen duplica la presión!")
+    (:start 0.34 :end 0.67 :en "Hooke's Law (F = k·x): Doubling the hanging load doubles the spring's elastic extension within its elastic limit." :es "Ley de Hooke (F = k·x): Duplicar la fuerza aplicada duplica la extensión elástica del resorte.")
+    (:start 0.67 :end 1.00 :en "Ohm's Law (V = I·R): Raising voltage drives faster current flow, while increasing resistance restricts amperes." :es "Ley de Ohm (V = I·R): Aumentar el voltaje impulsa más corriente, mientras que mayor resistencia la reduce.")
+  ))
+  (:keyframes (
+    (:t 0.00 :title "1. Boyle's Law (Gas Pressure)" :rule "P × V = constant at fixed temperature: smaller volume means more frequent wall collisions.")
+    (:t 0.34 :title "2. Hooke's Law (Elasticity)" :rule "F = k · x: spring extension is directly proportional to applied tensile force.")
+    (:t 0.67 :title "3. Ohm's Law (Electric Current)" :rule "I = V / R: current increases with potential difference and decreases with resistance.")
+    (:t 1.00 :title "4. Unified Proportionality" :rule "Compare inverse proportionality (Boyle & R) against direct proportionality (Hooke & V).")
+  ))
+  (:interactive (
+    (:checkpoint :t 0.30
+      :prompt "According to Boyle's Law (P₁V₁ = P₂V₂), if gas at 100 kPa and 50 L is compressed to 25 L at constant temperature, what is the new pressure?"
+      :options ("200 kPa (pressure doubles)" "50 kPa (pressure halves)" "100 kPa (unchanged)" "25 kPa")
+      :answer 0
+      :explanation "P₂ = (P₁ × V₁) / V₂ = (100 × 50) / 25 = 200 kPa. Halving volume doubles the rate of particle collisions with the cylinder walls.")
+    (:checkpoint :t 0.62
+      :prompt "A spring has spring constant k = 2 N/cm. Under Hooke's Law (F = k·x), how far does it extend under a 16 N load?"
+      :options ("8 cm" "32 cm" "14 cm" "4 cm")
+      :answer 0
+      :explanation "Rearranging F = k·x gives x = F / k = 16 N ÷ 2 N/cm = 8 cm.")
+    (:checkpoint :t 0.92
+      :prompt "Using Ohm's Law (V = I·R), what current flows through a 4 Ω resistor connected across a 12 V supply?"
+      :options ("3.0 A" "48.0 A" "0.33 A" "8.0 A")
+      :answer 0
+      :explanation "I = V / R = 12 V ÷ 4 Ω = 3.0 A.")
+  ))
+  (:bindings (
+    ;; ── CARD 1: BOYLE'S LAW APPARATUS ──
+    (:target "#piston-head"
+      (:attr "y" "(fixed pistonY 1)")
+      (:attr "fill" "(if (>= gasPressure 160) '#f43f5e' '#38bdf8')"))
+    (:target "#piston-rod" (:attr "y2" "(fixed pistonY 1)"))
+    (:target "#boyle-chamber-glow"
+      (:attr "y" "(fixed (+ pistonY 20) 1)")
+      (:attr "height" "(fixed (max 16 (- 176 (+ pistonY 20))) 1)")
+      (:attr "fill" "(if (>= gasPressure 160) 'rgba(244,63,94,0.22)' 'rgba(56,189,248,0.14)')"))
+    (:for p (1 6)
+      (:target "#gas-p-{{p}}"
+        (:attr "cx" "(fixed (+ 22 (* (+ 0.5 (* 0.5 (sin (+ (* t PI gasSpeed (nth {{p-1}} 2.1 2.7 1.9 3.1 2.4 2.9)) (* {{p}} 1.3))))) 156)) 1)")
+        (:attr "cy" "(let ((top (+ pistonY 28)) (span (max 12 (- 170 (+ pistonY 28))))) (fixed (+ top (* (+ 0.5 (* 0.5 (cos (+ (* t PI gasSpeed (nth {{p-1}} 2.6 2.0 3.0 2.3 2.8 2.2)) (* {{p}} 0.9))))) span)) 1))")
+        (:attr "fill" "(if (>= gasPressure 160) '#fb7185' '#38bdf8')")))
+    (:target "#boyle-readout" (:text "(str 'V = ' gasVolume ' L  •  P = ' (round gasPressure) ' kPa')"))
+    (:target "#boyle-const" (:text "(str 'P × V = ' (round (* gasPressure gasVolume)) ' kPa·L (Constant)')"))
+
+    ;; ── CARD 2: HOOKE'S LAW APPARATUS ──
+    (:target "#hooke-spring-coil"
+      (:attr "d" "(let ((y0 26) (dy (/ (- springEndY 26) 6))) (str 'M 90 12 L 90 ' y0 ' Q 122 ' (fixed (+ y0 (* dy 0.5)) 1) ' 90 ' (fixed (+ y0 dy) 1) ' Q 58 ' (fixed (+ y0 (* dy 1.5)) 1) ' 90 ' (fixed (+ y0 (* dy 2)) 1) ' Q 122 ' (fixed (+ y0 (* dy 2.5)) 1) ' 90 ' (fixed (+ y0 (* dy 3)) 1) ' Q 58 ' (fixed (+ y0 (* dy 3.5)) 1) ' 90 ' (fixed (+ y0 (* dy 4)) 1) ' Q 122 ' (fixed (+ y0 (* dy 4.5)) 1) ' 90 ' (fixed (+ y0 (* dy 5)) 1) ' Q 58 ' (fixed (+ y0 (* dy 5.5)) 1) ' 90 ' (fixed springEndY 1)))")
+      (:attr "stroke" "(if (>= springForce 16) '#fbbf24' '#34d399')"))
+    (:target "#hooke-weight" (:attr "transform" "(str 'translate(0, ' (fixed springEndY 1) ')')"))
+    (:target "#hooke-weight-txt" (:text "(str springForce ' N')"))
+    (:target "#hooke-readout" (:text "(str 'F = ' springForce ' N  •  x = ' (fixed springExtCm 1) ' cm')"))
+    (:target "#hooke-const" (:text "(str 'k = 2.0 N/cm  •  E = ' (fixed elasticJ 2) ' J')"))
+
+    ;; ── CARD 3: OHM'S LAW APPARATUS ──
+    (:target "#ohm-resistor-path"
+      (:attr "stroke" "(if (>= powerW 72) '#f87171' (if (>= powerW 36) '#fb923c' '#fbbf24'))")
+      (:attr "stroke-width" "(fixed (+ 3 (min 3 (* currentA 0.35))) 1)"))
+    (:for e (1 6)
+      (:target "#ohm-elec-{{e}}"
+        (:attr "cx" "(fixed (+ 16 (* (% (+ (* t (max 0.3 (* currentA 0.35))) (/ {{e-1}} 6)) 1) 168)) 1)")
+        (:attr "cy" "(let ((x (+ 16 (* (% (+ (* t (max 0.3 (* currentA 0.35))) (/ {{e-1}} 6)) 1) 168)))) (if (and (> x 48) (< x 152)) (+ 88 (* (sin (* (- x 48) 0.28)) 14)) 88))")
+        (:attr "fill" "(if (>= currentA 4) '#fef08a' '#38bdf8')")))
+    (:target "#ohm-vr-txt" (:text "(str 'V = ' voltage ' V   •   R = ' resistance ' Ω')"))
+    (:target "#ohm-i-txt"  (:text "(str 'I = ' voltage 'V / ' resistance 'Ω = ' (fixed currentA 2) ' A')"))
+    (:target "#ohm-p-txt"  (:text "(str 'Power P = V·I = ' (fixed powerW 1) ' W')"))
+  ))
 )

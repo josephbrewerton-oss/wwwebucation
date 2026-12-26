@@ -1,4 +1,4 @@
-<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BODMAS and BIDMAS Interactive Area Physics, Powers, and Solve Arena">
   <defs>
     <!-- Deep Blueprint Lab Background -->
     <radialGradient id="bodmas-bg-glow" cx="42%" cy="32%" r="72%">
@@ -88,15 +88,15 @@
 
   <!-- Mode Switcher Pills -->
   <g font-family="system-ui, sans-serif" font-size="11" font-weight="800" text-anchor="middle">
-    <g id="btn-mode-1" cursor="pointer" data-pedagogical="Area &amp; Brackets Lab: See how loose units stay separate from multiplication rectangles unless Brackets lock them together.">
+    <g id="btn-mode-1" role="button" tabindex="0" aria-label="Mode 1 Area and Brackets" cursor="pointer" data-pedagogical="Area &amp; Brackets Lab: See how loose units stay separate from multiplication rectangles unless Brackets lock them together.">
       <rect id="btn-mode-1-bg" x="408" y="13" width="116" height="32" rx="8" fill="#0369a1" stroke="#38bdf8" stroke-width="1.5" />
       <text x="466" y="33" fill="#f8fafc">1. Area &amp; ( )</text>
     </g>
-    <g id="btn-mode-2" cursor="pointer" data-pedagogical="Powers &amp; Ties Lab: Bust the biggest BODMAS traps — Indices like 2 × 3² and equal-priority Left-to-Right rules for +/− and ×/÷.">
+    <g id="btn-mode-2" role="button" tabindex="0" aria-label="Mode 2 Powers and Equal Priority Ties" cursor="pointer" data-pedagogical="Powers &amp; Ties Lab: Bust the biggest BODMAS traps — Indices like 2 × 3² and equal-priority Left-to-Right rules for +/− and ×/÷.">
       <rect id="btn-mode-2-bg" x="530" y="13" width="120" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
       <text x="590" y="33" fill="#cbd5e1">2. Powers &amp; Ties</text>
     </g>
-    <g id="btn-mode-3" cursor="pointer" data-pedagogical="Solve-It Arena: Test your instincts by tapping which operator fires FIRST on 4 classic BODMAS expressions.">
+    <g id="btn-mode-3" role="button" tabindex="0" aria-label="Mode 3 Solve It Arena" cursor="pointer" data-pedagogical="Solve-It Arena: Test your instincts by tapping which operator fires FIRST on 4 classic BODMAS expressions.">
       <rect id="btn-mode-3-bg" x="656" y="13" width="120" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
       <text x="716" y="33" fill="#cbd5e1">3. Solve Arena</text>
     </g>
@@ -225,7 +225,7 @@
     <!-- 1B. On-Stage Interactive Controls Row (Brackets Toggle + a,b,c Steppers + 1-4 Steps) -->
     <g transform="translate(24, 160)" font-family="system-ui, sans-serif">
       <!-- Brackets Toggle Button -->
-      <g id="btn-toggle-brackets" cursor="pointer" data-pedagogical="Toggle Brackets ON/OFF: Watch how brackets physically pull the loose gold coins INTO the rectangle, multiplying them by every column!">
+      <g id="btn-toggle-brackets" role="button" tabindex="0" aria-label="Toggle brackets around a plus b" cursor="pointer" data-pedagogical="Toggle Brackets ON/OFF: Watch how brackets physically pull the loose gold coins INTO the rectangle, multiplying them by every column!">
         <rect id="btn-brackets-bg" x="0" y="0" width="166" height="32" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
         <text id="btn-brackets-txt" x="83" y="20" font-size="11" font-weight="800" fill="#e2e8f0" text-anchor="middle">Brackets ( ): OFF</text>
       </g>
@@ -233,12 +233,12 @@
       <!-- Stepper a (1..5) -->
       <g transform="translate(174, 0)">
         <rect width="86" height="32" rx="8" fill="#0f172a" stroke="#78350f" stroke-width="1.2" />
-        <g id="btn-a-dec" cursor="pointer">
+        <g id="btn-a-dec" role="button" tabindex="0" aria-label="Decrease addend a" cursor="pointer">
           <rect x="2" y="2" width="24" height="28" rx="6" fill="#1e293b" />
           <text x="14" y="20" font-size="14" font-weight="900" fill="#fbbf24" text-anchor="middle">−</text>
         </g>
         <text id="ctrl-a-val" x="43" y="20" font-size="11" font-weight="800" fill="#fde68a" text-anchor="middle">a=5</text>
-        <g id="btn-a-inc" cursor="pointer">
+        <g id="btn-a-inc" role="button" tabindex="0" aria-label="Increase addend a" cursor="pointer">
           <rect x="60" y="2" width="24" height="28" rx="6" fill="#1e293b" />
           <text x="72" y="20" font-size="14" font-weight="900" fill="#fbbf24" text-anchor="middle">+</text>
         </g>
@@ -247,12 +247,12 @@
       <!-- Stepper b (1..4) -->
       <g transform="translate(266, 0)">
         <rect width="86" height="32" rx="8" fill="#0f172a" stroke="#1e3a8a" stroke-width="1.2" />
-        <g id="btn-b-dec" cursor="pointer">
+        <g id="btn-b-dec" role="button" tabindex="0" aria-label="Decrease factor b" cursor="pointer">
           <rect x="2" y="2" width="24" height="28" rx="6" fill="#1e293b" />
           <text x="14" y="20" font-size="14" font-weight="900" fill="#38bdf8" text-anchor="middle">−</text>
         </g>
         <text id="ctrl-b-val" x="43" y="20" font-size="11" font-weight="800" fill="#bae6fd" text-anchor="middle">b=3</text>
-        <g id="btn-b-inc" cursor="pointer">
+        <g id="btn-b-inc" role="button" tabindex="0" aria-label="Increase factor b" cursor="pointer">
           <rect x="60" y="2" width="24" height="28" rx="6" fill="#1e293b" />
           <text x="72" y="20" font-size="14" font-weight="900" fill="#38bdf8" text-anchor="middle">+</text>
         </g>
@@ -261,12 +261,12 @@
       <!-- Stepper c (1..5) -->
       <g transform="translate(358, 0)">
         <rect width="86" height="32" rx="8" fill="#0f172a" stroke="#1e3a8a" stroke-width="1.2" />
-        <g id="btn-c-dec" cursor="pointer">
+        <g id="btn-c-dec" role="button" tabindex="0" aria-label="Decrease factor c" cursor="pointer">
           <rect x="2" y="2" width="24" height="28" rx="6" fill="#1e293b" />
           <text x="14" y="20" font-size="14" font-weight="900" fill="#38bdf8" text-anchor="middle">−</text>
         </g>
         <text id="ctrl-c-val" x="43" y="20" font-size="11" font-weight="800" fill="#bae6fd" text-anchor="middle">c=4</text>
-        <g id="btn-c-inc" cursor="pointer">
+        <g id="btn-c-inc" role="button" tabindex="0" aria-label="Increase factor c" cursor="pointer">
           <rect x="60" y="2" width="24" height="28" rx="6" fill="#1e293b" />
           <text x="72" y="20" font-size="14" font-weight="900" fill="#38bdf8" text-anchor="middle">+</text>
         </g>
@@ -274,19 +274,19 @@
 
       <!-- Timeline Quick-Step Buttons 1-4 -->
       <g transform="translate(452, 0)" text-anchor="middle">
-        <g id="btn-step-1" cursor="pointer">
+        <g id="btn-step-1" role="button" tabindex="0" aria-label="Jump to Step 1 Inspect Units vs Area" cursor="pointer">
           <rect id="btn-step-1-bg" x="0" y="0" width="24" height="32" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
           <text x="12" y="20" font-size="11" font-weight="800" fill="#ffffff">1</text>
         </g>
-        <g id="btn-step-2" cursor="pointer">
+        <g id="btn-step-2" role="button" tabindex="0" aria-label="Jump to Step 2 Priority Clamp" cursor="pointer">
           <rect id="btn-step-2-bg" x="28" y="0" width="24" height="32" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
           <text x="40" y="20" font-size="11" font-weight="800" fill="#cbd5e1">2</text>
         </g>
-        <g id="btn-step-3" cursor="pointer">
+        <g id="btn-step-3" role="button" tabindex="0" aria-label="Jump to Step 3 Collapse Clamped Box" cursor="pointer">
           <rect id="btn-step-3-bg" x="56" y="0" width="24" height="32" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
           <text x="68" y="20" font-size="11" font-weight="800" fill="#cbd5e1">3</text>
         </g>
-        <g id="btn-step-4" cursor="pointer">
+        <g id="btn-step-4" role="button" tabindex="0" aria-label="Jump to Step 4 Proof and Result" cursor="pointer">
           <rect id="btn-step-4-bg" x="84" y="0" width="24" height="32" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
           <text x="96" y="20" font-size="11" font-weight="800" fill="#cbd5e1">4</text>
         </g>
@@ -492,15 +492,15 @@
   <g id="view-mode-2" display="none">
     <!-- Sub-case Selector Tabs -->
     <g transform="translate(24, 62)" font-family="system-ui, sans-serif" font-size="11" font-weight="800" text-anchor="middle">
-      <g id="btn-trap-1" cursor="pointer">
+      <g id="btn-trap-1" role="button" tabindex="0" aria-label="Powers trap 2 times 3 squared" cursor="pointer">
         <rect id="btn-trap-1-bg" x="0" y="0" width="182" height="32" rx="8" fill="#b45309" stroke="#fbbf24" stroke-width="1.5" />
         <text x="91" y="20" fill="#ffffff">A. Powers: 2 × 3²</text>
       </g>
-      <g id="btn-trap-2" cursor="pointer">
+      <g id="btn-trap-2" role="button" tabindex="0" aria-label="Equal tier trap 12 minus 4 plus 3" cursor="pointer">
         <rect id="btn-trap-2-bg" x="189" y="0" width="182" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
         <text x="280" y="20" fill="#cbd5e1">B. Tie: 12 − 4 + 3</text>
       </g>
-      <g id="btn-trap-3" cursor="pointer">
+      <g id="btn-trap-3" role="button" tabindex="0" aria-label="Equal tier trap 24 divided by 6 times 2" cursor="pointer">
         <rect id="btn-trap-3-bg" x="378" y="0" width="182" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
         <text x="469" y="20" fill="#cbd5e1">C. Tie: 24 ÷ 6 × 2</text>
       </g>
@@ -688,19 +688,19 @@
   <g id="view-mode-3" display="none">
     <!-- 4 Puzzle Selector Buttons -->
     <g transform="translate(24, 62)" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle">
-      <g id="btn-puz-1" cursor="pointer">
+      <g id="btn-puz-1" role="button" tabindex="0" aria-label="Arena Puzzle 1" cursor="pointer">
         <rect id="btn-puz-1-bg" x="0" y="0" width="134" height="32" rx="8" fill="#0369a1" stroke="#38bdf8" stroke-width="1.5" />
         <text x="67" y="20" fill="#ffffff">P1: 4 + 2 × 5</text>
       </g>
-      <g id="btn-puz-2" cursor="pointer">
+      <g id="btn-puz-2" role="button" tabindex="0" aria-label="Arena Puzzle 2" cursor="pointer">
         <rect id="btn-puz-2-bg" x="142" y="0" width="134" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
         <text x="209" y="20" fill="#cbd5e1">P2: (4 + 2) × 5</text>
       </g>
-      <g id="btn-puz-3" cursor="pointer">
+      <g id="btn-puz-3" role="button" tabindex="0" aria-label="Arena Puzzle 3" cursor="pointer">
         <rect id="btn-puz-3-bg" x="284" y="0" width="134" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
         <text x="351" y="20" fill="#cbd5e1">P3: 2 + 3² × 2</text>
       </g>
-      <g id="btn-puz-4" cursor="pointer">
+      <g id="btn-puz-4" role="button" tabindex="0" aria-label="Arena Puzzle 4" cursor="pointer">
         <rect id="btn-puz-4-bg" x="426" y="0" width="134" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
         <text x="493" y="20" fill="#cbd5e1">P4: 15 − 6 + 4</text>
       </g>
@@ -720,19 +720,19 @@
 
       <!-- Clickable Operator Choice Cards (2 or 3 depending on puzzle) -->
       <g transform="translate(56, 94)" font-family="system-ui, sans-serif" text-anchor="middle">
-        <g id="arena-op-1" cursor="pointer" data-pedagogical="Operator Choice 1: Check the Priority Ladder on the right before tapping!">
+        <g id="arena-op-1" role="button" tabindex="0" aria-label="Select first operator option 1" cursor="pointer" data-pedagogical="Operator Choice 1: Check the Priority Ladder on the right before tapping!">
           <rect id="arena-op-1-bg" x="0" y="0" width="136" height="54" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
           <text id="arena-op-1-txt" x="68" y="26" font-family="system-ui, monospace" font-size="19" font-weight="900" fill="#f8fafc">4 + 2</text>
           <text id="arena-op-1-sub" x="68" y="44" font-size="10" font-weight="700" fill="#94a3b8">Addition (+)</text>
         </g>
 
-        <g id="arena-op-2" cursor="pointer" transform="translate(156, 0)" data-pedagogical="Operator Choice 2: Does this sit higher on the Priority Ladder, or further left on an equal tier?">
+        <g id="arena-op-2" role="button" tabindex="0" aria-label="Select first operator option 2" cursor="pointer" transform="translate(156, 0)" data-pedagogical="Operator Choice 2: Does this sit higher on the Priority Ladder, or further left on an equal tier?">
           <rect id="arena-op-2-bg" x="0" y="0" width="136" height="54" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
           <text id="arena-op-2-txt" x="68" y="26" font-family="system-ui, monospace" font-size="19" font-weight="900" fill="#f8fafc">2 × 5</text>
           <text id="arena-op-2-sub" x="68" y="44" font-size="10" font-weight="700" fill="#94a3b8">Multiply (×)</text>
         </g>
 
-        <g id="arena-op-3" cursor="pointer" transform="translate(312, 0)" display="none" data-pedagogical="Operator Choice 3: Compare Indices (Tier 2) vs Multiplication (Tier 3) vs Addition (Tier 4)!">
+        <g id="arena-op-3" role="button" tabindex="0" aria-label="Select first operator option 3" cursor="pointer" transform="translate(312, 0)" display="none" data-pedagogical="Operator Choice 3: Compare Indices (Tier 2) vs Multiplication (Tier 3) vs Addition (Tier 4)!">
           <rect id="arena-op-3-bg" x="0" y="0" width="136" height="54" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
           <text id="arena-op-3-txt" x="68" y="26" font-family="system-ui, monospace" font-size="19" font-weight="900" fill="#f8fafc">× 2</text>
           <text id="arena-op-3-sub" x="68" y="44" font-size="10" font-weight="700" fill="#94a3b8">Multiply (×)</text>
@@ -760,7 +760,7 @@
       </text>
 
       <!-- Next Puzzle Button -->
-      <g id="btn-arena-next" cursor="pointer" transform="translate(432, 94)">
+      <g id="btn-arena-next" role="button" tabindex="0" aria-label="Next Solve Arena puzzle" cursor="pointer" transform="translate(432, 94)">
         <rect width="108" height="40" rx="9" fill="#0284c7" stroke="#38bdf8" stroke-width="1.5" />
         <text x="54" y="25" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#ffffff" text-anchor="middle">Next Puzzle →</text>
       </g>
