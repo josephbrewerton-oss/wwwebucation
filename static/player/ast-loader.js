@@ -20,11 +20,16 @@
       if (typeof indexedDB === 'undefined' && (!global.ASTLocalStore || typeof global.ASTLocalStore.getVaultCartridges !== 'function')) {
         return null;
       }
-      if (global.ASTLocalStore && typeof global.ASTLocalStore.getVaultCartridges === 'function') {
+      if (global.ASTLocalStore) {
         try {
-          const all = await global.ASTLocalStore.getVaultCartridges();
-          const hit = Array.isArray(all) ? all.find(item => item && item.id === presetId) : null;
-          if (hit) return hit;
+          if (typeof global.ASTLocalStore.getVaultCartridge === 'function') {
+            const direct = await global.ASTLocalStore.getVaultCartridge(presetId);
+            if (direct) return direct;
+          } else if (typeof global.ASTLocalStore.getVaultCartridges === 'function') {
+            const all = await global.ASTLocalStore.getVaultCartridges();
+            const hit = Array.isArray(all) ? all.find(item => item && item.id === presetId) : null;
+            if (hit) return hit;
+          }
         } catch (_) {}
       }
       if (typeof indexedDB === 'undefined') return null;
@@ -38,7 +43,7 @@
         };
         const timer = setTimeout(() => done(null), 1500);
         try {
-          const req = indexedDB.open('EdgeLearningEngineDB', 7);
+          const req = indexedDB.open('EdgeLearningEngineDB', 9);
           req.onerror = () => done(null);
           req.onblocked = () => done(null);
           req.onupgradeneeded = (e) => {
@@ -54,6 +59,16 @@
             }
             if (!db.objectStoreNames.contains('fs_handles')) {
               db.createObjectStore('fs_handles', { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains('swf_headers')) {
+              db.createObjectStore('swf_headers', { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains('assets_vault')) {
+              const assetStore = db.createObjectStore('assets_vault', { keyPath: 'id' });
+              assetStore.createIndex('kind', 'kind', { unique: false });
+              assetStore.createIndex('sha256', 'sha256', { unique: false });
+              assetStore.createIndex('sourceId', 'sourceId', { unique: false });
+              assetStore.createIndex('updatedAt', 'updatedAt', { unique: false });
             }
           };
           req.onsuccess = () => {
@@ -102,7 +117,7 @@
         };
         const timer = setTimeout(done, 1500);
         try {
-          const req = indexedDB.open('EdgeLearningEngineDB', 7);
+          const req = indexedDB.open('EdgeLearningEngineDB', 9);
           req.onerror = done;
           req.onblocked = done;
           req.onupgradeneeded = (e) => {
@@ -118,6 +133,16 @@
             }
             if (!db.objectStoreNames.contains('fs_handles')) {
               db.createObjectStore('fs_handles', { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains('swf_headers')) {
+              db.createObjectStore('swf_headers', { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains('assets_vault')) {
+              const assetStore = db.createObjectStore('assets_vault', { keyPath: 'id' });
+              assetStore.createIndex('kind', 'kind', { unique: false });
+              assetStore.createIndex('sha256', 'sha256', { unique: false });
+              assetStore.createIndex('sourceId', 'sourceId', { unique: false });
+              assetStore.createIndex('updatedAt', 'updatedAt', { unique: false });
             }
           };
           req.onsuccess = () => {
@@ -1027,12 +1052,20 @@
           subTasks.push(_llSubs.ensureMapSkill().catch(() => null));
         }
 
+        const _vaultStore = global.ASTLocalStore || (typeof window !== 'undefined' ? window.ASTLocalStore : null);
+        const vaultRefs = (_vaultStore && typeof _vaultStore.collectVaultRefsFromScene === 'function')
+          ? _vaultStore.collectVaultRefsFromScene(scene)
+          : { shapes: [], sounds: [], skills: [], all: [] };
+
         const needsPrimitives = Boolean(
           (Array.isArray(scene.shapes) && scene.shapes.length > 0) ||
-          (typeof scene.svgText === 'string' && scene.svgText.includes('data-primitive'))
+          (typeof scene.svgText === 'string' && scene.svgText.includes('data-primitive')) ||
+          vaultRefs.shapes.length > 0
         );
+        let primReadyPromise = null;
         if (needsPrimitives && !global.ASTShapePrimitives && !(typeof window !== 'undefined' && window.ASTShapePrimitives) && typeof _llSubs.ensurePrimitives === 'function') {
-          subTasks.push(_llSubs.ensurePrimitives().catch(() => null));
+          primReadyPromise = _llSubs.ensurePrimitives().catch(() => null);
+          subTasks.push(primReadyPromise);
         }
 
         const needsMathPrimitives = Boolean(Array.isArray(scene.motions) && scene.motions.length > 0);
@@ -1053,6 +1086,22 @@
         const needsRasterLayer = Boolean(Array.isArray(scene.rasterLayers) && scene.rasterLayers.length > 0);
         if (needsRasterLayer && !global.ASTRasterLayer && !(typeof window !== 'undefined' && window.ASTRasterLayer) && typeof _llSubs.ensureRasterLayer === 'function') {
           subTasks.push(_llSubs.ensureRasterLayer(this).catch(() => null));
+        }
+
+        if (vaultRefs.all.length > 0 && _vaultStore && typeof _vaultStore.hydrateVaultAssetsForScene === 'function') {
+          subTasks.push(
+            Promise.resolve(primReadyPromise)
+              .then(() => _vaultStore.hydrateVaultAssetsForScene(scene, {
+                primitivesApi: global.ASTShapePrimitives || (typeof window !== 'undefined' ? window.ASTShapePrimitives : null),
+                gesturesApi: this.gestures || global.ASTDirectGestureSubsystem || (typeof window !== 'undefined' ? window.ASTDirectGestureSubsystem : null)
+              }))
+              .then((res) => {
+                if (res && Array.isArray(res.defsChunks) && res.defsChunks.length > 0) {
+                  scene._vaultDefsChunks = res.defsChunks;
+                }
+              })
+              .catch(() => null)
+          );
         }
 
         if (subTasks.length > 0) {

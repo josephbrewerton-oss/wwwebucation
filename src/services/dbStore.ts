@@ -2,7 +2,7 @@
 import { DomainManifest } from '../types/learning-ast';
 
 const DB_NAME = 'EdgeLearningEngineDB';
-const DB_VERSION = 8; // Version 8: SWF Header & Centrifuge Ledger (swf_headers) for 2-stage SWF->AST upgrades
+const DB_VERSION = 9; // Version 9: Unified Reusable Asset Vault (assets_vault) for harvested shapes, audio patches, skills & clips
 
 const STORE_MANIFESTS = 'manifests';
 const STORE_PROGRESS = 'student_progress';
@@ -15,6 +15,7 @@ export const STORE_APP_STATE = 'app_state';
 export const STORE_CURRICULUM_PACKS = 'curriculum_packs';
 export const STORE_FS_HANDLES = 'fs_handles';
 export const STORE_SWF_HEADERS = 'swf_headers';
+export const STORE_ASSETS_VAULT = 'assets_vault';
 
 export interface AppStateRecord {
   key: string;
@@ -207,6 +208,15 @@ export function openLocalDB(): Promise<IDBDatabase> {
         swfStore.createIndex('swfVersion', 'swfVersion', { unique: false });
         swfStore.createIndex('upgradeStatus', 'upgradeStatus', { unique: false });
         swfStore.createIndex('updatedAt', 'updatedAt', { unique: false });
+      }
+
+      // 12. Unified Reusable Asset Vault (Harvested Shapes, Audio Patches, Skills & Clips)
+      if (!db.objectStoreNames.contains(STORE_ASSETS_VAULT)) {
+        const assetStore = db.createObjectStore(STORE_ASSETS_VAULT, { keyPath: 'id' });
+        assetStore.createIndex('kind', 'kind', { unique: false });
+        assetStore.createIndex('sha256', 'sha256', { unique: false });
+        assetStore.createIndex('sourceId', 'sourceId', { unique: false });
+        assetStore.createIndex('updatedAt', 'updatedAt', { unique: false });
       }
     };
 
@@ -1308,6 +1318,112 @@ export async function deleteSwfHeaderRecord(id: string): Promise<void> {
     });
   } catch (err) {
     console.warn('[dbStore] Failed to delete SWF header record:', err);
+  }
+}
+
+// =========================================================================
+// UNIFIED REUSABLE ASSET VAULT (Shapes, Audio Patches, Skills & Clips)
+// =========================================================================
+
+export type VaultAssetKind = 'shape' | 'sound' | 'skill' | 'clip';
+
+export interface VaultAssetRecord {
+  id: string;
+  kind: VaultAssetKind;
+  label?: string;
+  sha256: string;
+  payload: string;
+  defsMarkup?: string;
+  viewBox?: string;
+  deps?: string[];
+  bytes: number;
+  sourceId?: string;
+  tags?: string[];
+  createdAt?: number;
+  updatedAt?: number;
+}
+
+export async function putVaultAsset(asset: VaultAssetRecord): Promise<void> {
+  if (typeof indexedDB === 'undefined' || !asset || !asset.id) return;
+  const db = await openLocalDB();
+  const now = Date.now();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_ASSETS_VAULT, 'readwrite');
+    const req = tx.objectStore(STORE_ASSETS_VAULT).put({
+      ...asset,
+      createdAt: asset.createdAt || now,
+      updatedAt: asset.updatedAt || now,
+    });
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function getVaultAsset(id: string): Promise<VaultAssetRecord | null> {
+  if (typeof indexedDB === 'undefined' || !id) return null;
+  try {
+    const cleanId = id.startsWith('vault:') ? id.slice(6) : id;
+    const db = await openLocalDB();
+    return new Promise((resolve) => {
+      const tx = db.transaction(STORE_ASSETS_VAULT, 'readonly');
+      const req = tx.objectStore(STORE_ASSETS_VAULT).get(cleanId);
+      req.onsuccess = () => resolve((req.result as VaultAssetRecord) || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function getAllVaultAssets(kind?: VaultAssetKind): Promise<VaultAssetRecord[]> {
+  if (typeof indexedDB === 'undefined') return [];
+  try {
+    const db = await openLocalDB();
+    return new Promise((resolve) => {
+      const tx = db.transaction(STORE_ASSETS_VAULT, 'readonly');
+      const store = tx.objectStore(STORE_ASSETS_VAULT);
+      const req = kind ? store.index('kind').getAll(kind) : store.getAll();
+      req.onsuccess = () => {
+        const rows = (req.result as VaultAssetRecord[]) || [];
+        rows.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        resolve(rows);
+      };
+      req.onerror = () => resolve([]);
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteVaultAsset(id: string): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    const cleanId = id.startsWith('vault:') ? id.slice(6) : id;
+    const db = await openLocalDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_ASSETS_VAULT, 'readwrite');
+      const req = tx.objectStore(STORE_ASSETS_VAULT).delete(cleanId);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[dbStore] Failed to delete vault asset:', err);
+  }
+}
+
+export async function countVaultAssets(kind?: VaultAssetKind): Promise<number> {
+  if (typeof indexedDB === 'undefined') return 0;
+  try {
+    const db = await openLocalDB();
+    return new Promise((resolve) => {
+      const tx = db.transaction(STORE_ASSETS_VAULT, 'readonly');
+      const store = tx.objectStore(STORE_ASSETS_VAULT);
+      const req = kind ? store.index('kind').count(kind) : store.count();
+      req.onsuccess = () => resolve(req.result || 0);
+      req.onerror = () => resolve(0);
+    });
+  } catch {
+    return 0;
   }
 }
 

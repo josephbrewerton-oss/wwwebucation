@@ -409,14 +409,14 @@
         savedAt: new Date().toISOString()
       };
 
-      // 1. Commit full payload to IndexedDB 'cartridges_vault' (version 7 aligned, non-blocking)
+      // 1. Commit full payload to IndexedDB 'cartridges_vault' (version 9 aligned, non-blocking)
       const _saveStore = typeof globalThis !== 'undefined' ? globalThis.ASTLocalStore : null;
       if (_saveStore && typeof _saveStore.putVaultCartridge === 'function') {
         Promise.resolve(_saveStore.putVaultCartridge(item)).catch((idbErr) => {
           console.warn('[Player UI] IndexedDB vault write warning:', idbErr);
         });
       } else if (typeof indexedDB !== 'undefined') {
-        const openReq = indexedDB.open('EdgeLearningEngineDB', 7);
+        const openReq = indexedDB.open('EdgeLearningEngineDB', 9);
         openReq.onupgradeneeded = () => {
           const db = openReq.result;
           if (!db.objectStoreNames.contains('cartridges_vault')) {
@@ -430,6 +430,16 @@
           }
           if (!db.objectStoreNames.contains('fs_handles')) {
             db.createObjectStore('fs_handles', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('swf_headers')) {
+            db.createObjectStore('swf_headers', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('assets_vault')) {
+            const assetStore = db.createObjectStore('assets_vault', { keyPath: 'id' });
+            assetStore.createIndex('kind', 'kind', { unique: false });
+            assetStore.createIndex('sha256', 'sha256', { unique: false });
+            assetStore.createIndex('sourceId', 'sourceId', { unique: false });
+            assetStore.createIndex('updatedAt', 'updatedAt', { unique: false });
           }
         };
         openReq.onsuccess = () => {

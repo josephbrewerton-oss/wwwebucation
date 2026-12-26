@@ -352,10 +352,67 @@
       }
 
       if (container && !hasSwfVm) {
+        const _vaultStore = global.ASTLocalStore || (typeof window !== 'undefined' ? window.ASTLocalStore : null);
+        const _prim = global.ASTShapePrimitives || (typeof window !== 'undefined' ? window.ASTShapePrimitives : null);
+        let vaultDefsChunks = Array.isArray(scene._vaultDefsChunks) ? scene._vaultDefsChunks : [];
+        if (_vaultStore && typeof _vaultStore.hydrateVaultAssetsSync === 'function') {
+          try {
+            const syncRes = _vaultStore.hydrateVaultAssetsSync(scene, {
+              primitivesApi: _prim,
+              gesturesApi: this.gestures || global.ASTDirectGestureSubsystem || (typeof window !== 'undefined' ? window.ASTDirectGestureSubsystem : null)
+            });
+            if (syncRes && Array.isArray(syncRes.defsChunks) && syncRes.defsChunks.length > 0 && vaultDefsChunks.length === 0) {
+              vaultDefsChunks = syncRes.defsChunks;
+            }
+          } catch (_) {}
+        }
+
+        if (vaultDefsChunks.length > 0 && container.ownerDocument && _vaultStore && typeof _vaultStore.parseSafeSvgToNodes === 'function') {
+          try {
+            const svgDoc = container.ownerDocument;
+            const SVG_NS = 'http://www.w3.org/2000/svg';
+            let defsEl = typeof container.querySelector === 'function' ? container.querySelector('defs') : null;
+            if (!defsEl && typeof svgDoc.createElementNS === 'function') {
+              defsEl = svgDoc.createElementNS(SVG_NS, 'defs');
+              if (container.firstChild) container.insertBefore(defsEl, container.firstChild);
+              else container.appendChild(defsEl);
+            }
+            const buildDefDom = (desc) => {
+              const el = svgDoc.createElementNS(SVG_NS, desc.tag);
+              if (desc.attrs) {
+                for (const k of Object.keys(desc.attrs)) {
+                  const v = desc.attrs[k];
+                  if (v !== undefined && v !== null && v !== '') el.setAttribute(k, String(v));
+                }
+              }
+              if (desc.text !== undefined) el.textContent = String(desc.text);
+              if (Array.isArray(desc.children)) {
+                for (let ci = 0; ci < desc.children.length; ci++) el.appendChild(buildDefDom(desc.children[ci]));
+              }
+              return el;
+            };
+            if (defsEl) {
+              for (let di = 0; di < vaultDefsChunks.length; di++) {
+                const chunk = vaultDefsChunks[di];
+                if (!chunk || !chunk.id || !chunk.markup) continue;
+                const tagKey = String(chunk.id);
+                if (typeof defsEl.querySelector === 'function' && defsEl.querySelector(`[data-vault-def="${tagKey}"]`)) continue;
+                const parsedDefs = _vaultStore.parseSafeSvgToNodes(chunk.markup);
+                for (let ni = 0; ni < parsedDefs.length; ni++) {
+                  const defNode = buildDefDom(parsedDefs[ni]);
+                  defNode.setAttribute('data-vault-def', tagKey);
+                  defsEl.appendChild(defNode);
+                }
+              }
+            }
+          } catch (defErr) {
+            console.warn('[AST Engine] Vault defs hydration warning:', defErr);
+          }
+        }
+
         const hasShapes = Array.isArray(scene.shapes) && scene.shapes.length > 0;
         const hasPlaceholders = typeof container.querySelector === 'function' && Boolean(container.querySelector('[data-primitive]:not([data-primitive-hydrated="1"])'));
         if (hasShapes || hasPlaceholders) {
-          const _prim = global.ASTShapePrimitives || (typeof window !== 'undefined' ? window.ASTShapePrimitives : null);
           if (_prim && typeof _prim.hydrateContainer === 'function') {
             try {
               _prim.hydrateContainer(container, hasShapes ? scene.shapes : null);

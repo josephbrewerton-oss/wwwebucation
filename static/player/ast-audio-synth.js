@@ -26,12 +26,29 @@
     return n < lo ? lo : (n > hi ? hi : n);
   }
 
+  function resolveSpec(spec) {
+    if (!spec) return spec;
+    if (typeof spec !== 'string') return spec;
+    const s = spec.trim();
+    if (!s.toLowerCase().startsWith('vault:')) return s;
+    const store = global.ASTLocalStore || (typeof window !== 'undefined' ? window.ASTLocalStore : null);
+    if (store && typeof store.getVaultAssetSync === 'function') {
+      const asset = store.getVaultAssetSync(s);
+      if (asset && asset.kind === 'sound' && typeof asset.payload === 'string') {
+        return asset.payload.trim();
+      }
+    }
+    return '';
+  }
+
   function isSynthSpec(spec) {
     if (!spec) return false;
-    if (typeof spec === 'object') {
-      return spec.kind === 'patch' || spec.kind === 'melody';
+    const resolved = resolveSpec(spec);
+    if (!resolved) return false;
+    if (typeof resolved === 'object') {
+      return resolved.kind === 'patch' || resolved.kind === 'melody';
     }
-    const s = String(spec).trim();
+    const s = String(resolved).trim();
     return s.startsWith('patch:') || s.startsWith('melody:');
   }
 
@@ -423,15 +440,18 @@
 
   function playSpec(ctx, spec, opts) {
     if (!spec || !ctx) return 0;
-    const s = typeof spec === 'string' ? spec.trim() : '';
-    if ((typeof spec === 'object' && spec.kind === 'melody') || s.startsWith('melody:')) {
-      return playMelody(ctx, spec, opts);
+    const resolved = resolveSpec(spec);
+    if (!resolved) return 0;
+    const s = typeof resolved === 'string' ? resolved.trim() : '';
+    if ((typeof resolved === 'object' && resolved.kind === 'melody') || s.startsWith('melody:')) {
+      return playMelody(ctx, resolved, opts);
     }
-    return playPatch(ctx, spec, opts);
+    return playPatch(ctx, resolved, opts);
   }
 
   const ASTAudioSynth = Object.freeze({
-    VERSION: '1.1.0',
+    VERSION: '1.2.0',
+    resolveSpec,
     isSynthSpec,
     parsePatchSpec,
     parseMelodySpec,

@@ -1,7 +1,7 @@
 (:sitemap
   :portal "St Joseph's Curriculum Portal"
   :version "2.6.0"
-  :generated "2026-12-06"
+  :generated "2026-12-26"
   :license "GNU-AGPLv3"
   :governance "Zero-Cloud Egress / Sovereign On-Device Execution"
 
@@ -26,7 +26,7 @@
     (:route :path "/child-safety"         :view "child-safety"        :title "KCSIE Child Safety Charter")
   ))
 
-  ;; Flagship Production Cartridges (Full 83-module index in /player/scenes.manifest.json)
+  ;; Flagship Production Cartridges (Full 97-module index in /player/scenes.manifest.ast)
   (:cartridges (
     (:cartridge
       :id "welcome"
@@ -133,7 +133,7 @@
   (:agent-discovery
     (:llms-txt "%BASE_URL%llms.txt")
     (:llms-full "%BASE_URL%llms-full.txt")
-    (:manifest-json "%BASE_URL%player/scenes.manifest.json")
+    (:manifest-ast "%BASE_URL%player/scenes.manifest.ast")
     (:spec "%BASE_URL%docs/AST_PLAYER_SPECIFICATION.md")
     (:webmcp-tools "site_get_manifest, site_manage_surface, site_dispatch_wasm_tuple, portal_curriculum_search, catholic_catechism_search, list_ast_simulations, launch_simulation, navigate_portal, get_learner_status")
     (:invariants

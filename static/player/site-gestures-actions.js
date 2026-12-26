@@ -144,8 +144,19 @@
 
   function _playToneSpec(toneSpec, toneOpts) {
     if (!toneSpec || typeof this.playAudioTone !== 'function') return;
-    const raw = String(toneSpec).trim();
+    let raw = String(toneSpec).trim();
     if (!raw) return;
+
+    // Resolve reusable sound assets stored in the Unified Asset Vault ("vault:<id>")
+    if (raw.toLowerCase().startsWith('vault:')) {
+      const vaultStore = global.ASTLocalStore || (typeof window !== 'undefined' ? window.ASTLocalStore : null);
+      const asset = vaultStore && typeof vaultStore.getVaultAssetSync === 'function'
+        ? vaultStore.getVaultAssetSync(raw)
+        : null;
+      if (!asset || asset.kind !== 'sound' || !asset.payload) return;
+      raw = String(asset.payload).trim();
+      if (!raw) return;
+    }
 
     // Support compact procedural synth patches & lifted melodies ("patch:..." / "melody:...")
     if (raw.startsWith('patch:') || raw.startsWith('melody:')) {

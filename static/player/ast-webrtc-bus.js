@@ -48,8 +48,18 @@
     AI_TOKEN_STREAM: 0x06,
     INK_STROKE: 0x07,
     AST_COMMAND: 0x08,
-    PING_PONG: 0x09
+    PING_PONG: 0x09,
+    ASSET_MANIFEST: 0x0A,
+    ASSET_REQUEST: 0x0B,
+    ASSET_CHUNK: 0x0C,
+    ASSET_ACK: 0x0D
   };
+
+  const CHUNK_HEADER_BYTES = 21;
+  const DEFAULT_CHUNK_SIZE = 16384; // 16 KiB SCTP-safe WebRTC DataChannel slice
+  const MAX_TRANSFER_BYTES = 16 * 1024 * 1024; // 16 MiB transfer safety cap
+  const MAX_CONCURRENT_TRANSFERS = 16;
+  const BUFFERED_AMOUNT_HIGH = 262144; // 256 KiB send backpressure water mark
 
   const textEncoder = new TextEncoder();
   const textDecoder = new TextDecoder('utf-8', { fatal: false });
@@ -62,6 +72,9 @@
         channelName: 'ast-mesh-bus',
         throttleMs: 16, // ~60 FPS rate limiting for continuous gesture/time broadcasts
         enableAi: true,
+        autoSyncAssets: true,
+        chunkSize: DEFAULT_CHUNK_SIZE,
+        store: null,
         iceServers: []
       }, options);
 
@@ -73,6 +86,15 @@
       this.peerId = 'peer_' + Math.random().toString(36).substring(2, 8);
       this.lastBroadcastTime = 0;
       this.rtt = 0;
+
+      // Asset Vault & P2P Chunk Sync state
+      this.store = this.options.store || global.ASTLocalStore || (typeof window !== 'undefined' ? window.ASTLocalStore : null) || null;
+      this.chunkSize = Math.max(256, Math.min(65536, Number(this.options.chunkSize) || DEFAULT_CHUNK_SIZE));
+      this.autoSyncAssets = this.options.autoSyncAssets !== false;
+      this._nextTransferId = 1;
+      this._incomingTransfers = new Map();
+      this._pendingTransferResolvers = new Map();
+      this._localSyncItems = new Map();
 
       // Local AI Session reference
       this.aiSession = null;
@@ -86,7 +108,12 @@
         aiToken: [],
         aiComplete: [],
         remoteGesture: [],
-        timeSync: []
+        timeSync: [],
+        assetManifest: [],
+        assetSyncProgress: [],
+        assetSynced: [],
+        assetSyncError: [],
+        assetAck: []
       };
 
       this._bindEngineEvents();
@@ -284,6 +311,22 @@
       return true;
     }
 
+    /**
+     * Attaches an RTCDataChannel (or compatible loopback channel) directly.
+     */
+    attachChannel(dc, role) {
+      if (!dc) return false;
+      if (role) this.role = role;
+      this.dataChannel = dc;
+      try { dc.binaryType = 'arraybuffer'; } catch (_) {}
+      this._setupDataChannelEvents(dc);
+      if (dc.readyState === 'open') {
+        this.isConnected = true;
+        this.emit('connected', { role: this.role, peerId: this.peerId });
+      }
+      return true;
+    }
+
     _setupDataChannelEvents(dc) {
       dc.onopen = () => {
         this.isConnected = true;
@@ -291,6 +334,7 @@
       };
       dc.onclose = () => {
         this.isConnected = false;
+        this._abortPendingTransfers('channel-closed');
         this.emit('disconnected', {});
       };
       dc.onerror = (e) => {
@@ -302,6 +346,7 @@
     }
 
     disconnect() {
+      this._abortPendingTransfers('disconnected');
       if (this.dataChannel) {
         try { this.dataChannel.close(); } catch (e) {}
         this.dataChannel = null;
@@ -373,26 +418,492 @@
     }
 
     // ==========================================
+    // P2P Asset Vault & Cartridge Chunk Sync
+    // ==========================================
+
+    _getStore() {
+      return this.store || global.ASTLocalStore || (typeof window !== 'undefined' ? window.ASTLocalStore : null) || null;
+    }
+
+    _sha256Hex(bytes) {
+      const store = this._getStore();
+      if (store && typeof store.sha256Hex === 'function') {
+        return store.sha256Hex(bytes);
+      }
+      const fallbackStore = global.ASTLocalStore || (typeof window !== 'undefined' ? window.ASTLocalStore : null);
+      if (fallbackStore && typeof fallbackStore.sha256Hex === 'function') {
+        return fallbackStore.sha256Hex(bytes);
+      }
+      throw new Error('ASTLocalStore.sha256Hex is required for verified P2P chunk sync');
+    }
+
+    _syncItemKey(scope, id) {
+      return `${scope}:${String(id || '').trim()}`;
+    }
+
+    _serializeTransferRecord(scope, record) {
+      return textEncoder.encode(JSON.stringify({ scope, record }));
+    }
+
+    _computeCartridgeContentHash(rec) {
+      if (!rec) return '';
+      if (rec.sha256 && typeof rec.sha256 === 'string') return rec.sha256;
+      const canonical = [
+        String(rec.id || ''),
+        String(rec.title || ''),
+        String(rec.astSource || ''),
+        String(rec.svgMarkup || ''),
+        String(rec.version || '')
+      ].join('\n');
+      return this._sha256Hex(canonical);
+    }
+
+    _abortPendingTransfers(reason) {
+      for (const [, pending] of this._pendingTransferResolvers.entries()) {
+        try {
+          if (pending.timer) clearTimeout(pending.timer);
+          pending.reject(new Error(reason || 'transfer-aborted'));
+        } catch (_) {}
+      }
+      this._pendingTransferResolvers.clear();
+      this._incomingTransfers.clear();
+    }
+
+    /**
+     * Builds a manifest of locally stored reusable vault assets & cartridges with content & wire SHA-256 hashes.
+     */
+    async buildLocalAssetManifest(extraRecords = []) {
+      const items = [];
+      const seen = new Set();
+      const store = this._getStore();
+
+      const addRecord = (scope, rec) => {
+        if (!rec || !rec.id) return;
+        const cleanId = scope === 'asset' && store && typeof store.normalizeAssetId === 'function'
+          ? store.normalizeAssetId(rec.id)
+          : String(rec.id).trim();
+        if (!cleanId) return;
+        const key = this._syncItemKey(scope, cleanId);
+        if (seen.has(key)) return;
+        seen.add(key);
+
+        const wireBytes = this._serializeTransferRecord(scope, rec);
+        if (wireBytes.byteLength === 0 || wireBytes.byteLength > MAX_TRANSFER_BYTES) return;
+        const wireSha256 = this._sha256Hex(wireBytes);
+        const contentSha256 = scope === 'cartridge'
+          ? this._computeCartridgeContentHash(rec)
+          : (rec.sha256 || wireSha256);
+        this._localSyncItems.set(key, { scope, id: cleanId, record: rec, wireBytes, wireSha256 });
+        items.push({
+          scope,
+          id: cleanId,
+          ...(rec.kind ? { kind: rec.kind } : {}),
+          sha256: contentSha256,
+          wireSha256,
+          bytes: wireBytes.byteLength
+        });
+      };
+
+      if (Array.isArray(extraRecords)) {
+        for (let i = 0; i < extraRecords.length; i++) {
+          const entry = extraRecords[i];
+          if (entry && entry.scope && entry.record) {
+            addRecord(entry.scope, entry.record);
+          }
+        }
+      }
+
+      if (store) {
+        if (typeof store.listVaultAssets === 'function') {
+          const assets = await store.listVaultAssets();
+          for (let i = 0; i < assets.length; i++) addRecord('asset', assets[i]);
+        }
+        if (typeof store.getVaultCartridges === 'function') {
+          const carts = await store.getVaultCartridges();
+          for (let i = 0; i < carts.length; i++) addRecord('cartridge', carts[i]);
+        }
+      }
+
+      return items;
+    }
+
+    /**
+     * Announces local vault assets and cartridges to the connected peer.
+     */
+    async broadcastAssetManifest(extraRecords = []) {
+      if (!this.isConnected || !this.dataChannel || this.dataChannel.readyState !== 'open') return [];
+      const items = await this.buildLocalAssetManifest(extraRecords);
+      const payload = JSON.stringify({
+        op: OP.ASSET_MANIFEST,
+        peerId: this.peerId,
+        items
+      });
+      try {
+        this.dataChannel.send(payload);
+      } catch (_) {}
+      return items;
+    }
+
+    /**
+     * Requests a single missing or outdated asset/cartridge from the connected peer and resolves
+     * once all 16 KiB binary chunks arrive, pass SHA-256 verification, and persist to the vault.
+     */
+    requestAssetFromPeer(scope, id, expectedWireSha256, timeoutMs = 15000) {
+      if (!this.isConnected || !this.dataChannel || this.dataChannel.readyState !== 'open') {
+        return Promise.reject(new Error('DataChannel is not open'));
+      }
+      if (this._incomingTransfers.size >= MAX_CONCURRENT_TRANSFERS) {
+        return Promise.reject(new Error('Too many concurrent asset transfers'));
+      }
+      const cleanScope = scope === 'cartridge' ? 'cartridge' : 'asset';
+      const cleanId = String(id || '').trim();
+      if (!cleanId) return Promise.reject(new Error('Invalid asset id'));
+
+      const transferId = (this._nextTransferId++) >>> 0;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          this._incomingTransfers.delete(transferId);
+          this._pendingTransferResolvers.delete(transferId);
+          reject(new Error(`Asset transfer timed out: ${cleanScope}:${cleanId}`));
+        }, timeoutMs);
+
+        this._incomingTransfers.set(transferId, {
+          transferId,
+          scope: cleanScope,
+          id: cleanId,
+          expectedWireSha256: expectedWireSha256 ? String(expectedWireSha256).toLowerCase() : '',
+          totalChunks: 0,
+          totalBytes: 0,
+          buffer: null,
+          receivedMask: null,
+          receivedChunks: 0,
+          receivedBytes: 0
+        });
+        this._pendingTransferResolvers.set(transferId, { resolve, reject, timer });
+
+        try {
+          this.dataChannel.send(JSON.stringify({
+            op: OP.ASSET_REQUEST,
+            transferId,
+            scope: cleanScope,
+            id: cleanId,
+            expectedWireSha256: expectedWireSha256 || ''
+          }));
+        } catch (err) {
+          clearTimeout(timer);
+          this._incomingTransfers.delete(transferId);
+          this._pendingTransferResolvers.delete(transferId);
+          reject(err);
+        }
+      });
+    }
+
+    async _waitForSendBufferDrain(dc) {
+      if (!dc || typeof dc.bufferedAmount !== 'number' || dc.bufferedAmount < BUFFERED_AMOUNT_HIGH) {
+        return;
+      }
+      await new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(fallbackTimer);
+          resolve();
+        };
+        const fallbackTimer = setTimeout(finish, 25);
+        if ('onbufferedamountlow' in dc) {
+          try {
+            dc.bufferedAmountLowThreshold = Math.floor(BUFFERED_AMOUNT_HIGH / 2);
+            const prev = dc.onbufferedamountlow;
+            dc.onbufferedamountlow = (ev) => {
+              dc.onbufferedamountlow = prev || null;
+              finish();
+            };
+          } catch (_) {}
+        }
+      });
+    }
+
+    async sendAssetChunked(transferId, scope, id, wireBytes, wireSha256) {
+      const dc = this.dataChannel;
+      if (!this.isConnected || !dc || dc.readyState !== 'open') return false;
+      const bytes = wireBytes instanceof Uint8Array ? wireBytes : new Uint8Array(wireBytes);
+      const totalBytes = bytes.byteLength;
+      if (totalBytes === 0 || totalBytes > MAX_TRANSFER_BYTES) return false;
+
+      const chunkSize = this.chunkSize;
+      const totalChunks = Math.ceil(totalBytes / chunkSize);
+      for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+        if (!this.isConnected || !this.dataChannel || this.dataChannel.readyState !== 'open') {
+          return false;
+        }
+        await this._waitForSendBufferDrain(dc);
+        const start = chunkIndex * chunkSize;
+        const end = Math.min(totalBytes, start + chunkSize);
+        const sliceLen = end - start;
+        const packet = new ArrayBuffer(CHUNK_HEADER_BYTES + sliceLen);
+        const view = new DataView(packet);
+        view.setUint8(0, OP.ASSET_CHUNK);
+        view.setUint32(1, transferId >>> 0, false);
+        view.setUint32(5, chunkIndex >>> 0, false);
+        view.setUint32(9, totalChunks >>> 0, false);
+        view.setUint32(13, totalBytes >>> 0, false);
+        view.setUint32(17, start >>> 0, false);
+        new Uint8Array(packet, CHUNK_HEADER_BYTES).set(bytes.subarray(start, end));
+        dc.send(packet);
+      }
+      return true;
+    }
+
+    async _handleAssetManifest(msg) {
+      const items = Array.isArray(msg.items) ? msg.items : [];
+      this.emit('assetManifest', { peerId: msg.peerId || 'remote', items });
+      if (!this.autoSyncAssets || items.length === 0) return;
+
+      const store = this._getStore();
+      for (let i = 0; i < items.length; i++) {
+        const entry = items[i];
+        if (!entry || !entry.id || !entry.scope) continue;
+        const scope = entry.scope === 'cartridge' ? 'cartridge' : 'asset';
+        let needsFetch = true;
+        if (store) {
+          if (scope === 'asset' && typeof store.getVaultAsset === 'function') {
+            const local = await store.getVaultAsset(entry.id);
+            if (local && local.sha256 && entry.sha256 && local.sha256 === entry.sha256) {
+              needsFetch = false;
+            }
+          } else if (scope === 'cartridge' && typeof store.getVaultCartridge === 'function') {
+            const localCart = await store.getVaultCartridge(entry.id);
+            if (localCart) {
+              const localHash = this._computeCartridgeContentHash(localCart);
+              if (entry.sha256 && localHash === entry.sha256) {
+                needsFetch = false;
+              }
+            }
+          }
+        }
+        if (needsFetch) {
+          this.requestAssetFromPeer(scope, entry.id, entry.wireSha256 || '').catch((err) => {
+            this.emit('assetSyncError', { scope, id: entry.id, error: err && err.message ? err.message : 'sync-failed' });
+          });
+        }
+      }
+    }
+
+    async _handleAssetRequest(msg) {
+      const transferId = Number(msg.transferId) >>> 0;
+      const scope = msg.scope === 'cartridge' ? 'cartridge' : 'asset';
+      const id = String(msg.id || '').trim();
+      const key = this._syncItemKey(scope, id);
+      let cached = this._localSyncItems.get(key) || null;
+
+      if (!cached) {
+        const store = this._getStore();
+        if (store) {
+          let record = null;
+          if (scope === 'asset' && typeof store.getVaultAsset === 'function') {
+            record = await store.getVaultAsset(id);
+          } else if (scope === 'cartridge' && typeof store.getVaultCartridge === 'function') {
+            record = await store.getVaultCartridge(id);
+          }
+          if (record) {
+            const wireBytes = this._serializeTransferRecord(scope, record);
+            cached = { scope, id, record, wireBytes, wireSha256: this._sha256Hex(wireBytes) };
+            this._localSyncItems.set(key, cached);
+          }
+        }
+      }
+
+      if (!cached) {
+        this._sendAssetAck(transferId, scope, id, '', false, 'not-found', 0);
+        return;
+      }
+
+      if (msg.expectedWireSha256 && cached.wireSha256 !== String(msg.expectedWireSha256).toLowerCase()) {
+        this._sendAssetAck(transferId, scope, id, cached.wireSha256, false, 'hash-stale', 0);
+        return;
+      }
+
+      await this.sendAssetChunked(transferId, scope, id, cached.wireBytes, cached.wireSha256);
+    }
+
+    _sendAssetAck(transferId, scope, id, sha256, ok, error, receivedBytes) {
+      if (!this.isConnected || !this.dataChannel || this.dataChannel.readyState !== 'open') return;
+      try {
+        this.dataChannel.send(JSON.stringify({
+          op: OP.ASSET_ACK,
+          transferId,
+          scope,
+          id,
+          sha256: sha256 || '',
+          ok: Boolean(ok),
+          ...(error ? { error } : {}),
+          receivedBytes: Number(receivedBytes) || 0
+        }));
+      } catch (_) {}
+    }
+
+    _handleAssetChunkBinary(arrayBuffer) {
+      const view = new DataView(arrayBuffer);
+      if (view.byteLength < CHUNK_HEADER_BYTES) return;
+      const transferId = view.getUint32(1, false);
+      const chunkIndex = view.getUint32(5, false);
+      const totalChunks = view.getUint32(9, false);
+      const totalBytes = view.getUint32(13, false);
+      const byteOffset = view.getUint32(17, false);
+
+      const tx = this._incomingTransfers.get(transferId);
+      if (!tx) return;
+
+      const failTransfer = (errCode) => {
+        this._incomingTransfers.delete(transferId);
+        const pending = this._pendingTransferResolvers.get(transferId);
+        if (pending) {
+          clearTimeout(pending.timer);
+          this._pendingTransferResolvers.delete(transferId);
+          pending.reject(new Error(errCode));
+        }
+        this._sendAssetAck(transferId, tx.scope, tx.id, '', false, errCode, tx.receivedBytes);
+        this.emit('assetSyncError', { transferId, scope: tx.scope, id: tx.id, error: errCode });
+      };
+
+      if (totalChunks < 1 || totalChunks > 4096 || totalBytes < 1 || totalBytes > MAX_TRANSFER_BYTES || chunkIndex >= totalChunks) {
+        failTransfer('invalid-chunk-bounds');
+        return;
+      }
+
+      if (!tx.buffer) {
+        tx.totalChunks = totalChunks;
+        tx.totalBytes = totalBytes;
+        tx.buffer = new Uint8Array(totalBytes);
+        tx.receivedMask = new Uint8Array(totalChunks);
+      } else if (tx.totalChunks !== totalChunks || tx.totalBytes !== totalBytes) {
+        failTransfer('inconsistent-chunk-header');
+        return;
+      }
+
+      const sliceBytes = new Uint8Array(arrayBuffer, CHUNK_HEADER_BYTES);
+      if (byteOffset + sliceBytes.byteLength > tx.totalBytes) {
+        failTransfer('chunk-overflow');
+        return;
+      }
+
+      if (!tx.receivedMask[chunkIndex]) {
+        tx.buffer.set(sliceBytes, byteOffset);
+        tx.receivedMask[chunkIndex] = 1;
+        tx.receivedChunks++;
+        tx.receivedBytes += sliceBytes.byteLength;
+      }
+
+      this.emit('assetSyncProgress', {
+        transferId,
+        scope: tx.scope,
+        id: tx.id,
+        receivedChunks: tx.receivedChunks,
+        totalChunks: tx.totalChunks,
+        receivedBytes: tx.receivedBytes,
+        totalBytes: tx.totalBytes,
+        percent: Math.round((tx.receivedChunks / tx.totalChunks) * 100)
+      });
+
+      if (tx.receivedChunks === tx.totalChunks) {
+        this._finalizeIncomingTransfer(tx);
+      }
+    }
+
+    async _finalizeIncomingTransfer(tx) {
+      const transferId = tx.transferId;
+      this._incomingTransfers.delete(transferId);
+      const pending = this._pendingTransferResolvers.get(transferId);
+      if (pending) {
+        clearTimeout(pending.timer);
+        this._pendingTransferResolvers.delete(transferId);
+      }
+
+      const fail = (errCode) => {
+        this._sendAssetAck(transferId, tx.scope, tx.id, '', false, errCode, tx.receivedBytes);
+        this.emit('assetSyncError', { transferId, scope: tx.scope, id: tx.id, error: errCode });
+        if (pending) pending.reject(new Error(errCode));
+      };
+
+      let actualWireSha = '';
+      try {
+        actualWireSha = this._sha256Hex(tx.buffer);
+      } catch (_) {
+        return fail('hash-unavailable');
+      }
+
+      if (tx.expectedWireSha256 && actualWireSha !== tx.expectedWireSha256) {
+        return fail('sha256-mismatch');
+      }
+
+      let parsed;
+      try {
+        parsed = JSON.parse(textDecoder.decode(tx.buffer));
+      } catch (_) {
+        return fail('invalid-json');
+      }
+      if (!parsed || !parsed.record) {
+        return fail('empty-record');
+      }
+
+      const store = this._getStore();
+      let savedRecord = parsed.record;
+      try {
+        if (tx.scope === 'asset' && store && typeof store.putVaultAsset === 'function') {
+          savedRecord = await store.putVaultAsset(parsed.record);
+        } else if (tx.scope === 'cartridge' && store && typeof store.putVaultCartridge === 'function') {
+          savedRecord = await store.putVaultCartridge(parsed.record);
+        }
+      } catch (err) {
+        return fail(err && err.message ? err.message : 'vault-write-failed');
+      }
+
+      this._sendAssetAck(transferId, tx.scope, tx.id, actualWireSha, true, '', tx.totalBytes);
+      const summary = {
+        transferId,
+        scope: tx.scope,
+        id: tx.id,
+        sha256: savedRecord && savedRecord.sha256 ? savedRecord.sha256 : actualWireSha,
+        wireSha256: actualWireSha,
+        bytes: tx.totalBytes,
+        record: savedRecord
+      };
+      this.emit('assetSynced', summary);
+      if (pending) pending.resolve(summary);
+    }
+
+    // ==========================================
     // Inbound Message Handler & Physics Relay
     // ==========================================
 
     _handleDataChannelMessage(event, origin) {
       let data = event.data;
 
-      // Handle binary packets (Opcode 0x01: Time Sync)
-      if (data instanceof ArrayBuffer) {
-        const view = new DataView(data);
-        if (view.byteLength >= 6 && view.getUint8(0) === OP.TIME_SYNC) {
-          const t = view.getFloat32(1, false);
-          const isPlaying = view.getUint8(5) === 1;
+      // Handle binary packets (Opcode 0x01: Time Sync, Opcode 0x0C: P2P Asset Chunk)
+      if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+        const ab = data instanceof ArrayBuffer
+          ? data
+          : data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+        const view = new DataView(ab);
+        if (view.byteLength >= 1) {
+          const op = view.getUint8(0);
+          if (op === OP.TIME_SYNC && view.byteLength >= 6) {
+            const t = view.getFloat32(1, false);
+            const isPlaying = view.getUint8(5) === 1;
 
-          if (this.role === 'client' && this.engine) {
-            this.engine.seek(t);
-            if (isPlaying && !this.engine.isPlaying) this.engine.play();
-            else if (!isPlaying && this.engine.isPlaying) this.engine.pause();
+            if (this.role === 'client' && this.engine) {
+              this.engine.seek(t);
+              if (isPlaying && !this.engine.isPlaying) this.engine.play();
+              else if (!isPlaying && this.engine.isPlaying) this.engine.pause();
+            }
+            this.emit('timeSync', { t, isPlaying });
+            return;
           }
-          this.emit('timeSync', { t, isPlaying });
-          return;
+          if (op === OP.ASSET_CHUNK) {
+            this._handleAssetChunkBinary(ab);
+            return;
+          }
         }
       }
 
@@ -457,6 +968,27 @@
 
         case OP.AI_TOKEN_STREAM:
           this.emit('aiToken', { token: msg.token, done: msg.done });
+          break;
+
+        case OP.ASSET_MANIFEST:
+          this._handleAssetManifest(msg);
+          break;
+
+        case OP.ASSET_REQUEST:
+          this._handleAssetRequest(msg);
+          break;
+
+        case OP.ASSET_ACK:
+          this.emit('assetAck', msg);
+          if (!msg.ok && msg.transferId) {
+            const pending = this._pendingTransferResolvers.get(Number(msg.transferId));
+            if (pending) {
+              clearTimeout(pending.timer);
+              this._pendingTransferResolvers.delete(Number(msg.transferId));
+              this._incomingTransfers.delete(Number(msg.transferId));
+              pending.reject(new Error(msg.error || 'peer-rejected'));
+            }
+          }
           break;
 
         default:
@@ -566,7 +1098,16 @@
     }
   }
 
-  // Export to Global Window scope
-  global.ASTWebRTCBus = ASTWebRTCBus;
+  ASTWebRTCBus.OP = Object.freeze(OP);
+  ASTWebRTCBus.DEFAULT_CHUNK_SIZE = DEFAULT_CHUNK_SIZE;
 
-})(typeof window !== 'undefined' ? window : this);
+  // Export to Global Window & CommonJS scope
+  global.ASTWebRTCBus = ASTWebRTCBus;
+  if (typeof window !== 'undefined') {
+    window.ASTWebRTCBus = ASTWebRTCBus;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = ASTWebRTCBus;
+  }
+
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
