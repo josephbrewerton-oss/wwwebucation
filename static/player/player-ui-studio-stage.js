@@ -114,7 +114,7 @@
     let m;
     while ((m = re.exec(src))) {
       const target = m[1], body = m[2];
-      const spM = body.match(/:speak\s+"((?:\\.|[^"])*)"/);
+      const spM = body.match(/:speak\s+"((?:\\.|[^"\\])*)"/);
       const tnM = body.match(/:tone\s+"((?:\\.|[^"\\])*)"/);
       const lcM = body.match(/:action\s+"load-cartridge"\s+:id\s+"([^"]+)"/);
       if (lcM) out.push({ target, action: 'load-cartridge', cartridgeId: lcM[1], tone: tnM ? tnM[1] : VST_TONE_PRESETS[0].patch });
