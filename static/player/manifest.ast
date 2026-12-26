@@ -511,8 +511,9 @@
     (:cartridge
       :id "pipeline-sample"
       :type "Sim"
-      :title "Sample Physics Knowledge Nodes"
-      :stage "KS3"
+      :title "KS3 Physics Core Laws: Boyle's, Hooke's & Ohm's Apparatus"
+      :stage "KS3 PHYSICS"
+      :oak-id "OAK-KS3-PHY-000"
       :bytecode "bytecode/pipeline-sample.astb")
 
     (:cartridge

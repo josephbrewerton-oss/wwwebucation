@@ -1,97 +1,184 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 650" width="100%" height="100%">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 650" width="100%" height="100%" role="img" aria-label="KS3 Physics Conservation Laws Interactive Apparatus: Boyle's Law, Hooke's Law, and Ohm's Law">
   <defs>
+    <style>
+      .phys-btn { cursor: pointer; }
+      .phys-btn text { pointer-events: none; }
+    </style>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#0f172a"/>
       <stop offset="100%" stop-color="#1e293b"/>
     </linearGradient>
     <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#1e293b" stop-opacity="0.9"/>
-      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.95"/>
+      <stop offset="0%" stop-color="#1e293b" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.97"/>
     </linearGradient>
     <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feGaussianBlur stdDeviation="4" result="blur"/>
       <feComposite in="SourceGraphic" in2="blur" operator="over"/>
     </filter>
   </defs>
 
   <!-- Canvas Background -->
-  <rect width="1000" height="650" fill="url(#bgGrad)"/>
-  
+  <rect width="1000" height="650" fill="url(#bgGrad)" aria-hidden="true"/>
+
   <!-- Header Banner -->
-  <g transform="translate(50, 40)">
-    <text x="0" y="30" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="28" font-weight="700" letter-spacing="1">PHYSICS KNOWLEDGE APPARATUS</text>
-    <text x="0" y="58" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="14">Canonical AST Substrate • Core Physical Conservation Laws</text>
+  <g transform="translate(50, 34)">
+    <text x="0" y="28" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="26" font-weight="800" letter-spacing="0.8">PHYSICS CONSERVATION LAWS APPARATUS</text>
+    <text x="0" y="52" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="13.5">Interactive KS3 Triple-Lab • Drag the Piston or Spring Weight, or tap controls to test Boyle's, Hooke's &amp; Ohm's Laws</text>
   </g>
 
-  <!-- Node 1: Boyle's Law P1V1 = P2V2 -->
-  <g id="node-boyle" transform="translate(50, 120)">
-    <rect width="280" height="460" rx="16" fill="url(#cardGrad)" stroke="#0284c7" stroke-width="2"/>
-    <rect x="20" y="20" width="80" height="26" rx="6" fill="#0369a1"/>
-    <text x="32" y="38" fill="#ffffff" font-family="system-ui, sans-serif" font-size="12" font-weight="700">PHYS-01</text>
-    <text x="20" y="80" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="20" font-weight="700">Boyle's Law</text>
-    <text x="20" y="105" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="16" font-weight="600">P₁V₁ = P₂V₂</text>
-    <text x="20" y="135" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="13" width="240">
-      <tspan x="20" dy="0">At constant temperature,</tspan>
-      <tspan x="20" dy="20">pressure is inversely</tspan>
-      <tspan x="20" dy="20">proportional to volume.</tspan>
+  <!-- ======================================================================= -->
+  <!-- CARD 1: BOYLE'S LAW (P1V1 = P2V2)                                       -->
+  <!-- ======================================================================= -->
+  <g id="node-boyle" transform="translate(50, 110)">
+    <rect width="280" height="500" rx="16" fill="url(#cardGrad)" stroke="#0284c7" stroke-width="2"/>
+    <rect x="20" y="18" width="84" height="24" rx="6" fill="#0369a1"/>
+    <text x="62" y="34" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">PHYS-01</text>
+    <text x="20" y="72" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="20" font-weight="800">Boyle's Law</text>
+    <text x="20" y="96" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="15.5" font-weight="700">P₁V₁ = P₂V₂</text>
+    <text x="20" y="120" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="12.5">
+      <tspan x="20" dy="0">At constant temperature, pressure</tspan>
+      <tspan x="20" dy="18">is inversely proportional to volume.</tspan>
     </text>
 
-    <!-- Schematic Cylinder -->
-    <g id="piston" transform="translate(40, 230)">
-      <rect x="0" y="0" width="200" height="180" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
-      <rect id="piston-head" x="10" y="60" width="180" height="20" rx="4" fill="#38bdf8" filter="url(#glow)"/>
-      <line x1="100" y1="0" x2="100" y2="60" stroke="#7dd3fc" stroke-width="6"/>
-      <!-- Gas particles -->
-      <circle cx="50" cy="110" r="5" fill="#f43f5e"/>
-      <circle cx="90" cy="140" r="5" fill="#f43f5e"/>
-      <circle cx="150" cy="120" r="5" fill="#f43f5e"/>
-      <circle cx="120" cy="95" r="5" fill="#f43f5e"/>
-      <circle cx="70" cy="155" r="5" fill="#f43f5e"/>
-      <circle cx="160" cy="160" r="5" fill="#f43f5e"/>
+    <!-- Live Readout Pill -->
+    <rect x="20" y="156" width="240" height="44" rx="8" fill="#0b1120" stroke="#1e293b" stroke-width="1.2"/>
+    <text id="boyle-readout" x="140" y="175" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="12.5" font-weight="700">V = 50 L  •  P = 100 kPa</text>
+    <text id="boyle-const" x="140" y="192" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600">P × V = 5000 kPa·L (Constant)</text>
+
+    <!-- Interactive Gas Cylinder -->
+    <g id="piston" transform="translate(40, 214)">
+      <rect x="0" y="0" width="200" height="184" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+      <rect id="boyle-chamber-glow" x="4" y="109" width="192" height="67" rx="4" fill="rgba(56,189,248,0.14)" aria-hidden="true"/>
+      <line id="piston-rod" x1="100" y1="0" x2="100" y2="89" stroke="#7dd3fc" stroke-width="6"/>
+      <rect id="piston-head" role="slider" tabindex="0" aria-label="Drag Boyle's Law piston to change gas volume" x="10" y="89" width="180" height="20" rx="4" fill="#38bdf8" filter="url(#glow)" style="cursor: ns-resize;"/>
+      <!-- 6 Kinetic Gas Particles -->
+      <circle id="gas-p-1" cx="50" cy="130" r="5" fill="#38bdf8" aria-hidden="true"/>
+      <circle id="gas-p-2" cx="90" cy="148" r="5" fill="#38bdf8" aria-hidden="true"/>
+      <circle id="gas-p-3" cx="150" cy="135" r="5" fill="#38bdf8" aria-hidden="true"/>
+      <circle id="gas-p-4" cx="120" cy="122" r="5" fill="#38bdf8" aria-hidden="true"/>
+      <circle id="gas-p-5" cx="70" cy="160" r="5" fill="#38bdf8" aria-hidden="true"/>
+      <circle id="gas-p-6" cx="160" cy="162" r="5" fill="#38bdf8" aria-hidden="true"/>
+    </g>
+
+    <!-- Interactive Compress / Expand Controls -->
+    <g transform="translate(20, 422)">
+      <g id="btn-boyle-compress" class="phys-btn" role="button" tabindex="0" aria-label="Compress gas volume by 10 litres">
+        <rect width="114" height="36" rx="8" fill="#0369a1" stroke="#38bdf8" stroke-width="1.2"/>
+        <text x="57" y="22" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">⬇ Compress</text>
+      </g>
+      <g id="btn-boyle-expand" class="phys-btn" role="button" tabindex="0" aria-label="Expand gas volume by 10 litres" transform="translate(126, 0)">
+        <rect width="114" height="36" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2"/>
+        <text x="57" y="22" text-anchor="middle" fill="#bae6fd" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">⬆ Expand</text>
+      </g>
+      <text x="120" y="58" text-anchor="middle" fill="#64748b" font-family="system-ui, sans-serif" font-size="10">Drag piston head or tap buttons</text>
     </g>
   </g>
 
-  <!-- Node 2: Hooke's Law F = kx -->
-  <g id="node-hooke" transform="translate(360, 120)">
-    <rect width="280" height="460" rx="16" fill="url(#cardGrad)" stroke="#10b981" stroke-width="2"/>
-    <rect x="20" y="20" width="80" height="26" rx="6" fill="#059669"/>
-    <text x="32" y="38" fill="#ffffff" font-family="system-ui, sans-serif" font-size="12" font-weight="700">PHYS-02</text>
-    <text x="20" y="80" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="20" font-weight="700">Hooke's Law</text>
-    <text x="20" y="105" fill="#34d399" font-family="system-ui, sans-serif" font-size="16" font-weight="600">F = k · x</text>
-    <text x="20" y="135" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="13">
-      <tspan x="20" dy="0">Extension of a spring</tspan>
-      <tspan x="20" dy="20">is directly proportional</tspan>
-      <tspan x="20" dy="20">to the tensile force applied.</tspan>
+  <!-- ======================================================================= -->
+  <!-- CARD 2: HOOKE'S LAW (F = k · x)                                         -->
+  <!-- ======================================================================= -->
+  <g id="node-hooke" transform="translate(360, 110)">
+    <rect width="280" height="500" rx="16" fill="url(#cardGrad)" stroke="#10b981" stroke-width="2"/>
+    <rect x="20" y="18" width="84" height="24" rx="6" fill="#059669"/>
+    <text x="62" y="34" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">PHYS-02</text>
+    <text x="20" y="72" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="20" font-weight="800">Hooke's Law</text>
+    <text x="20" y="96" fill="#34d399" font-family="system-ui, sans-serif" font-size="15.5" font-weight="700">F = k · x</text>
+    <text x="20" y="120" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="12.5">
+      <tspan x="20" dy="0">Spring extension is directly</tspan>
+      <tspan x="20" dy="18">proportional to tensile force.</tspan>
     </text>
 
-    <!-- Schematic Spring -->
-    <g id="spring" transform="translate(50, 230)">
-      <line x1="20" y1="20" x2="160" y2="20" stroke="#64748b" stroke-width="4"/>
-      <path d="M 90 20 L 90 50 Q 120 60 90 70 Q 60 80 90 90 Q 120 100 90 110 Q 60 120 90 130 L 90 150" fill="none" stroke="#34d399" stroke-width="4" stroke-linecap="round"/>
-      <rect x="70" y="150" width="40" height="35" rx="4" fill="#059669" stroke="#10b981" stroke-width="2"/>
-      <text x="82" y="173" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="700">10N</text>
+    <!-- Live Readout Pill -->
+    <rect x="20" y="156" width="240" height="44" rx="8" fill="#0b1120" stroke="#1e293b" stroke-width="1.2"/>
+    <text id="hooke-readout" x="140" y="175" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="12.5" font-weight="700">F = 10 N  •  x = 5.0 cm</text>
+    <text id="hooke-const" x="140" y="192" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600">k = 2.0 N/cm  •  E = 0.25 J</text>
+
+    <!-- Interactive Elastic Spring Rig -->
+    <g id="spring" transform="translate(50, 214)">
+      <rect x="-10" y="0" width="200" height="184" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="1.5"/>
+      <!-- Ruler ticks -->
+      <g stroke="#334155" stroke-width="1" aria-hidden="true">
+        <line x1="154" y1="64" x2="174" y2="64"/>
+        <line x1="158" y1="92" x2="174" y2="92"/>
+        <line x1="154" y1="120" x2="174" y2="120"/>
+        <line x1="158" y1="148" x2="174" y2="148"/>
+      </g>
+      <line x1="20" y1="12" x2="160" y2="12" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+      <path id="hooke-spring-coil" d="M 90 12 L 90 26 Q 122 33 90 40 Q 58 47 90 54 Q 122 61 90 68 Q 58 75 90 82 Q 122 89 90 96 Q 58 103 90 110" fill="none" stroke="#34d399" stroke-width="4" stroke-linecap="round"/>
+      <g id="hooke-weight" role="slider" tabindex="0" aria-label="Drag Hooke's Law weight to adjust force" transform="translate(0, 110)" style="cursor: ns-resize;">
+        <rect x="64" y="0" width="52" height="34" rx="6" fill="#059669" stroke="#34d399" stroke-width="2"/>
+        <text id="hooke-weight-txt" x="90" y="22" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800" pointer-events="none">10 N</text>
+      </g>
+    </g>
+
+    <!-- Force Stepper Controls -->
+    <g transform="translate(20, 422)">
+      <g id="btn-hooke-dec" class="phys-btn" role="button" tabindex="0" aria-label="Decrease hanging force by 2 newtons">
+        <rect width="114" height="36" rx="8" fill="#1e293b" stroke="#34d399" stroke-width="1.2"/>
+        <text x="57" y="22" text-anchor="middle" fill="#a7f3d0" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">− 2 N Load</text>
+      </g>
+      <g id="btn-hooke-inc" class="phys-btn" role="button" tabindex="0" aria-label="Increase hanging force by 2 newtons" transform="translate(126, 0)">
+        <rect width="114" height="36" rx="8" fill="#059669" stroke="#34d399" stroke-width="1.2"/>
+        <text x="57" y="22" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">+ 2 N Load</text>
+      </g>
+      <text x="120" y="58" text-anchor="middle" fill="#64748b" font-family="system-ui, sans-serif" font-size="10">Drag weight block or tap buttons</text>
     </g>
   </g>
 
-  <!-- Node 3: Ohm's Law V = IR -->
-  <g id="node-ohm" transform="translate(670, 120)">
-    <rect width="280" height="460" rx="16" fill="url(#cardGrad)" stroke="#f59e0b" stroke-width="2"/>
-    <rect x="20" y="20" width="80" height="26" rx="6" fill="#d97706"/>
-    <text x="32" y="38" fill="#ffffff" font-family="system-ui, sans-serif" font-size="12" font-weight="700">PHYS-03</text>
-    <text x="20" y="80" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="20" font-weight="700">Ohm's Law</text>
-    <text x="20" y="105" fill="#fbbf24" font-family="system-ui, sans-serif" font-size="16" font-weight="600">V = I · R</text>
-    <text x="20" y="135" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="13">
-      <tspan x="20" dy="0">Current through a</tspan>
-      <tspan x="20" dy="20">conductor is directly</tspan>
-      <tspan x="20" dy="20">proportional to voltage.</tspan>
+  <!-- ======================================================================= -->
+  <!-- CARD 3: OHM'S LAW (V = I · R)                                           -->
+  <!-- ======================================================================= -->
+  <g id="node-ohm" transform="translate(670, 110)">
+    <rect width="280" height="500" rx="16" fill="url(#cardGrad)" stroke="#f59e0b" stroke-width="2"/>
+    <rect x="20" y="18" width="84" height="24" rx="6" fill="#d97706"/>
+    <text x="62" y="34" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">PHYS-03</text>
+    <text x="20" y="72" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="20" font-weight="800">Ohm's Law</text>
+    <text x="20" y="96" fill="#fbbf24" font-family="system-ui, sans-serif" font-size="15.5" font-weight="700">V = I · R</text>
+    <text x="20" y="120" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="12.5">
+      <tspan x="20" dy="0">Current is directly proportional to</tspan>
+      <tspan x="20" dy="18">voltage and inversely to resistance.</tspan>
     </text>
 
-    <!-- Schematic Resistor -->
-    <g id="circuit-resistor" transform="translate(40, 230)">
-      <rect x="0" y="0" width="200" height="180" rx="8" fill="#0f172a" stroke="#d97706" stroke-width="2"/>
-      <path d="M 20 90 L 50 90 L 60 70 L 80 110 L 100 70 L 120 110 L 140 70 L 150 90 L 180 90" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="75" y="55" fill="#fbbf24" font-family="system-ui, sans-serif" font-size="16" font-weight="700">R = 4 Ω</text>
-      <text x="70" y="145" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="13">I = 12V / 4Ω = 3A</text>
+    <!-- Live Readout Pill -->
+    <rect x="20" y="156" width="240" height="44" rx="8" fill="#0b1120" stroke="#1e293b" stroke-width="1.2"/>
+    <text id="ohm-vr-txt" x="140" y="175" text-anchor="middle" fill="#fbbf24" font-family="monospace" font-size="12.5" font-weight="700">V = 12 V   •   R = 4 Ω</text>
+    <text id="ohm-p-txt" x="140" y="192" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600">Power P = V·I = 36.0 W</text>
+
+    <!-- Interactive Circuit Resistor -->
+    <g id="circuit-resistor" transform="translate(40, 214)">
+      <rect x="0" y="0" width="200" height="184" rx="8" fill="#0f172a" stroke="#d97706" stroke-width="2"/>
+      <text x="100" y="34" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11" font-weight="700">LIVE ELECTRON DRIFT</text>
+      <path id="ohm-resistor-path" d="M 16 88 L 48 88 L 58 68 L 78 108 L 98 68 L 118 108 L 138 68 L 148 88 L 184 88" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- 6 Animated Current Carriers -->
+      <circle id="ohm-elec-1" cx="24" cy="88" r="4" fill="#38bdf8" aria-hidden="true"/>
+      <circle id="ohm-elec-2" cx="56" cy="76" r="4" fill="#38bdf8" aria-hidden="true"/>
+      <circle id="ohm-elec-3" cx="86" cy="96" r="4" fill="#38bdf8" aria-hidden="true"/>
+      <circle id="ohm-elec-4" cx="116" cy="100" r="4" fill="#38bdf8" aria-hidden="true"/>
+      <circle id="ohm-elec-5" cx="146" cy="88" r="4" fill="#38bdf8" aria-hidden="true"/>
+      <circle id="ohm-elec-6" cx="172" cy="88" r="4" fill="#38bdf8" aria-hidden="true"/>
+      <text id="ohm-i-txt" x="100" y="152" text-anchor="middle" fill="#fde68a" font-family="monospace" font-size="12.5" font-weight="800">I = 12V / 4Ω = 3.00 A</text>
+    </g>
+
+    <!-- Voltage & Resistance Controls -->
+    <g transform="translate(20, 422)">
+      <g id="btn-ohm-v-dec" class="phys-btn" role="button" tabindex="0" aria-label="Decrease voltage by 2 volts">
+        <rect width="54" height="36" rx="8" fill="#1e293b" stroke="#fbbf24" stroke-width="1.2"/>
+        <text x="27" y="22" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">−V</text>
+      </g>
+      <g id="btn-ohm-v-inc" class="phys-btn" role="button" tabindex="0" aria-label="Increase voltage by 2 volts" transform="translate(60, 0)">
+        <rect width="54" height="36" rx="8" fill="#d97706" stroke="#fbbf24" stroke-width="1.2"/>
+        <text x="27" y="22" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">+V</text>
+      </g>
+      <g id="btn-ohm-r-dec" class="phys-btn" role="button" tabindex="0" aria-label="Decrease resistance by 2 ohms" transform="translate(126, 0)">
+        <rect width="54" height="36" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2"/>
+        <text x="27" y="22" text-anchor="middle" fill="#bae6fd" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">−R</text>
+      </g>
+      <g id="btn-ohm-r-inc" class="phys-btn" role="button" tabindex="0" aria-label="Increase resistance by 2 ohms" transform="translate(186, 0)">
+        <rect width="54" height="36" rx="8" fill="#0369a1" stroke="#38bdf8" stroke-width="1.2"/>
+        <text x="27" y="22" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">+R</text>
+      </g>
+      <text x="120" y="58" text-anchor="middle" fill="#64748b" font-family="system-ui, sans-serif" font-size="10">Tune Voltage (V) &amp; Resistance (Ω)</text>
     </g>
   </g>
 </svg>

@@ -167,7 +167,7 @@
       :ast "/cartridges/phonics-screening.ast" :svg "/cartridges/phonics-screening.svg" :bytecode "/bytecode/phonics-screening.astb")
     (:cartridge :id "photosynthesis" :type "Slide" :stage "KS3 BIOLOGY"
       :ast "/cartridges/photosynthesis.ast" :svg "/cartridges/photosynthesis.svg" :bytecode "/bytecode/photosynthesis.astb")
-    (:cartridge :id "pipeline-sample" :type "App" :stage "KS3"
+    (:cartridge :id "pipeline-sample" :type "Sim" :stage "KS3 PHYSICS"
       :ast "/cartridges/pipeline-sample.ast" :svg "/cartridges/pipeline-sample.svg" :bytecode "/bytecode/pipeline-sample.astb")
     (:cartridge :id "pixel-crypt-quest" :type "Sim" :stage "KS2/KS3 MATHEMATICS"
       :ast "/cartridges/pixel-crypt-quest.ast" :svg "/cartridges/pixel-crypt-quest.svg" :bytecode "/bytecode/pixel-crypt-quest.astb")
