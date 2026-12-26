@@ -88,6 +88,68 @@
     return p.join(' ') + ')';
   }
 
+  const VST_TONE_PRESETS = Object.freeze([
+    { id: 'chime', label: 'Chime', patch: 'patch:wave=triangle;f0=523.25;f1=659.25;dur=0.22;a=0.01;d=0.06;s=0.45;r=0.12;h2=2;vol=0.18' },
+    { id: 'bell', label: 'Warm Bell', patch: 'patch:wave=sine;f0=587.33;f1=587.33;dur=0.36;a=0.008;d=0.12;s=0.35;r=0.22;h2=2.76;vol=0.17' },
+    { id: 'success', label: 'Success Chord', patch: 'melody:wave=triangle;bpm=210;vol=0.20;notes=523.25:0.35,659.25:0.35,783.99:0.75' },
+    { id: 'pop', label: 'Soft Pop', patch: 'patch:wave=sine;f0=392;f1=587.33;dur=0.14;a=0.005;d=0.04;s=0.35;r=0.08;vol=0.15' },
+  ]);
+
+  function serializeInteractionExpr(inter) {
+    if (!inter?.target || !inter?.action) return '';
+    const tgt = toSel(inter.target), tone = inter.tone || VST_TONE_PRESETS[0].patch;
+    if (inter.action === 'load-cartridge') {
+      const cid = slug(inter.cartridgeId, ''); if (!cid) return '';
+      return `(:clickable :target "${esc(tgt)}" (:seq (:tone "${esc(tone)}") (:action "load-cartridge" :id "${esc(cid)}")))`;
+    }
+    if (inter.action === 'tone') return `(:clickable :target "${esc(tgt)}" (:tone "${esc(tone)}"))`;
+    const sp = esc(inter.text || `${strip(tgt)} selected`);
+    if (inter.action === 'speak-tone') return `(:clickable :target "${esc(tgt)}" (:seq (:tone "${esc(tone)}") (:speak "${sp}")))`;
+    return `(:clickable :target "${esc(tgt)}" (:speak "${sp}"))`;
+  }
+
+  function extractSceneInteractions(astText) {
+    const out = [], src = String(astText || '');
+    const re = /\(:clickable\s+:target\s+"(#[^"]+)"\s+([^\n]+)\)/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const target = m[1], body = m[2];
+      const spM = body.match(/:speak\s+"((?:\\.|[^"])*)"/);
+      const tnM = body.match(/:tone\s+"((?:\\.|[^"])*)"/);
+      const lcM = body.match(/:action\s+"load-cartridge"\s+:id\s+"([^"]+)"/);
+      if (lcM) out.push({ target, action: 'load-cartridge', cartridgeId: lcM[1], tone: tnM ? tnM[1] : VST_TONE_PRESETS[0].patch });
+      else if (spM && tnM) out.push({ target, action: 'speak-tone', text: spM[1].replace(/\\"/g, '"'), tone: tnM[1] });
+      else if (spM) out.push({ target, action: 'speak', text: spM[1].replace(/\\"/g, '"') });
+      else if (tnM) out.push({ target, action: 'tone', tone: tnM[1] });
+    }
+    return out;
+  }
+
+  function mergeInteractionsIntoAst(astText, managedTargets, interactions) {
+    const src = String(astText || '').trim();
+    const lines = interactions.map(serializeInteractionExpr).filter(Boolean);
+    const managedSet = new Set(Array.from(managedTargets || []).map(toSel));
+    const reLine = (tgt) => new RegExp(`^[ \\t]*\\(:clickable\\s+:target\\s+"${tgt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^\\n]*\\r?\\n?`, 'gm');
+    let next = src;
+    for (const t of managedSet) next = next.replace(reLine(t), '');
+    if (!lines.length) return next;
+    // Find existing (:gestures ...) block
+    let d = 0, inS = 0, es = 0, inC = 0, gs = -1, ge = -1;
+    for (let i = 0; i < next.length; i++) {
+      const c = next[i];
+      if (inC) { if (c === '\n') inC = 0; continue; }
+      if (inS) { if (es) es = 0; else if (c === '\\') es = 1; else if (c === '"') inS = 0; continue; }
+      if (c === ';') { inC = 1; continue; }
+      if (c === '"') { inS = 1; continue; }
+      if (c === '(') { if (++d === 2 && gs < 0 && next.startsWith('(:gestures', i) && (!next[i + 10] || /\s|\(/.test(next[i + 10]))) gs = i; }
+      else if (c === ')') { if (d === 2 && gs >= 0 && ge < 0) ge = i + 1; d = mx(0, d - 1); }
+    }
+    if (gs >= 0 && ge > gs) {
+      return `${next.slice(0, ge - 1).replace(/\s*$/, '')}\n${lines.map((l) => `    ${l}`).join('\n')}${next.slice(ge - 1)}`;
+    }
+    return patchAstSection(next, 'gestures', lines);
+  }
+
   function patchAstSection(astText, sectionTag, itemLines) {
     const src = String(astText || '').trim(), tag = String(sectionTag || '').replace(/^:/, '');
     const lines = Array.isArray(itemLines) ? itemLines.filter(Boolean) : [];
@@ -217,27 +279,35 @@
     if (ui._visualStage) return ui._visualStage;
     if (typeof document !== 'undefined' && !byId('lumina-visual-stage-css')) { const s = document.createElement('style'); s.id = 'lumina-visual-stage-css'; s.textContent = CSS; document.head.appendChild(s); }
 
-    const st = { active: false, tab: 'shapes', grid: true, gizmos: true, sel: null, shapes: [], motions: [], hist: createHistoryStack(30), drag: null, pDrag: null, els: {} };
+    const st = { active: false, tab: 'shapes', grid: true, gizmos: true, sel: null, shapes: [], motions: [], interactions: [], managedTargets: new Set(), hist: createHistoryStack(30), drag: null, pDrag: null, els: {} };
     const snap = (v) => (st.grid ? rd(v / 10) * 10 : r2(v));
     const findS = (id) => st.shapes.find((s) => s.id === strip(id)) || null;
     const findM = (id) => st.motions.find((m) => m.target === toSel(id)) || null;
+    const findI = (id) => st.interactions.find((x) => x.target === toSel(id)) || null;
     const uid = (k) => { const u = new Set(st.shapes.map((s) => s.id)); let n = st.shapes.length + 1; while (u.has(`${k}-${n}`) || byId(`${k}-${n}`)) n++; return `${k}-${n}`; };
     const ensureDeps = () => { const ll = global.ASTLazyLoader; return Promise.all([ll?.ensurePrimitives?.(), ll?.ensureMathPrimitives?.(ui.engine)]); };
 
     const getAst = () => { const sm = global.ASTPlayerUIStudio, ed = ui.elements?.devEditorAst; return ed?.value ? (sm?.unfoldAstFromStudioEditor ? sm.unfoldAstFromStudioEditor.call(ui, ed.value) : ed.value) : (ui.engine?.getCurrentAstSource?.() || ''); };
     const setEd = (ast) => { const sm = global.ASTPlayerUIStudio, ed = ui.elements?.devEditorAst; if (ed) { ed.value = sm?.foldAstForStudioEditor ? sm.foldAstForStudioEditor.call(ui, ast) : ast; ui._studioInitialAst = ed.value; } };
-    const notifyParent = (ast) => ui.engine?.notifyParent?.({ type: 'STUDIO_STAGE_SYNC', astText: ast || getAst(), svgText: ui.engine?.getCleanCompanionSvg?.() || ui.engine?.getStageSvgSnapshot?.() || '', shapes: st.shapes.map((s) => ({ ...s })), motions: st.motions.map((m) => ({ ...m })), selectedId: st.sel });
+    const notifyParent = (ast) => ui.engine?.notifyParent?.({ type: 'STUDIO_STAGE_SYNC', astText: ast || getAst(), svgText: ui.engine?.getCleanCompanionSvg?.() || ui.engine?.getStageSvgSnapshot?.() || '', shapes: st.shapes.map((s) => ({ ...s })), motions: st.motions.map((m) => ({ ...m })), interactions: st.interactions.map((x) => ({ ...x })), selectedId: st.sel });
 
     function syncFromScene(seed) {
       const ast = getAst(), ex = extractSceneShapesAndMotions(ui.engine, ast);
       st.shapes = ex.shapes; st.motions = ex.motions;
+      const shapeTargetSet = new Set(st.shapes.map((s) => toSel(s.id)));
+      const extracted = extractSceneInteractions(ast);
+      st.interactions = extracted.filter((x) => shapeTargetSet.has(x.target) || st.managedTargets.has(x.target));
+      st.interactions.forEach((x) => st.managedTargets.add(x.target));
       if (seed && !st.hist.size() && ast) st.hist.push({ ast, selectedId: st.sel });
       if (st.sel && !findS(st.sel) && !byId(st.sel)) st.sel = null;
       renderAll();
     }
 
     function commitAst(rec = true) {
-      const next = patchAstSection(patchAstSection(getAst(), 'shapes', st.shapes.map(serializeShapeExpr)), 'motions', st.motions.map(serializeMotionExpr));
+      let next = patchAstSection(patchAstSection(getAst(), 'shapes', st.shapes.map(serializeShapeExpr)), 'motions', st.motions.map(serializeMotionExpr));
+      if (st.managedTargets.size > 0 || st.interactions.length > 0) {
+        next = mergeInteractionsIntoAst(next, st.managedTargets, st.interactions);
+      }
       setEd(next); if (rec) st.hist.push({ ast: next, selectedId: st.sel });
       const eng = ui.engine, wasPlaying = Boolean(eng?.isPlaying);
       ensureDeps().then(() => {
@@ -251,7 +321,7 @@
     const togglePlay = () => { ui.engine.isPlaying ? ui.engine.pause() : ui.engine.play(); renderTb(); };
     const resetSim = () => { ui.engine.mathMotion?.reset?.(); ui.engine.seek?.(0); renderAll(); };
     const dupSel = () => { const o = findS(st.sel); if (!o) return; const c = { ...o, id: uid(o.kind), x: mn(740, o.x + 20), y: mn(430, o.y + 20) }; st.shapes.push(c); st.sel = c.id; commitAst(); };
-    const delSel = () => { if (!st.sel || !findS(st.sel)) return; st.shapes = st.shapes.filter((s) => s.id !== st.sel); st.motions = st.motions.filter((m) => m.target !== `#${st.sel}`); st.sel = null; commitAst(); };
+    const delSel = () => { if (!st.sel || !findS(st.sel)) return; const oldT = `#${st.sel}`; st.shapes = st.shapes.filter((s) => s.id !== st.sel); st.motions = st.motions.filter((m) => m.target !== oldT); st.interactions = st.interactions.filter((x) => x.target !== oldT); st.managedTargets.add(oldT); st.sel = null; commitAst(); };
 
     function ensureDom() {
       if (st.els.tb) return;
@@ -281,7 +351,7 @@
 
     function renderInspector() {
       const els = st.els, ib = els.ib; if (!ib) return;
-      const id = st.sel, s = id ? findS(id) : null, dom = id ? byId(id) : null, m = id ? findM(id) : null;
+      const id = st.sel, s = id ? findS(id) : null, dom = id ? byId(id) : null, m = id ? findM(id) : null, act = id ? findI(id) : null;
       if (!id || (!s && !dom)) { els.it.textContent = 'Inspector'; els.ik.textContent = `${st.shapes.length}S·${st.motions.length}M`; ib.innerHTML = '<div class="vm">Select or drag a shape.</div>'; return; }
       els.it.textContent = `#${id}`; els.ik.textContent = s ? s.kind : dom.tagName.toLowerCase();
       const out = [];
@@ -293,7 +363,7 @@
           '</div><div class="vg"><button class="vb" data-lyr="-1">Back</button><button class="vb" data-lyr="1">Front</button></div>');
       }
       out.push('<div class="vf" style="border-top:1px solid var(--d);padding-top:6px;gap:6px">');
-      const opt = (v, l, s) => `<option value="${v}"${s ? ' selected' : ''}>${l}</option>`;
+      const opt = (v, l, sel) => `<option value="${v}"${sel ? ' selected' : ''}>${l}</option>`;
       if (!m) out.push(`<select class="vi" id="vst-qm">${opt('', 'Attach motion…')}${MOTION_CATALOG.map((c) => opt(c.kind, c.label)).join('')}</select>`);
       else {
         const eo = getEasings().map((e) => opt(e, e, (m.ease || 'linear') === e)).join('');
@@ -302,6 +372,19 @@
             const l = k.length <= 2 ? k.toUpperCase() : cap(k).slice(0, 6);
             return tp === 'e' ? wrap(l, `<select class="vi" data-mf="${k}">${eo}</select>`) : fld(l, 'data-mf', k, r2(m[k] ?? 0), 'number', tp || 0);
           }).join(''), '</div>');
+      }
+      out.push('</div><div class="vf" style="border-top:1px solid var(--d);padding-top:6px;gap:5px"><span class="vm">ON CLICK (v2.7.0)</span>');
+      const actKind = act?.action || '';
+      out.push(`<select class="vi" id="vst-act">${opt('', 'No click action', !actKind)}${opt('speak-tone', 'Speak + Synth Chime', actKind === 'speak-tone')}${opt('speak', 'Speak Only (TTS/BSL)', actKind === 'speak')}${opt('tone', 'Play Synth Tone', actKind === 'tone')}${opt('load-cartridge', 'Open Cartridge Link', actKind === 'load-cartridge')}</select>`);
+      if (act && (act.action === 'speak' || act.action === 'speak-tone')) {
+        out.push(fld('Speak Text', 'data-if', 'text', act.text || (s?.label ? `${s.label} selected` : `${id} selected`), 'text', 0, 1));
+      }
+      if (act && (act.action === 'tone' || act.action === 'speak-tone' || act.action === 'load-cartridge')) {
+        const curTone = act.tone || VST_TONE_PRESETS[0].patch;
+        out.push(wrap('Tone', `<select class="vi" data-if="tone">${VST_TONE_PRESETS.map((tp) => opt(tp.patch, tp.label, curTone === tp.patch)).join('')}</select>`, 1));
+      }
+      if (act && act.action === 'load-cartridge') {
+        out.push(fld('Cartridge ID', 'data-if', 'cartridgeId', act.cartridgeId || 'altar-anatomy', 'text', 0, 1));
       }
       ib.innerHTML = out.join('') + '</div>';
     }
@@ -405,15 +488,40 @@
       on(els.insp, 'input', (e) => {
         const t = e.target, ds = t.dataset, isN = t.type === 'number', val = isN ? Number(t.value) : t.value;
         if (isN && !Number.isFinite(val)) return;
-        const s = st.sel ? findS(st.sel) : null, m = st.sel ? findM(st.sel) : null;
+        const s = st.sel ? findS(st.sel) : null, m = st.sel ? findM(st.sel) : null, act = st.sel ? findI(st.sel) : null;
         if (s && ds.sf) {
-          if (ds.sf === 'id') { const nid = slug(val, s.id), old = `#${s.id}`; s.id = nid; st.sel = nid; st.motions.forEach((mo) => { if (mo.target === old) mo.target = `#${nid}`; }); }
-          else { s[ds.sf] = val; if (isN) { renderSel(); renderGizmos(); } }
+          if (ds.sf === 'id') {
+            const nid = slug(val, s.id), old = `#${s.id}`; s.id = nid; st.sel = nid;
+            st.motions.forEach((mo) => { if (mo.target === old) mo.target = `#${nid}`; });
+            st.interactions.forEach((ix) => { if (ix.target === old) ix.target = `#${nid}`; });
+            if (st.managedTargets.has(old)) { st.managedTargets.add(`#${nid}`); }
+          } else { s[ds.sf] = val; if (isN) { renderSel(); renderGizmos(); } }
           sched();
         } else if (m && ds.mf) { m[ds.mf] = val; renderGizmos(); sched(); }
+        else if (act && ds.if) { act[ds.if] = val; sched(); }
       });
 
-      on(els.insp, 'change', (e) => { if (e.target.id === 'vst-qm' && e.target.value) attachMotion(e.target.value); });
+      on(els.insp, 'change', (e) => {
+        if (e.target.id === 'vst-qm' && e.target.value) attachMotion(e.target.value);
+        else if (e.target.id === 'vst-act' && st.sel) {
+          const tgt = `#${st.sel}`, kind = e.target.value, s = findS(st.sel);
+          st.managedTargets.add(tgt);
+          st.interactions = st.interactions.filter((x) => x.target !== tgt);
+          if (kind) {
+            st.interactions.push({
+              target: tgt,
+              action: kind,
+              text: s?.label ? `${s.label} selected` : `${st.sel} selected`,
+              tone: VST_TONE_PRESETS[0].patch,
+              cartridgeId: 'altar-anatomy',
+            });
+          }
+          commitAst();
+        } else if (e.target.dataset?.if === 'tone' && st.sel) {
+          const act = findI(st.sel);
+          if (act) { act.tone = e.target.value; commitAst(); }
+        }
+      });
       on(els.insp, 'click', (e) => {
         if (e.target.closest('[data-rmm]') && st.sel) { st.motions = st.motions.filter((m) => m.target !== `#${st.sel}`); commitAst(); return; }
         const dir = Number(e.target.closest('[data-lyr]')?.dataset.lyr);

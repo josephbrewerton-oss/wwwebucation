@@ -35,9 +35,15 @@ import {
 } from '../data/studioPresets';
 import {
   cartridgeTypeForKind,
+  clearStudioAutosave,
+  createSpecHistoryStack,
+  deleteStudioDraft,
+  duplicateStudioDraft,
   esc,
   extractBslSampleSpeech,
+  loadStudioAutosave,
   loadStudioDrafts,
+  saveStudioAutosave,
   saveStudioDraft,
   specSupportsShapes,
   type StudioEditorContext,
@@ -51,6 +57,7 @@ import type { HotspotEditorState } from '../components/studio/hotspotEditor';
 import type { DragMatchEditorState } from '../components/studio/dragMatchEditor';
 import type { InteractiveMapEditorState } from '../components/studio/interactiveMapEditor';
 import type { StudioNanoPanelController } from '../components/studio/nanoPanelController';
+import type { ImportedCartridgePayload } from '../components/studio/importAuditPanel';
 
 export function renderStudioPage(): HTMLElement {
   const base = getBaseUrl();
@@ -79,9 +86,14 @@ export function renderStudioPage(): HTMLElement {
   let crosswordEditorMod: typeof import('../components/studio/crosswordEditor') | null = null;
   let interactiveMapEditorMod: typeof import('../components/studio/interactiveMapEditor') | null = null;
   let shapesPanelMod: typeof import('../components/studio/shapesPanel') | null = null;
+  let v270PanelMod: typeof import('../components/studio/v270EnhancementsPanel') | null = null;
+  let importAuditMod: typeof import('../components/studio/importAuditPanel') | null = null;
   let nanoPanelCtrl: StudioNanoPanelController | null = null;
   let nanoPanelPromise: Promise<StudioNanoPanelController> | null = null;
   let renderGeneration = 0;
+
+  const specHistory = createSpecHistoryStack(40);
+  specHistory.reset(currentSpec);
 
   let compiled: CompiledSkillCartridge | null = null;
   let compiledSourceBytes = 0;
@@ -91,11 +103,15 @@ export function renderStudioPage(): HTMLElement {
   let notesOpen = false;
   let nanoOpen = false;
   let shapesOpen = false;
+  let v270Open = false;
+  let importAuditOpen = false;
   let embedOpen = false;
   let visualStageOpen = false;
   let stageAstOverride: string | null = null;
   let stageSvgOverride: string | null = null;
+  let remixSourceLabel: string | null = null;
   let lastSavedVaultId: string | null = null;
+  let suppressHistoryPush = false;
 
   void initCartridgeVault().catch(() => {});
 
@@ -106,13 +122,13 @@ export function renderStudioPage(): HTMLElement {
         <div class="studio-breadcrumb">
           <span>WWWebucation</span>
           <span aria-hidden="true">/</span>
-          <span>Lumina Studio</span>
+          <span>Lumina Studio v2.7.0</span>
           <span aria-hidden="true">·</span>
           <span id="studio-live-metrics" class="studio-metrics-text">Compiling…</span>
         </div>
         <h1>Lumina Cartridge Studio</h1>
         <p class="studio-subtitle">
-          Author interactive, offline-first vector cartridges in plain forms—compile to kilobytes, test live with the procedural BSL avatar, and export anywhere.
+          Author interactive, offline-first Lumina v2.7.0 vector cartridges in plain forms—add checkpoints, procedural audio, visual stage motions &amp; click actions, remix existing lessons, and export anywhere.
         </p>
       </div>
       <div class="studio-header-actions">
@@ -122,11 +138,30 @@ export function renderStudioPage(): HTMLElement {
             <option value="">Saved Drafts…</option>
           </select>
         </label>
+        <button type="button" id="studio-btn-dup-draft" class="studio-btn studio-btn-ghost" disabled title="Duplicate selected draft">
+          Copy Draft
+        </button>
+        <button type="button" id="studio-btn-del-draft" class="studio-btn studio-btn-ghost" disabled title="Delete selected draft">
+          Delete
+        </button>
+        <button type="button" id="studio-btn-toggle-import" class="studio-btn studio-btn-ghost" aria-expanded="false">
+          Import / Audit
+        </button>
         <button type="button" id="studio-btn-save-top" class="studio-btn studio-btn-primary">
           Save to Vault
         </button>
       </div>
     </header>
+
+    <div id="studio-autosave-banner" class="studio-notes-panel" hidden style="margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span id="studio-autosave-msg" style="font-size:0.84rem; font-weight:600;"></span>
+        <div style="display:flex; gap:6px;">
+          <button type="button" id="studio-autosave-restore" class="studio-btn studio-btn-primary">Restore Unsaved Work</button>
+          <button type="button" id="studio-autosave-dismiss" class="studio-btn studio-btn-ghost">Dismiss</button>
+        </div>
+      </div>
+    </div>
 
     <nav class="studio-template-bar" aria-label="Cartridge templates">
       <div class="studio-template-tabs" role="tablist" id="studio-template-tabs"></div>
@@ -138,9 +173,18 @@ export function renderStudioPage(): HTMLElement {
         <div class="studio-pane-toolbar">
           <div class="studio-pane-heading">
             <h2>1. Author Content</h2>
-            <span class="studio-pane-hint" id="studio-editor-stats">Live deterministic compiler</span>
+            <span class="studio-pane-hint" id="studio-editor-stats">Live Lumina v2.7.0 compiler</span>
           </div>
           <div class="studio-pane-controls">
+            <button type="button" id="studio-btn-undo" class="studio-btn studio-btn-ghost" disabled title="Undo form change (Ctrl+Z)">
+              Undo
+            </button>
+            <button type="button" id="studio-btn-redo" class="studio-btn studio-btn-ghost" disabled title="Redo form change (Ctrl+Shift+Z)">
+              Redo
+            </button>
+            <button type="button" id="studio-btn-toggle-v270" class="studio-btn studio-btn-ghost" aria-expanded="false">
+              v2.7.0 Mastery &amp; Audio
+            </button>
             <button type="button" id="studio-btn-toggle-nano" class="studio-btn studio-btn-nano" aria-expanded="false">
               Guide Me, Nano
             </button>
@@ -154,6 +198,41 @@ export function renderStudioPage(): HTMLElement {
               Reset Sample
             </button>
           </div>
+        </div>
+
+        <div id="studio-remix-banner" class="studio-notes-panel" hidden style="border-color:#0284c7;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <strong id="studio-remix-title" style="font-size:0.86rem;">Remix Mode Active</strong>
+              <span class="studio-pane-hint" style="display:block;">Editing imported cartridge safely in Visual Stage &amp; AST/Nano Dock. Template forms below are paused so your imported cartridge cannot be overwritten.</span>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="studio-remix-open-ast" class="studio-mini-btn">Edit AST / Nano</button>
+              <button type="button" id="studio-remix-exit" class="studio-mini-btn studio-mini-danger">Exit Remix Mode</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="studio-import-audit-panel" class="studio-notes-panel" hidden>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <div>
+              <strong style="font-size:0.86rem;">Import, Remix &amp; Live Preflight Audit</strong>
+              <span class="studio-pane-hint" style="display:block;">Open local <code>.astb</code> / <code>.ast</code> / <code>.svg</code> files, remix any curriculum or Vault cartridge, and run real <code>verifyCartridge</code> checks.</span>
+            </div>
+            <button type="button" id="studio-btn-close-import" class="studio-mini-btn">Close</button>
+          </div>
+          <div id="studio-import-audit-body"></div>
+        </div>
+
+        <div id="studio-v270-panel" class="studio-notes-panel" hidden>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <div>
+              <strong style="font-size:0.86rem;">Lumina v2.7.0 Mastery, Audio &amp; Links</strong>
+              <span class="studio-pane-hint" style="display:block;">Add remediation checkpoints, procedural Web Audio themes, cross-cartridge jump chips, and review persisted Visual Stage behaviours.</span>
+            </div>
+            <button type="button" id="studio-btn-close-v270" class="studio-mini-btn">Close</button>
+          </div>
+          <div id="studio-v270-body"></div>
         </div>
 
         <div id="studio-shapes-panel" class="studio-notes-panel" hidden>
@@ -296,6 +375,9 @@ export function renderStudioPage(): HTMLElement {
             <button type="button" id="studio-exp-pdf" class="studio-btn studio-btn-secondary">
               A4 PDF Handout
             </button>
+            <button type="button" id="studio-exp-audit" class="studio-btn studio-btn-ghost">
+              Preflight Audit
+            </button>
             <button type="button" id="studio-exp-open-player" class="studio-btn studio-btn-ghost">
               Open in Player
             </button>
@@ -335,12 +417,131 @@ export function renderStudioPage(): HTMLElement {
   const shapesPanel = root.querySelector<HTMLDivElement>('#studio-shapes-panel')!;
   const shapesToggleBtn = root.querySelector<HTMLButtonElement>('#studio-btn-toggle-shapes')!;
   const shapesBodyEl = root.querySelector<HTMLDivElement>('#studio-shapes-body')!;
+  const v270Panel = root.querySelector<HTMLDivElement>('#studio-v270-panel')!;
+  const v270ToggleBtn = root.querySelector<HTMLButtonElement>('#studio-btn-toggle-v270')!;
+  const v270BodyEl = root.querySelector<HTMLDivElement>('#studio-v270-body')!;
+  const importAuditPanel = root.querySelector<HTMLDivElement>('#studio-import-audit-panel')!;
+  const importAuditToggleBtn = root.querySelector<HTMLButtonElement>('#studio-btn-toggle-import')!;
+  const importAuditBodyEl = root.querySelector<HTMLDivElement>('#studio-import-audit-body')!;
+  const remixBannerEl = root.querySelector<HTMLDivElement>('#studio-remix-banner')!;
+  const remixTitleEl = root.querySelector<HTMLElement>('#studio-remix-title')!;
+  const autosaveBannerEl = root.querySelector<HTMLDivElement>('#studio-autosave-banner')!;
+  const autosaveMsgEl = root.querySelector<HTMLSpanElement>('#studio-autosave-msg')!;
+  const undoBtn = root.querySelector<HTMLButtonElement>('#studio-btn-undo')!;
+  const redoBtn = root.querySelector<HTMLButtonElement>('#studio-btn-redo')!;
+  const dupDraftBtn = root.querySelector<HTMLButtonElement>('#studio-btn-dup-draft')!;
+  const delDraftBtn = root.querySelector<HTMLButtonElement>('#studio-btn-del-draft')!;
   const embedPanel = root.querySelector<HTMLDivElement>('#studio-embed-panel')!;
   const embedCodeEl = root.querySelector<HTMLPreElement>('#studio-embed-code')!;
   const workspaceEl = root.querySelector<HTMLDivElement>('.studio-workspace')!;
   const visualStageBtn = root.querySelector<HTMLButtonElement>('#studio-btn-visual-stage')!;
   const motionSandboxBtn = root.querySelector<HTMLButtonElement>('#studio-btn-motion-sandbox')!;
   const astDockBtn = root.querySelector<HTMLButtonElement>('#studio-btn-ast-dock')!;
+
+  function updateHistoryButtons() {
+    undoBtn.disabled = !specHistory.canUndo();
+    redoBtn.disabled = !specHistory.canRedo();
+  }
+
+  function updateDraftActionButtons() {
+    const hasSel = Boolean(draftSelectEl.value);
+    dupDraftBtn.disabled = !hasSel;
+    delDraftBtn.disabled = !hasSel;
+  }
+
+  function updateRemixBanner() {
+    const active = Boolean(remixSourceLabel);
+    remixBannerEl.hidden = !active;
+    formHostEl.style.opacity = active ? '0.45' : '';
+    formHostEl.style.pointerEvents = active ? 'none' : '';
+    if (active) {
+      remixTitleEl.textContent = `Remix Mode · ${remixSourceLabel}`;
+    }
+  }
+
+  function updateV270ButtonLabel() {
+    const cpCount = Array.isArray(currentSpec.checkpoints) ? currentSpec.checkpoints.length : 0;
+    const lnkCount = Array.isArray(currentSpec.links) ? currentSpec.links.length : 0;
+    const fxCount =
+      (Array.isArray(currentSpec.motions) ? currentSpec.motions.length : 0) +
+      (Array.isArray(currentSpec.interactions) ? currentSpec.interactions.length : 0);
+    const total = cpCount + lnkCount + fxCount;
+    v270ToggleBtn.textContent =
+      total > 0 ? `v2.7.0 Mastery (${total})` : 'v2.7.0 Mastery & Audio';
+  }
+
+  function renderV270Panel() {
+    updateV270ButtonLabel();
+    if (!v270Open) return;
+    const v270Ctx = {
+      bodyEl: v270BodyEl,
+      getCurrentSpec: () => currentSpec,
+      updateBadgeLabel: updateV270ButtonLabel,
+      compileNow,
+      scheduleCompile,
+      setStatus,
+    };
+    if (v270PanelMod) {
+      v270PanelMod.renderV270EnhancementsBody(v270Ctx);
+      return;
+    }
+    v270BodyEl.innerHTML = '<p class="studio-pane-hint">Loading Lumina v2.7.0 Mastery &amp; Audio panel…</p>';
+    void import('../components/studio/v270EnhancementsPanel')
+      .then((mod) => {
+        v270PanelMod = mod;
+        if (v270Open) mod.renderV270EnhancementsBody(v270Ctx);
+      })
+      .catch((err) => setStatus(`Could not load Mastery panel: ${err?.message || 'error'}`, true));
+  }
+
+  function applyImportedCartridge(payload: ImportedCartridgePayload) {
+    remixSourceLabel = payload.sourceLabel;
+    stageAstOverride = payload.astText;
+    stageSvgOverride = payload.svgText;
+    compiled = {
+      id: payload.id,
+      title: payload.title,
+      stage: payload.stage,
+      kind: activeKind,
+      astText: payload.astText,
+      svgText: payload.svgText,
+      stats: `${payload.sourceLabel} · Remix Mode`,
+    };
+    updateRemixBanner();
+    applyCompiledBytesAndMetrics(payload.astText, payload.svgText, `${payload.sourceLabel} · Remix Mode`);
+    pushCompiledToIframe();
+    setVisualStageWorkspace(true, false);
+    window.setTimeout(() => {
+      if (iframeReady && iframeEl.contentWindow) {
+        iframeEl.contentWindow.postMessage({ type: 'SET_VISUAL_STAGE_MODE', enabled: true }, '*');
+      }
+    }, 140);
+    setStatus(`Opened "${payload.title}" in Remix Mode. Edit in Visual Stage or AST/Nano Dock.`);
+  }
+
+  function renderImportAuditPanel() {
+    if (!importAuditOpen) return;
+    const iaCtx = {
+      bodyEl: importAuditBodyEl,
+      getCompiledSnapshot: () =>
+        compiled
+          ? { id: compiled.id, title: compiled.title, astText: compiled.astText, svgText: compiled.svgText }
+          : null,
+      onImportCartridge: applyImportedCartridge,
+      setStatus,
+    };
+    if (importAuditMod) {
+      importAuditMod.renderImportAuditPanelBody(iaCtx);
+      return;
+    }
+    importAuditBodyEl.innerHTML = '<p class="studio-pane-hint">Loading Import, Remix &amp; Preflight Audit…</p>';
+    void import('../components/studio/importAuditPanel')
+      .then((mod) => {
+        importAuditMod = mod;
+        if (importAuditOpen) mod.renderImportAuditPanelBody(iaCtx);
+      })
+      .catch((err) => setStatus(`Could not load Import/Audit panel: ${err?.message || 'error'}`, true));
+  }
 
   function setStatus(msg: string, isError = false) {
     statusLineEl.textContent = msg;
@@ -434,16 +635,17 @@ export function renderStudioPage(): HTMLElement {
     return nanoPanelPromise;
   }
 
-  function populateDraftSelector() {
+  function populateDraftSelector(selectedId = '') {
     const drafts = loadStudioDrafts();
     draftSelectEl.innerHTML =
       `<option value="">Saved Drafts (${drafts.length})</option>` +
       drafts
         .map(
           (d) =>
-            `<option value="${esc(d.id)}">${esc(d.spec.title || d.id)} (${esc(d.spec.kind)})</option>`
+            `<option value="${esc(d.id)}" ${d.id === selectedId ? 'selected' : ''}>${esc(d.spec.title || d.id)} (${esc(d.spec.kind)})</option>`
         )
         .join('');
+    updateDraftActionButtons();
   }
 
   function updateEmbedSnippet() {
@@ -506,18 +708,27 @@ export function renderStudioPage(): HTMLElement {
 
   function compileNow(pushToPlayer = true, preserveStageOverride = false) {
     try {
-      if (preserveStageOverride && stageAstOverride && compiled) {
+      const keepOverride = Boolean((preserveStageOverride || remixSourceLabel) && stageAstOverride && compiled);
+      if (keepOverride && stageAstOverride && compiled) {
         applyCompiledBytesAndMetrics(stageAstOverride, stageSvgOverride || compiled.svgText);
         if (pushToPlayer) pushCompiledToIframe();
+        if (importAuditOpen) renderImportAuditPanel();
         return;
       }
       stageAstOverride = null;
       stageSvgOverride = null;
       compiled = compileAnySkillCartridge(currentSpec);
       applyCompiledBytesAndMetrics(compiled.astText, compiled.svgText);
+      if (!suppressHistoryPush) {
+        specHistory.push(currentSpec);
+        updateHistoryButtons();
+        saveStudioAutosave(currentSpec);
+      }
+      updateV270ButtonLabel();
       if (pushToPlayer) {
         pushCompiledToIframe();
       }
+      if (importAuditOpen) renderImportAuditPanel();
     } catch (err: any) {
       setStatus(`Compile issue: ${err?.message || 'Check form fields'}`, true);
     }
@@ -543,18 +754,22 @@ export function renderStudioPage(): HTMLElement {
   function saveCurrentToVault(): { id: string; kb: string } | null {
     compileNow(false, true);
     if (!compiled || compiledSourceBytes <= 0) return null;
+    const hasCheckpoints = Array.isArray(currentSpec.checkpoints) && currentSpec.checkpoints.length > 0;
     const created = createCustomCartridge({
       title: compiled.title,
       category: 'Lumina Studio',
       stage: compiled.stage,
-      desc: `${compiled.stats} — Authored in Lumina Studio`,
-      type: cartridgeTypeForKind(compiled.kind),
+      desc: `${compiled.stats} — Authored in Lumina Studio v2.7.0`,
+      type: remixSourceLabel ? 'Sim' : cartridgeTypeForKind(compiled.kind, hasCheckpoints),
       svgMarkup: compiled.svgText,
       astSource: compiled.astText,
     });
     lastSavedVaultId = created.id;
-    saveStudioDraft(created.id, currentSpec);
-    populateDraftSelector();
+    if (!remixSourceLabel) {
+      saveStudioDraft(created.id, currentSpec);
+      clearStudioAutosave();
+      populateDraftSelector(created.id);
+    }
     const kb = ((compiledBytes?.byteLength || compiledSourceBytes) / 1024).toFixed(1);
     return { id: created.id, kb };
   }
@@ -562,17 +777,26 @@ export function renderStudioPage(): HTMLElement {
   const editorTabpanelEl = root.querySelector<HTMLElement>('#studio-editor-tabpanel');
 
   function activateTemplateKind(nextKind: SkillCartridgeKind, restoreFocus = false) {
-    if (!nextKind || nextKind === activeKind) return;
+    if (!nextKind || (nextKind === activeKind && !remixSourceLabel)) return;
+    if (remixSourceLabel) {
+      remixSourceLabel = null;
+      stageAstOverride = null;
+      stageSvgOverride = null;
+      updateRemixBanner();
+    }
     specCache.set(activeKind, currentSpec);
     activeKind = nextKind;
     currentSpec = specCache.get(nextKind) || createDefaultPreset(nextKind);
     specCache.set(nextKind, currentSpec);
     hotspotState.activeHotspotIndex = 0;
     dragMatchState.activeZoneIndex = 0;
+    specHistory.reset(currentSpec);
+    updateHistoryButtons();
     nanoPanelCtrl?.clearStagedProposals();
     if (nanoOpen) nanoPanelCtrl?.syncTemplateHints();
     renderTemplateBar();
     renderShapesPanel();
+    renderV270Panel();
     renderForm();
     compileNow(true);
     if (restoreFocus) {
@@ -736,19 +960,34 @@ export function renderStudioPage(): HTMLElement {
       if (typeof e.data.svgText === 'string' && e.data.svgText.trim()) {
         stageSvgOverride = e.data.svgText;
       }
-      if (Array.isArray(e.data.shapes) && specSupportsShapes(currentSpec)) {
-        currentSpec.shapes = e.data.shapes.map((s: any) => ({ ...s }));
-        updateShapesButtonLabel();
-        if (shapesOpen) renderShapesPanel();
+      if (!remixSourceLabel) {
+        if (Array.isArray(e.data.shapes) && specSupportsShapes(currentSpec)) {
+          currentSpec.shapes = e.data.shapes.map((s: any) => ({ ...s }));
+          updateShapesButtonLabel();
+          if (shapesOpen) renderShapesPanel();
+        }
+        if (Array.isArray(e.data.motions)) {
+          currentSpec.motions = e.data.motions.map((m: any) => ({ ...m }));
+        }
+        if (Array.isArray(e.data.interactions)) {
+          currentSpec.interactions = e.data.interactions.map((ix: any) => ({ ...ix }));
+        }
+        specHistory.push(currentSpec);
+        updateHistoryButtons();
+        saveStudioAutosave(currentSpec);
+        updateV270ButtonLabel();
+        if (v270Open) renderV270Panel();
       }
       const mCount = Array.isArray(e.data.motions) ? e.data.motions.length : 0;
       const sCount = Array.isArray(e.data.shapes) ? e.data.shapes.length : 0;
+      const iCount = Array.isArray(e.data.interactions) ? e.data.interactions.length : 0;
       try {
         applyCompiledBytesAndMetrics(
           syncedAst,
           stageSvgOverride || (compiled ? compiled.svgText : ''),
-          `Visual Stage synced · ${sCount} shape(s), ${mCount} motion(s)`
+          `Visual Stage persisted · ${sCount} shape(s), ${mCount} motion(s)${iCount ? `, ${iCount} click action(s)` : ''}`
         );
+        if (importAuditOpen) renderImportAuditPanel();
       } catch (err: any) {
         setStatus(`Visual Stage sync issue: ${err?.message || 'Check AST syntax'}`, true);
       }
@@ -781,6 +1020,7 @@ export function renderStudioPage(): HTMLElement {
   motionSandboxBtn.addEventListener('click', () => {
     const sandboxSvg = `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">\n  <rect width="800" height="480" fill="#0b1120" />\n  <rect x="44" y="54" width="712" height="372" rx="14" fill="#0f172a" stroke="#1e293b" stroke-width="1.5" />\n  <text x="64" y="84" fill="#38bdf8" font-size="13" font-weight="800" font-family="system-ui, sans-serif">LUMINA VISUAL MOTION SANDBOX</text>\n  <text x="64" y="102" fill="#94a3b8" font-size="11" font-family="system-ui, sans-serif">Drag shapes or motion gizmos directly on stage — edits compile live to .astb</text>\n  <circle cx="240" cy="255" r="88" fill="none" stroke="#1e293b" stroke-dasharray="4 4" />\n  <line x1="430" y1="180" x2="690" y2="180" stroke="#1e293b" stroke-dasharray="4 4" />\n  <rect x="430" y="250" width="260" height="140" rx="8" fill="none" stroke="#1e293b" stroke-dasharray="4 4" />\n</svg>`;
     const sandboxAst = `(:scene :id "visual-motion-sandbox" :type "Sim" :title "Visual Motion Sandbox" :stage "LUMINA VISUAL STUDIO" :duration 10.0\n  (:keyframes (\n    (:t 0.00 :title "Stage Primitives" :rule "Drag any shape or gizmo handle on stage to edit live AST")\n    (:t 0.50 :title "Zero-GC Motions" :rule "Orbit, patrol, oscillate, and bounce-bounds run in Float32Array SoA memory")\n  ))\n  (:shapes (\n    (:use-shape "star" :id "sandbox-star" :x 240 :y 255 :r 30 :points 6 :fill "#f59e0b" :stroke "#fde047")\n    (:use-shape "planet" :id "sandbox-planet" :x 328 :y 255 :r 18 :fill "#0ea5e9" :stroke "#7dd3fc")\n    (:use-shape "arrow" :id "sandbox-patrol" :x 430 :y 180 :w 56 :h 22 :fill "#10b981" :stroke "#6ee7b7")\n    (:use-shape "hexagon" :id "sandbox-bouncer" :x 520 :y 310 :r 20 :fill "#8b5cf6" :stroke "#c4b5fd")\n    (:use-shape "pill" :id "sandbox-badge" :x 515 :y 90 :w 176 :h 28 :fill "#1e293b" :stroke "#38bdf8" :label "ZERO-GC MOTION")\n  ))\n  (:motions (\n    (:use-motion "orbit" :id "m-orbit" :target "#sandbox-planet" :cx 240 :cy 255 :rx 88 :ry 88 :speed 72)\n    (:use-motion "patrol" :id "m-patrol" :target "#sandbox-patrol" :x1 430 :y1 180 :x2 670 :y2 180 :speed 140 :ping-pong true :ease "inOutSine")\n    (:use-motion "bounce-bounds" :id "m-bounce" :target "#sandbox-bouncer" :x 520 :y 310 :vx 135 :vy 95 :min-x 452 :max-x 668 :min-y 272 :max-y 368 :radius 20 :restitution 1)\n    (:use-motion "oscillate" :id "m-badge" :target "#sandbox-badge" :cx 515 :cy 90 :amp-x 0 :amp-y 5 :freq 0.6 :ease "inOutSine")\n  ))\n)`;
+    remixSourceLabel = 'Visual Motion Sandbox';
     stageAstOverride = sandboxAst;
     stageSvgOverride = sandboxSvg;
     if (compiled) {
@@ -791,6 +1031,7 @@ export function renderStudioPage(): HTMLElement {
         stage: 'LUMINA VISUAL STUDIO',
       };
     }
+    updateRemixBanner();
     applyCompiledBytesAndMetrics(sandboxAst, sandboxSvg, 'Visual Motion Sandbox · 5 shapes, 4 motions');
     pushCompiledToIframe();
     setVisualStageWorkspace(true, false);
@@ -818,6 +1059,83 @@ export function renderStudioPage(): HTMLElement {
       }
     }, 150);
   });
+
+  v270ToggleBtn.addEventListener('click', () => {
+    v270Open = !v270Open;
+    v270Panel.hidden = !v270Open;
+    v270ToggleBtn.setAttribute('aria-expanded', String(v270Open));
+    if (v270Open) renderV270Panel();
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-btn-close-v270')?.addEventListener('click', () => {
+    v270Open = false;
+    v270Panel.hidden = true;
+    v270ToggleBtn.setAttribute('aria-expanded', 'false');
+  });
+
+  const openImportAuditPanel = (forceOpen?: boolean) => {
+    importAuditOpen = typeof forceOpen === 'boolean' ? forceOpen : !importAuditOpen;
+    importAuditPanel.hidden = !importAuditOpen;
+    importAuditToggleBtn.setAttribute('aria-expanded', String(importAuditOpen));
+    if (importAuditOpen) renderImportAuditPanel();
+  };
+
+  importAuditToggleBtn.addEventListener('click', () => openImportAuditPanel());
+  root.querySelector<HTMLButtonElement>('#studio-btn-close-import')?.addEventListener('click', () => openImportAuditPanel(false));
+  root.querySelector<HTMLButtonElement>('#studio-exp-audit')?.addEventListener('click', () => {
+    openImportAuditPanel(true);
+    importAuditPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-remix-open-ast')?.addEventListener('click', () => {
+    if (iframeReady && iframeEl.contentWindow) {
+      iframeEl.contentWindow.postMessage({ type: 'OPEN_STUDIO', tab: 'ast' }, '*');
+    }
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-remix-exit')?.addEventListener('click', () => {
+    remixSourceLabel = null;
+    stageAstOverride = null;
+    stageSvgOverride = null;
+    updateRemixBanner();
+    compileNow(true);
+    setStatus('Returned to template form editor.');
+  });
+
+  function applyHistorySnapshot(next: AnySkillCartridgeSpec | null, label: string) {
+    if (!next) return;
+    suppressHistoryPush = true;
+    try {
+      activeKind = next.kind;
+      currentSpec = next;
+      specCache.set(activeKind, currentSpec);
+      renderTemplateBar();
+      renderShapesPanel();
+      renderV270Panel();
+      renderForm();
+      compileNow(true);
+      updateHistoryButtons();
+      saveStudioAutosave(currentSpec);
+      setStatus(label);
+    } finally {
+      suppressHistoryPush = false;
+    }
+  }
+
+  undoBtn.addEventListener('click', () => applyHistorySnapshot(specHistory.undo(), 'Undid last edit.'));
+  redoBtn.addEventListener('click', () => applyHistorySnapshot(specHistory.redo(), 'Redid edit.'));
+
+  const handleStudioHotkeys = (e: KeyboardEvent) => {
+    if (visualStageOpen || remixSourceLabel) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (!mod || e.key.toLowerCase() !== 'z') return;
+    const tag = (e.target as HTMLElement | null)?.tagName || '';
+    if (/^(INPUT|TEXTAREA|SELECT)$/i.test(tag)) return;
+    e.preventDefault();
+    if (e.shiftKey) applyHistorySnapshot(specHistory.redo(), 'Redid edit.');
+    else applyHistorySnapshot(specHistory.undo(), 'Undid last edit.');
+  };
+  window.addEventListener('keydown', handleStudioHotkeys);
 
   shapesToggleBtn.addEventListener('click', () => {
     shapesOpen = !shapesOpen;
@@ -884,41 +1202,108 @@ export function renderStudioPage(): HTMLElement {
     notesPanel.hidden = true;
     notesToggleBtn.setAttribute('aria-expanded', 'false');
     renderShapesPanel();
+    renderV270Panel();
     renderForm();
     compileNow(true);
     setStatus('Filled form from plain notes (100% offline).');
   });
 
   root.querySelector<HTMLButtonElement>('#studio-btn-sample')?.addEventListener('click', () => {
+    remixSourceLabel = null;
+    stageAstOverride = null;
+    stageSvgOverride = null;
+    updateRemixBanner();
     currentSpec = createDefaultPreset(activeKind);
     specCache.set(activeKind, currentSpec);
     hotspotState.activeHotspotIndex = 0;
     dragMatchState.activeZoneIndex = 0;
     nanoPanelCtrl?.clearStagedProposals();
     renderShapesPanel();
+    renderV270Panel();
     renderForm();
     compileNow(true);
     setStatus('Loaded starter sample.');
   });
 
   draftSelectEl.addEventListener('change', () => {
+    updateDraftActionButtons();
     const selectedId = draftSelectEl.value;
     if (!selectedId) return;
     const found = loadStudioDrafts().find((d) => d.id === selectedId);
     if (!found) return;
+    remixSourceLabel = null;
+    stageAstOverride = null;
+    stageSvgOverride = null;
+    updateRemixBanner();
     activeKind = found.spec.kind;
     currentSpec = JSON.parse(JSON.stringify(found.spec));
     specCache.set(activeKind, currentSpec);
     hotspotState.activeHotspotIndex = 0;
     dragMatchState.activeZoneIndex = 0;
+    specHistory.reset(currentSpec);
+    updateHistoryButtons();
     nanoPanelCtrl?.clearStagedProposals();
     if (nanoOpen) nanoPanelCtrl?.syncTemplateHints();
     renderTemplateBar();
     renderShapesPanel();
+    renderV270Panel();
     renderForm();
     compileNow(true);
     setStatus(`Loaded draft "${currentSpec.title}".`);
   });
+
+  dupDraftBtn.addEventListener('click', () => {
+    const sel = draftSelectEl.value;
+    if (!sel) return;
+    const copy = duplicateStudioDraft(sel);
+    if (!copy) return;
+    populateDraftSelector(copy.id);
+    activeKind = copy.spec.kind;
+    currentSpec = copy.spec;
+    specCache.set(activeKind, currentSpec);
+    specHistory.reset(currentSpec);
+    updateHistoryButtons();
+    renderTemplateBar();
+    renderShapesPanel();
+    renderV270Panel();
+    renderForm();
+    compileNow(true);
+    setStatus(`Duplicated draft as "${copy.spec.title}".`);
+  });
+
+  delDraftBtn.addEventListener('click', () => {
+    const sel = draftSelectEl.value;
+    if (!sel) return;
+    deleteStudioDraft(sel);
+    populateDraftSelector('');
+    setStatus('Deleted saved draft.');
+  });
+
+  // Auto-save recovery banner (only shown when unsaved work exists on load)
+  const pendingAutosave = !requestedKind ? loadStudioAutosave() : null;
+  if (pendingAutosave) {
+    const when = new Date(pendingAutosave.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    autosaveMsgEl.textContent = `Unsaved Studio work found for "${pendingAutosave.spec.title || pendingAutosave.spec.kind}" (${when}).`;
+    autosaveBannerEl.hidden = false;
+    root.querySelector<HTMLButtonElement>('#studio-autosave-restore')?.addEventListener('click', () => {
+      activeKind = pendingAutosave.spec.kind;
+      currentSpec = JSON.parse(JSON.stringify(pendingAutosave.spec));
+      specCache.set(activeKind, currentSpec);
+      specHistory.reset(currentSpec);
+      updateHistoryButtons();
+      autosaveBannerEl.hidden = true;
+      renderTemplateBar();
+      renderShapesPanel();
+      renderV270Panel();
+      renderForm();
+      compileNow(true);
+      setStatus(`Restored unsaved work "${currentSpec.title}".`);
+    });
+    root.querySelector<HTMLButtonElement>('#studio-autosave-dismiss')?.addEventListener('click', () => {
+      clearStudioAutosave();
+      autosaveBannerEl.hidden = true;
+    });
+  }
 
   // BSL live signing test
   const unsubBsl = subscribeBsl((enabled) => {
@@ -1095,6 +1480,7 @@ export function renderStudioPage(): HTMLElement {
       nanoPanelCtrl?.destroy();
       unsubBsl();
       window.removeEventListener('message', handleIframeMessage);
+      window.removeEventListener('keydown', handleStudioHotkeys);
       if (compileTimer !== null) window.clearTimeout(compileTimer);
       observer.disconnect();
     }
@@ -1102,11 +1488,15 @@ export function renderStudioPage(): HTMLElement {
   observer.observe(document.body, { childList: true, subtree: true });
 
   // Initial mount
+  suppressHistoryPush = true;
   populateDraftSelector();
   renderTemplateBar();
   renderShapesPanel();
+  updateV270ButtonLabel();
   renderForm();
   compileNow(false);
+  suppressHistoryPush = false;
+  updateHistoryButtons();
 
   return root;
 }

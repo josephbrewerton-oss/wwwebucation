@@ -24,8 +24,8 @@ export function renderSlideDeckForm(
   formHostEl.innerHTML = `
       ${renderCommonMetadataHtml(spec)}
       <div class="studio-section-head">
-        <span>Slides (${spec.slides.length} / 6)</span>
-        <button type="button" id="studio-add-slide" class="studio-btn studio-btn-ghost" ${spec.slides.length >= 6 ? 'disabled' : ''}>
+        <span>Slides (${spec.slides.length} / 10)</span>
+        <button type="button" id="studio-add-slide" class="studio-btn studio-btn-ghost" ${spec.slides.length >= 10 ? 'disabled' : ''}>
           + Add Slide
         </button>
       </div>
@@ -94,7 +94,7 @@ export function renderSlideDeckForm(
   });
 
   formHostEl.querySelector<HTMLButtonElement>('#studio-add-slide')?.addEventListener('click', () => {
-    if (spec.slides.length >= 6) return;
+    if (spec.slides.length >= 10) return;
     spec.slides.push({
       badge: `SLIDE ${spec.slides.length + 1}`,
       heading: 'New Slide Heading',
@@ -144,8 +144,8 @@ export function renderScenarioForm(
   formHostEl.innerHTML = `
       ${renderCommonMetadataHtml(spec, extraMeta)}
       <div class="studio-section-head">
-        <span>Decision Scenarios (${spec.questions.length} / 6)</span>
-        <button type="button" id="studio-add-q" class="studio-btn studio-btn-ghost" ${spec.questions.length >= 6 ? 'disabled' : ''}>
+        <span>Decision Scenarios (${spec.questions.length} / 10)</span>
+        <button type="button" id="studio-add-q" class="studio-btn studio-btn-ghost" ${spec.questions.length >= 10 ? 'disabled' : ''}>
           + Add Scenario
         </button>
       </div>
@@ -226,7 +226,7 @@ export function renderScenarioForm(
   });
 
   formHostEl.querySelector<HTMLButtonElement>('#studio-add-q')?.addEventListener('click', () => {
-    if (spec.questions.length >= 6) return;
+    if (spec.questions.length >= 10) return;
     spec.questions.push({
       situation: 'Describe a realistic decision or dilemma learners must solve.',
       options: [
@@ -263,8 +263,8 @@ export function renderStorybookForm(
   formHostEl.innerHTML = `
       ${renderCommonMetadataHtml(spec, extraMeta)}
       <div class="studio-section-head">
-        <span>Story Pages (${spec.pages.length} / 6)</span>
-        <button type="button" id="studio-add-page" class="studio-btn studio-btn-ghost" ${spec.pages.length >= 6 ? 'disabled' : ''}>
+        <span>Story Pages (${spec.pages.length} / 10)</span>
+        <button type="button" id="studio-add-page" class="studio-btn studio-btn-ghost" ${spec.pages.length >= 10 ? 'disabled' : ''}>
           + Add Page
         </button>
       </div>
@@ -314,7 +314,7 @@ export function renderStorybookForm(
   });
 
   formHostEl.querySelector<HTMLButtonElement>('#studio-add-page')?.addEventListener('click', () => {
-    if (spec.pages.length >= 6) return;
+    if (spec.pages.length >= 10) return;
     spec.pages.push({
       heading: `Page ${spec.pages.length + 1}`,
       emoji: '🌟',

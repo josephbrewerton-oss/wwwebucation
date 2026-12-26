@@ -37,6 +37,18 @@ import {
   serializePrimitivePlaceholder,
   type StagePrimitiveSpec,
 } from '../data/primitiveCatalogue';
+import {
+  applyLuminaV270Envelope,
+  type StudioV270Extras,
+  type StudioCheckpointSpec,
+  type StudioAssessmentSpec,
+  type StudioAudioSpec,
+  type StudioAudioTheme,
+  type StudioMotionSpec,
+  type StudioInteractionSpec,
+  type StudioInteractionKind,
+  type StudioLinkSpec,
+} from './studioV270Enhancer';
 
 export {
   compileInteractiveMapCartridge,
@@ -53,6 +65,15 @@ export {
   type ByoSvgInspectionResult,
   type FramedCustomSvgResult,
   type StagePrimitiveSpec,
+  type StudioV270Extras,
+  type StudioCheckpointSpec,
+  type StudioAssessmentSpec,
+  type StudioAudioSpec,
+  type StudioAudioTheme,
+  type StudioMotionSpec,
+  type StudioInteractionSpec,
+  type StudioInteractionKind,
+  type StudioLinkSpec,
 };
 
 export type SkillCartridgeKind =
@@ -74,7 +95,7 @@ export interface SlideDeckSlideInput {
   badge?: string;
 }
 
-export interface SlideDeckCartridgeSpec {
+export interface SlideDeckCartridgeSpec extends StudioV270Extras {
   kind: 'slide-deck';
   id?: string;
   title: string;
@@ -102,7 +123,7 @@ export type HotspotDiagramMotif =
   | 'card-game'
   | 'generic';
 
-export interface HotspotDiagramCartridgeSpec {
+export interface HotspotDiagramCartridgeSpec extends StudioV270Extras {
   kind: 'hotspot-diagram';
   id?: string;
   title: string;
@@ -125,7 +146,7 @@ export interface ScenarioQuestionInput {
   }>;
 }
 
-export interface ScenarioQuizCartridgeSpec {
+export interface ScenarioQuizCartridgeSpec extends StudioV270Extras {
   kind: 'scenario-quiz';
   id?: string;
   title: string;
@@ -141,7 +162,7 @@ export interface CrosswordWordInput {
   clue: string;
 }
 
-export interface CrosswordCartridgeSpec {
+export interface CrosswordCartridgeSpec extends StudioV270Extras {
   kind: 'crossword';
   id?: string;
   title: string;
@@ -172,7 +193,7 @@ export interface DragMatchItemInput {
   color?: string;
 }
 
-export interface DragMatchCartridgeSpec {
+export interface DragMatchCartridgeSpec extends StudioV270Extras {
   kind: 'drag-bucket' | 'drag-order';
   id?: string;
   title: string;
@@ -193,7 +214,7 @@ export interface StorybookPageInput {
   emoji?: string;
 }
 
-export interface StorybookCartridgeSpec {
+export interface StorybookCartridgeSpec extends StudioV270Extras {
   kind: 'storybook';
   id?: string;
   title: string;
@@ -928,7 +949,7 @@ export function compileStorybookCartridge(spec: StorybookCartridgeSpec): Compile
   const title = (spec.title || 'Decodable Phonics Storybook').trim().slice(0, 72);
   const stage = (spec.stage || 'EYFS/KS1 PHONICS').trim().toUpperCase().slice(0, 32);
   const focusSound = (spec.focusSound || 'Phonics Blending').trim();
-  const pages = (spec.pages || []).slice(0, 6);
+  const pages = (spec.pages || []).slice(0, 10);
   if (pages.length === 0) {
     pages.push(
       { heading: 'Page 1', text: 'Sam can run in the bright sun.', emoji: '☀️' },
@@ -1132,7 +1153,7 @@ export function compileSlideDeckCartridge(spec: SlideDeckCartridgeSpec): Compile
   const id = spec.id ? slugifyCartridgeId(spec.id, 'deck') : slugifyCartridgeId(spec.title, 'deck');
   const title = (spec.title || 'Interactive Briefing Deck').trim().slice(0, 72);
   const stage = (spec.stage || 'PRESENTATION DECK').trim().toUpperCase().slice(0, 32);
-  const slides = (spec.slides || []).slice(0, 8);
+  const slides = (spec.slides || []).slice(0, 10);
   if (slides.length === 0) {
     slides.push(
       {
@@ -1609,7 +1630,7 @@ export function compileScenarioQuizCartridge(spec: ScenarioQuizCartridgeSpec): C
   const title = (spec.title || 'Decision & Compliance Drill').trim().slice(0, 72);
   const stage = (spec.stage || 'DECISION DRILL').trim().toUpperCase().slice(0, 32);
   const subtitle = (spec.subtitle || 'Evaluate each scenario and choose the safest, most compliant action').trim();
-  const questions = (spec.questions || []).slice(0, 6);
+  const questions = (spec.questions || []).slice(0, 10);
   if (questions.length === 0) {
     questions.push(
       {
@@ -1753,11 +1774,13 @@ ${prims.svgLayer}
 }
 
 export function compileAnySkillCartridge(spec: AnySkillCartridgeSpec): CompiledSkillCartridge {
-  if (spec.kind === 'slide-deck') return compileSlideDeckCartridge(spec);
-  if (spec.kind === 'hotspot-diagram') return compileHotspotDiagramCartridge(spec);
-  if (spec.kind === 'interactive-map') return compileInteractiveMapCartridge(spec);
-  if (spec.kind === 'scenario-quiz') return compileScenarioQuizCartridge(spec);
-  if (spec.kind === 'crossword') return compileCrosswordCartridge(spec);
-  if (spec.kind === 'storybook') return compileStorybookCartridge(spec);
-  return compileDragMatchCartridge(spec);
+  let compiled: CompiledSkillCartridge;
+  if (spec.kind === 'slide-deck') compiled = compileSlideDeckCartridge(spec);
+  else if (spec.kind === 'hotspot-diagram') compiled = compileHotspotDiagramCartridge(spec);
+  else if (spec.kind === 'interactive-map') compiled = compileInteractiveMapCartridge(spec);
+  else if (spec.kind === 'scenario-quiz') compiled = compileScenarioQuizCartridge(spec);
+  else if (spec.kind === 'crossword') compiled = compileCrosswordCartridge(spec);
+  else if (spec.kind === 'storybook') compiled = compileStorybookCartridge(spec);
+  else compiled = compileDragMatchCartridge(spec);
+  return applyLuminaV270Envelope(compiled, spec);
 }

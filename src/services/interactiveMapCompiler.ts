@@ -13,6 +13,7 @@
  */
 
 import type { CompiledSkillCartridge } from './skillCartridgeCompilers';
+import type { StudioV270Extras } from './studioV270Enhancer';
 import { packNonOverlappingBoxes } from '../utils/appliedMathPacker';
 
 export interface InteractiveMapLayerMeta {
@@ -47,7 +48,7 @@ export interface InteractiveMapRegionInput {
   excluded?: boolean;
 }
 
-export interface InteractiveMapCartridgeSpec {
+export interface InteractiveMapCartridgeSpec extends StudioV270Extras {
   kind: 'interactive-map';
   id?: string;
   title: string;

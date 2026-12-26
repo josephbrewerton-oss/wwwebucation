@@ -10,11 +10,71 @@ import type {
 } from '../../services/skillCartridgeCompilers';
 
 const STUDIO_DRAFTS_KEY = 'lumina_studio_drafts_v1';
+const STUDIO_AUTOSAVE_KEY = 'lumina_studio_autosave_v1';
 
 export interface SavedStudioDraft {
   id: string;
   savedAt: string;
   spec: AnySkillCartridgeSpec;
+}
+
+export interface StudioAutosaveRecord {
+  savedAt: string;
+  spec: AnySkillCartridgeSpec;
+}
+
+export interface SpecHistoryStack {
+  push: (spec: AnySkillCartridgeSpec) => void;
+  undo: () => AnySkillCartridgeSpec | null;
+  redo: () => AnySkillCartridgeSpec | null;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
+  reset: (spec: AnySkillCartridgeSpec) => void;
+}
+
+export function createSpecHistoryStack(limit = 40): SpecHistoryStack {
+  const stack: string[] = [];
+  let idx = -1;
+  return {
+    push(spec: AnySkillCartridgeSpec) {
+      let json = '';
+      try {
+        json = JSON.stringify(spec);
+      } catch {
+        return;
+      }
+      if (idx >= 0 && stack[idx] === json) return;
+      stack.splice(idx + 1);
+      stack.push(json);
+      if (stack.length > limit) stack.shift();
+      idx = stack.length - 1;
+    },
+    undo() {
+      if (idx <= 0) return null;
+      idx--;
+      try {
+        return JSON.parse(stack[idx]) as AnySkillCartridgeSpec;
+      } catch {
+        return null;
+      }
+    },
+    redo() {
+      if (idx < 0 || idx >= stack.length - 1) return null;
+      idx++;
+      try {
+        return JSON.parse(stack[idx]) as AnySkillCartridgeSpec;
+      } catch {
+        return null;
+      }
+    },
+    canUndo: () => idx > 0,
+    canRedo: () => idx >= 0 && idx < stack.length - 1,
+    reset(spec: AnySkillCartridgeSpec) {
+      stack.length = 0;
+      idx = -1;
+      this.push(spec);
+    },
+  };
 }
 
 export interface StudioEditorContext {
@@ -60,6 +120,60 @@ export function saveStudioDraft(id: string, spec: AnySkillCartridgeSpec): SavedS
   return next;
 }
 
+export function deleteStudioDraft(id: string): SavedStudioDraft[] {
+  const next = loadStudioDrafts().filter((d) => d.id !== id);
+  try {
+    localStorage.setItem(STUDIO_DRAFTS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+  return next;
+}
+
+export function duplicateStudioDraft(id: string): SavedStudioDraft | null {
+  const found = loadStudioDrafts().find((d) => d.id === id);
+  if (!found) return null;
+  const copySpec = JSON.parse(JSON.stringify(found.spec)) as AnySkillCartridgeSpec;
+  copySpec.title = `${copySpec.title || 'Untitled'} (Copy)`.slice(0, 72);
+  const newId = `${found.id}-copy-${Date.now().toString(36).slice(-4)}`;
+  saveStudioDraft(newId, copySpec);
+  return { id: newId, savedAt: new Date().toISOString(), spec: copySpec };
+}
+
+export function saveStudioAutosave(spec: AnySkillCartridgeSpec): void {
+  try {
+    const rec: StudioAutosaveRecord = {
+      savedAt: new Date().toISOString(),
+      spec: JSON.parse(JSON.stringify(spec)),
+    };
+    localStorage.setItem(STUDIO_AUTOSAVE_KEY, JSON.stringify(rec));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function loadStudioAutosave(): StudioAutosaveRecord | null {
+  try {
+    const raw = localStorage.getItem(STUDIO_AUTOSAVE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.spec && typeof parsed.spec.kind === 'string') {
+      return parsed as StudioAutosaveRecord;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearStudioAutosave(): void {
+  try {
+    localStorage.removeItem(STUDIO_AUTOSAVE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
 export function extractBslSampleSpeech(spec: AnySkillCartridgeSpec): string {
   switch (spec.kind) {
     case 'slide-deck': {
@@ -94,8 +208,12 @@ export function extractBslSampleSpeech(spec: AnySkillCartridgeSpec): string {
   }
 }
 
-export function cartridgeTypeForKind(kind: SkillCartridgeKind): 'Sim' | 'Slide' | 'App' {
+export function cartridgeTypeForKind(
+  kind: SkillCartridgeKind,
+  hasCheckpoints = false
+): 'Sim' | 'Slide' | 'App' {
   if (kind === 'slide-deck' || kind === 'storybook') return 'Slide';
+  if (hasCheckpoints) return 'Sim';
   return 'App';
 }
 
