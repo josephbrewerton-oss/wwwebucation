@@ -151,7 +151,11 @@
             }
 
             if (lower === 'href' || lower === 'xlink:href') {
-              if (valueLower.startsWith('javascript:') || valueLower.startsWith('data:text/html')) {
+              if (
+                valueLower.startsWith('javascript:') ||
+                valueLower.startsWith('data:') ||
+                valueLower.startsWith('vbscript:')
+              ) {
                 el.removeAttribute(name);
               }
             }
