@@ -179,6 +179,7 @@
       s = s.replace(/(?:href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '');
       s = s.replace(/(?:href|xlink:href)\s*=\s*(?:"\s*data:\s*text\/html[^"]*"|'\s*data:\s*text\/html[^']*')/gi, '');
     }
+    s = s.replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return s.trim();
   }
 
