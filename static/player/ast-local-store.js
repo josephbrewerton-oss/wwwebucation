@@ -126,9 +126,47 @@
   function sanitizeSvgMarkup(raw) {
     let s = String(raw || '').trim();
     if (!s) return '';
-    s = s.replace(/<script[\s\S]*?<\/script>/gi, '');
-    s = s.replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '');
-    s = s.replace(/<iframe[\s\S]*?<\/iframe>/gi, '');
+
+    if (typeof DOMParser !== 'undefined' && typeof XMLSerializer !== 'undefined') {
+      try {
+        const doc = new DOMParser().parseFromString(s, 'image/svg+xml');
+        const root = doc.documentElement;
+        if (!root || String(root.nodeName || '').toLowerCase() === 'parsererror') return '';
+
+        const blocked = root.querySelectorAll('script, foreignObject, iframe');
+        blocked.forEach((n) => n.parentNode && n.parentNode.removeChild(n));
+
+        const all = root.querySelectorAll('*');
+        all.forEach((el) => {
+          const attrs = Array.from(el.attributes || []);
+          attrs.forEach((attr) => {
+            const name = String(attr.name || '');
+            const lower = name.toLowerCase();
+            const value = String(attr.value || '').trim();
+            const valueLower = value.toLowerCase();
+
+            if (lower.startsWith('on')) {
+              el.removeAttribute(name);
+              return;
+            }
+
+            if (lower === 'href' || lower === 'xlink:href') {
+              if (valueLower.startsWith('javascript:') || valueLower.startsWith('data:text/html')) {
+                el.removeAttribute(name);
+              }
+            }
+          });
+        });
+
+        return new XMLSerializer().serializeToString(root).trim();
+      } catch (_) {
+        // Fallback to conservative regex-based stripping below.
+      }
+    }
+
+    s = s.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '');
+    s = s.replace(/<foreignObject\b[\s\S]*?<\/foreignObject\s*>/gi, '');
+    s = s.replace(/<iframe\b[\s\S]*?<\/iframe\s*>/gi, '');
     s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
     s = s.replace(/(?:href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '');
     s = s.replace(/(?:href|xlink:href)\s*=\s*(?:"\s*data:\s*text\/html[^"]*"|'\s*data:\s*text\/html[^']*')/gi, '');
