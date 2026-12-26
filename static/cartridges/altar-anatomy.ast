@@ -1,32 +1,96 @@
 ;; Cartridge: The Catholic Altar: Sacred Anatomy, Types & Appointments (altar-anatomy)
-;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: declarative-gestures
-;; Remix: vars=[station, candleGlow, xrayRelics] | checkpoints=3 | zero-js .astb compatible
-(:scene :id "altar-anatomy" :type "Slide" :oak-id "OAK-KS2-RE-002" :oak-unit "ks2-re-catholic-altar-mensa-relics" :title "The Catholic Altar: Sacred Anatomy, Types & Appointments" :stage "CATHOLIC LIFE" :duration 20.0
+;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: stage-drop-zone, declarative-gestures
+;; Remix: vars=[station, candleRubric, season, candleGlow, xrayRelics, prepMode] | checkpoints=3 | zero-js .astb compatible
+(:scene :id "altar-anatomy" :type "Slide" :min-engine "2.7.0" :oak-id "OAK-KS2-RE-002" :oak-unit "ks2-re-catholic-altar-mensa-relics" :title "The Catholic Altar: Sacred Anatomy, Types & Appointments" :stage "CATHOLIC LIFE" :duration 20.0
+  (:use-skill "stage-drop-zone"
+    :target ".altar-piece"
+    :zones ".altar-drop-zone"
+    :snap true
+    :snap-radius 52
+    :bring-to-front true
+    :lock-on-drop true
+    :match-attr "data-match"
+    :zone-attr "data-match"
+    :return-on-miss true
+    :hover-zone-var "hoverSlot"
+    :drop-var "lastPlaced"
+    :count-var "placedCount"
+    :miss-var "prepMisses"
+    :drop-tone "patch:wave=triangle;f0=523.25;f1=783.99;dur=0.28;a=0.01;d=0.08;s=0.45;r=0.14;h2=2;vol=0.20"
+    :miss-tone "patch:wave=triangle;f0=196;f1=146.8;dur=0.18;a=0.008;d=0.06;s=0.3;r=0.08;vol=0.16")
   (:vars (
     (:var :name "station" :val 1 :min 1 :max 6 :step 1 :label "Altar Feature (1: Mensa, 2: Relics, 3: Linens, 4: Crucifix, 5: Vessels, 6: Missal)")
+    (:var :name "candleRubric" :val 6 :min 2 :max 7 :step 1 :label "GIRM 117 Candles (2: Weekday, 6: Sunday, 7: Bishop)")
+    (:var :name "season" :val 1 :min 1 :max 4 :step 1 :label "Liturgical Season (1: Green, 2: Violet, 3: Gold, 4: Red)")
     (:var :name "candleGlow" :val 1.0 :min 0.2 :max 1.5 :step 0.1 :label "Altar Candles Flame")
-    (:var :name "xrayRelics" :val 0.0 :min 0.0 :max 1.0 :step 1.0 :label "Relic Stone X-Ray")
+    (:var :name "xrayRelics" :val 0 :min 0 :max 1 :step 1 :label "Relic Stone X-Ray (0=OFF, 1=ON)")
+    (:var :name "prepMode" :val 0 :min 0 :max 1 :step 1 :label "Activity Mode (0=Explore, 1=Prepare Altar)")
+    (:var :name "bellPulse" :val 0 :min 0 :max 1 :step 1 :label "Sanctus Bells Acoustic Pulse")
+    (:var :name "hoverLabel" :val "" :label "Hovered Sacred Appointment")
+    (:var :name "placedCount" :val 0 :min 0 :max 5 :step 1 :label "Prepare Altar Items Placed")
   ))
   (:inputs (
     (:slider :var "station" :label "Altar Appointment (1–6)" :min 1 :max 6 :step 1)
     (:slider :var "candleGlow" :label "Altar Candles Flame" :min 0.2 :max 1.5 :step 0.1)
-    (:slider :var "xrayRelics" :label "Relic Stone X-Ray" :min 0.0 :max 1.0 :step 1.0)
+    (:slider :var "season" :label "Liturgical Season Colour (1–4)" :min 1 :max 4 :step 1)
+    (:slider :var "xrayRelics" :label "Relic Stone X-Ray (0/1)" :min 0 :max 1 :step 1)
   ))
   (:gestures (
-    (:clickable :target "#zone-mensa" :tone "440" (:seq (:set-var "station" :val 1) (:action "seek-if-paused" :t 0.04)))
-    (:clickable :target "#zone-ara-relics" :tone "493.88" (:seq (:set-var "station" :val 2) (:set-var "xrayRelics" :val 1) (:action "seek-if-paused" :t 0.20)))
-    (:clickable :target "#zone-antependium" :tone "523.25" (:seq (:set-var "station" :val 3) (:action "seek-if-paused" :t 0.36)))
-    (:clickable :target "#zone-crucifix-candles" :tone "587.33" (:seq (:set-var "station" :val 4) (:action "seek-if-paused" :t 0.52)))
-    (:clickable :target "#zone-sacred-vessels" :tone "659.25" (:seq (:set-var "station" :val 5) (:action "seek-if-paused" :t 0.68)))
-    (:clickable :target "#zone-missal-credence" :tone "739.99" (:seq (:set-var "station" :val 6) (:action "seek-if-paused" :t 0.86)))
-    (:clickable :target "#btn-altar-1" :tone "440" (:seq (:set-var "station" :val 1) (:action "seek-if-paused" :t 0.04)))
-    (:clickable :target "#btn-altar-2" :tone "493.88" (:seq (:set-var "station" :val 2) (:set-var "xrayRelics" :val 1) (:action "seek-if-paused" :t 0.20)))
-    (:clickable :target "#btn-altar-3" :tone "523.25" (:seq (:set-var "station" :val 3) (:action "seek-if-paused" :t 0.36)))
-    (:clickable :target "#btn-altar-4" :tone "587.33" (:seq (:set-var "station" :val 4) (:action "seek-if-paused" :t 0.52)))
-    (:clickable :target "#btn-altar-5" :tone "659.25" (:seq (:set-var "station" :val 5) (:action "seek-if-paused" :t 0.68)))
-    (:clickable :target "#btn-altar-6" :tone "739.99" (:seq (:set-var "station" :val 6) (:action "seek-if-paused" :t 0.86)))
+    ;; Hover feedback across altar zones
+    (:hoverable :target ".altar-zone" :hover-var "hoverLabel" :from-attr "data-label" :leave-val "")
+
+    ;; Mode Switch (Explore vs Prepare the Altar Drag-and-Drop)
+    (:clickable :target "#btn-mode-explore" (:seq (:set-var "prepMode" :val 0) (:tone "patch:wave=triangle;f0=440;f1=523.25;dur=0.22;a=0.01;d=0.06;s=0.4;r=0.1;h2=2;vol=0.16")))
+    (:clickable :target "#btn-mode-prep" (:seq (:set-var "prepMode" :val 1) (:set-var "xrayRelics" :val 0) (:tone "melody:wave=triangle;bpm=160;vol=0.18;filter=lowpass;fc=2000;h2=2;notes=392:0.4,523.25:0.4,659.25:0.7")))
+    (:clickable :target "#btn-prep-reset" (:seq (:action "reset-drop-zones" :pieces ".altar-piece" :zones ".altar-drop-zone" :count-var "placedCount" :drop-var "lastPlaced" :miss-var "prepMisses" :hover-zone-var "hoverSlot") (:tone "patch:wave=triangle;f0=392;f1=329.63;dur=0.2;a=0.01;d=0.06;s=0.35;r=0.09;vol=0.16")))
+
+    ;; Cross-Cartridge Portal Jump back to Basilica Floorplan
+    (:clickable :target "#btn-goto-church" :action "load-cartridge" :from-attr "data-preset" :tone "patch:wave=triangle;f0=523.25;f1=659.25;dur=0.26;a=0.01;d=0.08;s=0.4;r=0.12;h2=2;vol=0.17")
+
+    ;; GIRM 117 Candle Rubric Selector (2 Weekday, 6 Sunday, 7 Diocesan Bishop)
+    (:clickable :target "#btn-candles-2" (:seq (:set-var "candleRubric" :val 2) (:set-var "station" :val 4) (:tone "patch:wave=triangle;f0=392;f1=392;dur=0.28;a=0.015;d=0.08;s=0.45;r=0.14;filter=lowpass;fc=1700;h2=2;vol=0.17")))
+    (:clickable :target "#btn-candles-6" (:seq (:set-var "candleRubric" :val 6) (:set-var "station" :val 4) (:tone "patch:wave=triangle;f0=523.25;f1=523.25;dur=0.3;a=0.015;d=0.08;s=0.48;r=0.15;filter=lowpass;fc=1800;h2=2;vol=0.17")))
+    (:clickable :target "#btn-candles-7" (:seq (:set-var "candleRubric" :val 7) (:set-var "station" :val 4) (:tone "melody:wave=triangle;bpm=150;vol=0.19;filter=lowpass;fc=1900;h2=2;notes=523.25:0.4,659.25:0.4,783.99:0.8")))
+
+    ;; Liturgical Season Antependium Colour Switcher
+    (:clickable :target "#btn-altar-season-1" (:seq (:set-var "season" :val 1) (:tone "patch:wave=triangle;f0=392;f1=392;dur=0.25;a=0.015;d=0.07;s=0.4;r=0.12;filter=lowpass;fc=1650;h2=2;vol=0.16")))
+    (:clickable :target "#btn-altar-season-2" (:seq (:set-var "season" :val 2) (:tone "patch:wave=triangle;f0=440;f1=440;dur=0.25;a=0.015;d=0.07;s=0.4;r=0.12;filter=lowpass;fc=1650;h2=2;vol=0.16")))
+    (:clickable :target "#btn-altar-season-3" (:seq (:set-var "season" :val 3) (:tone "patch:wave=triangle;f0=523.25;f1=523.25;dur=0.28;a=0.015;d=0.07;s=0.45;r=0.14;filter=lowpass;fc=1800;h2=2;vol=0.17")))
+    (:clickable :target "#btn-altar-season-4" (:seq (:set-var "season" :val 4) (:tone "patch:wave=triangle;f0=587.33;f1=587.33;dur=0.28;a=0.015;d=0.07;s=0.45;r=0.14;filter=lowpass;fc=1800;h2=2;vol=0.17")))
+
+    ;; Relic Stone X-Ray Cutaway Toggle
+    (:clickable :target "#btn-toggle-xray" (:seq (:toggle-var "xrayRelics") (:set-var "station" :val 2) (:tone "patch:wave=sine;f0=659.25;f1=880;dur=0.26;a=0.01;d=0.07;s=0.35;r=0.14;vol=0.16")))
+
+    ;; Interactive Synthesized Bronze Sanctus Bells
+    (:clickable :target "#btn-sanctus-bells" (:seq (:toggle-var "bellPulse") (:set-var "station" :val 6) (:tone "melody:wave=sine;bpm=210;vol=0.21;h2=2.76;notes=1568:0.35,2093:0.35,2637:0.85")))
+
+    ;; Direct Clickable Altar Zones (warm chapel organ chimes)
+    (:clickable :target "#zone-mensa" (:seq (:set-var "station" :val 1) (:action "seek-if-paused" :t 0.04) (:tone "patch:wave=triangle;f0=392;f1=392;dur=0.3;a=0.02;d=0.08;s=0.5;r=0.15;filter=lowpass;fc=1700;h2=2;vol=0.17")))
+    (:clickable :target "#zone-ara-relics" (:seq (:set-var "station" :val 2) (:set-var "xrayRelics" :val 1) (:action "seek-if-paused" :t 0.20) (:tone "patch:wave=triangle;f0=440;f1=440;dur=0.3;a=0.02;d=0.08;s=0.5;r=0.15;filter=lowpass;fc=1700;h2=2;vol=0.17")))
+    (:clickable :target "#zone-antependium" (:seq (:set-var "station" :val 3) (:action "seek-if-paused" :t 0.36) (:tone "patch:wave=triangle;f0=493.88;f1=493.88;dur=0.3;a=0.02;d=0.08;s=0.5;r=0.15;filter=lowpass;fc=1750;h2=2;vol=0.17")))
+    (:clickable :target "#zone-crucifix-candles" (:seq (:set-var "station" :val 4) (:action "seek-if-paused" :t 0.52) (:tone "patch:wave=triangle;f0=523.25;f1=523.25;dur=0.32;a=0.02;d=0.08;s=0.5;r=0.16;filter=lowpass;fc=1800;h2=2;vol=0.17")))
+    (:clickable :target "#zone-sacred-vessels" (:seq (:set-var "station" :val 5) (:action "seek-if-paused" :t 0.68) (:tone "patch:wave=triangle;f0=587.33;f1=587.33;dur=0.32;a=0.02;d=0.08;s=0.5;r=0.16;filter=lowpass;fc=1850;h2=2;vol=0.17")))
+    (:clickable :target "#zone-missal-credence" (:seq (:set-var "station" :val 6) (:action "seek-if-paused" :t 0.86) (:tone "patch:wave=triangle;f0=659.25;f1=659.25;dur=0.32;a=0.02;d=0.08;s=0.5;r=0.16;filter=lowpass;fc=1850;h2=2;vol=0.17")))
+
+    ;; Bottom 6 Appointment Tabs
+    (:clickable :target "#btn-altar-1" (:seq (:set-var "station" :val 1) (:set-var "prepMode" :val 0) (:action "seek-if-paused" :t 0.04) (:tone "patch:wave=triangle;f0=392;f1=392;dur=0.26;a=0.015;d=0.07;s=0.45;r=0.12;filter=lowpass;fc=1700;h2=2;vol=0.16")))
+    (:clickable :target "#btn-altar-2" (:seq (:set-var "station" :val 2) (:set-var "prepMode" :val 0) (:set-var "xrayRelics" :val 1) (:action "seek-if-paused" :t 0.20) (:tone "patch:wave=triangle;f0=440;f1=440;dur=0.26;a=0.015;d=0.07;s=0.45;r=0.12;filter=lowpass;fc=1700;h2=2;vol=0.16")))
+    (:clickable :target "#btn-altar-3" (:seq (:set-var "station" :val 3) (:set-var "prepMode" :val 0) (:action "seek-if-paused" :t 0.36) (:tone "patch:wave=triangle;f0=493.88;f1=493.88;dur=0.26;a=0.015;d=0.07;s=0.45;r=0.12;filter=lowpass;fc=1750;h2=2;vol=0.16")))
+    (:clickable :target "#btn-altar-4" (:seq (:set-var "station" :val 4) (:set-var "prepMode" :val 0) (:action "seek-if-paused" :t 0.52) (:tone "patch:wave=triangle;f0=523.25;f1=523.25;dur=0.26;a=0.015;d=0.07;s=0.45;r=0.12;filter=lowpass;fc=1800;h2=2;vol=0.16")))
+    (:clickable :target "#btn-altar-5" (:seq (:set-var "station" :val 5) (:set-var "prepMode" :val 0) (:action "seek-if-paused" :t 0.68) (:tone "patch:wave=triangle;f0=587.33;f1=587.33;dur=0.26;a=0.015;d=0.07;s=0.45;r=0.12;filter=lowpass;fc=1850;h2=2;vol=0.16")))
+    (:clickable :target "#btn-altar-6" (:seq (:set-var "station" :val 6) (:set-var "prepMode" :val 0) (:action "seek-if-paused" :t 0.86) (:tone "patch:wave=triangle;f0=659.25;f1=659.25;dur=0.26;a=0.015;d=0.07;s=0.45;r=0.12;filter=lowpass;fc=1850;h2=2;vol=0.16")))
+
+    ;; Keyboard Shortcuts (Arrows, 1-6, X for Relic X-Ray, B for Sanctus Bells)
     (:key :code "ArrowRight" :step-var "station" :delta 1 :min 1 :max 6)
     (:key :code "ArrowLeft" :step-var "station" :delta -1 :min 1 :max 6)
+    (:key :code "Digit1" :set-var "station" :val 1)
+    (:key :code "Digit2" :set-var "station" :val 2)
+    (:key :code "Digit3" :set-var "station" :val 3)
+    (:key :code "Digit4" :set-var "station" :val 4)
+    (:key :code "Digit5" :set-var "station" :val 5)
+    (:key :code "Digit6" :set-var "station" :val 6)
+    (:key :code "KeyX" :toggle-var "xrayRelics")
+    (:key :code "KeyB" (:seq (:toggle-var "bellPulse") (:tone "melody:wave=sine;bpm=210;vol=0.21;h2=2.76;notes=1568:0.35,2093:0.35,2637:0.85")))
   ))
   (:subtitles (
     (:start 0.00 :end 0.16 :en "The Mensa is the consecrated stone table representing Jesus Christ Himself, the living Cornerstone of the Church." :es "La Mensa es la mesa de piedra consagrada que representa a Jesucristo, la Piedra Angular de la Iglesia." :la "Mensa altaris est Christus lapis angularis: hic sacrificium eucharisticum perenne celebratur.")
@@ -44,35 +108,120 @@
     (:t 0.64 :title "5. The Corporal, Chalice, Paten & Pall" :rule "Vasa Sacra: Unfolded nine-square corporal catching every sacred particle of the Eucharist.")
     (:t 0.80 :title "6. Roman Missal & Credence Appointments" :rule "Missale & Abacus: Order of Mass book, water and wine cruets, lavabo dish and sanctus bells.")
   ))
-  (:interactive (
+  (:interactive :pass-mark 80 :summary true (
     (:checkpoint :t 0.24
+      :topic "Altar Stone & Relics"
+      :rewind-to 0.16
       :prompt "Why does a consecrated Catholic Altar Stone contain five engraved crosses and sealed relics of martyrs?"
       :options ("To represent the Five Wounds of Christ on the Cross, echoing Revelation 6:9 where Mass was celebrated on martyrs' tombs" "To indicate the four cardinal directions plus Rome" "As architectural measurement markers for the stone mason" "To mark where the four Gospels sit")
       :answer 0
+      :on-wrong ((1 "Toggle Relic X-Ray to inspect the five crosses — they stand for the Five Sacred Wounds of Christ, not compass points.")
+                 (2 "Look closely at the sealed Sepulchrum beneath the crosses: early Christians offered Mass on martyrs' tombs (Rev 6:9).")
+                 (3 "The Gospels are read from the Ambo; the five crosses on the Ara mark Christ's Five Sacred Wounds."))
       :explanation "The five crosses cut into the altar stone represent the Five Sacred Wounds of Jesus (hands, feet, side). In the catacombs, early Christians celebrated Mass on the tombs of martyrs, fulfilled in Revelation 6:9.")
     (:checkpoint :t 0.56
+      :topic "GIRM 117 Candle Rubric"
+      :rewind-to 0.48
       :prompt "How many candles are lit on the altar for Sunday Mass versus when the Diocesan Bishop celebrates?"
       :options ("6 for Sunday Mass, and 7 when the Diocesan Bishop celebrates (2 for weekday Mass)" "Always 2 candles for every celebration" "12 candles for Sunday and 24 for the Bishop" "3 candles representing the Holy Trinity on all days")
       :answer 0
+      :on-wrong ((1 "Try the 2 / 6 / 7 Candle Rubric switcher in the top-left bar: 2 is for weekday Mass, while Sunday and Bishop Masses add more!")
+                 (2 "Check GIRM 117 on the Candle Rubric switcher — the traditional progression is 2, 6, and 7 (echoing Revelation 1:12).")
+                 (3 "Click '7 Bishop' in the top-left candle rubric bar to see the 7th central candle appear beside the Crucifix."))
       :explanation "Under GIRM 117 and Ceremonial of Bishops §125, at least 2 candles are lit for weekday Mass, 4 or 6 for Sunday Mass, and 7 when the Diocesan Bishop celebrates, symbolizing the fullness of Holy Orders and Revelation 1:12.")
     (:checkpoint :t 0.82
+      :topic "Sacred Vessels & Corporal"
+      :rewind-to 0.64
       :prompt "What is the purpose of the unfolded nine-square white linen Corporal placed at the centre of the altar?"
       :options ("To serve as a sacred linen cloth beneath the Chalice and Paten so every tiny particle of the consecrated Host is reverently caught" "To dry the priest's hands at the Lavabo" "To bookmark pages in the Roman Missal" "To decorate the Credence Table only")
       :answer 0
+      :on-wrong ((1 "That is the Lavabo towel on the Credence Table. The Corporal comes from Latin 'corpus' (body) and sits beneath the Chalice and Paten.")
+                 (2 "Missal ribbons mark pages; try 'Prepare Altar' mode to place the Corporal right at the centre of the Mensa!")
+                 (3 "The Corporal is unfolded at the centre of the Mensa beneath the Chalice and Paten to guard every particle of the Host."))
       :explanation "From Latin 'corpus' (body), the Corporal is unfolded at the centre of the altar beneath the Chalice and Paten to safeguard every consecrated particle of the Body of Christ.")
   ))
   (:bindings (
-    (:target "#altar-candle-glow-1" :attr "opacity" :expr "(* (+ 0.80 (* (sin (* t PI 12)) 0.20)) (or candleGlow 1.0))")
-    (:target "#altar-candle-glow-2" :attr "opacity" :expr "(* (+ 0.80 (* (cos (* t PI 10)) 0.20)) (or candleGlow 1.0))")
+    ;; =======================================================================
+    ;; 1. LIVE GIRM 117 2 / 6 / 7 BEESWAX CANDLES & FLICKERING FLAMES
+    ;; =======================================================================
+    (:target "#candle-outer-l" :attr "opacity" :expr "(if (>= (or candleRubric 6) 6) 1 0)")
+    (:target "#candle-mid-l" :attr "opacity" :expr "(if (>= (or candleRubric 6) 6) 1 0)")
+    (:target "#candle-mid-r" :attr "opacity" :expr "(if (>= (or candleRubric 6) 6) 1 0)")
+    (:target "#candle-outer-r" :attr "opacity" :expr "(if (>= (or candleRubric 6) 6) 1 0)")
+    (:target "#candle-bishop-7" :attr "opacity" :expr "(if (>= (or candleRubric 6) 7) 1 0)")
+
+    (:target "#altar-candle-glow-1" :attr "opacity" :expr "(min 1 (* (+ 0.78 (* (sin (* t PI 12)) 0.20)) (or candleGlow 1.0)))")
+    (:target "#altar-candle-glow-2" :attr "opacity" :expr "(min 1 (* (+ 0.78 (* (cos (* t PI 10)) 0.20)) (or candleGlow 1.0)))")
+    (:target "#altar-candle-glow-3" :attr "opacity" :expr "(min 1 (* (+ 0.76 (* (sin (* t PI 14)) 0.22)) (or candleGlow 1.0)))")
+    (:target "#altar-candle-glow-4" :attr "opacity" :expr "(min 1 (* (+ 0.76 (* (cos (* t PI 13)) 0.22)) (or candleGlow 1.0)))")
+    (:target "#altar-candle-glow-5" :attr "opacity" :expr "(min 1 (* (+ 0.78 (* (sin (* t PI 11)) 0.20)) (or candleGlow 1.0)))")
+    (:target "#altar-candle-glow-6" :attr "opacity" :expr "(min 1 (* (+ 0.78 (* (cos (* t PI 15)) 0.20)) (or candleGlow 1.0)))")
+    (:target "#altar-candle-glow-7" :attr "opacity" :expr "(min 1 (* (+ 0.82 (* (sin (* t PI 16)) 0.18)) (or candleGlow 1.0)))")
+
+    (:target "#btn-candles-2-bg" :attr "fill" :expr "(if (= (or candleRubric 6) 2) '#b45309' '#1e293b')")
+    (:target "#btn-candles-2-bg" :attr "stroke" :expr "(if (= (or candleRubric 6) 2) '#facc15' '#475569')")
+    (:target "#btn-candles-6-bg" :attr "fill" :expr "(if (= (or candleRubric 6) 6) '#b45309' '#1e293b')")
+    (:target "#btn-candles-6-bg" :attr "stroke" :expr "(if (= (or candleRubric 6) 6) '#facc15' '#475569')")
+    (:target "#btn-candles-7-bg" :attr "fill" :expr "(if (= (or candleRubric 6) 7) '#7e22ce' '#1e293b')")
+    (:target "#btn-candles-7-bg" :attr "stroke" :expr "(if (= (or candleRubric 6) 7) '#e879f9' '#475569')")
+    (:target "#candle-rubric-caption" :attr "textContent" :expr "(cond ((= (or candleRubric 6) 2) '2 Beeswax Candles: Daily Weekday Mass (GIRM 117)') ((= (or candleRubric 6) 7) '7 Beeswax Candles: Pontifical Mass with Diocesan Bishop (Rev 1:12)') (else '6 Beeswax Candles: Sunday Mass & Solemnities (GIRM 117)'))")
+
+    ;; =======================================================================
+    ;; 2. SEASONAL ANTEPENDIUM & RELIC STONE X-RAY CUTAWAY
+    ;; =======================================================================
+    (:target "#antependium-cloth" :attr "fill" :expr "(cond ((= (or season 1) 2) '#6b21a8') ((= (or season 1) 3) '#ca8a04') ((= (or season 1) 4) '#b91c1c') (else '#15803d'))")
+    (:target "#antependium-cloth" :attr "stroke" :expr "(cond ((= (or season 1) 2) '#c084fc') ((= (or season 1) 3) '#fde047') ((= (or season 1) 4) '#f87171') (else '#22c55e'))")
+    (:target "#antependium-trim" :attr "stroke" :expr "(cond ((= (or season 1) 2) '#e9d5ff') ((= (or season 1) 3) '#ffffff') ((= (or season 1) 4) '#fde047') (else '#facc15'))")
+    (:target "#antependium-label" :attr "textContent" :expr "(cond ((= (or season 1) 2) 'ADVENT & LENT (VIOLET) • PENANCE & PREPARATION') ((= (or season 1) 3) 'CHRISTMAS & EASTER (GOLD) • JOY & RESURRECTION') ((= (or season 1) 4) 'PENTECOST & MARTYRS (RED) • FIRE OF THE SPIRIT') (else 'ORDINARY TIME (GREEN) • ANTEPENDIUM'))")
+    (:target "#btn-altar-season-1-bg" :attr "fill" :expr "(if (= (or season 1) 1) '#15803d' '#1e293b')")
+    (:target "#btn-altar-season-2-bg" :attr "fill" :expr "(if (= (or season 1) 2) '#7e22ce' '#1e293b')")
+    (:target "#btn-altar-season-3-bg" :attr "fill" :expr "(if (= (or season 1) 3) '#ca8a04' '#1e293b')")
+    (:target "#btn-altar-season-4-bg" :attr "fill" :expr "(if (= (or season 1) 4) '#dc2626' '#1e293b')")
+
+    ;; Relic Stone X-Ray peels back white linen & reveals Sepulchrum callout
+    (:target "#altar-linen-layer" :attr "opacity" :expr "(if (> (or xrayRelics 0) 0.5) 0.22 0.94)")
     (:target "#altar-relic-glow" :attr "opacity" :expr "(if (or (> (or xrayRelics 0) 0.5) (= (round (or station 1)) 2)) 0.95 0.0)")
+    (:target "#altar-relic-cutaway" :attr "opacity" :expr "(if (> (or xrayRelics 0) 0.5) 1.0 0.0)")
+    (:target "#btn-xray-bg" :attr "fill" :expr "(if (> (or xrayRelics 0) 0.5) '#854d0e' '#0f172a')")
+    (:target "#btn-xray-bg" :attr "stroke" :expr "(if (> (or xrayRelics 0) 0.5) '#facc15' '#475569')")
+    (:target "#btn-xray-txt" :attr "textContent" :expr "(if (> (or xrayRelics 0) 0.5) '✦ X-Ray: ON' '✦ X-Ray: OFF')")
 
-    ;; Spotlight probe snaps cleanly to whichever altar feature is selected (1..6)
-    (:target "#altar-probe" :attr "cx" :expr "(cond ((= (round (or station 1)) 1) '400') ((= (round (or station 1)) 2) '400') ((= (round (or station 1)) 3) '400') ((= (round (or station 1)) 4) '400') ((= (round (or station 1)) 5) '405') (else '705'))")
-    (:target "#altar-probe" :attr "cy" :expr "(cond ((= (round (or station 1)) 1) '206') ((= (round (or station 1)) 2) '204') ((= (round (or station 1)) 3) '265') ((= (round (or station 1)) 4) '105') ((= (round (or station 1)) 5) '184') (else '256'))")
-    (:target "#altar-probe-halo" :attr "cx" :expr "(cond ((= (round (or station 1)) 1) '400') ((= (round (or station 1)) 2) '400') ((= (round (or station 1)) 3) '400') ((= (round (or station 1)) 4) '400') ((= (round (or station 1)) 5) '405') (else '705'))")
-    (:target "#altar-probe-halo" :attr "cy" :expr "(cond ((= (round (or station 1)) 1) '206') ((= (round (or station 1)) 2) '204') ((= (round (or station 1)) 3) '265') ((= (round (or station 1)) 4) '105') ((= (round (or station 1)) 5) '184') (else '256'))")
+    ;; Sanctus Bell Acoustic Pulse Ring
+    (:target "#sanctus-bell-ring" :attr "opacity" :expr "(if (> (or bellPulse 0) 0.5) 0.95 0.25)")
 
-    ;; Bottom 6 appointment tab highlights
+    ;; =======================================================================
+    ;; 3. EXPLORE MODE vs PREPARE-THE-ALTAR DRAG-AND-DROP MODE
+    ;; =======================================================================
+    (:target "#btn-mode-explore-bg" :attr "fill" :expr "(if (= (or prepMode 0) 0) '#b45309' '#1e293b')")
+    (:target "#btn-mode-explore-bg" :attr "stroke" :expr "(if (= (or prepMode 0) 0) '#facc15' '#475569')")
+    (:target "#btn-mode-prep-bg" :attr "fill" :expr "(if (= (or prepMode 0) 1) '#047857' '#1e293b')")
+    (:target "#btn-mode-prep-bg" :attr "stroke" :expr "(if (= (or prepMode 0) 1) '#34d399' '#475569')")
+
+    (:target "#explore-vessels-layer" :attr "opacity" :expr "(if (= (or prepMode 0) 1) 0.12 1)")
+    (:target "#explore-vessels-layer" :attr "pointer-events" :expr "(if (= (or prepMode 0) 1) 'none' 'auto')")
+    (:target "#explore-missal-layer" :attr "opacity" :expr "(if (= (or prepMode 0) 1) 0.12 1)")
+    (:target "#explore-cruets-layer" :attr "opacity" :expr "(if (= (or prepMode 0) 1) 0.12 1)")
+
+    (:target "#prep-altar-layer" :attr "opacity" :expr "(if (= (or prepMode 0) 1) 1 0)")
+    (:target "#prep-altar-layer" :attr "pointer-events" :expr "(if (= (or prepMode 0) 1) 'auto' 'none')")
+    (:target "#prep-progress-txt" :attr "textContent" :expr "(str 'Placed: ' (or placedCount 0) ' / 5 • Misses: ' (or prepMisses 0) ' • Drag or use Tab + Space + Arrows')")
+    (:target "#prep-status-txt" :attr "textContent" :expr "(cond ((>= (or placedCount 0) 5) '✝ Complete (5/5)!') ((and lastPlaced (!= lastPlaced '')) (str '✓ Placed: ' lastPlaced)) (else 'Drag each item onto its spot'))")
+    (:target "#prep-complete-badge" :attr "opacity" :expr "(if (and (= (or prepMode 0) 1) (>= (or placedCount 0) 5)) 1 0)")
+
+    ;; Hover indicator pill
+    (:target "#altar-hover-pill" :attr "opacity" :expr "(if (and (= (or prepMode 0) 0) hoverLabel (!= hoverLabel '')) 1 0)")
+    (:target "#altar-hover-txt" :attr "textContent" :expr "(or hoverLabel '')")
+
+    ;; =======================================================================
+    ;; 4. SPOTLIGHT PROBE & BOTTOM 6-APPOINTMENT SELECTOR STRIP
+    ;; =======================================================================
+    (:target "#altar-probe" :attr "opacity" :expr "(if (= (or prepMode 0) 1) 0 1)")
+    (:target "#altar-probe-halo" :attr "opacity" :expr "(if (= (or prepMode 0) 1) 0 1)")
+    (:target "#altar-probe" :attr "cx" :expr "(cond ((= (round (or station 1)) 1) '400') ((= (round (or station 1)) 2) '400') ((= (round (or station 1)) 3) '400') ((= (round (or station 1)) 4) '400') ((= (round (or station 1)) 5) '405') (else '704'))")
+    (:target "#altar-probe" :attr "cy" :expr "(cond ((= (round (or station 1)) 1) '210') ((= (round (or station 1)) 2) '209') ((= (round (or station 1)) 3) '270') ((= (round (or station 1)) 4) '118') ((= (round (or station 1)) 5) '190') (else '260'))")
+    (:target "#altar-probe-halo" :attr "cx" :expr "(cond ((= (round (or station 1)) 1) '400') ((= (round (or station 1)) 2) '400') ((= (round (or station 1)) 3) '400') ((= (round (or station 1)) 4) '400') ((= (round (or station 1)) 5) '405') (else '704'))")
+    (:target "#altar-probe-halo" :attr "cy" :expr "(cond ((= (round (or station 1)) 1) '210') ((= (round (or station 1)) 2) '209') ((= (round (or station 1)) 3) '270') ((= (round (or station 1)) 4) '118') ((= (round (or station 1)) 5) '190') (else '260'))")
+
     (:target "#btn-altar-bg-1" :attr "fill" :expr "(if (= (round (or station 1)) 1) '#451a03' '#0f172a')")
     (:target "#btn-altar-bg-1" :attr "stroke" :expr "(if (= (round (or station 1)) 1) '#facc15' '#334155')")
     (:target "#btn-altar-bg-2" :attr "fill" :expr "(if (= (round (or station 1)) 2) '#451a03' '#0f172a')")
@@ -86,8 +235,8 @@
     (:target "#btn-altar-bg-6" :attr "fill" :expr "(if (= (round (or station 1)) 6) '#7f1d1d' '#0f172a')")
     (:target "#btn-altar-bg-6" :attr "stroke" :expr "(if (= (round (or station 1)) 6) '#f87171' '#334155')")
 
-    ;; Top HUD Banner text driven by active station
-    (:target "#altar-step-title" :attr "textContent" :expr "(cond ((= (round (or station 1)) 1) '1. THE CONSECRATED MENSA (CHRIST THE CORNERSTONE)') ((= (round (or station 1)) 2) '2. ALTAR STONE & MARTYRS RELICS (FIVE SACRED WOUNDS)') ((= (round (or station 1)) 3) '3. WHITE ALTAR LINENS & SEASONAL ANTEPENDIUM') ((= (round (or station 1)) 4) '4. CENTRAL CRUCIFIX & BEESWAX CANDLES (2 / 6 / 7 RULE)') ((= (round (or station 1)) 5) '5. THE CORPORAL, CHALICE, PATEN & SACRED PALL') (else '6. ROMAN MISSAL, CREDENCE TABLE & SANCTUS BELLS'))")
-    (:target "#altar-step-desc" :attr "textContent" :expr "(cond ((= (round (or station 1)) 1) 'Mensa Altaris • Anointed with Sacred Chrism representing Christ Himself (GIRM 298).') ((= (round (or station 1)) 2) 'Ara & Sepulchrum • Five carved crosses for Christs Wounds and sealed relics of martyrs (Rev 6:9).') ((= (round (or station 1)) 3) 'Lintea & Antependium • Pure white burial shroud linen and seasonal liturgical frontal.') ((= (round (or station 1)) 4) 'Crux & Candelae • 2 candles weekday, 6 Sunday, 7 when the Diocesan Bishop celebrates (GIRM 117).') ((= (round (or station 1)) 5) 'Corporale & Vasa Sacra • Nine-square linen safeguarding every sacred particle of the Eucharist.') (else 'Missale & Abacus • Order of Mass book, water and wine cruets, lavabo dish, and Sanctus bells.'))")
+    ;; Top HUD Banner text driven by active mode / station
+    (:target "#altar-step-title" :attr "textContent" :expr "(if (= (or prepMode 0) 1) 'PREPARE THE ALTAR FOR HOLY MASS (INTERACTIVE SACRISTY CHALLENGE)' (cond ((= (round (or station 1)) 1) '1. THE CONSECRATED MENSA (CHRIST THE CORNERSTONE)') ((= (round (or station 1)) 2) '2. ALTAR STONE & MARTYRS RELICS (FIVE SACRED WOUNDS)') ((= (round (or station 1)) 3) '3. WHITE ALTAR LINENS & SEASONAL ANTEPENDIUM') ((= (round (or station 1)) 4) '4. CENTRAL CRUCIFIX & BEESWAX CANDLES (2 / 6 / 7 RULE)') ((= (round (or station 1)) 5) '5. THE CORPORAL, CHALICE, PATEN & SACRED PALL') (else '6. ROMAN MISSAL, CREDENCE TABLE & SANCTUS BELLS')))")
+    (:target "#altar-step-desc" :attr "textContent" :expr "(if (= (or prepMode 0) 1) 'Drag the Corporal, Paten, Chalice, Roman Missal & Cruets onto their proper GIRM positions!' (cond ((= (round (or station 1)) 1) 'Mensa Altaris • Anointed with Sacred Chrism representing Christ Himself (GIRM 298).') ((= (round (or station 1)) 2) 'Ara & Sepulchrum • Five carved crosses for Christ’s Wounds and sealed relics of martyrs (Rev 6:9).') ((= (round (or station 1)) 3) 'Lintea & Antependium • Pure white burial shroud linen and seasonal liturgical frontal.') ((= (round (or station 1)) 4) 'Crux & Candelae • 2 candles weekday, 6 Sunday, 7 when the Diocesan Bishop celebrates (GIRM 117).') ((= (round (or station 1)) 5) 'Corporale & Vasa Sacra • Nine-square linen safeguarding every sacred particle of the Eucharist.') (else 'Missale & Abacus • Order of Mass book, water and wine cruets, lavabo dish, and Sanctus bells.')))")
   ))
 )

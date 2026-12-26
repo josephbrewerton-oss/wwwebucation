@@ -354,6 +354,12 @@
         <text x="97" y="18" font-size="13" font-weight="900" fill="#7dd3fc">+</text>
       </g>
     </g>
+
+    <!-- Live Hover Sacred Space Preview Pill (driven by :hoverable) -->
+    <g id="hover-stop-pill" transform="translate(310, 398)" opacity="0" pointer-events="none" font-family="system-ui, sans-serif">
+      <rect width="212" height="24" rx="7" fill="rgba(9, 13, 22, 0.92)" stroke="#fde047" stroke-width="1.1" />
+      <text id="hover-stop-label" x="106" y="15.5" font-size="9" font-weight="800" fill="#fef08a" text-anchor="middle">Hover a sacred space</text>
+    </g>
   </g>
 
   <!-- ======================================================================= -->
@@ -442,12 +448,27 @@
   </g>
 
   <!-- ======================================================================= -->
-  <!-- BOTTOM LEGEND & PILGRIM ORIENTATION BAR                                 -->
+  <!-- BOTTOM LEGEND & CROSS-CARTRIDGE COMPANION LAB LAUNCH BAR                -->
   <!-- ======================================================================= -->
-  <g transform="translate(18, 442)">
-    <rect width="764" height="28" rx="8" fill="rgba(9, 13, 22, 0.9)" stroke="#1e293b" stroke-width="1.2" />
-    <text x="382" y="18" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#94a3b8" text-anchor="middle">
-      🏛️ Click any sacred space on the basilica floorplan, switch Liturgical Season colours, or launch 3D Pilgrim Quest!
+  <g transform="translate(18, 442)" font-family="system-ui, sans-serif">
+    <rect width="764" height="30" rx="8" fill="rgba(9, 13, 22, 0.92)" stroke="#1e293b" stroke-width="1.2" />
+    <text x="14" y="19" font-size="9.5" font-weight="700" fill="#94a3b8">
+      🏛️ Click floorplan, press 1–6 or V (Vault), or explore deeper:
     </text>
+    <g id="btn-deep-altar" class="deep-link-btn" data-preset="altar-anatomy" cursor="pointer" role="button" tabindex="0" transform="translate(342, 4)"
+       data-pedagogical="Zoom directly into the High Altar Anatomy &amp; Prepare-the-Altar lab (altar-anatomy) with 2/6/7 candle rubrics and Relic X-Ray.">
+      <rect id="btn-deep-altar-bg" width="166" height="22" rx="6" fill="#451a03" stroke="#facc15" stroke-width="1.2" />
+      <text x="83" y="14.5" font-size="9" font-weight="900" fill="#fef08a" text-anchor="middle">✝ High Altar Anatomy →</text>
+    </g>
+    <g id="btn-deep-stations" class="deep-link-btn" data-preset="stations-of-the-cross" cursor="pointer" role="button" tabindex="0" transform="translate(514, 4)"
+       data-pedagogical="Walk the 14 Stations of the Cross lining the Nave walls (stations-of-the-cross).">
+      <rect width="102" height="22" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.1" />
+      <text x="51" y="14.5" font-size="8.8" font-weight="800" fill="#e2e8f0" text-anchor="middle">✝ 14 Stations</text>
+    </g>
+    <g id="btn-deep-thurifer" class="deep-link-btn" data-preset="holy-water-thurifer" cursor="pointer" role="button" tabindex="0" transform="translate(622, 4)"
+       data-pedagogical="Explore Holy Water, Asperges &amp; the Thurible (holy-water-thurifer).">
+      <rect width="134" height="22" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.1" />
+      <text x="67" y="14.5" font-size="8.8" font-weight="800" fill="#bae6fd" text-anchor="middle">💧 Holy Water &amp; Incense</text>
+    </g>
   </g>
 </svg>
