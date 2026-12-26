@@ -172,7 +172,7 @@
     while (s !== prev) {
       prev = s;
       s = s.replace(/<foreignObject\b[\s\S]*?<\/foreignObject(?:\s+[^>]*)?>/gi, '');
-      s = s.replace(/<iframe\b[\s\S]*?<\/iframe(?:\s+[^>]*)?>/gi, '');
+      s = s.replace(/<\s*iframe\b/gi, '');
       s = s.replace(/\bon/gi, 'x-on');
       s = s.replace(/(?:href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '');
       s = s.replace(/(?:href|xlink:href)\s*=\s*(?:"\s*data:\s*text\/html[^"]*"|'\s*data:\s*text\/html[^']*')/gi, '');
