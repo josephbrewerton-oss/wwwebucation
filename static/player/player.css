@@ -797,10 +797,14 @@ header,
 
 /* Responsive Mobile Layout Overrides */
 @media (max-width: 640px) {
+  body {
+    height: 100vh;
+    height: 100dvh;
+  }
   header {
-    height: 44px;
-    min-height: 44px;
-    padding: 0 6px;
+    height: 46px;
+    min-height: 46px;
+    padding: 0 8px;
     flex-wrap: nowrap;
     overflow-x: auto;
     overflow-y: hidden;
@@ -831,14 +835,14 @@ header,
   .header-actions button {
     padding: 4px 8px;
     font-size: 13px;
-    min-height: 36px;
-    min-width: 36px;
+    min-height: 38px;
+    min-width: 38px;
     justify-content: center;
   }
   #btn-header-play {
     display: inline-flex !important;
-    min-width: 40px;
-    min-height: 36px;
+    min-width: 42px;
+    min-height: 38px;
     font-size: 14px;
     padding: 4px 10px;
     font-weight: 900;
@@ -858,8 +862,8 @@ header,
     max-width: 140px;
     font-size: 12px;
     padding: 4px 6px;
-    min-height: 36px;
-    height: 36px;
+    min-height: 38px;
+    height: 38px;
   }
   #player-stage {
     flex: 1 1 auto;
@@ -905,8 +909,8 @@ header,
   }
   .cam-btn {
     padding: 4px 8px !important;
-    min-height: 32px !important;
-    min-width: 32px !important;
+    min-height: 34px !important;
+    min-width: 34px !important;
     font-size: 11px !important;
     flex-shrink: 0 !important;
     white-space: nowrap !important;
@@ -916,17 +920,19 @@ header,
     flex-shrink: 0 !important;
   }
   .controls-row {
-    justify-content: space-between;
-    gap: 4px;
+    justify-content: flex-start;
+    gap: 5px;
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
     max-width: 100%;
     box-sizing: border-box;
+    -webkit-overflow-scrolling: touch;
   }
   .controls-row button {
-    min-height: 34px;
-    min-width: 34px;
+    min-height: 38px;
+    min-width: 38px;
+    flex-shrink: 0;
     justify-content: center;
   }
   .controls-row::-webkit-scrollbar {
@@ -934,19 +940,38 @@ header,
   }
   footer {
     height: auto;
-    padding: 4px 6px 5px 6px;
+    padding: 5px 8px calc(6px + env(safe-area-inset-bottom, 0px)) 8px;
     gap: 4px;
     flex-shrink: 0;
     max-width: 100%;
     box-sizing: border-box;
   }
   .time-readout {
-    font-size: 9px;
+    font-size: 10px;
     min-width: 50px;
     max-width: 110px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .studio-control-panel {
+    position: fixed !important;
+    top: 52px !important;
+    right: 8px !important;
+    left: auto !important;
+    width: min(300px, calc(100vw - 16px)) !important;
+    max-height: calc(100dvh - 64px) !important;
+    overflow-y: auto !important;
+  }
+  .cartridge-controls-overlay {
+    max-width: calc(100vw - 16px) !important;
+    max-height: 44dvh !important;
+  }
+  .btn-restore-menu {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    min-height: 40px;
+    padding: 8px 13px;
   }
   .speed-select {
     padding: 2px 6px;
@@ -2766,7 +2791,9 @@ body.interactive-suite-mode footer {
 
 body.interactive-suite-mode #player-stage {
   height: calc(100vh - 44px) !important;
+  height: calc(100dvh - 44px) !important;
   max-height: calc(100vh - 44px) !important;
+  max-height: calc(100dvh - 44px) !important;
   flex: 1 1 100% !important;
   padding: 0 !important;
   margin: 0 !important;
@@ -2777,6 +2804,7 @@ body.interactive-suite-mode #stage-svg {
   width: 100% !important;
   height: 100% !important;
   max-height: calc(100vh - 46px) !important;
+  max-height: calc(100dvh - 46px) !important;
 }
 
 #btn-suite-mode {
@@ -2860,7 +2888,9 @@ body.ast-chromeless-mode #player-stage {
   inset: 0 !important;
   width: 100vw !important;
   height: 100vh !important;
+  height: 100dvh !important;
   max-height: 100vh !important;
+  max-height: 100dvh !important;
   padding: 0 !important;
   margin: 0 !important;
   border: none !important;

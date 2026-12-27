@@ -82,7 +82,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
         </span>
       </div>
 
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <div class="player-breadcrumb-actions" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <button type="button" id="player-breadcrumb-create" style="padding:6px 12px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; color:#0f172a; font-size:0.8rem; font-weight:700; cursor:pointer;" title="Open the pure-SVG / AST Code &amp; Remix Studio">
           ✎ Author / Remix (.ast)
         </button>
@@ -102,7 +102,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
     <div id="player-stage-shell" style="display:${isStageOpen ? 'block' : 'none'}; background:#090d16; border-radius:16px; border:1px solid #1e293b; overflow:hidden; box-shadow:0 12px 36px rgba(0,0,0,0.35); margin-bottom:2rem;">
       <!-- Stage Toolbar: Row 1 (Header & Primary Simulation Controls) -->
       <div id="player-toolbar-row-1" style="padding:10px 18px; background:linear-gradient(90deg, #0f172a 0%, #1e293b 100%); border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center; min-height:48px; box-sizing:border-box; flex-wrap:wrap; gap:8px;">
-        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+        <div class="player-row-1-left" style="display:flex; align-items:center; gap:10px; min-width:0;">
           <button
             type="button"
             id="player-btn-back-to-grid"
@@ -111,7 +111,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
             &larr; All Labs
           </button>
           <div style="min-width:0;">
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <div class="player-header-badges" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <span title="Running on the Lumina Interactive Vector Cartridge Player" style="font-size:0.66rem; font-weight:800; padding:2px 7px; border-radius:4px; background:rgba(14,165,233,0.18); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); letter-spacing:0.06em; text-transform:uppercase; white-space:nowrap;">
                 ✦ LUMINA
               </span>
@@ -136,7 +136,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
         </div>
 
         <!-- Primary Execution Actions (Locked Dimensions to Eliminate Any Layout Shift) -->
-        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0; flex-wrap:wrap;">
+        <div class="player-primary-actions" style="display:flex; align-items:center; gap:8px; flex-shrink:0; flex-wrap:wrap;">
           <button type="button" id="player-btn-play" style="padding:5px 14px; border-radius:6px; background:#16a34a; color:#ffffff; border:1px solid #22c55e; font-size:0.78rem; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; min-height:28px;" title="Play / Pause activity (Spacebar)">
             <span id="player-play-icon">▶</span>
             <span id="player-play-text">Play</span>
@@ -157,6 +157,9 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
           <button type="button" id="player-btn-fullscreen" style="padding:5px 12px; border-radius:6px; background:#0284c7; color:#ffffff; border:none; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap; min-height:28px;" title="Toggle Fullscreen">
             ⛶ Fullscreen
           </button>
+          <button type="button" id="player-btn-mobile-tools" class="player-mobile-tools-btn" aria-expanded="false" aria-controls="player-toolbar-row-2" style="padding:5px 11px; border-radius:6px; background:#1e293b; color:#e2e8f0; border:1px solid #475569; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap; min-height:28px;" title="Show or hide activity switcher, Nano tutor, Lab Controls, and export tools">
+            🧰 Tools ▾
+          </button>
         </div>
       </div>
 
@@ -168,14 +171,14 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
 
       <!-- Stage Toolbar: Row 2 (Activity Selector, Pupil Study Tools & Collapsible Teacher Tools) -->
       <div id="player-toolbar-row-2" style="padding:8px 18px; background:#0b1120; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:42px; box-sizing:border-box; overflow-x:auto; flex-wrap:wrap;">
-        <div style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0;">
+        <div class="player-row-2-select-wrap" style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0;">
           <label for="player-sim-selector" style="font-size:0.76rem; font-weight:800; color:#94a3b8; white-space:nowrap;">
             📚 Activity:
           </label>
           <select id="player-sim-selector" style="padding:4px 10px; border-radius:6px; background:#0f172a; color:#ffffff; border:1px solid #0284c7; font-size:0.8rem; font-weight:700; cursor:pointer; outline:none; max-width:280px;"></select>
         </div>
 
-        <div style="display:inline-flex; align-items:center; gap:8px; flex-shrink:0; flex-wrap:wrap;">
+        <div class="player-row-2-tools-wrap" style="display:inline-flex; align-items:center; gap:8px; flex-shrink:0; flex-wrap:wrap;">
           <button type="button" id="player-btn-ai-tutor" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#c084fc; border:1px solid #9333ea; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Ask your on-device study tutor for hints, worked steps, and explanations">
             🤖 Ask Nano
           </button>
@@ -285,10 +288,11 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
           </p>
         </div>
 
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div class="player-catalog-controls" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <input
             type="search"
             id="cartridge-search-input"
+            class="player-catalog-search"
             aria-label="Search interactive labs and lessons"
             placeholder="Search by title, topic, stage, or ID (e.g. titration, altar, ks2)..."
             style="padding:7px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.84rem; min-width:260px; outline:none; color:#0f172a; background:#ffffff;"

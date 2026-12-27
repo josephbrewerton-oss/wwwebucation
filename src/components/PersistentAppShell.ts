@@ -250,7 +250,13 @@ export class PersistentAppShellElement extends HTMLElement {
       const isExpanded = mode === 'drawer' || mode === 'pinned';
       btnAccess.setAttribute('aria-expanded', String(isExpanded));
       btnAccess.setAttribute('data-active-count', String(activeCount));
-      btnAccess.textContent = activeCount > 0 ? `🌐 Access (${activeCount})` : '🌐 Access';
+      const countEl = btnAccess.querySelector<HTMLSpanElement>('.nav-access-count');
+      if (countEl) {
+        countEl.textContent = activeCount > 0 ? `(${activeCount})` : '';
+        countEl.style.display = activeCount > 0 ? 'inline' : 'none';
+      } else {
+        btnAccess.textContent = activeCount > 0 ? `🌐 Access (${activeCount})` : '🌐 Access';
+      }
       btnAccess.title = isExpanded
         ? 'Hide Universal Access bar (Alt+A)'
         : activeCount > 0
@@ -275,6 +281,18 @@ export class PersistentAppShellElement extends HTMLElement {
     }
   }
 
+  private closeMobileMenu() {
+    if (!this.mobileMenuOpen) return;
+    this.mobileMenuOpen = false;
+    const drawerMobile = this.querySelector<HTMLDivElement>('#nav-mobile-drawer');
+    const btnMobile = this.querySelector<HTMLButtonElement>('#nav-btn-mobile');
+    if (drawerMobile) drawerMobile.style.display = 'none';
+    if (btnMobile) {
+      btnMobile.textContent = '☰';
+      btnMobile.setAttribute('aria-expanded', 'false');
+    }
+  }
+
   private handleRouteRendered = () => {
     const activeLang = getSavedLangFast();
     this.syncIframesLanguage(activeLang);
@@ -282,6 +300,7 @@ export class PersistentAppShellElement extends HTMLElement {
       void this.applyPageTranslation(activeLang);
     }
     this.accessBarDrawerOpen = false;
+    this.closeMobileMenu();
     this.syncAccessBarState();
     this.announceCurrentRoute();
   };
@@ -315,6 +334,7 @@ export class PersistentAppShellElement extends HTMLElement {
       this.accessBarDrawerOpen = false;
       this.syncAccessBarState();
     }
+    this.closeMobileMenu();
   };
 
   private updateSoundUi = (enabled: boolean) => {
@@ -933,12 +953,12 @@ export class PersistentAppShellElement extends HTMLElement {
         <!-- Universal Translator & Sensory Bar (Fixed 48px strip; scrolls away naturally on browse pages, collapses on stage views, opens on demand via Access button) -->
         <div id="stj-universal-translator-bar" role="region" aria-label="Universal Access Controls">
           <div id="stj-universal-bar-track" class="stj-access-bar-track">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:nowrap; flex-shrink:0;">
-              <span style="display:inline-flex; align-items:center; gap:4px; color:#38bdf8; font-weight:700; white-space:nowrap;">
+            <div class="stj-access-lang-group" style="display:flex; align-items:center; gap:8px; flex-wrap:nowrap; flex-shrink:0;">
+              <span class="stj-access-brand-label" style="display:inline-flex; align-items:center; gap:4px; color:#38bdf8; font-weight:700; white-space:nowrap;">
                 <span>🌐</span> <span id="shell-access-bar-label"></span>
               </span>
-              <span aria-hidden="true" style="color:#94a3b8;">|</span>
-              <div class="notranslate" translate="no" style="display:inline-flex; align-items:center; gap:5px; flex-shrink:0;">
+              <span class="stj-access-divider" aria-hidden="true" style="color:#94a3b8;">|</span>
+              <div class="notranslate stj-access-lang-controls" translate="no" style="display:inline-flex; align-items:center; gap:5px; flex-shrink:0;">
                 <label for="stj-lang-select" style="color:#cbd5e1; font-size:0.72rem; white-space:nowrap;">Language:</label>
                 <select id="stj-lang-select" aria-label="Select Portal Language" style="background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 6px; width:138px; max-width:160px; cursor:pointer;"></select>
                 <button type="button" id="stj-lang-speak-btn" title="Read Page Aloud in Selected Language" aria-label="Read Page Aloud in Selected Language" style="background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 8px; cursor:pointer; font-weight:700;">
@@ -948,7 +968,7 @@ export class PersistentAppShellElement extends HTMLElement {
               </div>
             </div>
 
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap; flex-shrink:0;">
+            <div class="stj-access-tools-group" style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap; flex-shrink:0;">
               <!-- Font Size Controls -->
               <div style="display:inline-flex; align-items:center; gap:2px; background:#1e293b; border-radius:6px; padding:2px; border:1px solid #334155; flex-shrink:0;">
                 <button type="button" id="btn-font-normal" style="background:transparent; border:none; color:#ffffff; font-size:0.78rem; font-weight:700; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px;" title="Standard Font" aria-label="Standard Font Size">A</button>
@@ -995,14 +1015,14 @@ export class PersistentAppShellElement extends HTMLElement {
         <header id="persistent-header-group">
           <!-- Main Navigation Bar (53px inner + 1px border = 54px exact match with .critical-nav) -->
           <nav id="persistent-site-navbar" role="navigation" aria-label="Main Navigation" style="background:var(--stj-canvas, #ffffff); border-bottom:1px solid var(--stj-border, #e2e8f0); width:100%;">
-            <div style="max-width:1360px; margin:0 auto; padding:0 1rem; height:53px; min-height:53px; max-height:53px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between;">
+            <div class="shell-nav-inner" style="max-width:1360px; margin:0 auto; padding:0 1rem; height:53px; min-height:53px; max-height:53px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; gap:0.5rem;">
               
               <!-- Brand -->
-              <div style="display:flex; align-items:center; gap:0.75rem; flex-shrink:0;">
-                <a id="shell-brand-link" href="./" style="display:flex; align-items:center; gap:0.55rem; text-decoration:none; color:inherit; white-space:nowrap;">
-                  <img id="shell-brand-logo" alt="Portal Logo" width="28" height="28" style="width:28px; height:28px; display:block;" />
-                  <span style="display:flex; flex-direction:column; line-height:1.12;">
-                    <span id="shell-brand-name" style="font-weight:800; font-size:0.98rem; letter-spacing:-0.015em; color:var(--stj-text, #0f172a);"></span>
+              <div class="shell-brand-wrap" style="display:flex; align-items:center; gap:0.75rem; min-width:0; flex:0 1 auto;">
+                <a id="shell-brand-link" href="./" style="display:flex; align-items:center; gap:0.55rem; text-decoration:none; color:inherit; white-space:nowrap; min-width:0; max-width:100%;">
+                  <img id="shell-brand-logo" alt="Portal Logo" width="28" height="28" style="width:28px; height:28px; display:block; flex-shrink:0;" />
+                  <span style="display:flex; flex-direction:column; line-height:1.12; min-width:0;">
+                    <span id="shell-brand-name" style="font-weight:800; font-size:0.98rem; letter-spacing:-0.015em; color:var(--stj-text, #0f172a); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
                     <span id="shell-brand-powered-by"></span>
                   </span>
                 </a>
@@ -1012,9 +1032,11 @@ export class PersistentAppShellElement extends HTMLElement {
               <div id="desktop-nav-items" class="desktop-nav-items" style="display:flex; align-items:center; gap:0.25rem;"></div>
 
               <!-- Right Actions -->
-              <div style="display:flex; align-items:center; gap:0.5rem; flex-shrink:0;">
+              <div class="shell-nav-right" style="display:flex; align-items:center; gap:0.5rem; flex-shrink:0;">
                 <button type="button" id="nav-btn-access-bar" aria-expanded="false" aria-controls="stj-universal-translator-bar" data-active-count="0" title="Open Universal Access bar: Language, Read Aloud, Contrast, Easy Read, Sound &amp; BSL (Alt+A)" aria-label="Toggle Universal Access Bar">
-                  🌐 Access
+                  <span aria-hidden="true">🌐</span>
+                  <span class="nav-access-label">Access</span>
+                  <span class="nav-access-count" style="display:none;"></span>
                 </button>
 
                 <button type="button" id="nav-btn-offline-sync" aria-pressed="false" class="navbar-action-desktop-only" style="display:inline-flex; align-items:center; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Sync Curriculum for 100% Zero-Data Offline Operation" aria-label="Sync Curriculum for Zero Data Offline Operation"></button>
@@ -1035,8 +1057,8 @@ export class PersistentAppShellElement extends HTMLElement {
 
             <!-- Mobile Drawer -->
             <div id="nav-mobile-drawer" class="shell-mobile-drawer">
-              <div style="font-weight:700; font-size:0.8rem; color:#475569; text-transform:uppercase;">Navigation Menu</div>
-              <button type="button" id="mobile-btn-offline-sync" style="padding:10px; border-radius:6px; font-weight:700; font-size:0.85rem; cursor:pointer; text-align:left;"></button>
+              <div style="font-weight:700; font-size:0.8rem; color:var(--stj-text-muted, #475569); text-transform:uppercase;">Navigation Menu</div>
+              <button type="button" id="mobile-btn-offline-sync" style="padding:10px 12px; border-radius:8px; font-weight:700; font-size:0.85rem; cursor:pointer; text-align:left; min-height:44px;"></button>
               <div id="mobile-drawer-links-slot" style="display:flex; flex-direction:column;"></div>
             </div>
           </nav>
@@ -1266,6 +1288,7 @@ export class PersistentAppShellElement extends HTMLElement {
     const btnNavAccess = this.querySelector<HTMLButtonElement>('#nav-btn-access-bar');
     btnNavAccess?.addEventListener('click', (e) => {
       e.stopPropagation();
+      this.closeMobileMenu();
       if (this.accessBarPinned) {
         this.accessBarPinned = false;
         setLocalState('stj_access_bar_pinned', 'false');
@@ -1517,25 +1540,26 @@ export class PersistentAppShellElement extends HTMLElement {
     // Mobile menu toggle
     const btnMobile = this.querySelector<HTMLButtonElement>('#nav-btn-mobile');
     const drawerMobile = this.querySelector<HTMLDivElement>('#nav-mobile-drawer');
-    btnMobile?.addEventListener('click', () => {
+    drawerMobile?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('a.mobile-nav-link')) {
+        this.closeMobileMenu();
+      }
+    });
+
+    btnMobile?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.accessBarDrawerOpen) {
+        this.accessBarDrawerOpen = false;
+        this.syncAccessBarState();
+      }
       this.mobileMenuOpen = !this.mobileMenuOpen;
       if (drawerMobile) drawerMobile.style.display = this.mobileMenuOpen ? 'flex' : 'none';
       if (btnMobile) {
         btnMobile.textContent = this.mobileMenuOpen ? '✕' : '☰';
         btnMobile.setAttribute('aria-expanded', String(this.mobileMenuOpen));
       }
-    });
-
-    // Close mobile drawer on any link click
-    this.querySelectorAll('.mobile-nav-link').forEach((link) => {
-      link.addEventListener('click', () => {
-        this.mobileMenuOpen = false;
-        if (drawerMobile) drawerMobile.style.display = 'none';
-        if (btnMobile) {
-          btnMobile.textContent = '☰';
-          btnMobile.setAttribute('aria-expanded', 'false');
-        }
-      });
     });
 
     // Sound toggle button (Universal Access bar)

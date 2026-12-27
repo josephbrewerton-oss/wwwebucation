@@ -403,6 +403,7 @@ export function renderPlayerPage(): HTMLElement {
   }
 
   function syncLauncherStageVisibility(itemMeta?: ScenePresetOption) {
+    container.classList.toggle('is-stage-open', state.isStageOpen);
     if (dom.stageShell) dom.stageShell.style.display = state.isStageOpen ? 'block' : 'none';
     if (dom.catalogSection) dom.catalogSection.style.display = state.isStageOpen ? 'none' : 'block';
     const catholicBanner = container.querySelector<HTMLElement>('#catholic-sanctuary-banner');
@@ -421,8 +422,18 @@ export function renderPlayerPage(): HTMLElement {
     }
   }
 
+  const mobileToolsBtn = container.querySelector<HTMLButtonElement>('#player-btn-mobile-tools');
+  function setMobileToolsOpen(open: boolean) {
+    if (dom.stageShell) dom.stageShell.classList.toggle('is-mobile-tools-open', open);
+    if (mobileToolsBtn) {
+      mobileToolsBtn.setAttribute('aria-expanded', String(open));
+      mobileToolsBtn.textContent = open ? '🧰 Tools ▴' : '🧰 Tools ▾';
+    }
+  }
+
   function closeStageToLauncher(updateHistory = true) {
     if (!state.isStageOpen) return;
+    setMobileToolsOpen(false);
     if (state.isStageOnly) {
       state.isStageOnly = false;
       document.body.classList.remove('lumina-stage-only-mode');
@@ -1069,7 +1080,13 @@ export function renderPlayerPage(): HTMLElement {
       });
   });
 
+  mobileToolsBtn?.addEventListener('click', () => {
+    const isOpen = Boolean(dom.stageShell?.classList.contains('is-mobile-tools-open'));
+    setMobileToolsOpen(!isOpen);
+  });
+
   dom.stageOnlyBtn?.addEventListener('click', () => {
+    setMobileToolsOpen(false);
     setStageOnlyMode(!state.isStageOnly, true);
   });
 
@@ -1132,6 +1149,7 @@ export function renderPlayerPage(): HTMLElement {
   });
 
   // Boot initial panels, status banner, catalog grid, and deep-linked SWF URL
+  container.classList.toggle('is-stage-open', state.isStageOpen);
   if (state.launcherImportPanel) {
     drawers.renderLauncherImportPanel();
   }

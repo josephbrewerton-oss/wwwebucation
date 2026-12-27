@@ -187,7 +187,7 @@ export function renderHomePage(): HTMLElement {
     // 2. Declarative Homepage Layout Driven by Active Manifest (lumina-showcase.ast or site-config.ast)
     container.innerHTML = `
       <!-- 0. Live Demo Site & Sample Set Context Strip -->
-      <aside aria-label="Demo site notice" style="max-width: 1180px; margin: 0.85rem auto 0; padding: 0.65rem 1rem; border-radius: 10px; background: ${isLuminaShowcase ? '#f8fafc' : '#eff6ff'}; border: 1px solid ${isLuminaShowcase ? '#cbd5e1' : '#93c5fd'}; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; font-size: 0.82rem; color: #1e293b;">
+      <aside class="home-demo-notice" aria-label="Demo site notice" style="max-width: 1180px; margin: 0.85rem auto 0; padding: 0.65rem 1rem; border-radius: 10px; background: ${isLuminaShowcase ? '#f8fafc' : '#eff6ff'}; border: 1px solid ${isLuminaShowcase ? '#cbd5e1' : '#93c5fd'}; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; font-size: 0.82rem; color: #1e293b;">
         <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
           <strong style="color: ${isLuminaShowcase ? '#0f172a' : '#1d4ed8'}; font-weight: 800; letter-spacing: 0.01em;">
             ${isLuminaShowcase ? 'TEST BED & DEMO SANDBOX' : 'SAMPLE SITE VIEW'}
@@ -276,7 +276,7 @@ export function renderHomePage(): HTMLElement {
             <strong style="font-size: 1.06rem; color: #f8fafc;">${esc(home.stage.title)}</strong>
           </div>
 
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <div class="home-stage-header-actions" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <button
               type="button"
               id="home-btn-stage-bsl"
@@ -294,19 +294,19 @@ export function renderHomePage(): HTMLElement {
         </div>
 
         <!-- 1-Touch Pitch & Demo Beats Bar -->
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 10px; border-radius: 8px; background: #0f172a; border: 1px solid #1e293b;">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span style="font-size: 0.72rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em;">1-Touch Demo:</span>
-            <button type="button" id="home-demo-beat-1" style="padding: 5px 10px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #0369a1; color: #ffffff; border: 1px solid #38bdf8; cursor: pointer;">
+        <div class="home-demo-beats-bar" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 10px; border-radius: 8px; background: #0f172a; border: 1px solid #1e293b;">
+          <div class="home-demo-beats-list" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span style="font-size: 0.72rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap;">1-Touch Demo:</span>
+            <button type="button" id="home-demo-beat-1" style="padding: 5px 10px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #0369a1; color: #ffffff; border: 1px solid #38bdf8; cursor: pointer; white-space: nowrap;">
               ⚡ 1. Electronics Lab + BSL
             </button>
-            <button type="button" id="home-demo-beat-2" style="padding: 5px 10px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; cursor: pointer;">
+            <button type="button" id="home-demo-beat-2" style="padding: 5px 10px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; cursor: pointer; white-space: nowrap;">
               🖐️ 2. BSL Fingerspelling Lab
             </button>
-            <button type="button" id="home-demo-beat-3" style="padding: 5px 10px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; cursor: pointer;">
+            <button type="button" id="home-demo-beat-3" style="padding: 5px 10px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; cursor: pointer; white-space: nowrap;">
               🧱 3. Isometric 3D Bricks
             </button>
-            <button type="button" id="home-demo-beat-skin" style="padding: 5px 10px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #1e293b; color: #fde68a; border: 1px solid #854d0e; cursor: pointer;">
+            <button type="button" id="home-demo-beat-skin" style="padding: 5px 10px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #1e293b; color: #fde68a; border: 1px solid #854d0e; cursor: pointer; white-space: nowrap;">
               ${isLuminaShowcase ? '🏫 4. Preview Sample School Skin' : '✦ 4. Back to Lumina Showcase'}
             </button>
           </div>
@@ -326,7 +326,7 @@ export function renderHomePage(): HTMLElement {
         <nav id="sim-pill-nav" class="home-sim-list" aria-label="Quick cartridge selector"></nav>
 
         <!-- Live Pure-SVG Stage (Static Vector Facade -> Instant Hydration on Interaction) -->
-        <div style="position: relative; border-radius: 12px; overflow: hidden; height: 500px; background: #090d16; border: 1px solid #1e293b;">
+        <div class="home-stage-viewport-wrap" style="position: relative; border-radius: 12px; overflow: hidden; height: 500px; background: #090d16; border: 1px solid #1e293b;">
           <div id="stage-facade" role="button" tabindex="0" aria-label="Launch interactive vector cartridge: ${esc(activeCartridge?.title || activePreset)}" style="position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; background: radial-gradient(circle at 50% 45%, #111c33 0%, #090d16 80%);">
             <img
               id="stage-facade-img"

@@ -11,6 +11,7 @@
  * Interactive Map & BYO-SVG Atlas) plus collapsible Shared Shapes & Guide Me, Nano panels
  * are split into lazy modules under `src/components/studio/` and loaded strictly on demand.
  */
+import '../css/studio.css';
 import { getBaseUrl } from '../utils/url';
 import { navigate } from '../router';
 import {
@@ -168,7 +169,16 @@ export function renderStudioPage(): HTMLElement {
       <div class="studio-template-meta" id="studio-template-summary"></div>
     </nav>
 
-    <div class="studio-workspace">
+    <div class="studio-mobile-view-switch" role="group" aria-label="Switch Studio pane on smaller screens">
+      <button type="button" id="studio-mobile-pane-editor" class="studio-mobile-switch-btn is-active" aria-pressed="true">
+        1. Edit Form
+      </button>
+      <button type="button" id="studio-mobile-pane-preview" class="studio-mobile-switch-btn" aria-pressed="false">
+        2. Live Preview &amp; Export
+      </button>
+    </div>
+
+    <div class="studio-workspace" data-mobile-pane="editor">
       <section class="studio-editor-pane" id="studio-editor-tabpanel" role="tabpanel" aria-label="Cartridge editor">
         <div class="studio-pane-toolbar">
           <div class="studio-pane-heading">
@@ -1473,6 +1483,20 @@ export function renderStudioPage(): HTMLElement {
       void navigate(`media-player?preset=${encodeURIComponent(targetId)}&tool=create`);
     }
   });
+
+  // Mobile/tablet single-tap Editor vs Live Preview switcher
+  const studioWorkspaceEl = root.querySelector<HTMLDivElement>('.studio-workspace');
+  const mobilePaneEditorBtn = root.querySelector<HTMLButtonElement>('#studio-mobile-pane-editor');
+  const mobilePanePreviewBtn = root.querySelector<HTMLButtonElement>('#studio-mobile-pane-preview');
+  const setStudioMobilePane = (pane: 'editor' | 'preview') => {
+    if (studioWorkspaceEl) studioWorkspaceEl.setAttribute('data-mobile-pane', pane);
+    mobilePaneEditorBtn?.classList.toggle('is-active', pane === 'editor');
+    mobilePaneEditorBtn?.setAttribute('aria-pressed', String(pane === 'editor'));
+    mobilePanePreviewBtn?.classList.toggle('is-active', pane === 'preview');
+    mobilePanePreviewBtn?.setAttribute('aria-pressed', String(pane === 'preview'));
+  };
+  mobilePaneEditorBtn?.addEventListener('click', () => setStudioMobilePane('editor'));
+  mobilePanePreviewBtn?.addEventListener('click', () => setStudioMobilePane('preview'));
 
   // Cleanup subscription if route unmounts
   const observer = new MutationObserver(() => {
