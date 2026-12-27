@@ -1,77 +1,162 @@
 ;; Cartridge: Math Pond: Number Bonds Fishing Game (math-fishing)
 ;; Stage: KS1/KS2 MATHS | Mode: App | Skills: declarative-gestures
-;; Remix: vars=[targetSum, caughtA, caughtB, bondsCount, streakCount, hookX (+6 more)] | checkpoints=2 | zero-js .astb compatible
+;; Remix: vars=[targetSum, gameMode, wave, caughtA, caughtAIdx, caughtB, bondsCount, roundBonds, streakCount, bestStreak, hookX, hookY, bobberSpeed, swimPace, swimClock, showHint, caughtMask, bucketFull, feedbackType, feedbackTimer, lastA, lastB, splashX, splashY, splashTimer, tapIdx, hookTouchIdx, catchIdx] | zero-js .astb compatible
 (:scene :id "math-fishing" :type "App" :min-engine "2.7.0" :category "Games" :oak-id "OAK-KS1-MAT-007" :oak-unit "ks1-maths-arithmetic-number-bonds" :title "Math Pond: Number Bonds Fishing Game" :stage "KS1/KS2 MATHS" :duration 28.0
   (:vars (
     (:var :name "targetSum" :val 10 :min 5 :max 20 :step 1 :label "Target Bond Goal")
-    (:var :name "caughtA" :val 0 :min 0 :max 20 :step 1 :label "First Fish Caught")
-    (:var :name "caughtB" :val 0 :min 0 :max 20 :step 1 :label "Second Fish Caught")
-    (:var :name "bondsCount" :val 0 :min 0 :max 99 :step 1 :label "Completed Bonds")
-    (:var :name "streakCount" :val 0 :min 0 :max 99 :step 1 :label "Streak")
+    (:var :name "gameMode" :val 1 :min 0 :max 3 :step 1 :label "Pond Mode (0=5, 1=10, 2=20, 3=Mix)")
+    (:var :name "wave" :val 0 :min 0 :max 99 :step 1 :label "Pond Wave")
+    (:var :name "caughtA" :val 0 :min 0 :max 20 :step 1 :label "First Fish Value")
+    (:var :name "caughtAIdx" :val 0 :min 0 :max 10 :step 1)
+    (:var :name "caughtB" :val 0 :min 0 :max 20 :step 1 :label "Second Fish Value")
+    (:var :name "bondsCount" :val 0 :min 0 :max 999 :step 1 :label "Completed Bonds")
+    (:var :name "roundBonds" :val 0 :min 0 :max 5 :step 1 :label "Bucket Progress (0-5)")
+    (:var :name "streakCount" :val 0 :min 0 :max 99 :step 1 :label "Current Streak")
+    (:var :name "bestStreak" :val 0 :min 0 :max 99 :step 1 :label "Best Streak")
     (:var :name "hookX" :val 400 :min 80 :max 740 :step 1 :label "Hook X Position")
-    (:var :name "hookY" :val 178 :min 165 :max 440 :step 1 :label "Hook Y Depth")
-    (:var :name "bobberSpeed" :val 0.5 :min 0.2 :max 2.0 :step 0.1 :label "Reeling Current Pace")
-    (:var :name "hookTouchVal" :val 0 :min 0 :max 10 :step 1)
-    (:var :name "prevHadB" :val 0 :min 0 :max 1 :step 1)
+    (:var :name "hookY" :val 172 :min 164 :max 446 :step 1 :label "Hook Y Depth")
+    (:var :name "bobberSpeed" :val 0.42 :min 0.15 :max 1.5 :step 0.05 :label "Water Current Pace")
+    (:var :name "swimPace" :val 0 :min 0 :max 2 :step 1 :label "Pace Mode (0=Swim, 1=Slow, 2=Still)")
+    (:var :name "swimClock" :val 0 :min 0 :max 999999 :step 0.01)
+    (:var :name "showHint" :val 0 :min 0 :max 1 :step 1 :label "Visual Partner Hint")
+    (:var :name "caughtMask" :val 0 :min 0 :max 1023 :step 1)
+    (:var :name "bucketFull" :val 0 :min 0 :max 1 :step 1)
+    (:var :name "feedbackType" :val 0 :min 0 :max 3 :step 1)
+    (:var :name "feedbackTimer" :val 0 :min 0 :max 5 :step 0.05)
+    (:var :name "lastA" :val 0 :min 0 :max 20 :step 1)
+    (:var :name "lastB" :val 0 :min 0 :max 20 :step 1)
     (:var :name "splashX" :val 400 :min 0 :max 800 :step 1)
-    (:var :name "splashY" :val 178 :min 0 :max 480 :step 1)
+    (:var :name "splashY" :val 172 :min 0 :max 480 :step 1)
+    (:var :name "splashTimer" :val 0 :min 0 :max 2 :step 0.05)
+    (:var :name "tapIdx" :val 0 :min 0 :max 10 :step 1)
+    (:var :name "hookTouchIdx" :val 0 :min 0 :max 10 :step 1)
+    (:var :name "catchIdx" :val 0 :min 0 :max 10 :step 1)
+    (:var :name "catchVal" :val 0 :min 0 :max 20 :step 1)
+    (:var :name "catchDeselect" :val 0 :min 0 :max 1 :step 1)
+    (:var :name "catchMatched" :val 0 :min 0 :max 1 :step 1)
   ))
   (:inputs (
     (:slider :var "targetSum" :label "Number Bond Target" :min 5 :max 20 :step 1)
-    (:slider :var "bobberSpeed" :label "Water Current Velocity" :min 0.2 :max 2.0 :step 0.1)
+    (:slider :var "bobberSpeed" :label "Swim Current Speed" :min 0.15 :max 1.5 :step 0.05)
   ))
   (:computed (
     (:name "bondComplement" :expr "(max 0 (- targetSum caughtA))")
-    (:name "isMatch" :expr "(and (> caughtA 0) (> caughtB 0) (= (+ caughtA caughtB) targetSum))")
+    (:name "isMatch" :expr "(and (= feedbackType 1) (> feedbackTimer 0))")
+    (:name "isErr" :expr "(and (>= feedbackType 2) (> feedbackTimer 0))")
+    (:name "halfT" :expr "(max 1 (floor (* targetSum 0.5)))")
+    (:name "errSum" :expr "(+ caughtA lastB)")
   ))
   (:rules (
-    ;; Live Hook-to-Fish Contact Detector (checks all 10 swimming fish against hookX, hookY)
-    (:rule :var "hookTouchVal" :expr "(cond ((and (< (abs (- hookX (+ 400 (* (sin (* t PI 0.5 (or bobberSpeed 0.5))) 270)))) 32) (< (abs (- hookY (+ 226 (* (cos (* t PI 1.0)) 6)))) 22)) 4) ((and (< (abs (- hookX (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 2.1)) 260)))) 32) (< (abs (- hookY (+ 276 (* (sin (* t PI 1.0)) 7)))) 22)) 6) ((and (< (abs (- hookX (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 4.2)) 280)))) 32) (< (abs (- hookY (+ 326 (* (cos (* t PI 0.8)) 6)))) 22)) 3) ((and (< (abs (- hookX (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 1.0)) 250)))) 32) (< (abs (- hookY (+ 372 (* (sin (* t PI 0.8)) 5)))) 22)) 7) ((and (< (abs (- hookX (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 3.1)) 275)))) 32) (< (abs (- hookY (+ 418 (* (cos (* t PI 1.0)) 5)))) 22)) 2) ((and (< (abs (- hookX (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 5.2)) 245)))) 32) (< (abs (- hookY (+ 252 (* (sin (* t PI 1.2)) 5)))) 22)) 8) ((and (< (abs (- hookX (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 0.7)) 265)))) 32) (< (abs (- hookY (+ 204 (* (sin (* t PI 0.8)) 5)))) 22)) 1) ((and (< (abs (- hookX (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 2.6)) 255)))) 32) (< (abs (- hookY (+ 302 (* (cos (* t PI 1.0)) 6)))) 22)) 5) ((and (< (abs (- hookX (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 4.8)) 270)))) 32) (< (abs (- hookY (+ 350 (* (sin (* t PI 0.8)) 5)))) 22)) 9) ((and (< (abs (- hookX (+ 400 (* (sin (+ (* t PI 0.5 (or bobberSpeed 0.5)) 1.6)) 240)))) 34) (< (abs (- hookY (+ 396 (* (cos (* t PI 0.8)) 5)))) 22)) 10) (else 0))")
+    ;; Smooth integrated swim clock (zero phase jump when speed or Still mode changes)
+    (:rule :var "swimClock" :expr "(+ swimClock (* sim_dt (if (= swimPace 2) 0 (if (= swimPace 1) 0.16 (or bobberSpeed 0.42)))))")
+    (:rule :var "feedbackTimer" :expr "(max 0 (- feedbackTimer sim_dt))")
+    (:rule :var "splashTimer" :expr "(max 0 (- splashTimer (* sim_dt 1.6)))")
 
-    ;; Rising-Edge Hook Catch Trigger (fires once per fish contact, auto-advances round cleanly)
-    (:on-enter :when "(> hookTouchVal 0)"
-      (:rule :var "bondsCount" :expr "(if (and (> caughtA 0) (= caughtB 0) (= (+ caughtA hookTouchVal) targetSum)) (min 99 (+ bondsCount 1)) bondsCount)")
-      (:rule :var "streakCount" :expr "(if (and (> caughtA 0) (= caughtB 0)) (if (= (+ caughtA hookTouchVal) targetSum) (min 99 (+ streakCount 1)) 0) streakCount)")
-      (:rule :var "prevHadB" :expr "(if (> caughtB 0) 1 0)")
-      (:rule :var "caughtB" :expr "(if (and (> caughtA 0) (= caughtB 0)) hookTouchVal 0)")
-      (:rule :var "caughtA" :expr "(if (or (= caughtA 0) (= prevHadB 1)) hookTouchVal caughtA)")
+    ;; Active Hook-to-Fish Contact Detector (only when hook lowered y > 186, using row index from hookY!)
+    (:rule :var "hookTouchIdx" :expr "(if (or (<= hookY 186) (= bucketFull 1)) 0 (let ((idx (clamp (round (/ (- hookY 184) 26)) 1 10))) (let ((fx (+ 400 (* (sin (+ (* swimClock (+ 0.96 (* (% (* idx 3) 7) 0.03))) (* idx 1.9))) (+ 235 (* (% idx 3) 14))))) (fy (+ 184 (* idx 26) (* (cos (* swimClock 1.4)) 5)))) (if (and (= (% (floor (/ caughtMask (pow 2 (- idx 1)))) 2) 0) (!= caughtAIdx idx) (< (abs (- hookX fx)) 38) (< (abs (- hookY fy)) 24)) idx 0))))")
+
+    ;; Unified Tap + Hook Catch Dispatcher (single shared state machine for all 10 fish!)
+    (:rule :var "catchIdx" :expr "(if (= bucketFull 1) 0 (if (> tapIdx 0) (if (= (% (floor (/ caughtMask (pow 2 (- tapIdx 1)))) 2) 0) tapIdx 0) hookTouchIdx))")
+    (:rule :var "tapIdx" :expr "0")
+
+    (:when "(> catchIdx 0)"
+      (:rule :var "catchDeselect" :expr "(if (= caughtAIdx catchIdx) 1 0)")
+      (:rule :var "catchVal" :expr "(let ((k (floor (/ (- catchIdx 1) 2)))) (let ((a (+ 1 (% (+ (if (= (% catchIdx 2) 1) k (% (+ (* k 2) 2) 5)) (* wave 5)) (max 1 (floor (* targetSum 0.5))))))) (if (= (% catchIdx 2) 1) a (- targetSum a))))")
+      (:rule :var "catchMatched" :expr "(if (and (= catchDeselect 0) (> caughtAIdx 0) (= (+ caughtA catchVal) targetSum)) 1 0)")
+      (:rule :var "hookX" :expr "(round (+ 400 (* (sin (+ (* swimClock (+ 0.96 (* (% (* catchIdx 3) 7) 0.03))) (* catchIdx 1.9))) (+ 235 (* (% catchIdx 3) 14)))))")
       (:rule :var "splashX" :expr "hookX")
-      (:rule :var "splashY" :expr "hookY")
+      (:rule :var "splashY" :expr "(+ 184 (* catchIdx 26))")
+      (:rule :var "splashTimer" :expr "(if (= catchDeselect 1) 0 1.0)")
+      (:rule :var "showHint" :expr "0")
+      (:rule :var "lastA" :expr "(if (and (= catchDeselect 0) (> caughtAIdx 0)) caughtA lastA)")
+      (:rule :var "lastB" :expr "(if (and (= catchDeselect 0) (> caughtAIdx 0)) catchVal lastB)")
+      (:rule :var "feedbackType" :expr "(if (or (= catchDeselect 1) (= caughtAIdx 0)) 0 (if (= catchMatched 1) 1 (if (> (+ caughtA catchVal) targetSum) 2 3)))")
+      (:rule :var "feedbackTimer" :expr "(if (or (= catchDeselect 1) (= caughtAIdx 0)) 0 2.5)")
+      (:rule :var "caughtMask" :expr "(if (= catchMatched 1) (+ caughtMask (pow 2 (- caughtAIdx 1)) (pow 2 (- catchIdx 1))) caughtMask)")
+      (:rule :var "bondsCount" :expr "(if (= catchMatched 1) (min 999 (+ bondsCount 1)) bondsCount)")
+      (:rule :var "roundBonds" :expr "(if (= catchMatched 1) (min 5 (+ roundBonds 1)) roundBonds)")
+      (:rule :var "streakCount" :expr "(if (or (= catchDeselect 1) (= caughtAIdx 0)) streakCount (if (= catchMatched 1) (min 99 (+ streakCount 1)) 0))")
+      (:rule :var "bestStreak" :expr "(max bestStreak streakCount)")
+      (:rule :var "bucketFull" :expr "(if (>= roundBonds 5) 1 bucketFull)")
+      (:rule :var "caughtB" :expr "(if (and (= catchDeselect 0) (> caughtAIdx 0) (= catchMatched 0)) catchVal 0)")
+      (:rule :var "caughtA" :expr "(if (= catchDeselect 1) 0 (if (= caughtAIdx 0) catchVal (if (= catchMatched 1) 0 caughtA)))")
+      (:rule :var "caughtAIdx" :expr "(if (= catchDeselect 1) 0 (if (= caughtAIdx 0) catchIdx (if (= catchMatched 1) 0 caughtAIdx)))")
+      (:rule :var "hookY" :expr "172")
+      (:rule :var "catchIdx" :expr "0")
     )
   ))
   (:gestures (
     ;; Hook & Bobber piped into hookX / hookY
     (:draggable :target "#fishing-bobber-rig" :axis "x" :min-x 80 :max-x 740 :var-x "hookX")
-    (:draggable :target "#fishing-hook" :axis "xy" :min-x 80 :max-x 740 :min-y 165 :max-y 440 :var-x "hookX" :var-y "hookY")
+    (:draggable :target "#fishing-hook" :axis "xy" :min-x 80 :max-x 740 :min-y 164 :max-y 446 :var-x "hookX" :var-y "hookY")
 
-    ;; Target Presets, Bucket & Release
-    (:clickable :target "[data-action='pond-target-5']"  :tone "523.25" (:seq (:set-var "targetSum" :val 5)  (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
-    (:clickable :target "[data-action='pond-target-10']" :tone "587.33" (:seq (:set-var "targetSum" :val 10) (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
-    (:clickable :target "[data-action='pond-target-20']" :tone "659.25" (:seq (:set-var "targetSum" :val 20) (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
-    (:clickable :target "[data-action='pond-restock']"   :tone "440"    (:seq (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0) (:set-var "hookX" :val 400) (:set-var "hookY" :val 178)))
-    (:clickable :target "#tackle-bucket"                 :tone "440"    (:seq (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
-    (:clickable :target "#hook-release-btn"              :tone "392"    (:seq (:set-var "caughtA" :val 0) (:set-var "caughtB" :val 0)))
+    ;; Mode Presets on Bank (Bonds to 5, 10, 20 & Auto-Rotating Challenge Mix)
+    (:clickable :target "[data-action='pond-target-5']"  :tone "523.25"
+      (:seq (:set-var "gameMode" :val 0) (:set-var "targetSum" :val 5)  (:set-var "wave" :val 0) (:set-var "caughtMask" :val 0) (:set-var "roundBonds" :val 0) (:set-var "bucketFull" :val 0) (:set-var "caughtA" :val 0) (:set-var "caughtAIdx" :val 0) (:set-var "caughtB" :val 0) (:set-var "showHint" :val 0) (:set-var "feedbackType" :val 0) (:set-var "feedbackTimer" :val 0) (:set-var "hookY" :val 172)))
+    (:clickable :target "[data-action='pond-target-10']" :tone "587.33"
+      (:seq (:set-var "gameMode" :val 1) (:set-var "targetSum" :val 10) (:set-var "wave" :val 0) (:set-var "caughtMask" :val 0) (:set-var "roundBonds" :val 0) (:set-var "bucketFull" :val 0) (:set-var "caughtA" :val 0) (:set-var "caughtAIdx" :val 0) (:set-var "caughtB" :val 0) (:set-var "showHint" :val 0) (:set-var "feedbackType" :val 0) (:set-var "feedbackTimer" :val 0) (:set-var "hookY" :val 172)))
+    (:clickable :target "[data-action='pond-target-20']" :tone "659.25"
+      (:seq (:set-var "gameMode" :val 2) (:set-var "targetSum" :val 20) (:set-var "wave" :val 0) (:set-var "caughtMask" :val 0) (:set-var "roundBonds" :val 0) (:set-var "bucketFull" :val 0) (:set-var "caughtA" :val 0) (:set-var "caughtAIdx" :val 0) (:set-var "caughtB" :val 0) (:set-var "showHint" :val 0) (:set-var "feedbackType" :val 0) (:set-var "feedbackTimer" :val 0) (:set-var "hookY" :val 172)))
+    (:clickable :target "[data-action='pond-target-mix']" :tone "659.25,783.99"
+      (:seq (:set-var "gameMode" :val 3) (:set-var "wave" :val 0) (:set-var "targetSum" :val 8) (:set-var "caughtMask" :val 0) (:set-var "roundBonds" :val 0) (:set-var "bucketFull" :val 0) (:set-var "caughtA" :val 0) (:set-var "caughtAIdx" :val 0) (:set-var "caughtB" :val 0) (:set-var "showHint" :val 0) (:set-var "feedbackType" :val 0) (:set-var "feedbackTimer" :val 0) (:set-var "hookY" :val 172)))
 
-    ;; All 10 Fish Clickable Catch Handlers (Compile-Time Loop, Zero-JS Declarative AST)
+    ;; Hint, Pace Toggle, Restock / Next Wave, Bucket & Release
+    (:clickable :target "[data-action='pond-hint']" :tone "783.99"
+      (:set-var "showHint" :val-expr "(if (= showHint 1) 0 1)"))
+    (:clickable :target "[data-action='pond-pace']" :tone "493.88"
+      (:set-var "swimPace" :val-expr "(% (+ swimPace 1) 3)"))
+    (:clickable :target "[data-action='pond-restock']" :tone "440,587.33"
+      (:seq
+        (:step-var "wave" :delta 1 :max 99)
+        (:if "(= gameMode 3)" (:set-var "targetSum" :val-expr "(nth (% wave 8) 8 12 7 15 9 14 6 18)"))
+        (:set-var "caughtMask" :val 0) (:set-var "roundBonds" :val 0) (:set-var "bucketFull" :val 0)
+        (:set-var "caughtA" :val 0) (:set-var "caughtAIdx" :val 0) (:set-var "caughtB" :val 0)
+        (:set-var "showHint" :val 0) (:set-var "feedbackType" :val 0) (:set-var "feedbackTimer" :val 0)
+        (:set-var "hookX" :val 400) (:set-var "hookY" :val 172)))
+    (:clickable :target "[data-action='pond-next-wave']" :tone "523.25,659.25,783.99"
+      (:seq
+        (:step-var "wave" :delta 1 :max 99)
+        (:if "(= gameMode 3)" (:set-var "targetSum" :val-expr "(nth (% wave 8) 8 12 7 15 9 14 6 18)"))
+        (:set-var "caughtMask" :val 0) (:set-var "roundBonds" :val 0) (:set-var "bucketFull" :val 0)
+        (:set-var "caughtA" :val 0) (:set-var "caughtAIdx" :val 0) (:set-var "caughtB" :val 0)
+        (:set-var "showHint" :val 0) (:set-var "feedbackType" :val 0) (:set-var "feedbackTimer" :val 0)
+        (:set-var "hookX" :val 400) (:set-var "hookY" :val 172)))
+    (:clickable :target "#tackle-bucket" :tone "392"
+      (:seq (:set-var "caughtA" :val 0) (:set-var "caughtAIdx" :val 0) (:set-var "caughtB" :val 0) (:set-var "showHint" :val 0) (:set-var "feedbackType" :val 0) (:set-var "feedbackTimer" :val 0) (:set-var "hookY" :val 172)))
+    (:clickable :target "#hook-release-btn" :tone "392"
+      (:seq (:set-var "caughtA" :val 0) (:set-var "caughtAIdx" :val 0) (:set-var "caughtB" :val 0) (:set-var "showHint" :val 0) (:set-var "feedbackType" :val 0) (:set-var "feedbackTimer" :val 0) (:set-var "hookY" :val 172)))
+
+    ;; Keyboard Shortcuts (H = Hint, P = Pace, R = Release, Space = Next Wave when Bucket Full)
+    (:key :code "KeyH" :tone "783.99" (:set-var "showHint" :val-expr "(if (= showHint 1) 0 1)"))
+    (:key :code "KeyP" :tone "493.88" (:set-var "swimPace" :val-expr "(% (+ swimPace 1) 3)"))
+    (:key :code "KeyR" :tone "392"
+      (:seq (:set-var "caughtA" :val 0) (:set-var "caughtAIdx" :val 0) (:set-var "caughtB" :val 0) (:set-var "showHint" :val 0) (:set-var "feedbackType" :val 0) (:set-var "feedbackTimer" :val 0) (:set-var "hookY" :val 172)))
+    (:key :code "Space" :tone-expr "(if (= bucketFull 1) '523.25,659.25,783.99' '')"
+      (:if "(= bucketFull 1)"
+        (:seq
+          (:step-var "wave" :delta 1 :max 99)
+          (:if "(= gameMode 3)" (:set-var "targetSum" :val-expr "(nth (% wave 8) 8 12 7 15 9 14 6 18)"))
+          (:set-var "caughtMask" :val 0) (:set-var "roundBonds" :val 0) (:set-var "bucketFull" :val 0)
+          (:set-var "caughtA" :val 0) (:set-var "caughtAIdx" :val 0) (:set-var "caughtB" :val 0)
+          (:set-var "showHint" :val 0) (:set-var "feedbackType" :val 0) (:set-var "feedbackTimer" :val 0)
+          (:set-var "hookX" :val 400) (:set-var "hookY" :val 172))))
+
+    ;; Compact 10-Fish Clickable Triggers (unified :rules state machine + exact conditional audio!)
     (:for f (1 10)
       (:clickable :target "#fish-{{f}}" :tone "523.25,659.25"
-        (:if "(or (= caughtA 0) (> caughtB 0))"
-          (:seq (:set-var "caughtA" :val-expr "(nth {{f-1}} 4 6 3 7 2 8 1 5 9 10)") (:set-var "caughtB" :val 0))
-          (:seq (:set-var "caughtB" :val-expr "(nth {{f-1}} 4 6 3 7 2 8 1 5 9 10)")
-            (:if "(= (+ caughtA (nth {{f-1}} 4 6 3 7 2 8 1 5 9 10)) targetSum)"
-              (:seq (:step-var "bondsCount" :delta 1 :max 99) (:step-var "streakCount" :delta 1 :max 99))
-              (:set-var "streakCount" :val 0))))))
+        :tone-expr "(if (or (= bucketFull 1) (= (% (floor (/ caughtMask (pow 2 {{f-1}}))) 2) 1)) '' (if (= caughtAIdx {{f}}) '392' (if (= caughtAIdx 0) '440,554.37' (if (= (+ caughtA (let ((k (floor (/ {{f-1}} 2)))) (let ((a (+ 1 (% (+ (if (= (% {{f}} 2) 1) k (% (+ (* k 2) 2) 5)) (* wave 5)) halfT)))) (if (= (% {{f}} 2) 1) a (- targetSum a))))) targetSum) (if (>= roundBonds 4) '523.25,659.25,783.99,1046.5' '523.25,659.25,783.99') '261.63,220'))))"
+        (:seq (:set-var "tapIdx" :val {{f}}))))
   ))
   (:subtitles (
-    (:start 0.00 :end 0.35 :en "Welcome to the Math Pond! Tap a fish OR drag the hook onto two swimming fish whose numbers add up to the target." :es "¡Bienvenidos a la laguna matemática! Toca un pez o arrastra el anzuelo sobre dos peces que sumen el objetivo." :fr "Bienvenue dans l'étang des maths ! Touchez un poisson ou faites glisser l'hameçon sur deux poissons dont la somme atteint la cible." :la "Bene veneritis ad stagnum mathematicum! Duos pisces capite quorum numeri summam efficiunt.")
-    (:start 0.35 :end 0.70 :en "Watch the ten-frame dots fill up after your first catch—count the empty slots to find the exact missing bond partner!" :es "Observa los puntos llenarse tras la primera captura: ¡cuenta los huecos vacíos para encontrar la pareja exacta!" :fr "Regardez les points se remplir après votre première prise : comptez les cases vides pour trouver le complément !" :la "Puncta specta post primum piscem: vacua loca numera ut socium invenias!")
-    (:start 0.70 :end 1.00 :en "Try switching the target to 5, 10, or 20 on the bank! Tap any next fish to start a fresh round right away." :es "¡Prueba cambiar el objetivo a 5, 10 o 20 en la orilla! Toca el siguiente pez para empezar una nueva ronda." :fr "Essayez de changer la cible à 5, 10 ou 20 sur la berge ! Touchez un autre poisson pour relancer." :la "Scopum ad quinque, decem, vel viginti muta et novos pisces cape!")
+    (:start 0.00 :end 0.35 :en "Welcome to Math Pond! Tap two fish — or drag the hook onto them — whose numbers add up to the target." :es "¡Bienvenidos a la laguna matemática! Toca dos peces o arrastra el anzuelo sobre dos peces que sumen el objetivo." :fr "Bienvenue dans l'étang des maths ! Touchez deux poissons ou faites glisser l'hameçon sur deux poissons qui atteignent la cible." :la "Bene veneritis ad stagnum mathematicum! Duos pisces capite quorum numeri summam efficiunt.")
+    (:start 0.35 :end 0.70 :en "Watch the ten-frame dots fill up after your first catch. Count the empty slots — or tap Hint if you want a glow!" :es "Observa los puntos llenarse tras la primera captura. Cuenta los huecos vacíos o toca Pista si necesitas ayuda." :fr "Regardez les points se remplir après votre première prise. Comptez les cases vides ou touchez Indice !" :la "Puncta specta post primum piscem: vacua loca numera ut socium invenias!")
+    (:start 0.70 :end 1.00 :en "Catch all 5 pairs to fill your tackle bucket! Try Bonds to 5, 10, 20, or Mix for rotating targets." :es "¡Atrapa los 5 pares para llenar tu cubo! Prueba objetivos de 5, 10, 20 o Mix." :fr "Attrapez les 5 paires pour remplir votre seau ! Essayez 5, 10, 20 ou Mix." :la "Quinque paria cape ut situlam impleas!")
   ))
   (:keyframes (
-    (:t 0.00 :title "Step 1: Pond Inspection" :rule "Scanning all 10 numbered fish (1–10), dual ten-frame dots, and target goal")
-    (:t 0.35 :title "Step 2: First Catch & Complement" :rule "Selecting first addend and counting remaining empty slots in the ten-frame")
-    (:t 0.70 :title "Step 3: Number Bond Match" :rule "Completing the pair (e.g. 4 + 6 = 10 or 10 + 10 = 20) to build your streak")
-    (:t 1.00 :title "Step 4: Mastery Victory" :rule "Bonds to 5, 10, and 20 build fast mental arithmetic fluency")
+    (:t 0.00 :title "Step 1: Choose Target Mode" :rule "Pick Bonds to 5, 10, 20, or rotating Mix mode — every pond holds 5 exact pairs")
+    (:t 0.35 :title "Step 2: Catch First Fish" :rule "Tap any fish (or drag the hook) and use the dual ten-frame to spot the missing partner")
+    (:t 0.70 :title "Step 3: Complete the Bond" :rule "Match pairs into your bucket with instant audio and directional feedback")
+    (:t 1.00 :title "Step 4: Fill the 5-Star Bucket" :rule "Clear all 5 pairs in a wave to earn your Bucket Full trophy and cast a new wave")
   ))
   (:interactive (
     (:checkpoint :t 0.45
@@ -86,54 +171,101 @@
       :explanation "Number bonds to 10 scale directly to bonds to 20 and 100: 13 + 7 = 10 + (3 + 7) = 10 + 10 = 20.")
   ))
   (:bindings (
-    ;; Gentle Water Surface Waves & 6 Rising Bubbles (Compile-Time Loop)
-    (:target "#water-wave-1" (:attr "d" "(str 'M 0,' (fixed (+ 155 (* (sin (* t PI 1.5 (or bobberSpeed 0.5))) 2.5)) 1) ' Q 100,' (fixed (+ 151 (* (cos (* t PI 1.5 (or bobberSpeed 0.5))) 3)) 1) ' 200,155 T 400,155 T 600,155 T 800,155')"))
-    (:target "#water-wave-2" (:attr "d" "(str 'M 0,' (fixed (+ 164 (* (cos (* t PI 1.2 (or bobberSpeed 0.5))) 2.5)) 1) ' Q 150,' (fixed (+ 160 (* (sin (* t PI 1.2 (or bobberSpeed 0.5))) 2.5)) 1) ' 300,164 T 600,164 T 800,164')"))
+    ;; Gentle Water Surface Waves & 6 Rising Bubbles
+    (:target "#water-wave-1" (:attr "d" "(str 'M 0,' (fixed (+ 155 (* (sin (* swimClock 2.2)) 2.2)) 1) ' Q 100,' (fixed (+ 151 (* (cos (* swimClock 2.2)) 2.6)) 1) ' 200,155 T 400,155 T 600,155 T 800,155')"))
+    (:target "#water-wave-2" (:attr "d" "(str 'M 0,' (fixed (+ 164 (* (cos (* swimClock 1.8)) 2.2)) 1) ' Q 150,' (fixed (+ 160 (* (sin (* swimClock 1.8)) 2.2)) 1) ' 300,164 T 600,164 T 800,164')"))
     (:for b (1 6)
       (:target "#pond-bubble-{{b}}"
-        (:attr "cy" "(fixed (- 445 (* (% (+ (* t (nth {{b-1}} 2.2 1.9 2.5 1.7 2.1 2.4)) (nth {{b-1}} 0 0.32 0.65 0.18 0.51 0.84)) 1) 280)) 1)")))
+        (:attr "cy" "(fixed (- 456 (* (% (+ (* swimClock (+ 0.18 (* {{b}} 0.02))) (* {{b}} 0.17)) 1) 288)) 1)")))
 
     ;; Fishing Rod, Bobber & Line Piped to hookX / hookY
-    (:target "#fishing-rod"        (:attr "d" "(str 'M 326,130 Q ' (fixed (* (+ 326 hookX) 0.5) 1) ',94 ' hookX ',110')"))
+    (:target "#fishing-rod"        (:attr "d" "(str 'M 332,146 Q ' (fixed (* (+ 332 hookX) 0.5) 1) ',108 ' hookX ',124')"))
     (:target "#fishing-line"       (:attr "x1" "(str hookX)") (:attr "x2" "(str hookX)") (:attr "y2" "(str hookY)"))
-    (:target "#fishing-bobber-rig" (:attr "transform" "(str 'translate(' hookX ', ' (fixed (+ 155 (* (sin (* t PI 2)) 2)) 1) ')')"))
+    (:target "#fishing-bobber-rig" (:attr "transform" "(str 'translate(' hookX ', ' (fixed (+ 155 (* (sin (* swimClock 3.2)) 1.8)) 1) ')')"))
     (:target "#fishing-hook"       (:attr "transform" "(str 'translate(' hookX ', ' hookY ')')"))
 
-    ;; Catch Splash Ring & Bucket Fish Tails
+    ;; Dynamic Expanding Splash Ripple
     (:target "#catch-splash-ring"
-      (:attr "transform" "(str 'translate(' (or splashX 400) ', ' (or splashY 178) ')')")
-      (:attr "opacity" "(if (and (> caughtA 0) (> caughtB 0) (= (+ caughtA caughtB) targetSum)) 0.92 (if (> hookTouchVal 0) 0.72 0))"))
-    (:target "#bucket-fish-tail"   (:attr "opacity" "(if (>= bondsCount 1) 1 0)"))
-    (:target "#bucket-fish-tail-2" (:attr "opacity" "(if (>= bondsCount 2) 1 0)"))
+      (:attr "transform" "(str 'translate(' (or splashX 400) ', ' (or splashY 220) ') scale(' (fixed (+ 0.65 (* (- 1.0 (min 1.0 splashTimer)) 0.85)) 2) ')')")
+      (:attr "opacity" "(fixed (min 0.95 splashTimer) 2)"))
+    (:target "#splash-outer"
+      (:attr "stroke" "(if (= feedbackType 1) '#34d399' (if (>= feedbackType 2) '#fbbf24' '#7dd3fc'))"))
 
-    ;; Active Preset Highlights on Bank
-    (:target "#preset-bg-5"  (:attr "fill" "(if (= targetSum 5) '#0284c7' '#1e293b')"))
-    (:target "#preset-bg-10" (:attr "fill" "(if (= targetSum 10) '#0284c7' '#1e293b')"))
-    (:target "#preset-bg-20" (:attr "fill" "(if (= targetSum 20) '#0284c7' '#1e293b')"))
-    (:target "#math-hud-card" (:attr "stroke" "(if (and (> caughtA 0) (> caughtB 0)) (if (= (+ caughtA caughtB) targetSum) '#10b981' '#f59e0b') '#0284c7')"))
+    ;; Bucket Fish Tails & 5-Star Progress Meter
+    (:for s (1 5)
+      (:target "#bucket-tail-{{s}}" (:attr "opacity" "(if (>= roundBonds {{s}}) 1 0)"))
+      (:target "#bucket-star-{{s}}"
+        (:attr "fill" "(if (>= roundBonds {{s}}) '#facc15' '#1e293b')")
+        (:attr "stroke" "(if (>= roundBonds {{s}}) '#fef08a' '#475569')")))
 
-    ;; All 10 Swimming Fish (Compile-Time Loop: upright numbers + auto-flip bodies + selection halos)
+    ;; Bank Mode Pills, Hint & Pace Active Styling
+    (:target "#preset-bg-5"   (:attr "fill" "(if (= gameMode 0) '#0284c7' '#0f172a')") (:attr "stroke" "(if (= gameMode 0) '#38bdf8' '#475569')"))
+    (:target "#preset-bg-10"  (:attr "fill" "(if (= gameMode 1) '#0284c7' '#0f172a')") (:attr "stroke" "(if (= gameMode 1) '#38bdf8' '#475569')"))
+    (:target "#preset-bg-20"  (:attr "fill" "(if (= gameMode 2) '#0284c7' '#0f172a')") (:attr "stroke" "(if (= gameMode 2) '#38bdf8' '#475569')"))
+    (:target "#preset-bg-mix" (:attr "fill" "(if (= gameMode 3) '#7c3aed' '#0f172a')") (:attr "stroke" "(if (= gameMode 3) '#c4b5fd' '#475569')"))
+    (:target "#hint-btn-bg"   (:attr "fill" "(if (= showHint 1) '#0e7490' '#0f172a')") (:attr "stroke" "(if (= showHint 1) '#22d3ee' '#475569')"))
+    (:target "#pace-btn-bg"   (:attr "fill" "(if (= swimPace 2) '#b45309' (if (= swimPace 1) '#0f766e' '#0f172a'))") (:attr "stroke" "(if (= swimPace 2) '#fbbf24' (if (= swimPace 1) '#2dd4bf' '#475569'))"))
+    (:target "#pace-btn-txt"  (:text "(if (= swimPace 2) '⏸ Still' (if (= swimPace 1) '🐢 Slow' '🐟 Swim'))"))
+
+    ;; Master HUD Card & Live Visual Equation Slots ([ A ] + [ B/? ] = Target)
+    (:target "#math-hud-card"
+      (:attr "stroke" "(if isMatch '#10b981' (if isErr '#f59e0b' '#0284c7'))"))
+    (:target "#slot-a-box"
+      (:attr "fill" "(if (> caughtA 0) '#9a3412' (if isMatch '#065f46' '#1e293b'))")
+      (:attr "stroke" "(if (> caughtA 0) '#fb923c' (if isMatch '#34d399' '#475569'))"))
+    (:target "#slot-a-txt"
+      (:text "(if (> caughtA 0) (str caughtA) (if isMatch (str lastA) '?'))")
+      (:attr "fill" "(if (> caughtA 0) '#ffedd5' (if isMatch '#a7f3d0' '#94a3b8'))"))
+    (:target "#slot-b-box"
+      (:attr "fill" "(if isMatch '#065f46' (if isErr '#78350f' '#1e293b'))")
+      (:attr "stroke" "(if isMatch '#34d399' (if isErr '#fbbf24' (if (> caughtA 0) '#38bdf8' '#475569')))"))
+    (:target "#slot-b-txt"
+      (:text "(if (or isMatch isErr) (str lastB) '?')")
+      (:attr "fill" "(if isMatch '#a7f3d0' (if isErr '#fde68a' (if (> caughtA 0) '#7dd3fc' '#94a3b8')))"))
+    (:target "#slot-target-txt" (:text "(str targetSum)"))
+    (:target "#math-hud-status"
+      (:text "(if (= bucketFull 1) '🏆 Bucket full! Cast a fresh wave!' (if isMatch (str '★ ' lastA ' + ' lastB ' = ' targetSum '! Nice catch!') (if (and (= feedbackType 2) (> feedbackTimer 0)) (str lastA ' + ' lastB ' = ' (+ lastA lastB) ' — too big! Try smaller') (if (and (= feedbackType 3) (> feedbackTimer 0)) (str lastA ' + ' lastB ' = ' (+ lastA lastB) ' — too small! Try bigger') (if (> caughtA 0) (if (= showHint 1) (str 'Hint: count the empty dots — try ' (- targetSum caughtA) '!') (str 'Hooked ' caughtA '! Find its partner for ' targetSum)) (str 'Catch 2 fish that add up to ' targetSum))))))")
+      (:attr "fill" "(if (= bucketFull 1) '#fde047' (if isMatch '#34d399' (if isErr '#fbbf24' (if (= showHint 1) '#22d3ee' '#bae6fd'))))"))
+
+    ;; Bucket Score & Streak Text
+    (:target "#score-bonds-count" (:text "(str bondsCount)"))
+    (:target "#score-streak-text" (:text "(str 'Streak: ' streakCount (if (>= streakCount 3) ' ★' '') '  ·  ' roundBonds '/5')"))
+    (:target "#hook-release-btn"  (:attr "display" "(if (> caughtAIdx 0) 'inline' 'none')"))
+
+    ;; Floating Pond Feedback Toast (non-blocking visual cheer / hint)
+    (:target "#pond-feedback-toast"
+      (:attr "opacity" "(if (and (= bucketFull 0) (> feedbackTimer 0) (> feedbackType 0)) (fixed (min 1.0 (* feedbackTimer 1.4)) 2) 0)"))
+    (:target "#toast-bg"
+      (:attr "fill" "(if (= feedbackType 1) '#064e3b' '#78350f')")
+      (:attr "stroke" "(if (= feedbackType 1) '#34d399' '#fbbf24')"))
+    (:target "#toast-text"
+      (:text "(if (= feedbackType 1) (str '★  ' lastA ' + ' lastB ' = ' targetSum '   —   BOND CAUGHT!') (if (= feedbackType 2) (str lastA ' + ' lastB ' = ' (+ lastA lastB) '  (Too big! Try a smaller fish for ' caughtA ')') (str lastA ' + ' lastB ' = ' (+ lastA lastB) '  (Too small! Try a bigger fish for ' caughtA ')')))")
+      (:attr "fill" "(if (= feedbackType 1) '#a7f3d0' '#fef3c7')"))
+
+    ;; Bucket Full Celebration Overlay
+    (:target "#bucket-full-overlay" (:attr "display" "(if (= bucketFull 1) 'inline' 'none')"))
+    (:target "#victory-subtitle" (:text "(str 'All 5 pairs to ' targetSum ' caught! Total Bonds: ' bondsCount '  ·  Best Streak: ' bestStreak)"))
+    (:target "#victory-next-label" (:text "(if (= gameMode 3) '🎣 Next Mix Target' '🎣 Cast Next Wave')"))
+
+    ;; All 10 Swimming Fish (closed-form kinematics, exact pairs, upright labels, golden hooked ring, cyan hint glow!)
     (:for f (1 10)
       (:target "#fish-{{f}}"
-        (:attr "transform" "(let ((ph (+ (* t PI 0.5 (or bobberSpeed 0.5)) (nth {{f-1}} 0 2.1 4.2 1.0 3.1 5.2 0.7 2.6 4.8 1.6)))) (str 'translate(' (fixed (+ 400 (* (sin ph) (nth {{f-1}} 270 260 280 250 275 245 265 255 270 240))) 1) ', ' (fixed (+ (nth {{f-1}} 226 276 326 372 418 252 204 302 350 396) (* (if (= (% {{f}} 2) 1) (cos (* t PI (nth {{f-1}} 1.0 1.0 0.8 0.8 1.0 1.2 0.8 1.0 0.8 0.8))) (sin (* t PI (nth {{f-1}} 1.0 1.0 0.8 0.8 1.0 1.2 0.8 1.0 0.8 0.8)))) (nth {{f-1}} 6 7 6 5 5 5 5 6 5 5))) 1) ')'))"))
+        (:attr "transform" "(str 'translate(' (fixed (+ 400 (* (sin (+ (* swimClock (+ 0.96 (* (% (* {{f}} 3) 7) 0.03))) (* {{f}} 1.9))) (+ 235 (* (% {{f}} 3) 14)))) 1) ', ' (fixed (+ 184 (* {{f}} 26) (* (cos (* swimClock 1.4)) 5)) 1) ')')")
+        (:attr "display" "(if (= (% (floor (/ caughtMask (pow 2 {{f-1}}))) 2) 1) 'none' 'inline')"))
       (:target "#fish-{{f}}-body"
-        (:attr "transform" "(str 'scale(' (if (>= (cos (+ (* t PI 0.5 (or bobberSpeed 0.5)) (nth {{f-1}} 0 2.1 4.2 1.0 3.1 5.2 0.7 2.6 4.8 1.6))) 0) 1 -1) ', 1)')"))
+        (:attr "transform" "(str 'scale(' (if (>= (cos (+ (* swimClock (+ 0.96 (* (% (* {{f}} 3) 7) 0.03))) (* {{f}} 1.9))) 0) 1 -1) ', 1)')"))
+      (:target "#fish-{{f}}-label"
+        (:text "(let ((k (floor (/ {{f-1}} 2)))) (let ((a (+ 1 (% (+ (if (= (% {{f}} 2) 1) k (% (+ (* k 2) 2) 5)) (* wave 5)) halfT)))) (str (if (= (% {{f}} 2) 1) a (- targetSum a)))))"))
       (:target "#fish-{{f}}-ring"
-        (:attr "opacity" "(let ((v (nth {{f-1}} 4 6 3 7 2 8 1 5 9 10))) (if (or (= caughtA v) (= caughtB v)) 0.95 0))")))
+        (:attr "opacity" "(if (= caughtAIdx {{f}}) 1 0)"))
+      (:target "#fish-{{f}}-hint"
+        (:attr "opacity" "(if (and (= showHint 1) (> caughtAIdx 0) (!= caughtAIdx {{f}}) (= (+ caughtA (let ((k (floor (/ {{f-1}} 2)))) (let ((a (+ 1 (% (+ (if (= (% {{f}} 2) 1) k (% (+ (* k 2) 2) 5)) (* wave 5)) halfT)))) (if (= (% {{f}} 2) 1) a (- targetSum a))))) targetSum)) 0.95 0)")))
 
-    ;; Live HUD Text & Counters
-    (:target "#math-hud-title" (:text "(str 'NUMBER BONDS TARGET: ' targetSum)"))
-    (:target "#math-hud-equation"
-      (:text "(if (= caughtA 0) (str 'Tap or hook two fish to make ' targetSum '! (e.g. ' (min 4 (- targetSum 1)) ' + ' (- targetSum (min 4 (- targetSum 1))) ' = ' targetSum ')') (if (= caughtB 0) (str caughtA ' + ? = ' targetSum (if (>= targetSum caughtA) (str '  (Need ' (- targetSum caughtA) ')') '  (Too big! Tap Release or another fish)')) (str caughtA ' + ' caughtB (if (= (+ caughtA caughtB) targetSum) (str ' = ' targetSum '  ★ BOND! Tap next fish!') (str ' = ' (+ caughtA caughtB) '  (Target ' targetSum ' — tap next fish!)')))))")
-      (:attr "fill" "(if (and (> caughtA 0) (> caughtB 0)) (if (= (+ caughtA caughtB) targetSum) '#34d399' '#fbbf24') '#38bdf8')"))
-    (:target "#score-bonds-count" (:text "(str bondsCount)"))
-    (:target "#score-streak-text" (:text "(str 'Streak: ' streakCount (if (>= streakCount 3) ' ★' ''))"))
-    (:target "#hook-release-btn"  (:attr "display" "(if (> caughtA 0) 'inline' 'none')"))
-
-    ;; Dual Ten-Frame Dots (1..20 via Compile-Time Loop)
+    ;; Dual Ten-Frame Dots (1..20: orange for caughtA, emerald for match, amber for wrong, cyan hint glow for empty target slots)
     (:for d (1 20)
       (:target "#tf-dot-{{d}}"
-        (:attr "fill" "(if (>= (+ caughtA caughtB) {{d}}) (if (>= caughtA {{d}}) '#fb923c' (if (= (+ caughtA caughtB) targetSum) '#34d399' '#38bdf8')) '#0f172a')")
-        (:attr "opacity" "(if (<= {{d}} 5) 1 (if (>= targetSum {{d}}) 1 (if (<= {{d}} 10) 0.2 0.18)))")))
+        (:attr "fill" "(if (and isMatch (<= {{d}} targetSum)) (if (<= {{d}} lastA) '#fb923c' '#34d399') (if (<= {{d}} caughtA) '#fb923c' (if (and isErr (<= {{d}} errSum)) '#fbbf24' (if (and (= showHint 1) (> caughtA 0) (<= {{d}} targetSum)) '#0e7490' '#0f172a'))))")
+        (:attr "stroke" "(if (<= {{d}} targetSum) (if (and (= showHint 1) (> caughtA 0) (> {{d}} caughtA)) '#22d3ee' '#64748b') '#334155')")
+        (:attr "opacity" "(if (<= {{d}} targetSum) 1 (if (and isErr (<= {{d}} errSum)) 0.9 0.14))")))
   ))
 )
