@@ -197,3 +197,21 @@ export function buildBslViewportTransform(cam: BslViewportCameraState): string {
   const ny = (-cam.cy).toFixed(2);
   return `translate(${BSL_STAGE_CENTER_X} ${BSL_STAGE_CENTER_Y}) scale(${z}) translate(${nx} ${ny})`;
 }
+
+/**
+ * GPU-composited CSS transform counterpart for `<g id="bsl-viewport-stage">`
+ * (paired with `transform-box: view-box; transform-origin: 0px 0px`).
+ */
+export function buildBslViewportCssTransform(cam: BslViewportCameraState): string {
+  if (
+    Math.abs(cam.zoom - 1) < 0.001 &&
+    Math.abs(cam.cx - BSL_STAGE_CENTER_X) < 0.05 &&
+    Math.abs(cam.cy - BSL_STAGE_CENTER_Y) < 0.05
+  ) {
+    return '';
+  }
+  const z = cam.zoom.toFixed(3);
+  const nx = (-cam.cx).toFixed(2);
+  const ny = (-cam.cy).toFixed(2);
+  return `translate3d(${BSL_STAGE_CENTER_X}px,${BSL_STAGE_CENTER_Y}px,0px) scale(${z}) translate3d(${nx}px,${ny}px,0px)`;
+}

@@ -49,6 +49,7 @@ import {
   BSL_STAGE_CENTER_X,
   BSL_STAGE_CENTER_Y,
   buildBslViewportTransform,
+  buildBslViewportCssTransform,
   getNextBslContrastMode,
   getNextBslFocusMode,
   isValidBslContrastMode,
@@ -135,6 +136,12 @@ export class NativeBslInterpreterElement extends HTMLElement {
     cy: BSL_STAGE_CENTER_Y,
   };
   private lastViewportTransformAttr = '';
+  private lastHudGlossText = '';
+  private lastHudGlossBg = '';
+  private lastHudNmfText = '';
+  private lastHudClText = '';
+  private lastHudClColor = '';
+  private lastRegionalBadgeKey = '';
   private static readonly QUEUED_SPEECH_TTL_MS = 12000;
   private voiceEnabled = true;
   private lastUtteranceText = '';
@@ -444,8 +451,56 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const stage = this.queryAvatarElement<SVGGElement>('#bsl-viewport-stage');
     if (!stage) return;
     this.lastViewportTransformAttr = nextTransform;
+    if (typeof SVGElement !== 'undefined' && stage instanceof SVGElement && stage.style) {
+      const cssTransform = buildBslViewportCssTransform(this.liveViewportCam);
+      if (stage.hasAttribute('transform')) stage.removeAttribute('transform');
+      if (cssTransform) {
+        stage.style.transformBox = 'view-box';
+        stage.style.transformOrigin = '0px 0px';
+        stage.style.willChange = 'transform';
+        stage.style.transform = cssTransform;
+      } else {
+        stage.style.transform = '';
+        stage.style.willChange = '';
+      }
+      return;
+    }
     if (nextTransform) stage.setAttribute('transform', nextTransform);
     else stage.removeAttribute('transform');
+  }
+
+  private writeHudGloss(text: string, bg?: string) {
+    const hudGloss = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-gloss');
+    if (!hudGloss) return;
+    if (bg !== undefined && bg !== this.lastHudGlossBg) {
+      this.lastHudGlossBg = bg;
+      hudGloss.style.background = bg;
+    }
+    if (text !== this.lastHudGlossText) {
+      this.lastHudGlossText = text;
+      hudGloss.textContent = text;
+    }
+  }
+
+  private writeHudNmf(text: string) {
+    if (text === this.lastHudNmfText) return;
+    const hudNmf = this.queryAvatarElement('#bsl-hud-nmf');
+    if (!hudNmf) return;
+    this.lastHudNmfText = text;
+    hudNmf.textContent = text;
+  }
+
+  private writeHudCl(text: string, color?: string) {
+    const hudCl = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-cl');
+    if (!hudCl) return;
+    if (color !== undefined && color !== this.lastHudClColor) {
+      this.lastHudClColor = color;
+      hudCl.style.color = color;
+    }
+    if (text !== this.lastHudClText) {
+      this.lastHudClText = text;
+      hudCl.textContent = text;
+    }
   }
 
   private syncAccessibilityControlsUI() {
@@ -493,11 +548,14 @@ export class NativeBslInterpreterElement extends HTMLElement {
   }
 
   private updateRegionalVariantBadge(wordToken?: string | null) {
-    const badge = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-regional');
-    if (!badge) return;
     const isUkBsl = this.grammarMode === 'bsl-natural';
     const clean = (wordToken || '').toUpperCase().replace(/[^A-Z]/g, '');
     const show = isUkBsl && clean.length > 0 && UK_BSL_REGIONAL_VARIANTS.has(clean);
+    const key = show ? `1:${clean}` : '0';
+    if (key === this.lastRegionalBadgeKey) return;
+    const badge = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-regional');
+    if (!badge) return;
+    this.lastRegionalBadgeKey = key;
     badge.style.display = show ? 'inline-block' : 'none';
     if (show) badge.textContent = `UK Regional: ${clean}`;
   }
@@ -518,6 +576,12 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.innerHTML = buildBslInterpreterShellHtml(this.voiceEnabled, this.grammarMode);
     this.stageHostContainer = this.querySelector('#bsl-stage-container');
     this.avatarWrapper = this.querySelector('#bsl-avatar-wrapper');
+    this.lastHudGlossText = '';
+    this.lastHudGlossBg = '';
+    this.lastHudNmfText = '';
+    this.lastHudClText = '';
+    this.lastHudClColor = '';
+    this.lastRegionalBadgeKey = '';
   }
 
   private bindQuickPillListeners() {
@@ -1029,18 +1093,13 @@ export class NativeBslInterpreterElement extends HTMLElement {
       ? `SVO Key Words • Lip-read: "${cleanText.slice(0, 18)}"`
       : `Eyebrows: ${analysis.nmfSummary.eyebrows} | Mouth: ${analysis.nmfSummary.mouthCue || 'natural'} | Head: ${analysis.nmfSummary.headTilt}`;
 
-    const hudGloss = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-gloss');
-    if (hudGloss) {
-      hudGloss.style.background = pres.glossBg;
-      hudGloss.textContent = pres.isMakaton
-        ? `${nanoPrefix}KEY WORDS: ${this.currentGloss.slice(0, 22)}`
-        : pres.isAnyAsl
-          ? `ASL: ${this.currentGloss.slice(0, 24)}`
-          : `${nanoPrefix}GLOSS: ${this.currentGloss.slice(0, 24)}`;
-    }
-
-    const hudNmf = this.queryAvatarElement('#bsl-hud-nmf');
-    if (hudNmf) hudNmf.textContent = this.currentNmfText;
+    const nextGlossText = pres.isMakaton
+      ? `${nanoPrefix}KEY WORDS: ${this.currentGloss.slice(0, 22)}`
+      : pres.isAnyAsl
+        ? `ASL: ${this.currentGloss.slice(0, 24)}`
+        : `${nanoPrefix}GLOSS: ${this.currentGloss.slice(0, 24)}`;
+    this.writeHudGloss(nextGlossText, pres.glossBg);
+    this.writeHudNmf(this.currentNmfText);
 
     if (pres.isMakaton) {
       const signedStages = Array.from(
@@ -1055,11 +1114,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
         this.activeClassifierText = pres.isAnyAsl ? 'ASL OSV' : nanoEnhanced ? 'NANO BSL-6' : 'CL: NONE';
       }
     }
-    const hudCl = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-cl');
-    if (hudCl) {
-      hudCl.style.color = pres.classifierColor;
-      hudCl.textContent = this.activeClassifierText;
-    }
+    this.writeHudCl(this.activeClassifierText, pres.classifierColor);
 
     if (analysis.stream && analysis.stream.length > 0) {
       this.poseQueue = [...analysis.stream];
@@ -1097,18 +1152,9 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.currentSentenceType = 'STANDBY';
     this.currentNmfText = pres.standbyNmf;
     this.activeClassifierText = pres.standbyClassifier;
-    const hudGloss = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-gloss');
-    if (hudGloss) {
-      hudGloss.style.background = pres.glossBg;
-      hudGloss.textContent = pres.standbyGloss;
-    }
-    const hudNmf = this.queryAvatarElement('#bsl-hud-nmf');
-    if (hudNmf) hudNmf.textContent = this.currentNmfText;
-    const hudCl = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-cl');
-    if (hudCl) {
-      hudCl.style.color = pres.classifierColor;
-      hudCl.textContent = this.activeClassifierText;
-    }
+    this.writeHudGloss(pres.standbyGloss, pres.glossBg);
+    this.writeHudNmf(this.currentNmfText);
+    this.writeHudCl(this.activeClassifierText, pres.classifierColor);
     this.updateMakatonSymbolCard(null);
     this.updateRegionalVariantBadge(null);
     this.hasResetIdleHud = true;
@@ -1183,22 +1229,22 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.updateMakatonSymbolCard(isBoundary ? null : this.targetPose);
     this.updateRegionalVariantBadge(isBoundary ? null : this.targetPose.letter || this.targetPose.nmf?.mouth);
 
-    const hudGloss = this.queryAvatarElement('#bsl-hud-gloss');
-    if (hudGloss && !isBoundary) {
-      hudGloss.textContent = pres.isMakaton
-        ? `KEY WORD: ${this.targetPose.label || this.targetPose.letter}`
-        : pres.isAnyAsl
-          ? `ASL: ${this.targetPose.label || this.targetPose.letter}`
-          : `SIGN: ${this.targetPose.label || this.targetPose.letter}`;
+    if (!isBoundary) {
+      this.writeHudGloss(
+        pres.isMakaton
+          ? `KEY WORD: ${this.targetPose.label || this.targetPose.letter}`
+          : pres.isAnyAsl
+            ? `ASL: ${this.targetPose.label || this.targetPose.letter}`
+            : `SIGN: ${this.targetPose.label || this.targetPose.letter}`
+      );
     }
 
-    const hudNmf = this.queryAvatarElement('#bsl-hud-nmf');
-    if (hudNmf && !isBoundary && !pres.isMakaton && this.targetPose.nmf) {
+    if (!isBoundary && !pres.isMakaton && this.targetPose.nmf) {
       const brows = this.targetPose.nmf.eyebrows || 'neutral';
       const mouth = this.targetPose.nmf.mouth || 'natural';
       const tilt = this.targetPose.nmf.headTilt || 'neutral';
       this.currentNmfText = `Brows: ${brows} | Mouth: ${mouth} | Head: ${tilt}`;
-      hudNmf.textContent = this.currentNmfText;
+      this.writeHudNmf(this.currentNmfText);
     }
   }
 

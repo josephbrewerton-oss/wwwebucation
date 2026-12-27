@@ -98,7 +98,10 @@ export interface BslRetainedRigStats {
   lociSkipped: number;
   bodySkipped: number;
   headSkipped: number;
+  domHandSkipped: number;
+  baseHandSkipped: number;
   attrWrites: number;
+  styleWrites: number;
   zOrderSwaps: number;
 }
 
@@ -197,6 +200,7 @@ function buildCapsulePathD(
 export class BslRetainedSvgRig {
   private svg: SVGSVGElement | null = null;
   private attrCache = new WeakMap<Element, Map<string, string>>();
+  private styleCache = new WeakMap<Element, Record<string, string>>();
   private stats: BslRetainedRigStats = {
     mountCount: 0,
     nodeAllocCount: 0,
@@ -204,7 +208,10 @@ export class BslRetainedSvgRig {
     lociSkipped: 0,
     bodySkipped: 0,
     headSkipped: 0,
+    domHandSkipped: 0,
+    baseHandSkipped: 0,
     attrWrites: 0,
+    styleWrites: 0,
     zOrderSwaps: 0,
   };
 
@@ -276,6 +283,17 @@ export class BslRetainedSvgRig {
   private lastLociKey = '';
   private lastBodyKey = '';
   private lastHeadKey = '';
+  private lastDomHandKey = '';
+  private lastDomHandDepth = 0;
+  private lastBaseHandKey = '';
+  private lastBaseHandResult: {
+    liveBaseForearm: Point3D;
+    liveBaseWrist: Point3D;
+    liveBaseKnuckle: Point3D;
+    liveBasePalm: Point3D;
+    liveBaseTip: Point3D;
+    depth: number;
+  } | null = null;
   private dominantInFront = true;
 
   public getStats(): BslRetainedRigStats {
@@ -323,6 +341,21 @@ export class BslRetainedSvgRig {
     this.stats.attrWrites++;
   }
 
+  private setStyle(el: Element | null, prop: string, value: string): void {
+    if (!el) return;
+    const styleObj = (el as unknown as { style?: Record<string, string> }).style;
+    if (!styleObj) return;
+    let rec = this.styleCache.get(el);
+    if (!rec) {
+      rec = Object.create(null) as Record<string, string>;
+      this.styleCache.set(el, rec);
+    }
+    if (rec[prop] === value) return;
+    rec[prop] = value;
+    styleObj[prop] = value;
+    this.stats.styleWrites++;
+  }
+
   private clearGroup(g: Element): void {
     while (g.firstChild) {
       g.removeChild(g.firstChild);
@@ -338,6 +371,7 @@ export class BslRetainedSvgRig {
       stroke: '#c27a4b',
       'stroke-width': '1.05',
       'stroke-linejoin': 'round',
+      'shape-rendering': 'optimizeSpeed',
     });
     const cuff = this.createEl(doc, 'line', {
       stroke: '#1e293b',
@@ -350,17 +384,20 @@ export class BslRetainedSvgRig {
     const palmPath = this.createEl(doc, 'path', {
       'stroke-width': '1.05',
       'stroke-linejoin': 'round',
+      'shape-rendering': 'optimizeSpeed',
     });
     const crease1 = this.createEl(doc, 'path', {
       fill: 'none',
       'stroke-width': '0.8',
       'stroke-linecap': 'round',
+      'shape-rendering': 'optimizeSpeed',
       opacity: '0.42',
     });
     const crease2 = this.createEl(doc, 'path', {
       fill: 'none',
       'stroke-width': '0.8',
       'stroke-linecap': 'round',
+      'shape-rendering': 'optimizeSpeed',
       opacity: '0.38',
     });
     palmGroup.appendChild(palmPath);
@@ -384,8 +421,8 @@ export class BslRetainedSvgRig {
     const digits: RetainedDigitNodes[] = [];
     for (let i = 0; i < 5; i++) {
       const group = this.createEl(doc, 'g', { 'data-digit': String(i) });
-      const prox = this.createEl(doc, 'path', { 'stroke-width': '0.85', 'stroke-linejoin': 'round' });
-      const dist = this.createEl(doc, 'path', { 'stroke-width': '0.85', 'stroke-linejoin': 'round' });
+      const prox = this.createEl(doc, 'path', { 'stroke-width': '0.85', 'stroke-linejoin': 'round', 'shape-rendering': 'optimizeSpeed' });
+      const dist = this.createEl(doc, 'path', { 'stroke-width': '0.85', 'stroke-linejoin': 'round', 'shape-rendering': 'optimizeSpeed' });
       const joint = this.createEl(doc, 'circle');
       const crease = this.createEl(doc, 'line', { 'stroke-width': '0.65', 'stroke-linecap': 'round' });
       const nail = this.createEl(doc, 'ellipse', {
@@ -451,6 +488,10 @@ export class BslRetainedSvgRig {
     this.lastLociKey = '';
     this.lastBodyKey = '';
     this.lastHeadKey = '';
+    this.lastDomHandKey = '';
+    this.lastDomHandDepth = 0;
+    this.lastBaseHandKey = '';
+    this.lastBaseHandResult = null;
     this.dominantInFront = true;
 
     this.stageGroup = svg.querySelector<SVGGElement>('#bsl-viewport-stage') || svg;
@@ -459,6 +500,20 @@ export class BslRetainedSvgRig {
     this.headLayer = svg.querySelector<SVGGElement>('#bsl-layer-head');
     this.baseHandLayer = svg.querySelector<SVGGElement>('#bsl-layer-base-hand');
     this.domHandLayer = svg.querySelector<SVGGElement>('#bsl-layer-dominant-hand');
+
+    // Isolate static/semi-static layers & promote active kinematic groups to GPU compositor layers
+    if (this.stageGroup && this.stageGroup !== svg) {
+      this.setStyle(this.stageGroup, 'transformBox', 'view-box');
+      this.setStyle(this.stageGroup, 'transformOrigin', '0px 0px');
+    }
+    this.setStyle(this.lociLayer, 'isolation', 'isolate');
+    this.setStyle(this.bodyLayer, 'isolation', 'isolate');
+    this.setStyle(this.headLayer, 'isolation', 'isolate');
+    this.setStyle(this.headLayer, 'willChange', 'transform');
+    this.setStyle(this.baseHandLayer, 'isolation', 'isolate');
+    this.setStyle(this.baseHandLayer, 'willChange', 'transform');
+    this.setStyle(this.domHandLayer, 'isolation', 'isolate');
+    this.setStyle(this.domHandLayer, 'willChange', 'transform');
 
     // 1. Spatial Loci Layer (6 persistent register dots)
     this.lociCircles = [];
@@ -478,16 +533,19 @@ export class BslRetainedSvgRig {
         fill: 'url(#bsl-sleeve-grad)',
         stroke: '#0f172a',
         'stroke-width': '1.2',
+        'shape-rendering': 'optimizeSpeed',
       });
       const rightSleeve = this.createEl(doc, 'path', {
         fill: 'url(#bsl-sleeve-grad)',
         stroke: '#0f172a',
         'stroke-width': '1.2',
+        'shape-rendering': 'optimizeSpeed',
       });
       const torso = this.createEl(doc, 'path', {
         fill: 'url(#bsl-shirt-grad)',
         stroke: '#334155',
         'stroke-width': '1.5',
+        'shape-rendering': 'optimizeSpeed',
       });
       const clavicleL = this.createEl(doc, 'path', {
         fill: 'none',
@@ -555,24 +613,26 @@ export class BslRetainedSvgRig {
         stroke: '#2a2523',
         'stroke-width': '2.6',
         'stroke-linecap': 'round',
+        'shape-rendering': 'optimizeSpeed',
         fill: 'none',
       });
       const browR = this.createEl(doc, 'path', {
         stroke: '#2a2523',
         'stroke-width': '2.6',
         'stroke-linecap': 'round',
+        'shape-rendering': 'optimizeSpeed',
         fill: 'none',
       });
-      const eyeContourL = this.createEl(doc, 'path', { fill: '#f8fafc', stroke: '#1c1917', 'stroke-width': '1' });
+      const eyeContourL = this.createEl(doc, 'path', { fill: '#f8fafc', stroke: '#1c1917', 'stroke-width': '1', 'shape-rendering': 'optimizeSpeed' });
       const irisL = this.createEl(doc, 'circle', { r: '2.8', fill: 'url(#bsl-iris-grad)' });
       const pupilL = this.createEl(doc, 'circle', { r: '1.4', fill: '#090d16' });
       const catchL = this.createEl(doc, 'circle', { r: '0.7', fill: '#ffffff' });
-      const eyeContourR = this.createEl(doc, 'path', { fill: '#f8fafc', stroke: '#1c1917', 'stroke-width': '1' });
+      const eyeContourR = this.createEl(doc, 'path', { fill: '#f8fafc', stroke: '#1c1917', 'stroke-width': '1', 'shape-rendering': 'optimizeSpeed' });
       const irisR = this.createEl(doc, 'circle', { r: '2.8', fill: 'url(#bsl-iris-grad)' });
       const pupilR = this.createEl(doc, 'circle', { r: '1.4', fill: '#090d16' });
       const catchR = this.createEl(doc, 'circle', { r: '0.7', fill: '#ffffff' });
-      const lashL = this.createEl(doc, 'path', { stroke: '#1c1917', 'stroke-width': '1.4', fill: 'none' });
-      const lashR = this.createEl(doc, 'path', { stroke: '#1c1917', 'stroke-width': '1.4', fill: 'none' });
+      const lashL = this.createEl(doc, 'path', { stroke: '#1c1917', 'stroke-width': '1.4', 'shape-rendering': 'optimizeSpeed', fill: 'none' });
+      const lashR = this.createEl(doc, 'path', { stroke: '#1c1917', 'stroke-width': '1.4', 'shape-rendering': 'optimizeSpeed', fill: 'none' });
       const noseBridge = this.createEl(doc, 'path', {
         fill: 'none',
         stroke: '#d99564',
@@ -582,13 +642,14 @@ export class BslRetainedSvgRig {
       const nostrilL = this.createEl(doc, 'circle', { r: '1', fill: '#cb7c49' });
       const nostrilR = this.createEl(doc, 'circle', { r: '1', fill: '#cb7c49' });
 
-      // Continuous morphing mouth rig
-      const cheekL = this.createEl(doc, 'circle', { fill: '#f8be93', filter: 'url(#bsl-glow)', opacity: '0' });
-      const cheekR = this.createEl(doc, 'circle', { fill: '#f8be93', filter: 'url(#bsl-glow)', opacity: '0' });
+      // Continuous morphing mouth rig (keep cheek glow filter disabled until cheek puff is active)
+      const cheekL = this.createEl(doc, 'circle', { fill: '#f8be93', filter: 'none', display: 'none', opacity: '0' });
+      const cheekR = this.createEl(doc, 'circle', { fill: '#f8be93', filter: 'none', display: 'none', opacity: '0' });
       const lipFill = this.createEl(doc, 'path', {
         fill: 'url(#bsl-lip-grad)',
         stroke: '#c9564c',
         'stroke-width': '1',
+        'shape-rendering': 'optimizeSpeed',
         opacity: '0',
       });
       const mouthCavity = this.createEl(doc, 'ellipse', {
@@ -603,12 +664,14 @@ export class BslRetainedSvgRig {
         stroke: '#c9564c',
         'stroke-width': '1.8',
         'stroke-linecap': 'round',
+        'shape-rendering': 'optimizeSpeed',
         fill: 'none',
       });
       const lowerLip = this.createEl(doc, 'path', {
         stroke: '#e27c73',
         'stroke-width': '2',
         'stroke-linecap': 'round',
+        'shape-rendering': 'optimizeSpeed',
         fill: 'none',
       });
       const underLipShadow = this.createEl(doc, 'path', {
@@ -1016,15 +1079,26 @@ export class BslRetainedSvgRig {
     const m = facial.mouth;
     const mY = pHead.y + 17;
 
-    this.setAttr(h.cheekL, 'opacity', f2(m.cheekPuffOpacity));
-    this.setAttr(h.cheekR, 'opacity', f2(m.cheekPuffOpacity));
     if (m.cheekPuffOpacity > 0.01) {
+      this.setAttr(h.cheekL, 'display', '');
+      this.setAttr(h.cheekR, 'display', '');
+      this.setAttr(h.cheekL, 'filter', 'url(#bsl-glow)');
+      this.setAttr(h.cheekR, 'filter', 'url(#bsl-glow)');
+      this.setAttr(h.cheekL, 'opacity', f2(m.cheekPuffOpacity));
+      this.setAttr(h.cheekR, 'opacity', f2(m.cheekPuffOpacity));
       this.setAttr(h.cheekL, 'cx', f1(pHead.x - 14));
       this.setAttr(h.cheekL, 'cy', f1(mY - 2));
       this.setAttr(h.cheekL, 'r', f1(m.cheekPuffR));
       this.setAttr(h.cheekR, 'cx', f1(pHead.x + 14));
       this.setAttr(h.cheekR, 'cy', f1(mY - 2));
       this.setAttr(h.cheekR, 'r', f1(m.cheekPuffR));
+    } else {
+      this.setAttr(h.cheekL, 'display', 'none');
+      this.setAttr(h.cheekR, 'display', 'none');
+      this.setAttr(h.cheekL, 'filter', 'none');
+      this.setAttr(h.cheekR, 'filter', 'none');
+      this.setAttr(h.cheekL, 'opacity', '0');
+      this.setAttr(h.cheekR, 'opacity', '0');
     }
 
     this.setAttr(h.lipFill, 'opacity', f2(m.lipFillOpacity));
@@ -1261,7 +1335,14 @@ export class BslRetainedSvgRig {
       this.setAttr(dn.nail, 'rx', f1(rTip * 0.68));
       this.setAttr(dn.nail, 'ry', f1(rTip * 0.48));
       this.setAttr(dn.nail, 'stroke', strokeCol);
-      this.setAttr(dn.nail, 'transform', `rotate(${f1(angle)} ${f1(nailX)} ${f1(nailY)})`);
+      if (typeof SVGElement !== 'undefined' && dn.nail instanceof SVGElement && dn.nail.style) {
+        this.setStyle(dn.nail, 'transformBox', 'fill-box');
+        this.setStyle(dn.nail, 'transformOrigin', 'center');
+        this.setStyle(dn.nail, 'willChange', 'transform');
+        this.setStyle(dn.nail, 'transform', `rotate(${f1(angle)}deg)`);
+      } else {
+        this.setAttr(dn.nail, 'transform', `rotate(${f1(angle)} ${f1(nailX)} ${f1(nailY)})`);
+      }
       this.setAttr(dn.pad, 'display', 'none');
     } else if (!isCurled && isPalmFacing) {
       this.setAttr(dn.nail, 'display', 'none');
@@ -1502,28 +1583,76 @@ export class BslRetainedSvgRig {
 
   private updateDominantHandLayer(params: BslRetainedFrameParams): number {
     if (!this.domHandPool) return 0;
+    const { cam, rightElbow3D, wrist, knuckle, tip, prevShape, activeShape, prevPalm, activePalm, easeT } = params;
+    const domKey = `${f1(cam.yaw)}|${f1(cam.pitch)}|${cam.distance}|${f1(rightElbow3D.x)}|${f1(rightElbow3D.y)}|${f1(rightElbow3D.z)}|${f1(wrist.x)}|${f1(wrist.y)}|${f1(wrist.z)}|${f1(knuckle.x)}|${f1(knuckle.y)}|${f1(knuckle.z)}|${f1(tip.x)}|${f1(tip.y)}|${f1(tip.z)}|${prevShape || ''}|${activeShape}|${prevPalm || ''}|${activePalm}|${f2(easeT)}`;
+    if (domKey === this.lastDomHandKey) {
+      this.stats.domHandSkipped++;
+      return this.lastDomHandDepth;
+    }
+    this.lastDomHandKey = domKey;
     const solved = solveBlendedHandKinematics(
-      params.wrist,
-      params.knuckle,
-      params.tip,
-      params.prevShape,
-      params.activeShape,
-      params.prevPalm,
-      params.activePalm,
-      params.easeT
+      wrist,
+      knuckle,
+      tip,
+      prevShape,
+      activeShape,
+      prevPalm,
+      activePalm,
+      easeT
     );
-    return this.renderBlendedHandIntoPool(
+    const depth = this.renderBlendedHandIntoPool(
       this.domHandPool,
       solved,
-      params.rightElbow3D,
+      rightElbow3D,
       false,
-      params.cam,
+      cam,
       params.ox,
       params.oy
     );
+    this.lastDomHandDepth = depth;
+    return depth;
   }
 
   private updateBaseHandLayer(params: BslRetainedFrameParams): {
+    liveBaseForearm: Point3D;
+    liveBaseWrist: Point3D;
+    liveBaseKnuckle: Point3D;
+    liveBasePalm: Point3D;
+    liveBaseTip: Point3D;
+    depth: number;
+  } {
+    const {
+      cam,
+      baseMode,
+      leftElbow3D,
+      prevBaseWrist,
+      prevBaseKnuckle,
+      prevBasePalm,
+      prevBaseTip,
+      easeT,
+      idleBreathY,
+      prevShape,
+      activeShape,
+      prevPalm,
+      activePalm,
+      targetPose,
+    } = params;
+    const ov = targetPose.baseHandOverride;
+    const ovKey = ov
+      ? `${ov.shape || ''}|${ov.palmOri || ''}|${f1(ov.shiftX || 0)}|${f1(ov.shiftY || 0)}|${f1(ov.shiftZ || 0)}|${ov.palm ? `${f1(ov.palm.x)},${f1(ov.palm.y)},${f1(ov.palm.z)}` : ''}`
+      : '';
+    const baseKey = `${f1(cam.yaw)}|${f1(cam.pitch)}|${cam.distance}|${baseMode}|${f1(leftElbow3D.x)}|${f1(leftElbow3D.y)}|${f1(leftElbow3D.z)}|${f1(prevBaseWrist.x)}|${f1(prevBaseWrist.y)}|${f1(prevBaseWrist.z)}|${f1(prevBaseKnuckle.x)}|${f1(prevBaseKnuckle.y)}|${f1(prevBaseKnuckle.z)}|${f1(prevBasePalm.x)}|${f1(prevBasePalm.y)}|${f1(prevBasePalm.z)}|${f1(prevBaseTip.x)}|${f1(prevBaseTip.y)}|${f1(prevBaseTip.z)}|${f2(easeT)}|${f1(idleBreathY)}|${prevShape || ''}|${activeShape}|${prevPalm || ''}|${activePalm}|${f1(targetPose.targetWrist.x)}|${f1(targetPose.targetWrist.y)}|${f1(targetPose.targetTip.x)}|${f1(targetPose.targetTip.y)}|${targetPose.isVowel ? 1 : 0}|${targetPose.activeVowelIndex ?? -1}|${targetPose.isWholeWordSign ? 1 : 0}|${targetPose.buoy?.count ?? 0}|${ovKey}`;
+    if (baseKey === this.lastBaseHandKey && this.lastBaseHandResult) {
+      this.stats.baseHandSkipped++;
+      return this.lastBaseHandResult;
+    }
+    const res = this.computeBaseHandLayer(params);
+    this.lastBaseHandKey = baseKey;
+    this.lastBaseHandResult = res;
+    return res;
+  }
+
+  private computeBaseHandLayer(params: BslRetainedFrameParams): {
     liveBaseForearm: Point3D;
     liveBaseWrist: Point3D;
     liveBaseKnuckle: Point3D;

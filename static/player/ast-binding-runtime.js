@@ -56,7 +56,52 @@
     }
   }
 
+  // Fallback per-element dirty-check cache when ASTSharedRenderBoundary is not loaded
+  let _fallbackDomCache = new WeakMap();
+  function _getFallbackCache(node) {
+    let rec = _fallbackDomCache.get(node);
+    if (!rec) {
+      rec = Object.create(null);
+      _fallbackDomCache.set(node, rec);
+    }
+    return rec;
+  }
+  function _setFallbackAttr(node, attr, val) {
+    const str = String(val);
+    const rec = _getFallbackCache(node);
+    const key = 'a:' + attr;
+    if (rec[key] === str) return false;
+    rec[key] = str;
+    if (typeof node.setAttribute === 'function') node.setAttribute(attr, str);
+    return true;
+  }
+  function _setFallbackText(node, val) {
+    const str = String(val);
+    const rec = _getFallbackCache(node);
+    if (rec.t === str) return false;
+    rec.t = str;
+    if (!rec._trHint && typeof node.setAttribute === 'function') {
+      rec._trHint = true;
+      const tag = node.tagName ? node.tagName.toLowerCase() : '';
+      if (tag === 'text' || tag === 'tspan') {
+        const cur = typeof node.getAttribute === 'function' ? node.getAttribute('text-rendering') : null;
+        if (!cur || cur === 'geometricPrecision') node.setAttribute('text-rendering', 'optimizeSpeed');
+      }
+    }
+    node.textContent = str;
+    return true;
+  }
+
   class ASTBindingRuntimeMethods {
+  invalidateBindingDomCache() {
+    _fallbackDomCache = new WeakMap();
+    this._bindingTickCount = 0;
+    this._lastTextFlushVarsVer = -1;
+    if (global.ASTSharedRenderBoundary && typeof global.ASTSharedRenderBoundary.invalidateDomCache === 'function') {
+      global.ASTSharedRenderBoundary.invalidateDomCache();
+    }
+  }
+
   applyBindings(t, dt = 0.016, isTickStep = false) {
     // When the lazy-loaded pure-SVG AVM1 Micro-VM is driving an SWF cartridge, delegate frame stepping cleanly to it
     // and bypass static declarative DOM binding overwrites so ASTAVM1Runtime owns #avm1-root.
@@ -179,6 +224,14 @@
     const accel = this._mathsAccelerator || null;
     const frameVarsVersion = accel ? accel.syncVars(this.vars || {}, effectiveT, dt).varsVersion : -1;
 
+    // 15 Hz (every 4th frame) HUD <text> write throttle during continuous 60 Hz animation ticks.
+    // Discrete user interactions (!isTickStep), first commit, or discrete var changes ALWAYS flush immediately.
+    if (isTickStep) {
+      this._bindingTickCount = ((this._bindingTickCount || 0) + 1) | 0;
+    }
+    const discreteVarsChanged = frameVarsVersion >= 0 && frameVarsVersion !== this._lastTextFlushVarsVer;
+    const allowContinuousTextFlush = !isTickStep || discreteVarsChanged || ((this._bindingTickCount & 3) === 0);
+
     // Evaluate 2D reactive bindings BEFORE 3D node projection so newly revealed 3D nodes/groups
     // have display="inline" and visibility state updated on the exact same frame.
     if (this.activeBindings && this.activeBindings.length) {
@@ -209,7 +262,7 @@
                 _applyNativeBlendMode(b.node, val);
               } else {
                 const safeVal = typeof val === 'number' && !Number.isFinite(val) ? 0 : val;
-                b.node.setAttribute(b.attr, String(safeVal));
+                _setFallbackAttr(b.node, b.attr, safeVal);
               }
             }
           }
@@ -232,6 +285,10 @@
         for (let k = 0; k < loopLen; k++) {
           const b = this.activeBindings[indexList ? indexList[k] : k];
           if (!b || !b.node) continue;
+          const isTextAttr = b.attr === 'textContent' || b.attr === 'text' || b.attr === 'wrapped-text';
+          if (isTextAttr && !allowContinuousTextFlush && b._textCommittedOnce) {
+            continue;
+          }
           try {
             if (b.whenFn) {
               const wgId = b.whenGroupId;
@@ -285,17 +342,18 @@
             if (accel && b._isTimeDependent === false) {
               b._lastVarsVersion = varsVersion;
             }
+            if (isTextAttr) b._textCommittedOnce = true;
             if (b.lastVal !== val) {
               b.lastVal = val;
               if (renderBoundary) {
                 renderBoundary.commitBindingValue(b.node, b.attr, val);
-              } else if (b.attr === 'textContent' || b.attr === 'text') {
-                b.node.textContent = String(val);
+              } else if (isTextAttr) {
+                _setFallbackText(b.node, val);
               } else if (b.attr === 'mix-blend-mode' || b.attr === 'blend-mode' || b.attr === 'blend') {
                 _applyNativeBlendMode(b.node, val);
               } else {
                 const safeVal = typeof val === 'number' && !Number.isFinite(val) ? 0 : val;
-                b.node.setAttribute(b.attr, String(safeVal));
+                _setFallbackAttr(b.node, b.attr, safeVal);
               }
             }
           } catch (err) {}
@@ -303,6 +361,9 @@
       }
       if (accel && needAllNonBatch) {
         accel.allNonBatchSyncedVersion = varsVersion;
+      }
+      if (allowContinuousTextFlush && frameVarsVersion >= 0) {
+        this._lastTextFlushVarsVer = frameVarsVersion;
       }
     }
 
@@ -400,6 +461,12 @@
             sc.slotTokens[writeIdx] = `${px.toFixed(1)},${py.toFixed(1)}`;
 
             if (sc.node) {
+              if (!sc._srHinted && typeof sc.node.setAttribute === 'function') {
+                sc._srHinted = true;
+                if (!sc.node.getAttribute || !sc.node.getAttribute('shape-rendering')) {
+                  sc.node.setAttribute('shape-rendering', 'optimizeSpeed');
+                }
+              }
               const pts = sc.ptStrings;
               pts.length = sc.count;
               const cap = sc.capacity;
@@ -408,7 +475,7 @@
               for (let k = 0; k < sc.count; k++) {
                 pts[k] = slots[(head + k) % cap];
               }
-              sc.node.setAttribute('points', pts.join(' '));
+              _setFallbackAttr(sc.node, 'points', pts.join(' '));
             }
           }
         } catch (_) {}
@@ -475,18 +542,18 @@
               nextCursorX = cursorX + segW;
             }
             if (ld.rectNodes[ti]) {
-              ld.rectNodes[ti].setAttribute('x', cursorX.toFixed(1));
-              ld.rectNodes[ti].setAttribute('width', segW.toFixed(1));
+              _setFallbackAttr(ld.rectNodes[ti], 'x', cursorX.toFixed(1));
+              _setFallbackAttr(ld.rectNodes[ti], 'width', segW.toFixed(1));
             }
-            if (ld.valueLabelNodes[ti]) {
+            if (ld.valueLabelNodes[ti] && (allowContinuousTextFlush || !ld.hasLast)) {
               const unitSuffix = ld.unit ? ` ${ld.unit}` : '';
-              ld.valueLabelNodes[ti].textContent = `${ld.terms[ti].label}: ${val.toFixed(1)}${unitSuffix}`;
+              _setFallbackText(ld.valueLabelNodes[ti], `${ld.terms[ti].label}: ${val.toFixed(1)}${unitSuffix}`);
             }
             cursorX = nextCursorX;
           }
-          if (ld.totalNode) {
+          if (ld.totalNode && (allowContinuousTextFlush || !ld.hasLast)) {
             const unitSuffix = ld.unit ? ` ${ld.unit}` : '';
-            ld.totalNode.textContent = `Total: ${total.toFixed(1)}${unitSuffix}`;
+            _setFallbackText(ld.totalNode, `Total: ${total.toFixed(1)}${unitSuffix}`);
           }
           ld.hasLast = true;
         }

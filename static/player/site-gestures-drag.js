@@ -42,7 +42,9 @@
   }
 
   function _parseTranslateTransform(el) {
-    const tr = el && typeof el.getAttribute === 'function' ? (el.getAttribute('transform') || '') : '';
+    const tr = el
+      ? (el._astTransformStr || (typeof el.getAttribute === 'function' ? (el.getAttribute('transform') || '') : ''))
+      : '';
     const tm = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
     return {
       transform: tr,
@@ -67,6 +69,9 @@
   }
 
   function _invalidateNodeBindings(host, node) {
+    if (global.ASTSharedRenderBoundary && typeof global.ASTSharedRenderBoundary.clearDomCache === 'function') {
+      global.ASTSharedRenderBoundary.clearDomCache(node);
+    }
     if (!host || !host.engine || !Array.isArray(host.engine.activeBindings)) return;
     for (let i = 0; i < host.engine.activeBindings.length; i++) {
       const b = host.engine.activeBindings[i];
@@ -98,7 +103,9 @@
       }
     }
     return {
-      transform: target && typeof target.getAttribute === 'function' ? (target.getAttribute('transform') || '') : '',
+      transform: target
+        ? (target._astTransformStr || (typeof target.getAttribute === 'function' ? (target.getAttribute('transform') || '') : ''))
+        : '',
       vars: varsSnap,
       progress: host.engine && typeof host.engine.progress === 'number' ? host.engine.progress : null,
       hadAriaVal: target && typeof target.getAttribute === 'function' ? target.getAttribute('aria-valuenow') : null

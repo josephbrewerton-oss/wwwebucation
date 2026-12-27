@@ -39,8 +39,8 @@
     </linearGradient>
 
     <!-- Solar Flare Filter: Mobile GPU zero-flicker optimized glow -->
-    <filter id="solar-flare" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="3.5" result="coronaGlow" />
+    <filter id="solar-flare" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="2.5" result="coronaGlow" />
       <feMerge>
         <feMergeNode in="coronaGlow" />
         <feMergeNode in="SourceGraphic" />
@@ -149,8 +149,8 @@
     </linearGradient>
 
     <!-- Label Shadow Filter -->
-    <filter id="planet-label-shadow" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.9" />
+    <filter id="planet-label-shadow" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.9" />
     </filter>
 
     <!-- Reusable Vector Symbol Library (Instantiated by Zero-GC :entity-pool <use> nodes) -->
@@ -173,13 +173,15 @@
     </g>
   </defs>
 
-  <!-- Cosmic Background Vignette (Translucent so GPU :raster-layer deep-space galaxy shines through) -->
-  <rect x="0" y="0" width="800" height="480" fill="url(#space-bg-grad)" opacity="0.34" />
+  <!-- Static Cosmic Background Vignette (Isolated from 60 Hz animated layers) -->
+  <g id="solar-bg-static" style="isolation:isolate; contain:layout style;" pointer-events="none">
+    <rect x="0" y="0" width="800" height="480" fill="url(#space-bg-grad)" opacity="0.34" />
+  </g>
 
   <!-- Optical Spectral Filter Layer (color-fx skill) -->
   <g id="solar-optics-layer">
   <!-- Independent 3-Frame Twinkling Starfield MovieClip (:clip-timeline mode="visibility") -->
-  <g id="starfield-twinkle" aria-hidden="true" pointer-events="none">
+  <g id="starfield-twinkle" style="isolation:isolate;" aria-hidden="true" pointer-events="none">
     <g id="stars-f0" opacity="0.72">
       <circle cx="85" cy="45" r="1.2" fill="#ffffff" opacity="0.9" />
       <circle cx="140" cy="115" r="0.8" fill="#93c5fd" opacity="0.55" />
@@ -243,12 +245,26 @@
   </g>
 
   <!-- Zero-GC Pooled Deep-Space Comets Layer (:entity-pool id="comets") -->
-  <g id="comet-layer" aria-hidden="true" pointer-events="none"></g>
+  <g id="comet-layer" style="isolation:isolate;" aria-hidden="true" pointer-events="none"></g>
 
   <!-- Dynamic 3D Planetary Orbits, Wobbling Sun, Barycentre, Planets & Targeting Reticle -->
   <g id="solar-3d-stage">
+  <!-- Isolated Orbital Paths Layer (z-layer -1, separated from moving bodies & labels) -->
+  <g id="solar-orbit-layer" style="isolation:isolate;">
+    <path id="orbit-mercury" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" shape-rendering="optimizeSpeed" />
+    <path id="orbit-venus" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" shape-rendering="optimizeSpeed" />
+    <path id="orbit-earth" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4 6" opacity="0.55" shape-rendering="optimizeSpeed" />
+    <path id="orbit-mars" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" shape-rendering="optimizeSpeed" />
+    <path id="orbit-jupiter" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" shape-rendering="optimizeSpeed" />
+    <path id="orbit-saturn" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" shape-rendering="optimizeSpeed" />
+    <path id="orbit-uranus" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" shape-rendering="optimizeSpeed" />
+    <path id="orbit-neptune" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" shape-rendering="optimizeSpeed" />
+  </g>
+
+  <!-- Dynamic 3D Celestial Bodies Layer (Z-sorted in depth order) -->
+  <g id="solar-bodies-layer" style="isolation:isolate;">
   <!-- Gravitational Balance Tether from SSB (0,0,0) to Wobbling Sun Centre -->
-  <line id="sun-bary-line" x1="400" y1="240" x2="400" y2="240" stroke="#facc15" stroke-width="1.6" stroke-dasharray="3 2" opacity="0.9" pointer-events="none" />
+  <line id="sun-bary-line" x1="400" y1="240" x2="400" y2="240" stroke="#facc15" stroke-width="1.6" stroke-dasharray="3 2" opacity="0.9" shape-rendering="optimizeSpeed" pointer-events="none" />
 
   <!-- Solar System Barycentre (SSB) Inertial Centre-of-Mass Crosshair -->
   <g id="barycentre-marker" transform="translate(400, 240)" style="cursor: help;"
@@ -260,7 +276,7 @@
     <line x1="-11" y1="0" x2="11" y2="0" stroke="#fde047" stroke-width="1.5" />
     <line x1="0" y1="-11" x2="0" y2="11" stroke="#fde047" stroke-width="1.5" />
     <circle cx="0" cy="0" r="2.2" fill="#ffffff" />
-    <text x="12" y="-7" fill="#fde047" font-size="8.5" font-weight="900" filter="url(#planet-label-shadow)">SSB</text>
+    <text x="12" y="-7" fill="#fde047" font-size="8.5" font-weight="900" paint-order="stroke" stroke="#020617" stroke-width="2.4" stroke-linejoin="round" text-rendering="optimizeSpeed">SSB</text>
   </g>
 
   <!-- Central Sun System (Single 3D Node: Wobbles Around Shared SSB + Local-Space Morphing Prominence) -->
@@ -271,63 +287,47 @@
      data-pedagogical-eq="r_☉ = −(Σ m_i r_i) / M_☉  (up to 2.17 R_☉)"
      data-pedagogical-desc="Contains 99.86% of Solar System mass, yet Jupiter and Saturn still tug it around the shared Solar System Barycentre (SSB) — the same reflex wobble used to detect exoplanets.">
     <path id="sun-flare-morph" d="M 0 -42 L 14 -26 L 34 -34 L 26 -14 L 44 0 L 26 14 L 34 34 L 14 26 L 0 42 L -14 26 L -34 34 L -26 14 L -44 0 L -26 -14 L -34 -34 L -14 -26 Z"
-          fill="url(#sun-flare-grad)" opacity="0.72" pointer-events="none" />
-    <circle id="sun-corona" cx="0" cy="0" r="42" fill="url(#sun-corona-rad)" opacity="0.65" filter="url(#solar-flare)" pointer-events="none" />
+          fill="url(#sun-flare-grad)" opacity="0.72" shape-rendering="optimizeSpeed" pointer-events="none" />
+    <circle id="sun-corona" cx="0" cy="0" r="46" fill="url(#sun-corona-rad)" opacity="0.78" pointer-events="none" />
     <circle id="sun-body" cx="0" cy="0" r="26" fill="url(#sun-plasma)" stroke="#ffedd5" stroke-width="1.5" />
   </g>
-  <path id="orbit-mercury" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" />
-  <path id="orbit-venus" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" />
-  <path id="orbit-earth" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4 6" opacity="0.55" />
-  <path id="orbit-mars" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" />
-  <path id="orbit-jupiter" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" />
-  <path id="orbit-saturn" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" />
-  <path id="orbit-uranus" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" />
-  <path id="orbit-neptune" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" />
 
-  <!-- Planetary Bodies & Labels (All Clickable & Pedagogical X-Ray Enabled) -->
+  <!-- Planetary Bodies (All Clickable & Pedagogical X-Ray Enabled) -->
   <!-- 1. Mercury -->
   <circle id="planet-mercury" cx="450" cy="240" r="4.5" fill="url(#planet-grad-mercury)" stroke="#cbd5e1" stroke-width="0.5" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Mercury" data-action="inspect-planet" data-planet="mercury"
           data-pedagogical="solar-mercury" data-pedagogical-title="Mercury (0.39 AU Innermost World)" data-pedagogical-eq="T = 88 Earth Days • v_orb = 47.4 km/s" data-pedagogical-desc="Smallest and fastest-orbiting planet; experiences 610°C day-to-night temperature swings with virtually no atmosphere." />
-  <text id="label-mercury" x="450" y="256" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="mercury">Mercury</text>
 
   <!-- 2. Venus -->
   <circle id="planet-venus" cx="480" cy="240" r="7" fill="url(#planet-grad-venus)" stroke="#fef08a" stroke-width="0.7" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Venus" data-action="inspect-planet" data-planet="venus"
           data-pedagogical="solar-venus" data-pedagogical-title="Venus (Runaway Greenhouse World)" data-pedagogical-eq="T_surf = +465°C • P = 92 atm" data-pedagogical-desc="Thick CO₂ clouds trap heat hotter than Mercury; rotates retrograde so the Sun rises in the West." />
-  <text id="label-venus" x="480" y="259" fill="#fef08a" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="venus">Venus</text>
 
   <!-- 3. Earth & Moon -->
   <circle id="planet-earth" cx="518" cy="240" r="8" fill="url(#planet-grad-earth)" stroke="#93c5fd" stroke-width="0.8" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Earth" data-action="inspect-planet" data-planet="earth"
           data-pedagogical="solar-earth" data-pedagogical-title="Earth (1.00 AU Habitable Zone)" data-pedagogical-eq="v_orb = 29.78 km/s • Tilt = 23.4°" data-pedagogical-desc="Axial tilt of 23.4° produces Earth's four seasons as it completes a 365.25-day orbit around the Sun." />
-  <text id="label-earth" x="518" y="260" fill="#7dd3fc" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="earth">Earth</text>
   <circle id="moon-earth" cx="534" cy="240" r="2.2" fill="url(#moon-grad)" stroke="#ffffff" stroke-width="0.4" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect The Moon" data-action="inspect-planet" data-planet="moon"
           data-pedagogical="solar-moon" data-pedagogical-title="The Moon (Luna)" data-pedagogical-eq="d = 384,400 km • T = 27.3 days" data-pedagogical-desc="Tidally locked natural satellite whose gravity drives Earth's ocean tides and stabilizes our axial tilt." />
 
   <!-- 4. Mars -->
   <circle id="planet-mars" cx="555" cy="240" r="5.5" fill="url(#planet-grad-mars)" stroke="#fca5a5" stroke-width="0.6" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Mars" data-action="inspect-planet" data-planet="mars"
           data-pedagogical="solar-mars" data-pedagogical-title="Mars (1.52 AU Red Planet)" data-pedagogical-eq="g = 3.72 m/s² • T = 687 days" data-pedagogical-desc="Home to Olympus Mons (22 km volcano) and Valles Marineris canyon; iron-oxide dust colors its deserts red." />
-  <text id="label-mars" x="555" y="257" fill="#fca5a5" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="mars">Mars</text>
 
   <!-- 5. Jupiter -->
   <circle id="planet-jupiter" cx="610" cy="240" r="13" fill="url(#planet-grad-jupiter)" stroke="#ea580c" stroke-width="1" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Jupiter" data-action="inspect-planet" data-planet="jupiter"
           data-pedagogical="solar-jupiter" data-pedagogical-title="Jupiter (Jovian Gas Giant)" data-pedagogical-eq="M_J = 318 M_⊕ • Period = 11.86 yr" data-pedagogical-desc="Largest planet in the Solar System; its immense gravity shields inner rocky worlds by deflecting long-period comets." />
-  <text id="label-jupiter" x="610" y="265" fill="#fed7aa" font-size="10.5" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="jupiter">Jupiter</text>
 
   <!-- 6. Saturn & Rings -->
-  <path id="saturn-ring" fill="none" stroke="url(#saturn-ring-grad)" stroke-width="3.5" opacity="0.9" style="cursor: pointer;" data-action="inspect-planet" data-planet="saturn" />
+  <path id="saturn-ring" fill="none" stroke="url(#saturn-ring-grad)" stroke-width="3.5" opacity="0.9" shape-rendering="optimizeSpeed" style="cursor: pointer;" data-action="inspect-planet" data-planet="saturn" />
   <circle id="planet-saturn" cx="665" cy="240" r="10" fill="url(#planet-grad-saturn)" stroke="#ca8a04" stroke-width="0.8" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Saturn" data-action="inspect-planet" data-planet="saturn"
           data-pedagogical="solar-saturn" data-pedagogical-title="Saturn &amp; Roche-Limit Ice Rings" data-pedagogical-eq="ρ = 0.687 g/cm³ (&lt; Water)" data-pedagogical-desc="Surrounded by billions of water-ice ring particles orbiting inside Saturn's gravitational Roche limit." />
-  <text id="label-saturn" x="665" y="263" fill="#fef08a" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="saturn">Saturn</text>
 
   <!-- 7. Uranus & Ring -->
-  <path id="uranus-ring" fill="none" stroke="url(#uranus-ring-grad)" stroke-width="2" opacity="0.85" style="cursor: pointer;" data-action="inspect-planet" data-planet="uranus" />
+  <path id="uranus-ring" fill="none" stroke="url(#uranus-ring-grad)" stroke-width="2" opacity="0.85" shape-rendering="optimizeSpeed" style="cursor: pointer;" data-action="inspect-planet" data-planet="uranus" />
   <circle id="planet-uranus" cx="720" cy="240" r="8" fill="url(#planet-grad-uranus)" stroke="#22d3ee" stroke-width="0.8" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Uranus" data-action="inspect-planet" data-planet="uranus"
           data-pedagogical="solar-uranus" data-pedagogical-title="Uranus (19.2 AU Sideways Ice Giant)" data-pedagogical-eq="Tilt = 98° • T = 84 Earth yrs" data-pedagogical-desc="Tilted 98° onto its orbital plane; upper-atmosphere methane absorbs red light, giving its cyan glow." />
-  <text id="label-uranus" x="720" y="261" fill="#a5f3fc" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="uranus">Uranus</text>
 
   <!-- 8. Neptune -->
   <circle id="planet-neptune" cx="770" cy="240" r="7.5" fill="url(#planet-grad-neptune)" stroke="#60a5fa" stroke-width="0.8" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Neptune" data-action="inspect-planet" data-planet="neptune"
           data-pedagogical="solar-neptune" data-pedagogical-title="Neptune (30.1 AU Ice Giant)" data-pedagogical-eq="v_wind &gt; 2,100 km/h • T = 165 yrs" data-pedagogical-desc="Outermost major planet discovered via mathematical gravity predictions; home to supersonic storms." />
-  <text id="label-neptune" x="770" y="260" fill="#93c5fd" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="neptune">Neptune</text>
 
   <!-- Dynamic Targeting Reticle (Attaches to selected planet) -->
   <g id="planet-target-reticle" display="none" pointer-events="none" aria-hidden="true">
@@ -339,16 +339,31 @@
     <line x1="0" y1="16" x2="0" y2="26" stroke="#38bdf8" stroke-width="1.5" />
   </g>
   </g>
+
+  <!-- Isolated Dynamic Planet Labels Layer (Zero-filter stroke halo + GPU translate3d positioning) -->
+  <g id="solar-label-layer" style="isolation:isolate;">
+    <text id="label-mercury" x="450" y="256" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="2.5" stroke-linejoin="round" text-rendering="optimizeSpeed" style="cursor: pointer;" data-action="inspect-planet" data-planet="mercury">Mercury</text>
+    <text id="label-venus" x="480" y="259" fill="#fef08a" font-size="10" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="2.5" stroke-linejoin="round" text-rendering="optimizeSpeed" style="cursor: pointer;" data-action="inspect-planet" data-planet="venus">Venus</text>
+    <text id="label-earth" x="518" y="260" fill="#7dd3fc" font-size="10" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="2.5" stroke-linejoin="round" text-rendering="optimizeSpeed" style="cursor: pointer;" data-action="inspect-planet" data-planet="earth">Earth</text>
+    <text id="label-mars" x="555" y="257" fill="#fca5a5" font-size="10" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="2.5" stroke-linejoin="round" text-rendering="optimizeSpeed" style="cursor: pointer;" data-action="inspect-planet" data-planet="mars">Mars</text>
+    <text id="label-jupiter" x="610" y="265" fill="#fed7aa" font-size="10.5" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="2.5" stroke-linejoin="round" text-rendering="optimizeSpeed" style="cursor: pointer;" data-action="inspect-planet" data-planet="jupiter">Jupiter</text>
+    <text id="label-saturn" x="665" y="263" fill="#fef08a" font-size="10" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="2.5" stroke-linejoin="round" text-rendering="optimizeSpeed" style="cursor: pointer;" data-action="inspect-planet" data-planet="saturn">Saturn</text>
+    <text id="label-uranus" x="720" y="261" fill="#a5f3fc" font-size="10" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="2.5" stroke-linejoin="round" text-rendering="optimizeSpeed" style="cursor: pointer;" data-action="inspect-planet" data-planet="uranus">Uranus</text>
+    <text id="label-neptune" x="770" y="260" fill="#93c5fd" font-size="10" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="2.5" stroke-linejoin="round" text-rendering="optimizeSpeed" style="cursor: pointer;" data-action="inspect-planet" data-planet="neptune">Neptune</text>
+  </g>
+  </g>
   </g>
 
   <!-- Zero-GC Pooled Deep-Space Probes & Solar Capture Sparks (:entity-pool) -->
-  <g id="probe-layer" aria-hidden="true" pointer-events="none"></g>
-  <g id="spark-layer" aria-hidden="true" pointer-events="none"></g>
+  <g id="probe-layer" style="isolation:isolate;" aria-hidden="true" pointer-events="none"></g>
+  <g id="spark-layer" style="isolation:isolate;" aria-hidden="true" pointer-events="none"></g>
 
+  <!-- Isolated Static HUD Chrome & Telemetry Readouts -->
+  <g id="solar-hud-layer" style="isolation:isolate;">
   <!-- Top Simulation HUD & Quick Controls -->
   <g id="solar-hud" transform="translate(18, 14)" data-interactive="true">
     <rect width="474" height="36" rx="8" fill="#0f172a" fill-opacity="0.92" stroke="#334155" stroke-width="1" />
-    <text id="solar-hud-banner" x="12" y="22" fill="#38bdf8" font-size="10.5" font-weight="800">🪐 Tap any planet to explore its Cosmic Fact Card!</text>
+    <text id="solar-hud-banner" x="12" y="22" fill="#38bdf8" font-size="10.5" font-weight="800" text-rendering="optimizeSpeed">🪐 Tap any planet to explore its Cosmic Fact Card!</text>
 
     <!-- Speed Warp Chips -->
     <g transform="translate(274, 6)">
@@ -365,32 +380,32 @@
 
   <!-- Live Barycentre Sun-Wobble Readout Pill (Shared Primitive Pill) -->
   <g id="bary-readout-pill" transform="translate(18, 56)" pointer-events="none" data-primitive="pill" data-w="206" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.9" data-stroke="#facc15" data-stroke-opacity="0.65" data-stroke-width="1">
-    <text id="bary-readout-text" x="8" y="14.5" fill="#fde047" font-size="8.9" font-weight="800">⚖️ Sun–SSB: 1.40 R☉ (Outside Sun!)</text>
+    <text id="bary-readout-text" x="8" y="14.5" fill="#fde047" font-size="8.9" font-weight="800" text-rendering="optimizeSpeed">⚖️ Sun–SSB: 1.40 R☉ (Outside Sun!)</text>
   </g>
 
   <!-- Barycentre / Sun Reflex Wobble Toggle Chip (Key B, Shared Primitive Pill) -->
   <g id="btn-bary-toggle" transform="translate(230, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Toggle Solar System Barycentre Sun Wobble (Key B)"
      data-primitive="pill" data-w="110" data-h="22" data-rx="6" data-fill="#422006" data-fill-opacity="0.92" data-stroke="#facc15" data-stroke-width="1"
      data-pedagogical="solar-wobble-btn" data-pedagogical-title="Solar Barycentre Reflex Wobble" data-pedagogical-eq="Key B • Newton's 3rd Law" data-pedagogical-desc="Switches between realistic barycentric motion (Sun wobbling in gravitational sympathy with the giant planets) and the simplified pinned-Sun textbook diagram.">
-    <text id="bary-toggle-label" x="55" y="14.5" fill="#fef08a" font-size="8.9" font-weight="800" text-anchor="middle">⚖️ Sun Wobble: ON</text>
+    <text id="bary-toggle-label" x="55" y="14.5" fill="#fef08a" font-size="8.9" font-weight="800" text-anchor="middle" text-rendering="optimizeSpeed">⚖️ Sun Wobble: ON</text>
   </g>
 
   <!-- Spectral Telescope Filter Chip (color-fx skill, Key V, Shared Primitive Pill) -->
   <g id="btn-fx-cycle" transform="translate(346, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Cycle telescope spectral filter (Key V)"
      data-primitive="pill" data-w="92" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.9" data-stroke="#38bdf8" data-stroke-width="1"
      data-pedagogical="spectral-optics" data-pedagogical-title="Multi-Wavelength Space Telescope" data-pedagogical-eq="Optical • Infrared • Ultraviolet • High Contrast" data-pedagogical-desc="Switches the pure-SVG telescope filter between visible light, thermal infrared, ultraviolet corona, and high-contrast viewing.">
-    <text id="fx-mode-label" x="46" y="14.5" fill="#e0f2fe" font-size="8.9" font-weight="800" text-anchor="middle">🔭 Optical</text>
+    <text id="fx-mode-label" x="46" y="14.5" fill="#e0f2fe" font-size="8.9" font-weight="800" text-anchor="middle" text-rendering="optimizeSpeed">🔭 Optical</text>
   </g>
 
   <!-- Opt-in Ambient Space Synth Toggle Chip (:tracker, Key M) -->
   <g id="btn-cosmic-synth" transform="translate(444, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Toggle ambient cosmic synth soundtrack (Key M)"
      data-primitive="pill" data-w="54" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.9" data-stroke="#475569" data-stroke-width="1">
-    <text id="cosmic-synth-label" x="27" y="14.5" fill="#cbd5e1" font-size="8.8" font-weight="800" text-anchor="middle">🎵 OFF</text>
+    <text id="cosmic-synth-label" x="27" y="14.5" fill="#cbd5e1" font-size="8.8" font-weight="800" text-anchor="middle" text-rendering="optimizeSpeed">🎵 OFF</text>
   </g>
 
   <!-- Live Probe Telemetry Pill (Guarded by :when, Shared Primitive Pill) -->
   <g id="probe-telemetry-pill" transform="translate(18, 84)" display="none" pointer-events="none" data-primitive="pill" data-w="236" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.88" data-stroke="#f59e0b" data-stroke-width="1">
-    <text id="probe-telemetry-text" x="10" y="15" fill="#fef08a" font-size="9.5" font-weight="800">🛰️ Solar Scans: 0 • Comet Flybys: 0</text>
+    <text id="probe-telemetry-text" x="10" y="15" fill="#fef08a" font-size="9.5" font-weight="800" text-rendering="optimizeSpeed">🛰️ Solar Scans: 0 • Comet Flybys: 0</text>
   </g>
 
   <!-- Honest Classroom Scale Note -->
@@ -494,5 +509,6 @@
       <g transform="translate(78, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Close fact card" data-action="tt-close" data-primitive="button" data-w="90" data-h="26" data-rx="6" data-fill="#dc2626" data-fill-opacity="0.8" data-stroke="#ef4444" data-stroke-width="1" data-label="✕ Close Card" data-label-fill="#ffffff" data-font-size="10" />
       <g transform="translate(176, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Next planet" data-action="tt-next" data-primitive="button" data-w="70" data-h="26" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="Next ▶" data-label-fill="#cbd5e1" data-font-size="10" />
     </g>
+  </g>
   </g>
 </svg>

@@ -820,6 +820,12 @@
           };
           const evalX = wrap3d(b.x), evalY = wrap3d(b.y), evalZ = wrap3d(b.z);
           const labelNode = (b.label && hasDomQuery) ? container.querySelector(b.label) : null;
+          if (labelNode && typeof labelNode.setAttribute === 'function') {
+            const curTr = typeof labelNode.getAttribute === 'function' ? labelNode.getAttribute('text-rendering') : null;
+            if (!curTr || curTr === 'geometricPrecision') {
+              labelNode.setAttribute('text-rendering', 'optimizeSpeed');
+            }
+          }
           
           const item = {
             type: '3d-node',
@@ -930,6 +936,9 @@
             sortAfter: b.sortAfter || null,
             meanZ: 0
           };
+          if (typeof ringNode.setAttribute === 'function' && (!ringNode.getAttribute || !ringNode.getAttribute('shape-rendering'))) {
+            ringNode.setAttribute('shape-rendering', 'optimizeSpeed');
+          }
           this.active3DRings.push(item);
           this.active3DItems.push(item);
         }
@@ -960,6 +969,9 @@
             sortAfter: b.sortAfter || null,
             meanZ: 0
           };
+          if (typeof polyNode.setAttribute === 'function' && (!polyNode.getAttribute || !polyNode.getAttribute('shape-rendering'))) {
+            polyNode.setAttribute('shape-rendering', 'optimizeSpeed');
+          }
           this.active3DPolygons.push(item);
           this.active3DItems.push(item);
         }
@@ -1084,6 +1096,11 @@
           const cx10 = quant10(cx);
           const cy10 = quant10(cy);
 
+          const renderBoundary = global.ASTSharedRenderBoundary && typeof global.ASTSharedRenderBoundary.commitSvgTransform === 'function'
+            ? global.ASTSharedRenderBoundary
+            : null;
+          const hasBrowserSvg = typeof SVGElement !== 'undefined' && typeof window !== 'undefined';
+
           if (item.domNode) {
             if (item._tagName === undefined) {
               item._tagName = item.domNode.tagName ? item.domNode.tagName.toLowerCase() : '';
@@ -1094,7 +1111,11 @@
                 item._lastCy10 = cy10;
                 const tf = `translate(${(cx10 * 0.1).toFixed(1)}, ${(cy10 * 0.1).toFixed(1)})`;
                 item._lastTf = tf;
-                item.domNode.setAttribute('transform', tf);
+                if (renderBoundary) {
+                  renderBoundary.commitSvgTransform(item.domNode, tf, { allowText: true });
+                } else {
+                  item.domNode.setAttribute('transform', tf);
+                }
               }
             } else {
               const rVal = Math.max(1, baseR * scale);
@@ -1116,8 +1137,26 @@
 
           if (item.labelNode) {
             const ly10 = quant10(cy + baseR * scale + 14);
-            if (item._lastLx10 !== cx10) { item._lastLx10 = cx10; const s = (cx10 * 0.1).toFixed(1); item._lastLx = s; item.labelNode.setAttribute('x', s); }
-            if (item._lastLy10 !== ly10) { item._lastLy10 = ly10; const s = (ly10 * 0.1).toFixed(1); item._lastLy = s; item.labelNode.setAttribute('y', s); }
+            if (hasBrowserSvg && renderBoundary && item.labelNode instanceof SVGElement && item.labelNode.style) {
+              // Move 3D text labels via GPU translate3d instead of mutating x/y attributes (avoids 60 Hz glyph re-layout)
+              if (!item._labelGpuInit) {
+                item._labelGpuInit = true;
+                item.labelNode.setAttribute('x', '0');
+                item.labelNode.setAttribute('y', '0');
+              }
+              if (item._lastLx10 !== cx10 || item._lastLy10 !== ly10) {
+                item._lastLx10 = cx10;
+                item._lastLy10 = ly10;
+                const lx = (cx10 * 0.1).toFixed(1);
+                const ly = (ly10 * 0.1).toFixed(1);
+                item._lastLx = lx;
+                item._lastLy = ly;
+                renderBoundary.commitSvgTransform(item.labelNode, `translate(${lx}, ${ly})`, { allowText: true });
+              }
+            } else {
+              if (item._lastLx10 !== cx10) { item._lastLx10 = cx10; const s = (cx10 * 0.1).toFixed(1); item._lastLx = s; item.labelNode.setAttribute('x', s); }
+              if (item._lastLy10 !== ly10) { item._lastLy10 = ly10; const s = (ly10 * 0.1).toFixed(1); item._lastLy = s; item.labelNode.setAttribute('y', s); }
+            }
             if (item.depthFog) {
               const op100 = quant100(Number.isFinite(proj.opacity) ? proj.opacity : 1.0);
               if (item._lastLabelOp100 !== op100) {

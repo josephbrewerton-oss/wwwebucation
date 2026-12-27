@@ -70,7 +70,8 @@
     'stroke-miterlimit', 'opacity', 'visibility', 'display', 'cursor', 'pointer-events',
     'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor',
     'letter-spacing', 'word-spacing', 'dominant-baseline', 'text-transform',
-    'color', 'transform', 'transform-origin', 'mix-blend-mode', 'isolation',
+    'color', 'transform', 'transform-origin', 'transform-box', 'will-change', 'contain',
+    'mix-blend-mode', 'isolation', 'paint-order',
     'vector-effect', 'shape-rendering', 'text-rendering', 'image-rendering',
     'stop-color', 'stop-opacity', 'clip-path', 'mask', 'filter',
     'user-select', '-webkit-user-select',
@@ -605,7 +606,7 @@
           'calcmode', 'keysplines', 'keytimes', 'additive', 'accumulate',
           'xmlns', 'xmlns:xlink', 'href', 'xlink:href', 'visibility', 'display',
           'overflow', 'pointer-events', 'pointerevents', 'cursor', 'color',
-          'vector-effect', 'shape-rendering', 'text-rendering', 'image-rendering'
+          'vector-effect', 'shape-rendering', 'text-rendering', 'image-rendering', 'paint-order'
         ]);
         const decodeEntities = (str) => String(str)
           .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(Number(d)))
@@ -1511,13 +1512,208 @@
     applyKeyInput,
   };
 
+  // ---------------------------------------------------------------------------
+  // Per-Element Dirty-Check Cache & GPU Compositor Transform Promotion
+  // ---------------------------------------------------------------------------
+  let _domPropCache = new WeakMap();
+  const _HAS_BROWSER_SVG = typeof SVGElement !== 'undefined' && typeof window !== 'undefined';
+
+  function _getNodeCache(node) {
+    let rec = _domPropCache.get(node);
+    if (!rec) {
+      rec = Object.create(null);
+      _domPropCache.set(node, rec);
+    }
+    return rec;
+  }
+
+  function clearDomCache(node) {
+    if (node && typeof node === 'object') {
+      _domPropCache.delete(node);
+      if (node._astTransformStr !== undefined) node._astTransformStr = undefined;
+      if (node._astGpuPromoted !== undefined) node._astGpuPromoted = false;
+    }
+  }
+
+  function invalidateDomCache() {
+    _domPropCache = new WeakMap();
+  }
+
+  function setCachedStyle(node, prop, val) {
+    if (!node || !node.style) return false;
+    const strVal = val === null || val === undefined ? '' : String(val);
+    const cache = _getNodeCache(node);
+    const key = 's:' + prop;
+    if (cache[key] === strVal) return false;
+    cache[key] = strVal;
+    node.style[prop] = strVal;
+    return true;
+  }
+
+  function _setCachedAttr(node, attr, strVal) {
+    const cache = _getNodeCache(node);
+    const key = 'a:' + attr;
+    if (cache[key] === strVal) return false;
+    cache[key] = strVal;
+    if (typeof node.setAttribute === 'function') {
+      node.setAttribute(attr, strVal);
+    }
+    return true;
+  }
+
+  // Converts canonical SVG transform expressions into GPU-compositable CSS transforms
+  // (using translate3d for 2D translations and exact translate3d+rotate+translate3d for 3-arg SVG rotate).
+  // Returns null if the expression contains unsupported syntax so caller can fall back to setAttribute.
+  const _SVG_TF_TOKEN_RX = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
+  const _SVG_TF_NUM_RX = /[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi;
+
+  function svgTransformToCss(svgStr) {
+    if (typeof svgStr !== 'string') return null;
+    const trimmed = svgStr.trim();
+    if (!trimmed || trimmed === 'none') return '';
+    _SVG_TF_TOKEN_RX.lastIndex = 0;
+    const parts = [];
+    let matchedLen = 0;
+    let m;
+    while ((m = _SVG_TF_TOKEN_RX.exec(trimmed)) !== null) {
+      // Ensure nothing non-whitespace/comma exists between tokens
+      const gap = trimmed.slice(matchedLen, m.index).trim();
+      if (gap && gap !== ',') return null;
+      matchedLen = m.index + m[0].length;
+      const fn = m[1].toLowerCase();
+      const nums = m[2].match(_SVG_TF_NUM_RX);
+      if (!nums || nums.length === 0) return null;
+
+      if (fn === 'translate') {
+        const tx = nums[0];
+        const ty = nums.length >= 2 ? nums[1] : '0';
+        parts.push('translate3d(' + tx + 'px,' + ty + 'px,0px)');
+      } else if (fn === 'translatex') {
+        parts.push('translate3d(' + nums[0] + 'px,0px,0px)');
+      } else if (fn === 'translatey') {
+        parts.push('translate3d(0px,' + nums[0] + 'px,0px)');
+      } else if (fn === 'rotate') {
+        if (nums.length === 1) {
+          parts.push('rotate(' + nums[0] + 'deg)');
+        } else if (nums.length >= 3) {
+          const deg = nums[0];
+          const cx = Number(nums[1]);
+          const cy = Number(nums[2]);
+          if (!Number.isFinite(cx) || !Number.isFinite(cy)) return null;
+          parts.push('translate3d(' + cx + 'px,' + cy + 'px,0px) rotate(' + deg + 'deg) translate3d(' + (-cx) + 'px,' + (-cy) + 'px,0px)');
+        } else {
+          return null;
+        }
+      } else if (fn === 'scale') {
+        if (nums.length === 1) parts.push('scale(' + nums[0] + ')');
+        else parts.push('scale(' + nums[0] + ',' + nums[1] + ')');
+      } else if (fn === 'matrix') {
+        if (nums.length !== 6) return null;
+        parts.push('matrix(' + nums[0] + ',' + nums[1] + ',' + nums[2] + ',' + nums[3] + ',' + nums[4] + ',' + nums[5] + ')');
+      } else {
+        return null;
+      }
+    }
+    if (matchedLen === 0 || trimmed.slice(matchedLen).trim() !== '') return null;
+    return parts.join(' ');
+  }
+
+  function _canPromoteSvgNode(node, allowUse, allowText) {
+    if (!_HAS_BROWSER_SVG || !node || !node.style) return false;
+    if (!(node instanceof SVGElement)) return false;
+    const tag = node.tagName ? node.tagName.toLowerCase() : '';
+    if (tag === 'g') return true;
+    if (allowUse && tag === 'use') return true;
+    if (allowText && tag === 'text') return true;
+    return false;
+  }
+
   /**
-   * Zero-GC DOM Attribute / Affine Transform Commit Boundary.
+   * Commits an SVG transform string with dirty-checking.
+   * On real browser SVG dynamic groups (<g>, and opted-in <use>/<text>), promotes to
+   * GPU compositor layer via style.transform (translate3d) + will-change: transform
+   * with view-box (0, 0) origin so SVG user-space rotation pivots remain 100% identical.
+   */
+  function commitSvgTransform(node, svgTransformStr, opts) {
+    if (!node) return false;
+    const strVal = svgTransformStr === null || svgTransformStr === undefined ? '' : String(svgTransformStr);
+    const cache = _getNodeCache(node);
+    if (cache.xf === strVal) return false;
+
+    const allowUse = Boolean(opts && opts.allowUse);
+    const allowText = Boolean(opts && opts.allowText);
+    if (_canPromoteSvgNode(node, allowUse, allowText)) {
+      const cssVal = svgTransformToCss(strVal);
+      if (cssVal !== null) {
+        cache.xf = strVal;
+        node._astTransformStr = strVal;
+        if (!node._astGpuPromoted) {
+          node._astGpuPromoted = true;
+          // Preserve exact SVG coordinate-space pivot (0, 0) in viewBox coordinates
+          // unless caller explicitly requests fill-box pivot semantics.
+          const originBox = (opts && opts.transformBox) || 'view-box';
+          const originVal = (opts && opts.transformOrigin) || '0px 0px';
+          setCachedStyle(node, 'transformBox', originBox);
+          setCachedStyle(node, 'transformOrigin', originVal);
+          setCachedStyle(node, 'willChange', 'transform');
+          // Clear any initial XML transform attribute once so CSS + XML never double-apply.
+          if (typeof node.hasAttribute === 'function' && node.hasAttribute('transform') && typeof node.removeAttribute === 'function') {
+            node.removeAttribute('transform');
+            cache['a:transform'] = '';
+          }
+        }
+        setCachedStyle(node, 'transform', cssVal || 'none');
+        return true;
+      }
+    }
+
+    cache.xf = strVal;
+    node._astTransformStr = strVal;
+    if (node._astGpuPromoted && node.style) {
+      node._astGpuPromoted = false;
+      setCachedStyle(node, 'transform', '');
+      setCachedStyle(node, 'willChange', '');
+    }
+    return _setCachedAttr(node, 'transform', strVal);
+  }
+
+  function _ensureDynamicRenderHint(node, attr) {
+    if (!node || typeof node.setAttribute !== 'function') return;
+    const cache = _getNodeCache(node);
+    if (cache._hinted) return;
+    const tag = node.tagName ? node.tagName.toLowerCase() : '';
+    if (attr === 'textContent' || attr === 'text' || attr === 'wrapped-text') {
+      if (tag === 'text' || tag === 'tspan') {
+        cache._hinted = true;
+        const existing = typeof node.getAttribute === 'function' ? node.getAttribute('text-rendering') : null;
+        if (!existing || existing === 'geometricPrecision') {
+          node.setAttribute('text-rendering', 'optimizeSpeed');
+          cache['a:text-rendering'] = 'optimizeSpeed';
+        }
+      }
+    } else if (attr === 'd' || attr === 'points') {
+      if (tag === 'path' || tag === 'polyline' || tag === 'polygon') {
+        cache._hinted = true;
+        const existing = typeof node.getAttribute === 'function' ? node.getAttribute('shape-rendering') : null;
+        if (!existing) {
+          node.setAttribute('shape-rendering', 'optimizeSpeed');
+          cache['a:shape-rendering'] = 'optimizeSpeed';
+        }
+      }
+    }
+  }
+
+  /**
+   * Zero-GC DOM Attribute / Affine Transform Commit Boundary with Per-Element Dirty-Check Cache.
    */
   function commitBindingValue(node, attr, val) {
     if (!node) return;
     if (attr === 'textContent' || attr === 'text' || attr === 'wrapped-text') {
       const strVal = val === null || val === undefined ? '' : String(val);
+      const cache = _getNodeCache(node);
+      if (cache.t === strVal) return;
+      cache.t = strVal;
+      _ensureDynamicRenderHint(node, attr);
       const wantsWrap = attr === 'wrapped-text' ||
         (typeof node.getAttribute === 'function' && Boolean(node.getAttribute('data-wrap-width')));
       if (wantsWrap) {
@@ -1538,32 +1734,34 @@
     }
     const safeVal = typeof val === 'number' && !Number.isFinite(val) ? 0 : val;
     const strVal = String(safeVal);
-    if (typeof node.setAttribute === 'function') {
-      node.setAttribute(attr, strVal);
+    if (attr === 'transform') {
+      commitSvgTransform(node, strVal);
+      return;
     }
+    _ensureDynamicRenderHint(node, attr);
+    _setCachedAttr(node, attr, strVal);
     if (node.style) {
       if (attr === 'visibility') {
-        node.style.visibility = strVal;
+        setCachedStyle(node, 'visibility', strVal);
       } else if (attr === 'pointer-events') {
-        node.style.pointerEvents = strVal;
-      } else if (attr === 'display' && node.style.display) {
-        node.style.display = strVal;
+        setCachedStyle(node, 'pointerEvents', strVal);
+      } else if (attr === 'display' && (node.style.display || _getNodeCache(node)['s:display'])) {
+        setCachedStyle(node, 'display', strVal);
       }
     }
   }
 
   function commitAffineMatrix(node, matrixBuf) {
-    if (!node || !matrixBuf || typeof node.setAttribute !== 'function') return;
-    node.setAttribute(
-      'transform',
+    if (!node || !matrixBuf) return;
+    const matStr =
       'matrix(' +
-        matrixBuf[0] + ',' +
-        matrixBuf[1] + ',' +
-        matrixBuf[2] + ',' +
-        matrixBuf[3] + ',' +
-        matrixBuf[4] + ',' +
-        matrixBuf[5] + ')'
-    );
+      matrixBuf[0] + ',' +
+      matrixBuf[1] + ',' +
+      matrixBuf[2] + ',' +
+      matrixBuf[3] + ',' +
+      matrixBuf[4] + ',' +
+      matrixBuf[5] + ')';
+    commitSvgTransform(node, matStr);
   }
 
   /**
@@ -1785,6 +1983,11 @@
     mountSvgStage,
     commitBindingValue,
     commitAffineMatrix,
+    commitSvgTransform,
+    svgTransformToCss,
+    setCachedStyle,
+    clearDomCache,
+    invalidateDomCache,
     blitDisplayList,
     bindCanvasLoop,
     highlightTarget,

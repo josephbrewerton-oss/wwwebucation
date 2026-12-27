@@ -490,14 +490,21 @@
       this._lastY[i] = ry;
       this._lastRot[i] = rr;
       this._lastScale[i] = rs;
+      let tf;
       if (rr === 0 && rs === 1) {
-        node.setAttribute('transform', `translate(${rx} ${ry})`);
+        tf = `translate(${rx} ${ry})`;
       } else if (rs === 1) {
-        node.setAttribute('transform', `translate(${rx} ${ry}) rotate(${rr})`);
+        tf = `translate(${rx} ${ry}) rotate(${rr})`;
       } else if (rr === 0) {
-        node.setAttribute('transform', `translate(${rx} ${ry}) scale(${rs})`);
+        tf = `translate(${rx} ${ry}) scale(${rs})`;
       } else {
-        node.setAttribute('transform', `translate(${rx} ${ry}) rotate(${rr}) scale(${rs})`);
+        tf = `translate(${rx} ${ry}) rotate(${rr}) scale(${rs})`;
+      }
+      const rb = global.ASTSharedRenderBoundary;
+      if (rb && typeof rb.commitSvgTransform === 'function') {
+        rb.commitSvgTransform(node, tf, { allowUse: true });
+      } else {
+        node.setAttribute('transform', tf);
       }
     }
 

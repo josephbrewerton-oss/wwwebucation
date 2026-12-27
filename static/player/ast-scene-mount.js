@@ -237,6 +237,11 @@
       if (typeof this.initKeyBindings === 'function') {
         this.initKeyBindings(scene);
       }
+      if (typeof this.invalidateBindingDomCache === 'function') {
+        this.invalidateBindingDomCache();
+      } else if (global.ASTSharedRenderBoundary && typeof global.ASTSharedRenderBoundary.invalidateDomCache === 'function') {
+        global.ASTSharedRenderBoundary.invalidateDomCache();
+      }
       this.activeBindings = [];
       this.activeVarBindings = [];
       this._mathsAccelerator = null;

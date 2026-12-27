@@ -80,7 +80,7 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
             
             <!-- SVG Avatar 60 FPS Viewport (100% unobstructed face & signing box) -->
             <div style="flex:1; min-height:0; width:100%; position:relative; overflow:hidden; background:radial-gradient(circle at 50% 42%, #0f172a 0%, #020617 100%);">
-              <svg id="bsl-avatar-svg" viewBox="0 -8 240 248" preserveAspectRatio="xMidYMid meet" style="width:100%; height:100%; display:block; shape-rendering:geometricPrecision; touch-action:none;">
+              <svg id="bsl-avatar-svg" viewBox="0 -8 240 248" preserveAspectRatio="xMidYMid meet" style="width:100%; height:100%; display:block; shape-rendering:auto; text-rendering:optimizeSpeed; touch-action:none;">
                 <defs>
                   <linearGradient id="bsl-skin-base" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color="#fee2cd" />
@@ -134,15 +134,15 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
                     <stop offset="55%" stop-color="#f2b587" />
                     <stop offset="100%" stop-color="#d6854f" />
                   </linearGradient>
-                  <filter id="bsl-glow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="2" result="blur" />
+                  <filter id="bsl-glow" x="-14%" y="-14%" width="128%" height="128%" color-interpolation-filters="sRGB">
+                    <feGaussianBlur stdDeviation="1.4" result="blur" />
                     <feComposite in="SourceGraphic" in2="blur" operator="over" />
                   </filter>
-                  <filter id="bsl-shadow" x="-10%" y="-10%" width="120%" height="120%">
-                    <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.35" />
+                  <filter id="bsl-shadow" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+                    <feDropShadow dx="0" dy="1.8" stdDeviation="1.3" flood-color="#000000" flood-opacity="0.34" />
                   </filter>
-                  <filter id="bsl-hand-depth-shadow" x="-18%" y="-18%" width="136%" height="136%">
-                    <feDropShadow dx="0" dy="1.8" stdDeviation="2.1" flood-color="#020617" flood-opacity="0.48" />
+                  <filter id="bsl-hand-depth-shadow" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
+                    <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#020617" flood-opacity="0.46" />
                   </filter>
                   <!-- Shared Pure-SVG Optical Contrast & Accessibility Filters (DeafBlind / Low-Vision / Colour-Blind) -->
                   <filter id="bsl-fx-high-contrast" color-interpolation-filters="sRGB">
@@ -187,7 +187,7 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
             </div>
 
             <!-- Dedicated Non-Overlapping Gloss, NMF & Accessibility Strip (keeps face & eyebrows 100% clear) -->
-            <div id="bsl-telemetry-strip" style="flex-shrink:0; background:#090d16; border-top:1px solid #1e293b; padding:4px 7px; display:flex; flex-direction:column; gap:2px;">
+            <div id="bsl-telemetry-strip" style="flex-shrink:0; background:#090d16; border-top:1px solid #1e293b; padding:4px 7px; display:flex; flex-direction:column; gap:2px; contain:layout style; text-rendering:optimizeSpeed;">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
                 <span id="bsl-hud-gloss" style="flex:1; min-width:0; background:${glossBg}; color:#ffffff; font-size:0.61rem; font-weight:800; padding:1px 5px; border-radius:3px; letter-spacing:0.35px; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   ${pres.standbyGloss}

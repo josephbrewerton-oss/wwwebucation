@@ -783,7 +783,12 @@
                 const xformStr = `matrix(${mb[0].toFixed(4)},${mb[1].toFixed(4)},${mb[2].toFixed(4)},${mb[3].toFixed(4)},${mb[4].toFixed(2)},${mb[5].toFixed(2)})`;
                 if (b._lastTransform !== xformStr) {
                   b._lastTransform = xformStr;
-                  el.setAttribute('transform', xformStr);
+                  const rb = typeof window !== 'undefined' && window.ASTSharedRenderBoundary;
+                  if (rb && typeof rb.commitSvgTransform === 'function') {
+                    rb.commitSvgTransform(el, xformStr);
+                  } else {
+                    el.setAttribute('transform', xformStr);
+                  }
                 }
               }
             }
@@ -840,7 +845,12 @@
             const xformStr = `matrix(${mb[0].toFixed(4)},${mb[1].toFixed(4)},${mb[2].toFixed(4)},${mb[3].toFixed(4)},${mb[4].toFixed(2)},${mb[5].toFixed(2)})`;
             if (b._lastTransform !== xformStr) {
               b._lastTransform = xformStr;
-              b.element.setAttribute('transform', xformStr);
+              const rb = typeof window !== 'undefined' && window.ASTSharedRenderBoundary;
+              if (rb && typeof rb.commitSvgTransform === 'function') {
+                rb.commitSvgTransform(b.element, xformStr);
+              } else {
+                b.element.setAttribute('transform', xformStr);
+              }
             }
           }
         }
