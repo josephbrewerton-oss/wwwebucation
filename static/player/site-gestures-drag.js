@@ -42,8 +42,9 @@
   }
 
   function _parseTranslateTransform(el) {
+    const rawAttr = (el && typeof el.getAttribute === 'function') ? (el.getAttribute('transform') || '') : '';
     const tr = el
-      ? (el._astTransformStr || (typeof el.getAttribute === 'function' ? (el.getAttribute('transform') || '') : ''))
+      ? ((el._astGpuPromoted && el._astTransformStr) ? el._astTransformStr : (rawAttr || el._astTransformStr || ''))
       : '';
     const tm = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
     return {
@@ -51,6 +52,24 @@
       tx: tm ? (parseFloat(tm[1]) || 0) : 0,
       ty: tm && tm[2] ? (parseFloat(tm[2]) || 0) : 0
     };
+  }
+
+  function _writeSvgTransform(target, transformStr) {
+    if (!target) return;
+    if (
+      target._astGpuPromoted &&
+      global.ASTSharedRenderBoundary &&
+      typeof global.ASTSharedRenderBoundary.commitSvgTransform === 'function'
+    ) {
+      global.ASTSharedRenderBoundary.commitSvgTransform(target, transformStr);
+      return;
+    }
+    if (typeof target.setAttribute === 'function') {
+      target.setAttribute('transform', transformStr);
+    }
+    if (target._astGpuPromoted) {
+      target._astTransformStr = transformStr;
+    }
   }
 
   function _getElementBaseOrigin(el) {
@@ -102,9 +121,10 @@
         }
       }
     }
+    const rawAttr = target && typeof target.getAttribute === 'function' ? (target.getAttribute('transform') || '') : '';
     return {
       transform: target
-        ? (target._astTransformStr || (typeof target.getAttribute === 'function' ? (target.getAttribute('transform') || '') : ''))
+        ? ((target._astGpuPromoted && target._astTransformStr) ? target._astTransformStr : (rawAttr || target._astTransformStr || ''))
         : '',
       vars: varsSnap,
       progress: host.engine && typeof host.engine.progress === 'number' ? host.engine.progress : null,
@@ -316,7 +336,7 @@
     }
 
     if (!isRelative) {
-      target.setAttribute('transform', `translate(${targetTx.toFixed(1)}, ${targetTy.toFixed(1)})`);
+      _writeSvgTransform(target, `translate(${targetTx.toFixed(1)}, ${targetTy.toFixed(1)})`);
     }
 
     const initVarX = this.targetInitial && this.targetInitial.initVarX;
@@ -453,7 +473,7 @@
       if (angleDeg < 0) angleDeg += 360;
     }
     const roundedDeg = parseFloat(angleDeg.toFixed(1));
-    target.setAttribute('transform', `rotate(${roundedDeg.toFixed(1)} ${cx} ${cy})`);
+    _writeSvgTransform(target, `rotate(${roundedDeg.toFixed(1)} ${cx} ${cy})`);
     if (varName) {
       const prevVal = this.engine && this.engine.vars ? this.engine.vars[varName] : undefined;
       this._writeEngineVar(varName, roundedDeg);
@@ -488,7 +508,7 @@
       const maxY = Math.max(tMin, tMax);
       const clampedY = Math.max(minY, Math.min(maxY, svgPt.y - offY));
       ratio = (clampedY - tMin) / ((tMax - tMin) || 1);
-      target.setAttribute('transform', `translate(0, ${clampedY.toFixed(1)})`);
+      _writeSvgTransform(target, `translate(0, ${clampedY.toFixed(1)})`);
     } else if (axis === 'rotary') {
       const center = { x: binding.originX || 0, y: binding.originY || 0 };
       const _maths = (typeof globalThis !== 'undefined' && globalThis.ASTMathsEngine) || (typeof window !== 'undefined' ? window.ASTMathsEngine : null);
@@ -515,13 +535,13 @@
         if (angleDeg > 135) angleDeg = 135;
         ratio = (angleDeg + 135) / 270;
       }
-      target.setAttribute('transform', `rotate(${angleDeg.toFixed(1)} ${center.x} ${center.y})`);
+      _writeSvgTransform(target, `rotate(${angleDeg.toFixed(1)} ${center.x} ${center.y})`);
     } else {
       const minX = Math.min(tMin, tMax);
       const maxX = Math.max(tMin, tMax);
       const clampedX = Math.max(minX, Math.min(maxX, svgPt.x - offX));
       ratio = (clampedX - tMin) / ((tMax - tMin) || 1);
-      target.setAttribute('transform', `translate(${clampedX.toFixed(1)}, 0)`);
+      _writeSvgTransform(target, `translate(${clampedX.toFixed(1)}, 0)`);
     }
 
     ratio = Math.max(0, Math.min(1, ratio));
@@ -581,7 +601,7 @@
         const useAbsX = curTx === 0 && cfg.minX >= 0 && base.x >= cfg.minX - 20;
         curTx = useAbsX ? (targetCoord - base.x) : targetCoord;
       }
-      target.setAttribute('transform', `translate(${curTx.toFixed(1)}, ${curTy.toFixed(1)})`);
+      _writeSvgTransform(target, `translate(${curTx.toFixed(1)}, ${curTy.toFixed(1)})`);
     }
 
     if (cfg.varName) host._writeEngineVar(cfg.varName, rounded);
@@ -634,9 +654,9 @@
       const tMin = binding.trackMin !== undefined ? binding.trackMin : (axis === 'y' ? 320 : 60);
       const tMax = binding.trackMax !== undefined ? binding.trackMax : (axis === 'y' ? 80 : 440);
       const pos = tMin + ratio * (tMax - tMin);
-      if (axis === 'y') focusedEl.setAttribute('transform', `translate(0, ${pos.toFixed(1)})`);
-      else if (axis === 'rotary') focusedEl.setAttribute('transform', `rotate(${(-135 + ratio * 270).toFixed(1)} ${binding.originX || 0} ${binding.originY || 0})`);
-      else focusedEl.setAttribute('transform', `translate(${pos.toFixed(1)}, 0)`);
+      if (axis === 'y') _writeSvgTransform(focusedEl, `translate(0, ${pos.toFixed(1)})`);
+      else if (axis === 'rotary') _writeSvgTransform(focusedEl, `rotate(${(-135 + ratio * 270).toFixed(1)} ${binding.originX || 0} ${binding.originY || 0})`);
+      else _writeSvgTransform(focusedEl, `translate(${pos.toFixed(1)}, 0)`);
       host.engine.setVar(binding.var, clamped);
       focusedEl.setAttribute('aria-valuenow', String(clamped));
       if (typeof host.engine.applyBindings === 'function') host.engine.applyBindings(host.engine.progress || 0, 0, false);
@@ -670,7 +690,7 @@
       else if (isPosDir) next = (cur + step) % 360;
       else next = ((cur - step) % 360 + 360) % 360;
       const rounded = parseFloat(next.toFixed(1));
-      focusedEl.setAttribute('transform', `rotate(${rounded.toFixed(1)} ${cx} ${cy})`);
+      _writeSvgTransform(focusedEl, `rotate(${rounded.toFixed(1)} ${cx} ${cy})`);
       if (varName) host._writeEngineVar(varName, rounded);
       focusedEl.setAttribute('aria-valuenow', String(rounded));
       if (host.engine && typeof host.engine.applyBindings === 'function') host.engine.applyBindings(host.engine.progress || 0, 0, false);
@@ -812,7 +832,7 @@
           grab.curTx = nextTx;
           grab.curTy = nextTy;
         }
-        focusedEl.setAttribute('transform', `translate(${nextTx.toFixed(1)}, ${nextTy.toFixed(1)})`);
+        _writeSvgTransform(focusedEl, `translate(${nextTx.toFixed(1)}, ${nextTy.toFixed(1)})`);
         if (activeCfg.varX && activeCfg.axis !== 'y') host._writeEngineVar(activeCfg.varX, Math.round(effectiveX));
         if (activeCfg.varY && activeCfg.axis !== 'x') host._writeEngineVar(activeCfg.varY, Math.round(effectiveY));
 
@@ -915,7 +935,7 @@
 
     const roundedAngle = parseFloat(angleDeg.toFixed(1));
     if (!g || g.noTransform !== true) {
-      targetEl.setAttribute('transform', `rotate(${roundedAngle.toFixed(1)} ${cx} ${cy})`);
+      _writeSvgTransform(targetEl, `rotate(${roundedAngle.toFixed(1)} ${cx} ${cy})`);
       _invalidateNodeBindings(host, targetEl);
     }
 
@@ -1100,7 +1120,7 @@
           const tr = _parseTranslateTransform(targetEl);
           const snapTx = tr.tx + (match.cx - curBox.cx);
           const snapTy = tr.ty + (match.cy - curBox.cy);
-          targetEl.setAttribute('transform', `translate(${snapTx.toFixed(1)}, ${snapTy.toFixed(1)})`);
+          _writeSvgTransform(targetEl, `translate(${snapTx.toFixed(1)}, ${snapTy.toFixed(1)})`);
           if (cfg.varX) host._writeEngineVar(cfg.varX, Math.round(match.cx));
           if (cfg.varY) host._writeEngineVar(cfg.varY, Math.round(match.cy));
         }
@@ -1133,7 +1153,7 @@
       }
     } else {
       if (spec.returnOnMiss === true && host.targetInitial) {
-        targetEl.setAttribute('transform', host.targetInitial.transform || `translate(${(host.targetInitial.initTx || 0).toFixed(1)}, ${(host.targetInitial.initTy || 0).toFixed(1)})`);
+        _writeSvgTransform(targetEl, host.targetInitial.transform || `translate(${(host.targetInitial.initTx || 0).toFixed(1)}, ${(host.targetInitial.initTy || 0).toFixed(1)})`);
         if (cfg.varName && host.targetInitial.initVarVal !== undefined) {
           host._writeEngineVar(cfg.varName, host.targetInitial.initVarVal);
         }

@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-27T08:10:50.211Z",
+  "generatedAt": "2026-12-27T09:32:34.381Z",
   "totalCartridges": 99,
-  "masterChecksum": "3f5227b38e14cdba34d2c228949b2cfaa670a2a84b61bf8c47fc0ea4efe6ec61",
+  "masterChecksum": "ef3da51d42184f9cfc26aa3e347265c86c58d784055b410e8f9d8a7194ad65ba",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -743,15 +743,15 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "title": "Math Pond: Number Bonds Fishing Game",
       "stage": "KS1/KS2 MATHS",
       "type": "App",
-      "astSha256": "03b7decfb09d08b167a37dac92d8ef5ff637729729cc0344363e55d53d763161",
-      "svgSha256": "9c95cc8caa2ea5ac71e7608d4c0a58a04fc7dbbc4f2d65e632b8fecf6386c259",
-      "astbSha256": "1d5348b7710b00b3cf8d1b659aef4a497bb43b797811df31701317940bdb2c51",
-      "astbBytes": 13183,
-      "astBytes": 13776,
-      "svgBytes": 31687,
+      "astSha256": "1e9ef02e335482db3e14320d9f92d3915e8e8eab86f3e43ba6e84e8202112ca9",
+      "svgSha256": "0d87d3133f1dc12b0473c7105b4542a6ac6bd06ae4fc16315815373af9792e89",
+      "astbSha256": "98ead3061bde4887c6604025774ea75ddf680cd1cbc451594526478a9596df3f",
+      "astbBytes": 22236,
+      "astBytes": 24610,
+      "svgBytes": 38300,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "b0cee1e31cbb1ee7fa75805c6f0c12195c83ef5f1f5b356cb97f89cbecd22188",
+      "seal": "6d68bf759154849df64984de046121bfec506f02f0abbb41b89f579c82677f4e",
       "certified": true
     },
     "modular-bricks": {

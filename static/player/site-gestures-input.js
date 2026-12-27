@@ -579,8 +579,12 @@
         }
       }
     }
+    const rawAttr = target && typeof target.getAttribute === 'function' ? (target.getAttribute('transform') || '') : '';
+    const currentTransform = target
+      ? ((target._astGpuPromoted && target._astTransformStr) ? target._astTransformStr : (rawAttr || target._astTransformStr || ''))
+      : '';
     return {
-      transform: target && typeof target.getAttribute === 'function' ? (target.getAttribute('transform') || '') : '',
+      transform: currentTransform,
       vars: varsSnap,
       progress: host.engine && typeof host.engine.progress === 'number' ? host.engine.progress : null,
       hadAriaVal: target && typeof target.getAttribute === 'function' ? target.getAttribute('aria-valuenow') : null
@@ -589,10 +593,18 @@
 
   function _restoreRollbackSnapshot(host, target, snap, isSeek) {
     if (!snap) return;
-    if (target && typeof target.setAttribute === 'function') {
-      if (snap.transform) target.setAttribute('transform', snap.transform);
-      else if (typeof target.removeAttribute === 'function') target.removeAttribute('transform');
-      if (snap.hadAriaVal !== null && snap.hadAriaVal !== undefined) {
+    if (target) {
+      if (
+        target._astGpuPromoted &&
+        global.ASTSharedRenderBoundary &&
+        typeof global.ASTSharedRenderBoundary.commitSvgTransform === 'function'
+      ) {
+        global.ASTSharedRenderBoundary.commitSvgTransform(target, snap.transform || '');
+      } else if (typeof target.setAttribute === 'function') {
+        if (snap.transform) target.setAttribute('transform', snap.transform);
+        else if (typeof target.removeAttribute === 'function') target.removeAttribute('transform');
+      }
+      if (typeof target.setAttribute === 'function' && snap.hadAriaVal !== null && snap.hadAriaVal !== undefined) {
         target.setAttribute('aria-valuenow', snap.hadAriaVal);
       }
     }
@@ -1910,7 +1922,8 @@
         : null;
       session.rollbackSnap = _captureRollbackSnapshot(host, target, binding && binding.var ? [binding.var] : []);
       if (binding && !opts.fromTrack) {
-        const tr = target.getAttribute('transform') || '';
+        const rawTr = target.getAttribute('transform') || '';
+        const tr = (target._astGpuPromoted && target._astTransformStr) ? target._astTransformStr : (rawTr || target._astTransformStr || '');
         const trM = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
         if (trM) {
           const curTx = parseFloat(trM[1]) || 0;
@@ -1933,7 +1946,8 @@
       }
       let initX = 0;
       let initY = 0;
-      const tr = genTarget.getAttribute('transform') || '';
+      const rawGenTr = genTarget.getAttribute('transform') || '';
+      const tr = (genTarget._astGpuPromoted && genTarget._astTransformStr) ? genTarget._astTransformStr : (rawGenTr || genTarget._astTransformStr || '');
       const trM = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
       const initTx = trM ? parseFloat(trM[1]) : 0;
       const initTy = (trM && trM[2]) ? parseFloat(trM[2]) : 0;
