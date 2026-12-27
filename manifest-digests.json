@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "compositeHash": "f45066a5863b",
-  "generatedAt": "2026-12-27T08:42:59.997Z",
+  "compositeHash": "3608fcb190ed",
+  "generatedAt": "2026-12-27T08:57:21.883Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "8c11f205e24a81fc",
@@ -47,7 +47,7 @@
     "player/site-gestures-input.js": "918b25b62fa3fec4",
     "player/site-gestures.js": "eb4a1b62f32adc23",
     "player/player-gestures.ast": "aab1a73d60b09fea",
-    "player/player.css": "7195b298a70cf768",
+    "player/player.css": "421f5ef920a5c007",
     "patterns/fill-blank.ast": "cc07d35b31d8718d",
     "patterns/formula.ast": "c4bf4f4dc5e92f93",
     "patterns/harmony.ast": "d258cfe4e0be5dcc",
