@@ -285,6 +285,7 @@
       showPrintWorksheet: true,
       showCopySvg: true,
       showThemeToggle: true,
+      showNoMenu: !isInsideIframe,
       showFullscreen: !isInsideIframe,
       showTimelineScrubber: true,
       showPlaybackControls: true,
@@ -439,6 +440,7 @@
     if (el.btnCopySvg) el.btnCopySvg.style.display = c.showCopySvg !== false ? '' : 'none';
     if (el.btnTheme) el.btnTheme.style.display = c.showThemeToggle !== false ? '' : 'none';
     if (el.btnPip) el.btnPip.style.display = c.showPipButton !== false ? '' : 'none';
+    if (el.btnNoMenu) el.btnNoMenu.style.display = c.showNoMenu !== false ? '' : 'none';
     if (el.btnFullscreen) el.btnFullscreen.style.display = c.showFullscreen !== false ? '' : 'none';
 
     // Bottom playback bar & overlays

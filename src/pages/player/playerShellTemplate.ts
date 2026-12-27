@@ -69,7 +69,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
 
   return `
     <!-- Top Breadcrumbs -->
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem; flex-wrap:wrap; gap:0.75rem;">
+    <div id="player-breadcrumbs-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem; flex-wrap:wrap; gap:0.75rem;">
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <a href="${safeBase}" style="font-size:0.84rem; color:#64748b; text-decoration:none; font-weight:600;">&larr; Home</a>
         <span style="color:#cbd5e1;">/</span>
@@ -101,7 +101,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
     <!-- Main Interactive Stage Frame (Mounted on demand when a lab is launched or deep-linked) -->
     <div id="player-stage-shell" style="display:${isStageOpen ? 'block' : 'none'}; background:#090d16; border-radius:16px; border:1px solid #1e293b; overflow:hidden; box-shadow:0 12px 36px rgba(0,0,0,0.35); margin-bottom:2rem;">
       <!-- Stage Toolbar: Row 1 (Header & Primary Simulation Controls) -->
-      <div style="padding:10px 18px; background:linear-gradient(90deg, #0f172a 0%, #1e293b 100%); border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center; min-height:48px; box-sizing:border-box; flex-wrap:wrap; gap:8px;">
+      <div id="player-toolbar-row-1" style="padding:10px 18px; background:linear-gradient(90deg, #0f172a 0%, #1e293b 100%); border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center; min-height:48px; box-sizing:border-box; flex-wrap:wrap; gap:8px;">
         <div style="display:flex; align-items:center; gap:10px; min-width:0;">
           <button
             type="button"
@@ -151,6 +151,9 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
           <button type="button" id="player-btn-bsl" style="padding:5px 12px; border-radius:6px; background:${bslActive ? '#0284c7' : '#1e293b'}; color:#ffffff; border:1px solid ${bslActive ? '#38bdf8' : '#334155'}; font-size:0.78rem; font-weight:700; cursor:pointer; width:142px; text-align:center; flex-shrink:0; min-height:28px;" title="Toggle British Sign Language In-Vision Interpreter (Shift+B)">
             🖐️ BSL Signing: ${bslActive ? 'ON' : 'OFF'}
           </button>
+          <button type="button" id="player-btn-stage-only" aria-pressed="false" style="padding:5px 12px; border-radius:6px; background:#1e293b; color:#e2e8f0; border:1px solid #38bdf8; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap; min-height:28px;" title="No-Menu Stage Only mode — hide all menus and expand the stage (Shift+H)">
+            ▭ Stage Only
+          </button>
           <button type="button" id="player-btn-fullscreen" style="padding:5px 12px; border-radius:6px; background:#0284c7; color:#ffffff; border:none; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap; min-height:28px;" title="Toggle Fullscreen">
             ⛶ Fullscreen
           </button>
@@ -164,7 +167,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
       </div>
 
       <!-- Stage Toolbar: Row 2 (Activity Selector, Pupil Study Tools & Collapsible Teacher Tools) -->
-      <div style="padding:8px 18px; background:#0b1120; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:42px; box-sizing:border-box; overflow-x:auto; flex-wrap:wrap;">
+      <div id="player-toolbar-row-2" style="padding:8px 18px; background:#0b1120; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:42px; box-sizing:border-box; overflow-x:auto; flex-wrap:wrap;">
         <div style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0;">
           <label for="player-sim-selector" style="font-size:0.76rem; font-weight:800; color:#94a3b8; white-space:nowrap;">
             📚 Activity:
@@ -238,6 +241,13 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
           allow="autoplay; fullscreen"
           title="Lumina Interactive Vector Stage">
         </iframe>
+        <button
+          type="button"
+          id="player-exit-stage-only"
+          aria-label="Exit Stage Only mode and show menus"
+          title="Exit Stage Only mode and show menus (Esc or Shift+H)">
+          ✕ Show Menus
+        </button>
         <div id="player-drop-overlay" style="display:none; position:absolute; inset:0; background:rgba(15,23,42,0.88); border:3px dashed #38bdf8; pointer-events:none; align-items:center; justify-content:center; flex-direction:column; gap:8px; color:#f8fafc; text-align:center; padding:24px; z-index:20;">
           <div style="font-size:1.15rem; font-weight:800;">📥 Drop Any Lab or Subject Pack</div>
           <div style="font-size:0.8rem; color:#bae6fd;">Auto-detects .astbs subject packs, .astb, .ast, .ast.svg, .svg, Video .mp4/.webm, Flash .swf &amp; .json offline</div>
@@ -365,7 +375,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
     </section>
 
     <!-- Classroom Offline Guarantee Card -->
-    <div style="background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:1.25rem 1.5rem; color:#cbd5e1; font-size:0.85rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <div id="player-offline-guarantee-card" style="background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:1.25rem 1.5rem; color:#cbd5e1; font-size:0.85rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
       <div style="display:flex; align-items:center; gap:10px;">
         <span style="font-size:1.5rem;">🏫</span>
         <div>

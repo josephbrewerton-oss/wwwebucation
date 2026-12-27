@@ -12,8 +12,11 @@
     (function () {
       try {
         var p = new URLSearchParams(window.location.search);
-        var isChromeless = p.get('embed') === '1' || p.get('embed') === 'true' || p.get('chromeless') === '1' || p.get('chromeless') === 'true' || p.get('chrome') === '0';
+        var isStrictEmbed = p.get('embed') === '1' || p.get('embed') === 'true' || p.get('chromeless') === '1' || p.get('chromeless') === 'true' || p.get('chrome') === '0';
+        var isNoMenuParam = p.get('nomenu') === '1' || p.get('nomenu') === 'true' || p.get('zen') === '1' || p.get('zen') === 'true';
+        var isChromeless = isStrictEmbed || isNoMenuParam;
         if (isChromeless) document.body.classList.add('ast-chromeless-mode');
+        if (isNoMenuParam && !isStrictEmbed) document.body.classList.add('ast-no-menu-interactive');
         if (p.get('bg') === 'transparent' || p.get('transparent') === '1') document.body.classList.add('ast-bg-transparent');
         if (p.get('controls') === '1' || p.get('controls') === 'true') document.body.classList.add('ast-embed-controls');
         if (p.get('controls') === '0' || p.get('controls') === 'false') document.body.classList.add('ast-hide-controls');
@@ -95,6 +98,7 @@
         </div>
       </div>
 
+      <button type="button" id="btn-no-menu" aria-pressed="false" title="No-Menu Stage Only mode (Shift+H)">▭ <span class="btn-label">Stage Only</span></button>
       <button type="button" id="btn-fullscreen" title="Toggle Fullscreen">⛶</button>
     </div>
   </header>
@@ -125,6 +129,8 @@
         <rect id="dev-select-box" class="dev-overlay-box select hidden" x="0" y="0" width="0" height="0" />
       </g>
     </svg>
+
+    <button type="button" id="btn-restore-menu" class="btn-restore-menu" title="Show player menus (Esc or Shift+H)" aria-label="Exit Stage Only mode and show player menus">✕ Show Menu</button>
 
     <!-- 3D Camera & Zoom Controls Toolbar (auto-shown only for 3D spatial scenes) -->
     <div id="camera-controls-bar" class="camera-controls-bar hidden" role="toolbar" aria-label="3D Camera Controls">
@@ -699,7 +705,7 @@
       const preset = rawPreset || ((src || federatedManifest) ? null : 'fractions');
       const lang = params.get('lang') || 'en';
       const speed = parseFloat(params.get('speed') || '1.0');
-      const isChromeless = params.get('embed') === '1' || params.get('embed') === 'true' || params.get('chromeless') === '1' || params.get('chromeless') === 'true' || params.get('chrome') === '0';
+      const isChromeless = params.get('embed') === '1' || params.get('embed') === 'true' || params.get('chromeless') === '1' || params.get('chromeless') === 'true' || params.get('chrome') === '0' || params.get('nomenu') === '1' || params.get('nomenu') === 'true' || params.get('zen') === '1' || params.get('zen') === 'true';
       const prefersReducedMotion = params.get('reduced-motion') === '1' || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       const explicitAutoplay = params.get('autoplay') === '1' || params.get('play') === '1';
       const autoplay = explicitAutoplay && !prefersReducedMotion;

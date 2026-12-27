@@ -1029,9 +1029,19 @@ html[data-high-contrast="true"][data-theme='dark'] #shell-brand-powered-by {
   color: #7dd3fc;
 }
 
+/* Persistent Main Navbar (54px sticky; Universal Access Bar scrolls away naturally above it) */
+#persistent-header-group {
+  position: sticky;
+  top: 0;
+  z-index: 990;
+  width: 100%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
 /* Universal Access Bar — fixed 48px single-row strip (matches .critical-bar for 0.000 mobile CLS) */
 #stj-universal-translator-bar {
   position: relative;
+  z-index: 991;
   height: 48px;
   min-height: 48px;
   max-height: 48px;
@@ -1040,6 +1050,87 @@ html[data-high-contrast="true"][data-theme='dark'] #shell-brand-powered-by {
   color: #f8fafc;
   font-size: 0.75rem;
   border-bottom: 1px solid #1e293b;
+}
+
+/* Collapsed on stage views (/media-player, /studio) or manually hidden */
+#app-root-shell[data-access-bar="collapsed"] #stj-universal-translator-bar {
+  display: none;
+}
+
+/* On-demand drawer overlay directly beneath the 54px sticky navbar */
+#app-root-shell[data-access-bar="drawer"] #stj-universal-translator-bar {
+  position: fixed;
+  top: 54px;
+  left: 0;
+  right: 0;
+  z-index: 989;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.34);
+}
+
+#app-root-shell[data-access-bar="drawer"] #nano-eco-popover {
+  top: 108px !important;
+}
+
+/* Explicitly pinned by user: both access bar and navbar stay sticky */
+#app-root-shell[data-access-bar="pinned"] #stj-universal-translator-bar {
+  position: sticky;
+  top: 0;
+  z-index: 992;
+}
+
+#app-root-shell[data-access-bar="pinned"] #persistent-header-group {
+  top: 48px;
+}
+
+#nav-btn-access-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  background: #f8fafc;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#nav-btn-access-bar:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+#nav-btn-access-bar[aria-expanded="true"],
+#nav-btn-access-bar[data-active-count]:not([data-active-count="0"]) {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #38bdf8;
+}
+
+[data-theme="dark"] #nav-btn-access-bar {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+[data-theme="dark"] #nav-btn-access-bar:hover {
+  background: #334155;
+}
+
+[data-theme="dark"] #nav-btn-access-bar[aria-expanded="true"],
+[data-theme="dark"] #nav-btn-access-bar[data-active-count]:not([data-active-count="0"]) {
+  background: #0369a1;
+  color: #ffffff;
+  border-color: #38bdf8;
+}
+
+#nav-btn-access-bar:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
 }
 
 .stj-access-bar-track {
@@ -1076,6 +1167,92 @@ html[data-high-contrast="true"][data-theme='dark'] #shell-brand-powered-by {
   min-height: 28px;
   height: 28px;
   min-width: 30px;
+}
+
+/* ============================================================================
+   LUMINA PLAYER — NO-MENU (STAGE ONLY) FULL-BLEED MODE
+   Hides all portal & player menus while keeping a single accessible exit button.
+   ============================================================================ */
+body.lumina-stage-only-mode {
+  overflow: hidden !important;
+}
+
+body.lumina-stage-only-mode #stj-universal-translator-bar,
+body.lumina-stage-only-mode #persistent-header-group,
+body.lumina-stage-only-mode #persistent-footer,
+body.lumina-stage-only-mode #player-breadcrumbs-row,
+body.lumina-stage-only-mode #player-toolbar-row-1,
+body.lumina-stage-only-mode #player-toolbar-row-2,
+body.lumina-stage-only-mode #player-integrity-readout,
+body.lumina-stage-only-mode #player-drawer-mount-point,
+body.lumina-stage-only-mode #player-swf-distiller-strip,
+body.lumina-stage-only-mode #catholic-sanctuary-banner,
+body.lumina-stage-only-mode #player-offline-guarantee-card {
+  display: none !important;
+}
+
+body.lumina-stage-only-mode .ast-media-player-container {
+  max-width: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+body.lumina-stage-only-mode #player-stage-shell {
+  border: none !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+
+body.lumina-stage-only-mode #player-iframe-wrapper {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  z-index: 995 !important;
+  border-radius: 0 !important;
+}
+
+#player-exit-stage-only {
+  display: none;
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 1002;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  opacity: 0.42;
+  transition: opacity 0.16s ease, background-color 0.16s ease;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+#player-exit-stage-only:hover,
+#player-exit-stage-only:focus-visible {
+  opacity: 1;
+  background: #0f172a;
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+body.lumina-stage-only-mode #player-exit-stage-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (hover: none) {
+  #player-exit-stage-only {
+    opacity: 0.78;
+  }
 }
 
 /* Mobile Bottom Navigation Dock */

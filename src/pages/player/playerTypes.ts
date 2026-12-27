@@ -29,6 +29,7 @@ export type HostToPlayerMessage =
   | { type: 'PAUSE' }
   | { type: 'TOGGLE_PLAY' }
   | { type: 'REQUEST_JOTTER_CSV'; download?: boolean }
+  | { type: 'SET_NO_MENU'; enabled: boolean; controls?: boolean }
   | Record<string, any>;
 
 export interface SwfTakeoverSkillOption {
@@ -104,6 +105,8 @@ export interface PlayerDomRefs {
   drawerMount: HTMLDivElement | null;
   swfDistillerStripMount: HTMLDivElement | null;
   fileInputHidden: HTMLInputElement;
+  stageOnlyBtn: HTMLButtonElement | null;
+  exitStageOnlyBtn: HTMLButtonElement | null;
   fullscreenBtn: HTMLButtonElement;
   searchInput: HTMLInputElement;
   stageFilterSelect: HTMLSelectElement | null;
@@ -121,6 +124,7 @@ export interface PlayerDomRefs {
 export interface PlayerRuntimeState {
   activePreset: string;
   isStageOpen: boolean;
+  isStageOnly: boolean;
   isIframeReady: boolean;
   pageDisposed: boolean;
   stageMediaInputActive: boolean;

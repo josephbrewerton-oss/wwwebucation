@@ -2883,6 +2883,47 @@ body.ast-bg-transparent #stage-svg {
   background-color: transparent !important;
 }
 
+.btn-restore-menu {
+  display: none;
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 1200;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  opacity: 0.42;
+  transition: opacity 0.16s ease, background-color 0.16s ease;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.btn-restore-menu:hover,
+.btn-restore-menu:focus-visible {
+  opacity: 1;
+  background: #0f172a;
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+body.ast-chromeless-mode.ast-no-menu-interactive .btn-restore-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (hover: none) {
+  .btn-restore-menu {
+    opacity: 0.78;
+  }
+}
+
 /* ============================================================================
    ACCESSIBILITY: PREFERS-REDUCED-MOTION (OS & ?reduced-motion=1)
    ============================================================================ */

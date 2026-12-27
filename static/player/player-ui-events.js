@@ -524,6 +524,39 @@
       el.btnTheme.addEventListener('click', () => this.toggleTheme());
     }
 
+    if (el.btnNoMenu) {
+      el.btnNoMenu.addEventListener('click', () => {
+        const isCurrentlyNoMenu = document.body.classList.contains('ast-chromeless-mode');
+        this.setNoMenuMode(!isCurrentlyNoMenu, { showRestoreButton: true });
+      });
+    }
+
+    if (el.btnRestoreMenu) {
+      el.btnRestoreMenu.addEventListener('click', () => {
+        this.setNoMenuMode(false, { showRestoreButton: false });
+        if (el.btnNoMenu) el.btnNoMenu.focus();
+      });
+    }
+
+    if (typeof window !== 'undefined' && !window.__astNoMenuKeyBound) {
+      window.__astNoMenuKeyBound = true;
+      window.addEventListener('keydown', (e) => {
+        if (e.defaultPrevented) return;
+        const activeTag = document.activeElement && document.activeElement.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+        const isEmbeddedInParent = window.parent && window.parent !== window;
+        if (!isEmbeddedInParent && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'H' || e.key === 'h')) {
+          e.preventDefault();
+          const cur = document.body.classList.contains('ast-chromeless-mode');
+          this.setNoMenuMode(!cur, { showRestoreButton: true });
+        } else if (e.key === 'Escape' && document.body.classList.contains('ast-no-menu-interactive')) {
+          e.preventDefault();
+          this.setNoMenuMode(false, { showRestoreButton: false });
+          if (el.btnNoMenu) el.btnNoMenu.focus();
+        }
+      });
+    }
+
     if (el.btnFullscreen) {
       el.btnFullscreen.addEventListener('click', () => {
         if (!document.fullscreenElement) {

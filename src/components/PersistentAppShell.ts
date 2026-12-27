@@ -78,6 +78,8 @@ export class PersistentAppShellElement extends HTMLElement {
   private playerIsPlaying = false;
   private sound = true;
   private isOfflineSynced = false;
+  private accessBarPinned = false;
+  private accessBarDrawerOpen = false;
   private unsubscribeBsl?: () => void;
   private unsubscribeBslSigning?: () => void;
   private unsubscribeSignLang?: () => void;
@@ -215,15 +217,74 @@ export class PersistentAppShellElement extends HTMLElement {
     });
   };
 
+  private isStageRoute(): boolean {
+    if (typeof window === 'undefined') return false;
+    const path = window.location.pathname || '';
+    return /(?:^|\/)(?:media-player|player|studio)(?:\/|$)/i.test(path) || /\/c\/[a-z0-9_-]+\/?$/i.test(path);
+  }
+
+  private getActiveAccessibilityCount(): number {
+    let count = 0;
+    if (getSavedLangFast() !== 'en') count++;
+    if (this.bsl) count++;
+    if (document.documentElement.getAttribute('data-high-contrast') === 'true') count++;
+    if (document.documentElement.getAttribute('data-font-size') === 'large') count++;
+    if (document.documentElement.getAttribute('data-dyslexia-reading') === 'true') count++;
+    return count;
+  }
+
+  private syncAccessBarState() {
+    const shell = this.querySelector<HTMLDivElement>('#app-root-shell');
+    const mode: 'pinned' | 'drawer' | 'collapsed' | 'inline' = this.accessBarPinned
+      ? 'pinned'
+      : this.accessBarDrawerOpen
+        ? 'drawer'
+        : this.isStageRoute()
+          ? 'collapsed'
+          : 'inline';
+    if (shell) shell.setAttribute('data-access-bar', mode);
+
+    const activeCount = this.getActiveAccessibilityCount();
+    const btnAccess = this.querySelector<HTMLButtonElement>('#nav-btn-access-bar');
+    if (btnAccess) {
+      const isExpanded = mode === 'drawer' || mode === 'pinned';
+      btnAccess.setAttribute('aria-expanded', String(isExpanded));
+      btnAccess.setAttribute('data-active-count', String(activeCount));
+      btnAccess.textContent = activeCount > 0 ? `🌐 Access (${activeCount})` : '🌐 Access';
+      btnAccess.title = isExpanded
+        ? 'Hide Universal Access bar (Alt+A)'
+        : activeCount > 0
+          ? `Open Universal Access bar — ${activeCount} active setting${activeCount === 1 ? '' : 's'} (Alt+A)`
+          : 'Open Universal Access bar: Language, Read Aloud, Contrast, Easy Read, Sound & BSL (Alt+A)';
+    }
+
+    const btnPin = this.querySelector<HTMLButtonElement>('#btn-access-bar-pin');
+    if (btnPin) {
+      btnPin.setAttribute('aria-pressed', String(this.accessBarPinned));
+      btnPin.textContent = this.accessBarPinned ? '📌 Pinned' : '📌 Pin';
+      btnPin.style.background = this.accessBarPinned ? '#0369a1' : '#1e293b';
+      btnPin.style.borderColor = this.accessBarPinned ? '#38bdf8' : '#334155';
+      btnPin.title = this.accessBarPinned
+        ? 'Unpin Universal Access bar so it scrolls away cleanly'
+        : 'Keep Universal Access bar pinned at the top of every page';
+    }
+
+    const btnClose = this.querySelector<HTMLButtonElement>('#btn-access-bar-close');
+    if (btnClose) {
+      btnClose.style.display = mode === 'drawer' ? 'inline-flex' : 'none';
+    }
+  }
+
   private handleRouteRendered = () => {
     const activeLang = getSavedLangFast();
     this.syncIframesLanguage(activeLang);
     if (activeLang && activeLang !== 'en') {
       void this.applyPageTranslation(activeLang);
     }
+    this.accessBarDrawerOpen = false;
+    this.syncAccessBarState();
     this.announceCurrentRoute();
   };
-    
 
   private handleTranslationStatus = (e: Event) => {
     const detail = (e as CustomEvent).detail as { badge?: string; tooltip?: string; mode?: string } | undefined;
@@ -250,6 +311,10 @@ export class PersistentAppShellElement extends HTMLElement {
     const nanoPopover = this.querySelector<HTMLDivElement>('#nano-eco-popover');
     if (nanoPopover) nanoPopover.style.display = 'none';
     this.querySelector('#top-bar-nano-eco-btn')?.setAttribute('aria-expanded', 'false');
+    if (this.accessBarDrawerOpen) {
+      this.accessBarDrawerOpen = false;
+      this.syncAccessBarState();
+    }
   };
 
   private updateSoundUi = (enabled: boolean) => {
@@ -296,8 +361,9 @@ export class PersistentAppShellElement extends HTMLElement {
       const mobileDrawer = this.querySelector<HTMLDivElement>('#nav-mobile-drawer');
       const mobileOpen = this.mobileMenuOpen;
 
-      if (openDropdownBtn || nanoOpen || mobileOpen) {
+      if (openDropdownBtn || nanoOpen || mobileOpen || this.accessBarDrawerOpen) {
         e.preventDefault();
+        const wasAccessOpen = this.accessBarDrawerOpen;
         this.handleDocumentClick();
         if (mobileOpen) {
           this.mobileMenuOpen = false;
@@ -318,6 +384,10 @@ export class PersistentAppShellElement extends HTMLElement {
           this.querySelector<HTMLButtonElement>('#top-bar-nano-eco-btn')?.focus();
           return;
         }
+        if (wasAccessOpen) {
+          this.querySelector<HTMLButtonElement>('#nav-btn-access-bar')?.focus();
+          return;
+        }
       }
       return;
     }
@@ -326,6 +396,19 @@ export class PersistentAppShellElement extends HTMLElement {
     const activeEl = document.activeElement as HTMLElement | null;
     const active = activeEl?.tagName;
     if (active === 'INPUT' || active === 'TEXTAREA' || active === 'SELECT' || activeEl?.isContentEditable) return;
+
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'a' || e.key === 'A')) {
+      e.preventDefault();
+      if (this.accessBarPinned) {
+        this.accessBarPinned = false;
+        setLocalState('stj_access_bar_pinned', 'false');
+        this.accessBarDrawerOpen = false;
+      } else {
+        this.accessBarDrawerOpen = !this.accessBarDrawerOpen;
+      }
+      this.syncAccessBarState();
+      return;
+    }
 
     if ((e.key === 'M' || e.key === 'm') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault();
@@ -418,6 +501,7 @@ export class PersistentAppShellElement extends HTMLElement {
     this.signLang = getSignLanguage();
     this.sound = isSoundEnabled();
     this.isOfflineSynced = getLocalState('stj_offline_sync_complete') === 'true';
+    this.accessBarPinned = getLocalState('stj_access_bar_pinned') === 'true';
     document.documentElement.setAttribute('data-theme', this.colorMode);
     const savedFontSize = getLocalState('app_font_size');
     if (savedFontSize) document.documentElement.setAttribute('data-font-size', savedFontSize);
@@ -846,61 +930,69 @@ export class PersistentAppShellElement extends HTMLElement {
         <div id="stj-reading-tint-overlay" aria-hidden="true"></div>
         <div id="broadcast-banner" role="alert" style="display:none; padding:10px 16px; background:#0369a1; color:#fff; font-weight:700; font-size:0.9rem; align-items:center; justify-content:center; gap:8px;"></div>
         
-        <header id="persistent-header-group" style="position:sticky; top:0; z-index:990; width:100%; box-shadow:0 1px 3px rgba(0,0,0,0.08);">
-          <!-- Universal Translator & Sensory Bar (Fixed 48px single-row strip for 0.000 Mobile CLS) -->
-          <div id="stj-universal-translator-bar">
-            <div id="stj-universal-bar-track" class="stj-access-bar-track">
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:nowrap; flex-shrink:0;">
-                <span style="display:inline-flex; align-items:center; gap:4px; color:#38bdf8; font-weight:700; white-space:nowrap;">
-                  <span>🌐</span> <span id="shell-access-bar-label"></span>
-                </span>
-                <span aria-hidden="true" style="color:#94a3b8;">|</span>
-                <div class="notranslate" translate="no" style="display:inline-flex; align-items:center; gap:5px; flex-shrink:0;">
-                  <label for="stj-lang-select" style="color:#cbd5e1; font-size:0.72rem; white-space:nowrap;">Language:</label>
-                  <select id="stj-lang-select" aria-label="Select Portal Language" style="background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 6px; width:138px; max-width:160px; cursor:pointer;"></select>
-                  <button type="button" id="stj-lang-speak-btn" title="Read Page Aloud in Selected Language" aria-label="Read Page Aloud in Selected Language" style="background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 8px; cursor:pointer; font-weight:700;">
-                    🗣️
-                  </button>
-                  <span id="stj-lang-mode-badge" style="display:none; align-items:center; background:#1e293b; color:#a7f3d0; border:1px solid #10b981; border-radius:4px; font-size:0.68rem; font-weight:700; padding:1px 6px; white-space:nowrap;"></span>
-                </div>
-              </div>
-
-              <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap; flex-shrink:0;">
-                <!-- Font Size Controls -->
-                <div style="display:inline-flex; align-items:center; gap:2px; background:#1e293b; border-radius:6px; padding:2px; border:1px solid #334155; flex-shrink:0;">
-                  <button type="button" id="btn-font-normal" style="background:transparent; border:none; color:#ffffff; font-size:0.78rem; font-weight:700; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px;" title="Standard Font" aria-label="Standard Font Size">A</button>
-                  <button type="button" id="btn-font-large" style="background:transparent; border:none; color:#ffffff; font-size:0.88rem; font-weight:800; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px;" title="Large Font" aria-label="Large Font Size">A+</button>
-                </div>
-
-                <!-- High Contrast Toggle -->
-                <button type="button" id="btn-contrast-toggle" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; cursor:pointer; display:inline-flex; align-items:center; font-weight:700;" title="Toggle High Contrast" aria-label="Toggle High Contrast Mode">
-                  🌓 Contrast
+        <!-- Universal Translator & Sensory Bar (Fixed 48px strip; scrolls away naturally on browse pages, collapses on stage views, opens on demand via Access button) -->
+        <div id="stj-universal-translator-bar" role="region" aria-label="Universal Access Controls">
+          <div id="stj-universal-bar-track" class="stj-access-bar-track">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:nowrap; flex-shrink:0;">
+              <span style="display:inline-flex; align-items:center; gap:4px; color:#38bdf8; font-weight:700; white-space:nowrap;">
+                <span>🌐</span> <span id="shell-access-bar-label"></span>
+              </span>
+              <span aria-hidden="true" style="color:#94a3b8;">|</span>
+              <div class="notranslate" translate="no" style="display:inline-flex; align-items:center; gap:5px; flex-shrink:0;">
+                <label for="stj-lang-select" style="color:#cbd5e1; font-size:0.72rem; white-space:nowrap;">Language:</label>
+                <select id="stj-lang-select" aria-label="Select Portal Language" style="background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 6px; width:138px; max-width:160px; cursor:pointer;"></select>
+                <button type="button" id="stj-lang-speak-btn" title="Read Page Aloud in Selected Language" aria-label="Read Page Aloud in Selected Language" style="background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 8px; cursor:pointer; font-weight:700;">
+                  🗣️
                 </button>
-
-                <!-- Dyslexia-Friendly Reading Spacing Toggle -->
-                <button type="button" id="btn-dyslexia-toggle" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; cursor:pointer; display:inline-flex; align-items:center; font-weight:700;" title="Toggle Dyslexia-Friendly Spacing &amp; Readability" aria-label="Toggle Dyslexia-Friendly Reading Mode">
-                  📖 Easy Read
-                </button>
-
-                <!-- Master Audio / Sound Mute Toggle -->
-                <button type="button" id="top-bar-sound-btn" aria-pressed="true" style="background:#0369a1; border:1px solid #38bdf8; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; font-weight:800; cursor:pointer; min-width:84px; text-align:center; display:inline-flex; align-items:center; justify-content:center;" title="Toggle Classroom Sound Effects and Narration (M)" aria-label="Toggle Sound Effects and Narration Audio"></button>
-
-                <!-- BSL / Makaton / ASL Quick Toggle & Mode Switcher -->
-                <div style="display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
-                  <button type="button" id="top-bar-bsl-btn" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; font-weight:800; cursor:pointer; min-width:84px; text-align:center; display:inline-flex; align-items:center; justify-content:center;" title="Toggle In-Vision Sign Interpreter (Shift+B)" aria-label="Toggle In-Vision Sign Interpreter"></button>
-                  <button type="button" id="top-bar-sign-mode-btn" style="display:none; align-items:center; justify-content:center; background:#1e293b; border:1px solid #38bdf8; color:#38bdf8; border-radius:6px; font-size:0.7rem; padding:4px 8px; font-weight:800; cursor:pointer;" title="Cycle between BSL, Makaton, and ASL" aria-label="Cycle between BSL, Makaton, and ASL"></button>
-                </div>
-
-                <!-- Eco Mode & On-Device Gemini Nano Hardware Detector -->
-                <button type="button" id="top-bar-nano-eco-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="nano-eco-popover" style="background:#1e293b; border:1px solid #34d399; color:#ffffff; border-radius:6px; font-size:0.73rem; padding:4px 9px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;" title="Eco Mode &amp; On-Device Gemini Nano Status" aria-label="Eco Mode and On-Device Gemini Nano Status">
-                  🌱 Nano AI: Eco
-                </button>
+                <span id="stj-lang-mode-badge" style="display:none; align-items:center; background:#1e293b; color:#a7f3d0; border:1px solid #10b981; border-radius:4px; font-size:0.68rem; font-weight:700; padding:1px 6px; white-space:nowrap;"></span>
               </div>
             </div>
-            <div id="nano-eco-popover" role="dialog" aria-label="On-Device AI and Eco Mode Controls" style="display:none; position:fixed; top:52px; right:12px; width:320px; max-width:92vw; background:#0f172a; color:#f8fafc; border:1px solid #38bdf8; border-radius:10px; padding:12px 14px; box-shadow:0 12px 28px rgba(0,0,0,0.5); z-index:1005; flex-direction:column; gap:10px;">
+
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap; flex-shrink:0;">
+              <!-- Font Size Controls -->
+              <div style="display:inline-flex; align-items:center; gap:2px; background:#1e293b; border-radius:6px; padding:2px; border:1px solid #334155; flex-shrink:0;">
+                <button type="button" id="btn-font-normal" style="background:transparent; border:none; color:#ffffff; font-size:0.78rem; font-weight:700; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px;" title="Standard Font" aria-label="Standard Font Size">A</button>
+                <button type="button" id="btn-font-large" style="background:transparent; border:none; color:#ffffff; font-size:0.88rem; font-weight:800; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px;" title="Large Font" aria-label="Large Font Size">A+</button>
+              </div>
+
+              <!-- High Contrast Toggle -->
+              <button type="button" id="btn-contrast-toggle" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; cursor:pointer; display:inline-flex; align-items:center; font-weight:700;" title="Toggle High Contrast" aria-label="Toggle High Contrast Mode">
+                🌓 Contrast
+              </button>
+
+              <!-- Dyslexia-Friendly Reading Spacing Toggle -->
+              <button type="button" id="btn-dyslexia-toggle" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; cursor:pointer; display:inline-flex; align-items:center; font-weight:700;" title="Toggle Dyslexia-Friendly Spacing &amp; Readability" aria-label="Toggle Dyslexia-Friendly Reading Mode">
+                📖 Easy Read
+              </button>
+
+              <!-- Master Audio / Sound Mute Toggle -->
+              <button type="button" id="top-bar-sound-btn" aria-pressed="true" style="background:#0369a1; border:1px solid #38bdf8; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; font-weight:800; cursor:pointer; min-width:84px; text-align:center; display:inline-flex; align-items:center; justify-content:center;" title="Toggle Classroom Sound Effects and Narration (M)" aria-label="Toggle Sound Effects and Narration Audio"></button>
+
+              <!-- BSL / Makaton / ASL Quick Toggle & Mode Switcher -->
+              <div style="display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
+                <button type="button" id="top-bar-bsl-btn" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; font-weight:800; cursor:pointer; min-width:84px; text-align:center; display:inline-flex; align-items:center; justify-content:center;" title="Toggle In-Vision Sign Interpreter (Shift+B)" aria-label="Toggle In-Vision Sign Interpreter"></button>
+                <button type="button" id="top-bar-sign-mode-btn" style="display:none; align-items:center; justify-content:center; background:#1e293b; border:1px solid #38bdf8; color:#38bdf8; border-radius:6px; font-size:0.7rem; padding:4px 8px; font-weight:800; cursor:pointer;" title="Cycle between BSL, Makaton, and ASL" aria-label="Cycle between BSL, Makaton, and ASL"></button>
+              </div>
+
+              <!-- Eco Mode & On-Device Gemini Nano Hardware Detector -->
+              <button type="button" id="top-bar-nano-eco-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="nano-eco-popover" style="background:#1e293b; border:1px solid #34d399; color:#ffffff; border-radius:6px; font-size:0.73rem; padding:4px 9px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;" title="Eco Mode &amp; On-Device Gemini Nano Status" aria-label="Eco Mode and On-Device Gemini Nano Status">
+                🌱 Nano AI: Eco
+              </button>
+
+              <!-- Pin / Close Controls -->
+              <button type="button" id="btn-access-bar-pin" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:6px; font-size:0.72rem; padding:4px 8px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap;" title="Keep Universal Access bar pinned at the top of every page" aria-label="Pin Universal Access bar">
+                📌 Pin
+              </button>
+              <button type="button" id="btn-access-bar-close" style="display:none; background:#1e293b; border:1px solid #475569; color:#f8fafc; border-radius:6px; font-size:0.74rem; padding:4px 9px; font-weight:800; cursor:pointer; align-items:center; justify-content:center;" title="Close Universal Access bar (Esc)" aria-label="Close Universal Access bar">
+                ✕
+              </button>
             </div>
           </div>
+          <div id="nano-eco-popover" role="dialog" aria-label="On-Device AI and Eco Mode Controls" style="display:none; position:fixed; top:52px; right:12px; width:320px; max-width:92vw; background:#0f172a; color:#f8fafc; border:1px solid #38bdf8; border-radius:10px; padding:12px 14px; box-shadow:0 12px 28px rgba(0,0,0,0.5); z-index:1005; flex-direction:column; gap:10px;">
+          </div>
+        </div>
 
+        <header id="persistent-header-group">
           <!-- Main Navigation Bar (53px inner + 1px border = 54px exact match with .critical-nav) -->
           <nav id="persistent-site-navbar" role="navigation" aria-label="Main Navigation" style="background:var(--stj-canvas, #ffffff); border-bottom:1px solid var(--stj-border, #e2e8f0); width:100%;">
             <div style="max-width:1360px; margin:0 auto; padding:0 1rem; height:53px; min-height:53px; max-height:53px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between;">
@@ -921,6 +1013,10 @@ export class PersistentAppShellElement extends HTMLElement {
 
               <!-- Right Actions -->
               <div style="display:flex; align-items:center; gap:0.5rem; flex-shrink:0;">
+                <button type="button" id="nav-btn-access-bar" aria-expanded="false" aria-controls="stj-universal-translator-bar" data-active-count="0" title="Open Universal Access bar: Language, Read Aloud, Contrast, Easy Read, Sound &amp; BSL (Alt+A)" aria-label="Toggle Universal Access Bar">
+                  🌐 Access
+                </button>
+
                 <button type="button" id="nav-btn-offline-sync" aria-pressed="false" class="navbar-action-desktop-only" style="display:inline-flex; align-items:center; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Sync Curriculum for 100% Zero-Data Offline Operation" aria-label="Sync Curriculum for Zero Data Offline Operation"></button>
 
                 <button type="button" id="nav-btn-data-saver" aria-pressed="false" class="navbar-action-desktop-only" style="display:inline-flex; align-items:center; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Low Bandwidth Data Saver" aria-label="Toggle Low Bandwidth Data Saver Mode"></button>
@@ -1083,6 +1179,8 @@ export class PersistentAppShellElement extends HTMLElement {
       this.renderFooterContent(footerGrid, footerLegal, base, brand, visibleGroups);
     }
 
+    this.syncAccessBarState();
+
     // Defer neural guest VM creation & hypervisor module load until main thread is idle
     const mountGuestVm = () => {
       if (this.querySelector('#neural-worker-guest-vm')) return;
@@ -1159,6 +1257,44 @@ export class PersistentAppShellElement extends HTMLElement {
     // Attach global click to bound method
     document.addEventListener('click', this.handleDocumentClick);
 
+    // Universal Access Bar drawer/pin/close interactions (never auto-closes while interacting inside the bar)
+    const accessBarEl = this.querySelector<HTMLDivElement>('#stj-universal-translator-bar');
+    accessBarEl?.addEventListener('click', (e) => {
+      e.stopPropagation();
+    });
+
+    const btnNavAccess = this.querySelector<HTMLButtonElement>('#nav-btn-access-bar');
+    btnNavAccess?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.accessBarPinned) {
+        this.accessBarPinned = false;
+        setLocalState('stj_access_bar_pinned', 'false');
+        this.accessBarDrawerOpen = false;
+      } else {
+        this.accessBarDrawerOpen = !this.accessBarDrawerOpen;
+      }
+      this.syncAccessBarState();
+    });
+
+    const btnAccessPin = this.querySelector<HTMLButtonElement>('#btn-access-bar-pin');
+    btnAccessPin?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.accessBarPinned = !this.accessBarPinned;
+      setLocalState('stj_access_bar_pinned', String(this.accessBarPinned));
+      if (this.accessBarPinned) {
+        this.accessBarDrawerOpen = false;
+      }
+      this.syncAccessBarState();
+    });
+
+    const btnAccessClose = this.querySelector<HTMLButtonElement>('#btn-access-bar-close');
+    btnAccessClose?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.accessBarDrawerOpen = false;
+      this.syncAccessBarState();
+      btnNavAccess?.focus();
+    });
+
     // Language select (lazy-populate all 45 languages on first hover/focus/click or non-English boot)
     const langSelect = this.querySelector<HTMLSelectElement>('#stj-lang-select');
     let langOptionsPopulated = false;
@@ -1204,12 +1340,14 @@ export class PersistentAppShellElement extends HTMLElement {
         if (!langOptionsPopulated && lang !== 'en') ensureLangOptions();
         if (langSelect.value !== lang) langSelect.value = lang;
       }
+      this.syncAccessBarState();
       void this.applyPageTranslation(lang);
     };
     window.addEventListener('portal_language_changed', onLangEvent);
     const unsubLangState = subscribeLocalState((detail) => {
       const lang = detail.value || 'en';
       if (langSelect && langSelect.value !== lang) langSelect.value = lang;
+      this.syncAccessBarState();
       void this.applyPageTranslation(lang);
     }, PORTAL_LANG_KEY);
     this.unsubscribeLang = () => {
@@ -1227,10 +1365,12 @@ export class PersistentAppShellElement extends HTMLElement {
     btnFontNormal?.addEventListener('click', () => {
       document.documentElement.setAttribute('data-font-size', 'normal');
       setLocalState('app_font_size', 'normal');
+      this.syncAccessBarState();
     });
     btnFontLarge?.addEventListener('click', () => {
       document.documentElement.setAttribute('data-font-size', 'large');
       setLocalState('app_font_size', 'large');
+      this.syncAccessBarState();
     });
 
     // Skip to main content link (avoids SPA hash interception and moves focus cleanly to main landmark)
@@ -1254,6 +1394,7 @@ export class PersistentAppShellElement extends HTMLElement {
       btnContrast.setAttribute('aria-pressed', String(active));
       btnContrast.style.background = active ? '#0369a1' : '#1e293b';
       btnContrast.style.borderColor = active ? '#38bdf8' : '#334155';
+      this.syncAccessBarState();
     };
     syncContrastUi(document.documentElement.getAttribute('data-high-contrast') === 'true');
     btnContrast?.addEventListener('click', () => {
@@ -1271,6 +1412,7 @@ export class PersistentAppShellElement extends HTMLElement {
       btnDyslexia.setAttribute('aria-pressed', String(active));
       btnDyslexia.style.background = active ? '#047857' : '#1e293b';
       btnDyslexia.style.borderColor = active ? '#34d399' : '#334155';
+      this.syncAccessBarState();
     };
     syncDyslexiaUi(document.documentElement.getAttribute('data-dyslexia-reading') === 'true');
     btnDyslexia?.addEventListener('click', () => {
@@ -1285,6 +1427,7 @@ export class PersistentAppShellElement extends HTMLElement {
       if (!detail) return;
       if (detail.key === 'app_high_contrast') syncContrastUi(String(detail.value) === 'true');
       if (detail.key === 'app_dyslexia_reading') syncDyslexiaUi(String(detail.value) === 'true');
+      if (detail.key === 'app_font_size') this.syncAccessBarState();
     };
     window.addEventListener('app-setting-changed', this.handleAppSettingChanged);
 
@@ -1433,6 +1576,7 @@ export class PersistentAppShellElement extends HTMLElement {
         btnSignMode.style.borderColor = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
         btnSignMode.style.color = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
       }
+      this.syncAccessBarState();
     };
     let bslLoadPromise: Promise<boolean> | null = null;
     const loadBslInterpreter = (): Promise<boolean> => {

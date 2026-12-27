@@ -33,6 +33,7 @@ export interface BindPlayerMessageBridgeDeps {
   drawers: PlayerDrawerController;
   updatePlayButtonUI: (playing: boolean) => void;
   updateBslUi: (enabled: boolean) => void;
+  setStageOnlyMode: (enabled: boolean, userInitiated?: boolean) => void;
   updateHostIntegrityBadge: (presetId: string, liveInfo?: Record<string, any> | null) => void;
   updatePreset: (presetId: string, skipPostMessage?: boolean, pushHistoryIfOpening?: boolean) => void;
   handleUploadedFiles: (files: File[]) => Promise<void>;
@@ -48,6 +49,7 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
     drawers,
     updatePlayButtonUI,
     updateBslUi,
+    setStageOnlyMode,
     updateHostIntegrityBadge,
     updatePreset,
     handleUploadedFiles,
@@ -86,6 +88,16 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
       activeTag === 'select' ||
       (activeEl as HTMLElement | null)?.isContentEditable
     ) {
+      return;
+    }
+    if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'H' || e.key === 'h')) {
+      e.preventDefault();
+      setStageOnlyMode(!state.isStageOnly, true);
+      return;
+    }
+    if (e.key === 'Escape' && state.isStageOnly && !isSwfStageInputActive()) {
+      e.preventDefault();
+      setStageOnlyMode(false, true);
       return;
     }
     const focusedHostControl = isInteractiveHostControl(activeEl);
@@ -163,6 +175,9 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
       transport.postToPlayer({ type: 'SET_VOICE', enabled: !state.isMuted });
       transport.postToPlayer({ type: 'SET_MUTED', muted: state.isMuted });
       transport.postToPlayer({ type: 'SET_GESTURE_POLICY', policy: getHostGesturePolicy() });
+      if (state.isStageOnly) {
+        transport.postToPlayer({ type: 'SET_NO_MENU', enabled: true, controls: false });
+      }
       try {
         const savedCfg = loadSavedPlayerConfig();
         if (savedCfg && savedCfg.renderQuality) {

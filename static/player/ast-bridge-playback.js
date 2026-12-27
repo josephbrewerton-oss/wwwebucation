@@ -388,6 +388,25 @@
     }
   };
 
+  const handleSetNoMenu = ({ uiController, data }) => {
+    const enabled = Boolean(data && (data.enabled ?? data.chromeless ?? data.value));
+    const opts = {
+      showRestoreButton: Boolean(data && data.showRestoreButton),
+      ...(data && typeof data.controls === 'boolean' ? { controls: data.controls } : {}),
+    };
+    if (uiController && typeof uiController.setNoMenuMode === 'function') {
+      uiController.setNoMenuMode(enabled, opts);
+    } else if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('ast-chromeless-mode', enabled);
+      document.body.classList.toggle('ast-no-menu-interactive', enabled && opts.showRestoreButton);
+      if (typeof opts.controls === 'boolean') {
+        document.body.classList.toggle('ast-embed-controls', opts.controls);
+      }
+    }
+  };
+  handlers.SET_NO_MENU = handleSetNoMenu;
+  handlers.SET_CHROMELESS = handleSetNoMenu;
+
   // --- 3D Camera ---
   handlers.ROTATE_3D = ({ engine, data }) => {
     if ((isFiniteNum(data.deltaYaw) || isFiniteNum(data.deltaPitch)) && typeof engine.rotateCamera === 'function') {

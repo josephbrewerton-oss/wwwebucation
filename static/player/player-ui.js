@@ -90,6 +90,8 @@
         btnDownloadZip: document.getElementById('btn-download-zip'),
         playerFooter: document.querySelector('footer'),
         btnPip: document.getElementById('btn-pip'),
+        btnNoMenu: document.getElementById('btn-no-menu'),
+        btnRestoreMenu: document.getElementById('btn-restore-menu'),
         btnFullscreen: document.getElementById('btn-fullscreen'),
         btnPrint: document.getElementById('btn-print'),
         btnCopySvg: document.getElementById('btn-copy-svg'),
@@ -644,6 +646,24 @@
     toggleTheme() {
       const _d = _getPlayerUIDisplay();
       if (_d && typeof _d.toggleTheme === 'function') _d.toggleTheme.call(this);
+    }
+
+    setNoMenuMode(enabled, opts = {}) {
+      if (typeof document === 'undefined' || !document.body) return;
+      const next = Boolean(enabled);
+      const showRestoreButton = opts && typeof opts.showRestoreButton === 'boolean' ? opts.showRestoreButton : true;
+      document.body.classList.toggle('ast-chromeless-mode', next);
+      document.body.classList.toggle('ast-no-menu-interactive', next && showRestoreButton);
+      if (opts && typeof opts.controls === 'boolean') {
+        document.body.classList.toggle('ast-embed-controls', opts.controls);
+      }
+      if (this.elements && this.elements.btnNoMenu) {
+        this.elements.btnNoMenu.setAttribute('aria-pressed', String(next));
+        this.elements.btnNoMenu.classList.toggle('active', next);
+      }
+      if (next && this.elements && this.elements.studioControlPanel) {
+        this.elements.studioControlPanel.classList.add('hidden');
+      }
     }
 
     toggleBsl(forceState, notify = true) {

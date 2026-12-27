@@ -107,6 +107,16 @@ export function renderPlayerPage(): HTMLElement {
   const initialStageOpen = Boolean(
     requestedPresetParam || initialSrcParam || pendingAutoEppBench || pendingAutoOpenStudio || autoOpenLabDrawer || initialPendingStateHash
   );
+  const initialStageOnly = Boolean(
+    initialStageOpen &&
+      (params.get('nomenu') === '1' ||
+        params.get('nomenu') === 'true' ||
+        params.get('zen') === '1' ||
+        params.get('zen') === 'true' ||
+        params.get('chromeless') === '1' ||
+        params.get('chromeless') === 'true' ||
+        params.get('chrome') === '0')
+  );
 
   if (params.get('bsl') === '1' && !getBslEnabled()) {
     setBslEnabled(true);
@@ -115,6 +125,7 @@ export function renderPlayerPage(): HTMLElement {
   const state: PlayerRuntimeState = {
     activePreset: resolvedInitialPreset,
     isStageOpen: initialStageOpen,
+    isStageOnly: initialStageOnly,
     isIframeReady: false,
     pageDisposed: false,
     stageMediaInputActive: false,
@@ -219,6 +230,8 @@ export function renderPlayerPage(): HTMLElement {
     drawerMount: container.querySelector<HTMLDivElement>('#player-drawer-mount-point'),
     swfDistillerStripMount: container.querySelector<HTMLDivElement>('#player-swf-distiller-strip'),
     fileInputHidden: container.querySelector<HTMLInputElement>('#media-player-file-input')!,
+    stageOnlyBtn: container.querySelector<HTMLButtonElement>('#player-btn-stage-only'),
+    exitStageOnlyBtn: container.querySelector<HTMLButtonElement>('#player-exit-stage-only'),
     fullscreenBtn: container.querySelector<HTMLButtonElement>('#player-btn-fullscreen')!,
     searchInput: container.querySelector<HTMLInputElement>('#cartridge-search-input')!,
     stageFilterSelect: container.querySelector<HTMLSelectElement>('#stage-filter-select'),
@@ -266,12 +279,39 @@ export function renderPlayerPage(): HTMLElement {
     drawers,
     updatePlayButtonUI,
     updateBslUi,
+    setStageOnlyMode,
     updateHostIntegrityBadge,
     updatePreset,
     handleUploadedFiles,
     refreshDropdown,
     renderGrid,
   });
+
+  function setStageOnlyMode(enabled: boolean, userInitiated = true) {
+    const next = Boolean(enabled && state.isStageOpen);
+    state.isStageOnly = next;
+    document.body.classList.toggle('lumina-stage-only-mode', next);
+    if (dom.stageOnlyBtn) {
+      dom.stageOnlyBtn.setAttribute('aria-pressed', String(next));
+      dom.stageOnlyBtn.style.background = next ? '#0284c7' : '#1e293b';
+      dom.stageOnlyBtn.style.color = next ? '#ffffff' : '#e2e8f0';
+    }
+    if (next && state.activeDrawer) {
+      state.activeDrawer = null;
+      drawers.renderActiveDrawer();
+    }
+    if (dom.integrityReadoutEl && next) {
+      dom.integrityReadoutEl.style.display = 'none';
+    }
+    transport.postToPlayer({ type: 'SET_NO_MENU', enabled: next, controls: false });
+    if (userInitiated) {
+      if (next) {
+        transport.focusPlayerStage();
+      } else {
+        dom.stageOnlyBtn?.focus();
+      }
+    }
+  }
 
   function updatePlayButtonUI(playing: boolean) {
     if (!dom.playBtn) return;
@@ -383,6 +423,10 @@ export function renderPlayerPage(): HTMLElement {
 
   function closeStageToLauncher(updateHistory = true) {
     if (!state.isStageOpen) return;
+    if (state.isStageOnly) {
+      state.isStageOnly = false;
+      document.body.classList.remove('lumina-stage-only-mode');
+    }
     state.isStageOpen = false;
     state.isIframeReady = false;
     state.pendingCustomCartridge = null;
@@ -786,6 +830,7 @@ export function renderPlayerPage(): HTMLElement {
   const cleanupPlayerLifecycle = () => {
     if (state.pageDisposed) return;
     state.pageDisposed = true;
+    document.body.classList.remove('lumina-stage-only-mode');
     bridge.dispose();
     drawers.dispose();
     transport.dispose();
@@ -1024,6 +1069,14 @@ export function renderPlayerPage(): HTMLElement {
       });
   });
 
+  dom.stageOnlyBtn?.addEventListener('click', () => {
+    setStageOnlyMode(!state.isStageOnly, true);
+  });
+
+  dom.exitStageOnlyBtn?.addEventListener('click', () => {
+    setStageOnlyMode(false, true);
+  });
+
   dom.fullscreenBtn?.addEventListener('click', () => {
     const wrapper = container.querySelector('#player-iframe-wrapper');
     if (!document.fullscreenElement) {
@@ -1098,6 +1151,10 @@ export function renderPlayerPage(): HTMLElement {
     const swfUrl = state.pendingExternalSwfUrl;
     state.pendingExternalSwfUrl = null;
     void loadExternalSwfUrl(swfUrl);
+  }
+
+  if (state.isStageOnly) {
+    setStageOnlyMode(true, false);
   }
 
   return container;
