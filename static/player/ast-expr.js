@@ -1120,6 +1120,10 @@
     };
 
     // 1. S-expression / Lisp compiler -> zero-GC fixed-arity closures
+    const MAX_EXPR_CHARS = 16384;
+    const MAX_EXPR_DEPTH = 64;
+    if (expr.length > MAX_EXPR_CHARS) return storeAndReturn(ZERO_FN);
+
     if (expr.startsWith('(') && expr.endsWith(')')) {
       const tokenizeLisp = (src) => {
         const tokens = [];
@@ -1159,12 +1163,13 @@
       const tokens = tokenizeLisp(expr);
       if (tokens.length >= 3 && tokens[0].type === '(') {
         let pos = 0;
-        const parseForm = () => {
+        const parseForm = (depth) => {
+          if (depth > MAX_EXPR_DEPTH) throw new Error('Depth limit');
           if (pos >= tokens.length) throw new Error('EOF');
           const tok = tokens[pos++];
           if (tok.type === '(') {
             const list = [];
-            while (pos < tokens.length && tokens[pos].type !== ')') list.push(parseForm());
+            while (pos < tokens.length && tokens[pos].type !== ')') list.push(parseForm(depth + 1));
             if (pos >= tokens.length || tokens[pos].type !== ')') throw new Error('Unbalanced');
             pos++;
             return list;
@@ -1173,11 +1178,12 @@
         };
 
         try {
-          const ast = parseForm();
+          const ast = parseForm(0);
           if (pos === tokens.length && Array.isArray(ast) && ast.length >= 1 && ast[0]?.type === 'atom') {
             // Pre-allocated zero-GC lexical local slots for nested (let ...) forms
             const localSlots = [];
-            const compileNode = (node, env) => {
+            const compileNode = (node, env, depth = 0) => {
+              if (depth > MAX_EXPR_DEPTH) throw new Error('Depth limit');
               if (!Array.isArray(node)) {
                 if (node.type === 'str') { const val = node.val; return () => val; }
                 const a = node.val;
@@ -1493,6 +1499,7 @@
     }
 
     let p = 0;
+    let infixDepth = 0;
     const peek = () => toks[p];
     const eat = (val) => { if (peek() && (!val || peek().val === val)) return toks[p++]; return null; };
     const eatOp = (val) => { if (peek() && peek().type === 'op' && (!val || peek().val === val)) return toks[p++]; return null; };
@@ -1500,14 +1507,19 @@
     const FORBIDDEN_PROPS = _FORBIDDEN_PROPS;
 
     const parseTernary = () => {
-      const cond = parseOr();
-      if (eatOp('?')) {
-        const tBranch = parseTernary();
-        eatOp(':');
-        const fBranch = parseTernary();
-        return (t, v, c, M) => (cond(t, v, c, M) ? tBranch(t, v, c, M) : fBranch(t, v, c, M));
+      if (++infixDepth > MAX_EXPR_DEPTH) throw new Error('Depth limit');
+      try {
+        const cond = parseOr();
+        if (eatOp('?')) {
+          const tBranch = parseTernary();
+          eatOp(':');
+          const fBranch = parseTernary();
+          return (t, v, c, M) => (cond(t, v, c, M) ? tBranch(t, v, c, M) : fBranch(t, v, c, M));
+        }
+        return cond;
+      } finally {
+        infixDepth--;
       }
-      return cond;
     };
     const parseOr = () => {
       let left = parseAnd();
@@ -1562,10 +1574,15 @@
       return left;
     };
     const parseUnary = () => {
-      if (eatOp('!')) { const u = parseUnary(); return (t, v, c, M) => !u(t, v, c, M); }
-      if (eatOp('-')) { const u = parseUnary(); return (t, v, c, M) => -u(t, v, c, M); }
-      if (eatOp('+')) { const u = parseUnary(); return (t, v, c, M) => +u(t, v, c, M); }
-      return parsePostfix();
+      if (++infixDepth > MAX_EXPR_DEPTH) throw new Error('Depth limit');
+      try {
+        if (eatOp('!')) { const u = parseUnary(); return (t, v, c, M) => !u(t, v, c, M); }
+        if (eatOp('-')) { const u = parseUnary(); return (t, v, c, M) => -u(t, v, c, M); }
+        if (eatOp('+')) { const u = parseUnary(); return (t, v, c, M) => +u(t, v, c, M); }
+        return parsePostfix();
+      } finally {
+        infixDepth--;
+      }
     };
     const parsePostfix = () => {
       let targetFn = parsePrimary();

@@ -98,6 +98,7 @@ export interface ByoSvgInspectionResult {
   viewBox: { x: number; y: number; width: number; height: number };
   regions: DetectedSvgRegion[];
   strippedUnsafeCount: number;
+  rejectedReason?: 'empty' | 'oversized';
 }
 
 const GROUP_PALETTE = [
@@ -586,28 +587,118 @@ function computeShapeBBox(
   return null;
 }
 
+export const MAX_BYO_SVG_BYTES = 260_000;
+
+const SAFE_LOCAL_FRAGMENT_RE = /^#[A-Za-z_][A-Za-z0-9_.:-]{0,63}$/;
+
+function decodeObfuscatedUriValue(raw: string): string {
+  let out = String(raw || '');
+  // Decode HTML numeric hex/decimal entities and common named entities (iteratively for nested encoding)
+  for (let pass = 0; pass < 3; pass++) {
+    const prev = out;
+    out = out
+      .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => {
+        const cp = parseInt(hex, 16);
+        return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+      })
+      .replace(/&#([0-9]+);?/g, (_, dec) => {
+        const cp = parseInt(dec, 10);
+        return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+      })
+      .replace(/&colon;?/gi, ':')
+      .replace(/&tab;?/gi, '\t')
+      .replace(/&newline;?/gi, '\n')
+      .replace(/&amp;?/gi, '&');
+    // Unescape CSS backslash escapes (e.g. \6a avascript:)
+    out = out.replace(/\\([0-9a-f]{1,6})\s?/gi, (_, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+    });
+    // Iteratively percent-decode nested %25xx / %xx sequences
+    try {
+      const pctDecoded = decodeURIComponent(out);
+      out = pctDecoded;
+    } catch {
+      out = out.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    }
+    if (out === prev) break;
+  }
+  // Strip ASCII control characters and whitespace that browsers ignore inside URL schemes
+  return out.replace(/[\u0000-\u0020\u007f]+/g, '').trim();
+}
+
+function isSafeLocalFragmentAttr(rawVal: string): boolean {
+  const trimmed = String(rawVal || '').trim();
+  if (!trimmed || !SAFE_LOCAL_FRAGMENT_RE.test(trimmed)) return false;
+  // Ensure decoded form also stays strictly a clean local fragment (blocks nested encoding tricks)
+  const decoded = decodeObfuscatedUriValue(trimmed);
+  return decoded === trimmed && SAFE_LOCAL_FRAGMENT_RE.test(decoded);
+}
+
 function sanitizeSvgMarkup(rawSvg: string): {
   innerMarkup: string;
   viewBox: { x: number; y: number; width: number; height: number };
   strippedUnsafeCount: number;
+  rejectedReason?: 'empty' | 'oversized';
 } {
   let stripped = 0;
-  let s = String(rawSvg || '').trim();
+  const rawStr = typeof rawSvg === 'string' ? rawSvg : '';
+  if (rawStr.length > MAX_BYO_SVG_BYTES) {
+    return {
+      innerMarkup: '',
+      viewBox: { x: 0, y: 0, width: 800, height: 500 },
+      strippedUnsafeCount: 1,
+      rejectedReason: 'oversized',
+    };
+  }
+  let s = rawStr.trim();
+  if (!s) {
+    return {
+      innerMarkup: '',
+      viewBox: { x: 0, y: 0, width: 800, height: 500 },
+      strippedUnsafeCount: 0,
+      rejectedReason: 'empty',
+    };
+  }
 
-  // Strip XML prolog, DOCTYPE, comments
-  s = s.replace(/<\?xml[\s\S]*?\?>/gi, '');
+  // Strip XML prolog / processing instructions, DOCTYPE, CDATA wrappers, and comments
+  s = s.replace(/<\?[\s\S]*?\?>/gi, '');
   s = s.replace(/<!DOCTYPE[\s\S]*?>/gi, '');
+  s = s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, (_, inner) => {
+    stripped++;
+    return escXml(inner);
+  });
   let prevComments: string;
   do {
     prevComments = s;
     s = s.replace(/<!--[\s\S]*?-->/g, '');
   } while (s !== prevComments);
 
-  // Neutralize dangerous tag starters repeatedly until stable.
-  // We avoid multi-character stripping patterns here to prevent incomplete
-  // sanitization edge cases where removals can re-form dangerous tag text.
-  const dangerousStarter = /<\s*\/?\s*(script|foreignObject|iframe|object|embed|audio|video|image)\b/gi;
+  // Remove complete dangerous paired or self-closing elements (script, style, foreignObject, SMIL, etc.)
+  // in a fixed-point loop, then neutralize any remaining malformed/unclosed dangerous tag starters.
+  const DANGEROUS_TAGS =
+    'script|foreignObject|iframe|object|embed|audio|video|image|style|meta|link|base|animate|set|animateTransform|animateMotion|handler|listener';
+  const dangerousPairedBlock = new RegExp(
+    `<\\s*(${DANGEROUS_TAGS})\\b[^>]*>[\\s\\S]*?<\\s*\\/\\s*\\1\\s*>`,
+    'gi'
+  );
+  const dangerousSelfClosing = new RegExp(
+    `<\\s*(?:${DANGEROUS_TAGS})\\b[^>]*\\/\\s*>`,
+    'gi'
+  );
+  const dangerousStarter = new RegExp(`<\\s*\\/?\\s*(?:${DANGEROUS_TAGS})\\b`, 'gi');
   let prevDangerous: string;
+  do {
+    prevDangerous = s;
+    s = s.replace(dangerousPairedBlock, () => {
+      stripped++;
+      return '';
+    });
+    s = s.replace(dangerousSelfClosing, () => {
+      stripped++;
+      return '';
+    });
+  } while (s !== prevDangerous);
   do {
     prevDangerous = s;
     s = s.replace(dangerousStarter, (m) => {
@@ -649,23 +740,53 @@ function sanitizeSvgMarkup(rawSvg: string): {
     s = closeIdx > openEnd ? s.slice(openEnd, closeIdx) : s.slice(openEnd);
   }
 
-  // Strip inline event handlers (on*) and unsafe href/xlink:href URIs across all remaining tags
+  // Strip inline event handlers (on*) repeatedly until fixed point
   let prev: string;
   do {
     prev = s;
-    s = s.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, () => {
+    s = s.replace(/\s+on[a-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, () => {
       stripped++;
       return '';
     });
   } while (s !== prev);
-  s = s.replace(/\s+(?:xlink:)?href\s*=\s*(?:"\s*(?:javascript:|vbscript:|data:|https?:)[^"]*"|'\s*(?:javascript:|vbscript:|data:|https?:)[^']*')/gi, () => {
+
+  // Fail-closed allowlist for href / xlink:href (double-quoted, single-quoted, or unquoted):
+  // ONLY safe local fragment references (#id) are permitted; all schemes and encoded vectors are stripped.
+  const hrefAttrRe = /\s+(?:[a-z0-9_-]+:)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+  do {
+    prev = s;
+    s = s.replace(hrefAttrRe, (full, dq?: string, sq?: string, uq?: string) => {
+      const val = dq ?? sq ?? uq ?? '';
+      if (isSafeLocalFragmentAttr(val)) {
+        return full;
+      }
+      stripped++;
+      return '';
+    });
+  } while (s !== prev);
+
+  // Neutralize unsafe CSS url(...) (allowlist local #id only; handles nested parens in unquoted payloads)
+  // and CSS script vectors inside attributes.
+  s = s.replace(
+    /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*(?:\([^)]*\)[^)]*)*))\s*\)/gi,
+    (full, dq?: string, sq?: string, uq?: string) => {
+      const inner = dq ?? sq ?? uq ?? '';
+      const decoded = decodeObfuscatedUriValue(inner);
+      if (SAFE_LOCAL_FRAGMENT_RE.test(decoded) && isSafeLocalFragmentAttr(inner)) {
+        return full;
+      }
+      stripped++;
+      return 'none';
+    }
+  );
+  s = s.replace(/(?:expression\s*\(|@import\b|-moz-binding\s*:|behavior\s*:)/gi, () => {
     stripped++;
-    return '';
+    return 'blocked-css:';
   });
-  // Strip any external url(http...) inside style attributes
-  s = s.replace(/url\(\s*['"]?\s*(?:https?:|javascript:|data:)[^)]*\)/gi, () => {
+  // Final defense-in-depth scrub for any remaining raw script/HTML-data URI schemes inside attribute values
+  s = s.replace(/(?:javascript|vbscript)\s*:|data\s*:\s*text\/html/gi, () => {
     stripped++;
-    return 'none';
+    return 'blocked-uri:';
   });
 
   return { innerMarkup: s.trim(), viewBox: vb, strippedUnsafeCount: stripped };
@@ -677,6 +798,7 @@ export interface FramedCustomSvgResult {
   viewBox: { x: number; y: number; width: number; height: number };
   strippedUnsafeCount: number;
   hasContent: boolean;
+  rejectedReason?: 'empty' | 'oversized';
 }
 
 /**
@@ -688,7 +810,7 @@ export function sanitizeAndFrameCustomSvg(
   rawSvg: string,
   box: { x: number; y: number; width: number; height: number; pad?: number; clipId?: string; rx?: number }
 ): FramedCustomSvgResult {
-  const { innerMarkup, viewBox, strippedUnsafeCount } = sanitizeSvgMarkup(rawSvg);
+  const { innerMarkup, viewBox, strippedUnsafeCount, rejectedReason } = sanitizeSvgMarkup(rawSvg);
   const pad = box.pad ?? 10;
   const clipId = (box.clipId || 'custom-svg-clip').replace(/[^a-zA-Z0-9_-]/g, '');
   const rx = box.rx ?? 10;
@@ -700,6 +822,7 @@ export function sanitizeAndFrameCustomSvg(
       viewBox,
       strippedUnsafeCount,
       hasContent: false,
+      ...(rejectedReason ? { rejectedReason } : {}),
     };
   }
 
@@ -891,8 +1014,11 @@ function resolveShapeIdentity(
  * Reusable by both Phase 1 BYO-SVG compiler and Phase 2 visual Studio preview.
  */
 export function inspectByoSvgRegions(rawSvg: string): ByoSvgInspectionResult {
-  const { innerMarkup, viewBox, strippedUnsafeCount } = sanitizeSvgMarkup(rawSvg);
+  const { innerMarkup, viewBox, strippedUnsafeCount, rejectedReason } = sanitizeSvgMarkup(rawSvg);
   const regions: DetectedSvgRegion[] = [];
+  if (!innerMarkup) {
+    return { viewBox, regions, strippedUnsafeCount, ...(rejectedReason ? { rejectedReason } : {}) };
+  }
   const usedCodes = new Set<string>();
 
   // Strip <defs>...</defs> temporarily during region scanning so clipPaths/gradients aren't counted

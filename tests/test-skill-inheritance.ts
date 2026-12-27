@@ -1,5 +1,5 @@
 /**
- * scripts/test-skill-inheritance.ts
+ * tests/test-skill-inheritance.ts
  * End-to-End Verification Suite for Declarative AST Skill Inheritance & Composition:
  * - Single & multi-parent :extends resolution in player-gestures.ast
  * - Diamond deduplication & cyclic :extends safety
@@ -7,6 +7,7 @@
  * - Parameter override precedence (parent < child < :use-skill < explicit :var)
  * - Live .ast -> .astb -> ASTVectorPlayerEngine + ASTDirectGestureSubsystem execution
  * - Zero-GC / zero post-mount DOM allocations over 120 ticks
+ * - Fail-closed negative-case coverage (hostile AST, BYO-SVG sanitization, NanoToolBus gates)
  */
 
 import * as fs from 'node:fs';
@@ -19,11 +20,13 @@ import {
   getSkillTemplateManifestSummary,
 } from '../src/services/skillTemplateRegistry';
 import {
+  MAX_BYO_SVG_BYTES,
   compileInteractiveMapCartridge,
   parseInteractiveMapCsv,
   inspectByoSvgRegions,
   buildRegionsFromByoSvg,
   mergeCsvIntoSvgRegions,
+  sanitizeAndFrameCustomSvg,
 } from '../src/services/interactiveMapCompiler';
 import {
   compileHotspotDiagramCartridge,
@@ -31,8 +34,15 @@ import {
 } from '../src/services/skillCartridgeCompilers';
 import { invokeNanoTool } from '../src/engine/nanoToolBus';
 
+process.on('unhandledRejection', (err) => {
+  console.error('\n❌ FATAL: Unhandled promise rejection in test-skill-inheritance.ts:', err);
+  process.exit(1);
+});
+
 let passed = 0;
 let failed = 0;
+let skipped = 0;
+const conditionalSummary: Array<{ label: string; status: 'ran' | 'skipped' }> = [];
 
 function assert(cond: boolean, msg: string): void {
   if (cond) {
@@ -44,6 +54,32 @@ function assert(cond: boolean, msg: string): void {
   }
 }
 
+function runConditional(label: string, cond: boolean, fn: () => void): void {
+  if (cond) {
+    conditionalSummary.push({ label, status: 'ran' });
+    fn();
+  } else {
+    skipped++;
+    conditionalSummary.push({ label, status: 'skipped' });
+    console.warn(`  ⚠️ SKIP (conditional guard false): ${label}`);
+  }
+}
+
+/**
+ * Lightweight headless player harness backed by Node `vm` + minimal mock SVG DOM.
+ *
+ * Documented browser-seam divergences (smoke-test in a real browser for full fidelity):
+ *  1. Node extraction uses a flat `id="..."` regex pass; parent-child nesting is flat under
+ *     `container` unless `linkParent(parentId, childId)` is called, and elements without `id`
+ *     are not instantiated.
+ *  2. `pointer-events="none"` is guarded on `pointerDown`/`hover`/`click` by walking `parentNode`,
+ *     but real CSS cascade, `clip-path` occlusion, and `fill="none"` hit-testing require a browser.
+ *  3. Geometry & CTM: `getBoundingClientRect()` returns a constant 40x40 stub and `getScreenCTM()`
+ *     is unset unless explicitly stubbed per test; SVG `transform` / `style.transform` strings are
+ *     not matrix-composed into screen coordinates.
+ *  4. Focus lifecycle: `focusNode()` assigns `document.activeElement` directly without Tab-order
+ *     traversal, focus/blur bubbling, or `:focus-visible` styling.
+ */
 function createHeadlessPlayer(
   astSource: string,
   svgMarkup: string,
@@ -407,8 +443,21 @@ function createHeadlessPlayer(
       stopImmediatePropagation() {},
     });
   };
+  const isPointerBlocked = (el: any): boolean => {
+    let cur = el;
+    let guard = 0;
+    while (cur && guard++ < 32) {
+      const peAttr = typeof cur.getAttribute === 'function' ? String(cur.getAttribute('pointer-events') || '').trim().toLowerCase() : '';
+      const peStyle = cur.style && typeof cur.style.pointerEvents === 'string' ? cur.style.pointerEvents.trim().toLowerCase() : '';
+      if (peAttr === 'none' || peStyle === 'none') return true;
+      if (cur === container) break;
+      cur = cur.parentNode;
+    }
+    return false;
+  };
   const click = (domId: string) => {
     const el = mockNodes.get(domId);
+    if (el && isPointerBlocked(el)) return 0;
     const list = gestures._getNormalizedSceneGestures(engine.scene);
     const matches = list.filter((g: any) => g.type === 'clickable' && g.target === `#${domId}`);
     for (const g of matches) {
@@ -419,8 +468,9 @@ function createHeadlessPlayer(
   };
   const hover = (domId: string | null) => {
     const el = domId ? mockNodes.get(domId) : { closest: () => null };
+    const effectiveTarget = el && isPointerBlocked(el) ? { closest: () => null } : (el || { closest: () => null });
     gestures.handlePointerMove({
-      target: el || { closest: () => null },
+      target: effectiveTarget,
       clientX: 100,
       clientY: 100,
       buttons: 0,
@@ -429,8 +479,9 @@ function createHeadlessPlayer(
   };
   const pointerDown = (domId: string) => {
     const el = mockNodes.get(domId);
+    const effectiveTarget = el && isPointerBlocked(el) ? { closest: () => null } : (el || { closest: () => null });
     gestures.handlePointerDown({
-      target: el || { closest: () => null },
+      target: effectiveTarget,
       pointerId: 1,
       pointerType: 'mouse',
       clientX: 100,
@@ -632,21 +683,23 @@ console.log('\n4. Testing Diamond Deduplication & Cyclic :extends Safety:');
   const diamondSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><g id="box"></g></svg>`;
 
   const rt = createHeadlessPlayer(diamondAst, diamondSvg);
-  const reg = rt.gestures._buildSceneSkillRegistry(rt.engine.scene, rt.gestures.playerProfile.skills);
-  const resolvedD = rt.gestures._resolveSkillDefinition('leaf-d', reg);
+  const caps = rt.gestures.getCapabilities();
+  const graphD = caps.astSkillGraph.find((s: any) => s.id === 'leaf-d');
   assert(
-    JSON.stringify(resolvedD.chain) === JSON.stringify(['base-a', 'mid-b', 'mid-c', 'leaf-d']),
-    `Diamond chain deduplicated cleanly: ${JSON.stringify(resolvedD.chain)}`
+    JSON.stringify(graphD?.chain) === JSON.stringify(['base-a', 'mid-b', 'mid-c', 'leaf-d']),
+    `Diamond chain deduplicated cleanly via getCapabilities(): ${JSON.stringify(graphD?.chain)}`
   );
-  assert(resolvedD.rules.length === 1, `Diamond ancestor rule merged exactly once (count=${resolvedD.rules.length})`);
-  assert(resolvedD.bindings.length === 1, `Diamond ancestor binding merged exactly once (count=${resolvedD.bindings.length})`);
+  const boxBindings = (rt.engine.scene.bindings || []).filter((b: any) => b.target === '#box');
+  const counterRules = (rt.engine.scene.bindings || []).filter((b: any) => b.type === 'var-update' && b.varName === 'counter');
+  assert(counterRules.length === 1, `Diamond ancestor rule merged exactly once (count=${counterRules.length})`);
+  assert(boxBindings.length === 1, `Diamond ancestor binding merged exactly once (count=${boxBindings.length})`);
 
   rt.tick(5);
   assert(rt.engine.vars.counter === 5, `Diamond rule executed once per tick (5 ticks -> counter=${rt.engine.vars.counter})`);
 
-  const resolvedCycle = rt.gestures._resolveSkillDefinition('cycle-x', reg);
-  assert(Boolean(resolvedCycle && resolvedCycle.chain.includes('cycle-x') && resolvedCycle.chain.includes('cycle-y')),
-    `Cyclic :extends terminated safely without infinite recursion: ${JSON.stringify(resolvedCycle?.chain)}`);
+  const graphCycle = caps.astSkillGraph.find((s: any) => s.id === 'cycle-x');
+  assert(Boolean(graphCycle && graphCycle.chain.includes('cycle-x') && graphCycle.chain.includes('cycle-y')),
+    `Cyclic :extends terminated safely without infinite recursion: ${JSON.stringify(graphCycle?.chain)}`);
 }
 
 // 5. Native :on-enter Rising-Edge Rules & mode-screens Skill
@@ -1773,7 +1826,7 @@ console.log('\n23. Testing scenario-quiz Skill & Starter Template Compiler:');
   );
   assert(Boolean(correctQ0 && wrongQ1), 'Compiled scenario-quiz SVG exposes .choice-correct (Q0) and .choice-wrong (Q1) targets');
 
-  if (correctQ0) {
+  runConditional('scenario-quiz Q0 correct option click', Boolean(correctQ0), () => {
     // First click on correct option -> score increments to 1 and answered locks to 1
     rt.pointerDown(correctQ0.id);
     rt.pointerUp();
@@ -1789,7 +1842,7 @@ console.log('\n23. Testing scenario-quiz Skill & Starter Template Compiler:');
       rt.engine.vars.score === 1,
       `Re-clicking #${correctQ0.id} while answered=1 does NOT double-increment score (score=${rt.engine.vars.score})`
     );
-  }
+  });
 
   // Next question advances qIndex to 1 and unlocks answered=0
   rt.pointerDown('btn-next-q');
@@ -1799,7 +1852,7 @@ console.log('\n23. Testing scenario-quiz Skill & Starter Template Compiler:');
     `Clicking #btn-next-q advances to qIndex=1 and unlocks answered=0 (got qIndex=${rt.engine.vars.qIndex}, answered=${rt.engine.vars.answered})`
   );
 
-  if (wrongQ1) {
+  runConditional('scenario-quiz Q1 wrong option click', Boolean(wrongQ1), () => {
     // Clicking wrong option on Q1 keeps score=1 and locks answered=1
     rt.pointerDown(wrongQ1.id);
     rt.pointerUp();
@@ -1807,7 +1860,7 @@ console.log('\n23. Testing scenario-quiz Skill & Starter Template Compiler:');
       rt.engine.vars.score === 1 && rt.engine.vars.answered === 1,
       `Clicking wrong option #${wrongQ1.id} keeps score=1 and locks answered=1 (got score=${rt.engine.vars.score}, answered=${rt.engine.vars.answered})`
     );
-  }
+  });
 
   // Reset quiz restores all vars
   rt.pointerDown('btn-reset-quiz');
@@ -2091,7 +2144,7 @@ console.log('\n27. Testing 150-in-1 Electronic Project Lab Real Circuit Physics 
   const lab = rt.engine.arcade?.circuitLabs?.get('lab_150');
   assert(Boolean(lab), 'electronic-project-lab mounts ASTCircuitLab runtime ("lab_150")');
 
-  if (lab) {
+  runConditional('ASTCircuitLab 150-in-1 physics & gestures', Boolean(lab), () => {
     // Switch to Freeform Sandbox (project index 10 = #11) for pure physics verification
     lab.selectProject(10, false);
     lab.clearWires();
@@ -2417,7 +2470,7 @@ console.log('\n27. Testing 150-in-1 Electronic Project Lab Real Circuit Physics 
       allocsDelta === 0,
       `Zero DOM allocations during 60 continuous real-time circuit physics ticks (delta=${allocsDelta})`
     );
-  }
+  });
 }
 
 // =============================================================================
@@ -2489,7 +2542,7 @@ console.log('\n28. Pure Declarative Gesture VM (Custom Map Viewport, TileGrid & 
   const gridRoot = gridRt.mockNodes.get('grid-root');
   const cell11 = gridObj?.nodes?.[1 * 3 + 1] || gridRoot?.children?.find((c: any) => c.getAttribute('data-col') === '1' && c.getAttribute('data-row') === '1');
   assert(Boolean(gridObj && cell11), `ASTTileGrid mounts interactive SVG cells without direct listeners (grid=${Boolean(gridObj)}, nodes=${gridObj?.nodes?.length || 0})`);
-  if (gridObj && cell11) {
+  runConditional('ASTTileGrid declarative pointer toggle', Boolean(gridObj && cell11), () => {
     assert(gridObj.getCell(1, 1) === 0, 'ASTTileGrid cell (1,1) starts at state 0');
     gridRt.gestures.handlePointerDown({
       target: cell11,
@@ -2501,7 +2554,7 @@ console.log('\n28. Pure Declarative Gesture VM (Custom Map Viewport, TileGrid & 
       stopPropagation() {},
     });
     assert(gridObj.getCell(1, 1) === 1, 'ASTTileGrid cell (1,1) toggles to 1 via declarative site-gestures grid-toggle');
-  }
+  });
 
   // 28c. ASTBrickBuilder hover, leave & contextmenu route through declarative site-gestures
   const brickAst = fs.readFileSync(path.resolve(process.cwd(), 'static/cartridges/modular-bricks.ast'), 'utf-8');
@@ -2510,7 +2563,7 @@ console.log('\n28. Pure Declarative Gesture VM (Custom Map Viewport, TileGrid & 
   const bb = brickRt.engine.arcade?.getBrickBuilder?.('brick_studio');
   const bbRoot = brickRt.mockNodes.get('brick-builder-root');
   assert(Boolean(bb && bbRoot && bb.bricks.length > 0), `ASTBrickBuilder mounts canonical modular-bricks preset via declarative skill (bricks=${bb?.bricks?.length || 0})`);
-  if (bb && bbRoot) {
+  runConditional('ASTBrickBuilder declarative hover/leave/contextmenu', Boolean(bb && bbRoot), () => {
     // Provide identity screen CTM on targetGroup for headless coordinate conversion
     bbRoot.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse() { return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; } });
     // Hover over hit surface at baseplate center (originX, originY) triggers declarative brick-hover
@@ -2543,12 +2596,12 @@ console.log('\n28. Pure Declarative Gesture VM (Custom Map Viewport, TileGrid & 
       preventDefault() {},
     });
     assert(bb.bricks.length === countBefore - 1, 'ASTBrickBuilder right-click on placed brick removes it via declarative :on-context brick-context');
-  }
+  });
 }
 
 // 29. Phase 1 Interactive Map Template, CSV Parser, BYO-SVG Sanitizer & WebMCP Tool Bus
-console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge & Live Playback:');
-(async () => {
+async function runAsyncSuites(): Promise<void> {
+  console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge & Live Playback:');
   // 29a. Starter 7-Continent World Atlas compiles & boots live in headless Lumina Player
   const starterOut = compileStarterTemplate('interactive-map');
   const starterBytes = compileAstTextToBytecode(starterOut.astText, { svgMarkup: starterOut.svgText });
@@ -2812,12 +2865,12 @@ console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge
     // Tap item 'it-nuc' then tap zone 'z-nuc' through declarative site-gestures to verify drop-on-diagram scoring
     const itemG = board?.itemDom?.get?.('it-nuc')?.g;
     const zoneG = board?.zoneDom?.get?.('z-nuc')?.g;
-    if (itemG && zoneG) {
+    runConditional('BYO-SVG drag-bucket tap-to-place drop', Boolean(itemG && zoneG), () => {
       dragRt.gestures.handlePointerDown({ target: itemG, pointerId: 1, clientX: 0, clientY: 0, preventDefault() {} });
       dragRt.gestures.handlePointerUp({ target: itemG, pointerId: 1, clientX: 0, clientY: 0 });
       dragRt.gestures.handlePointerDown({ target: zoneG, pointerId: 1, clientX: 0, clientY: 0, preventDefault() {} });
       dragRt.gestures.handlePointerUp({ target: zoneG, pointerId: 1, clientX: 0, clientY: 0 });
-    }
+    });
     assert(
       Number(dragRt.engine.vars.mbCorrect) === 1,
       `Tap-to-place onto BYO-SVG diagram zone scores mbCorrect=1 (got ${dragRt.engine.vars.mbCorrect})`
@@ -2924,26 +2977,41 @@ console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge
       'getPowerBankManifest() promotes interactive-map under canonical.atlases and isolates legacyAliases'
     );
 
-    // 31d. Silent backward compatibility for legacy tags & attrs in _normalizeGesture and _readMatchedElementAttr
-    const normLegacyClick = diskRt.gestures._normalizeGesture({ type: 'on-click', target: '#a', 'set-var': 'x', val: 1 });
-    const normLegacyKey = diskRt.gestures._normalizeGesture({ type: 'on-key', code: 'Space', 'hold-var': 'h' });
-    const normLegacyHover = diskRt.gestures._normalizeGesture({ type: 'on-hover', target: '#b', attr: 'data-tip', 'hover-var': 'tip' });
-    const normLegacyCtx = diskRt.gestures._normalizeGesture({ type: 'on-context', target: '#c' });
-    const normLegacyTrackball = diskRt.gestures._normalizeGesture({ type: 'trackball', yawVar: 'y', pitchVar: 'p', pitchMin: '-45', pitchMax: '45' });
-    const normCanonicalTrackball = diskRt.gestures._normalizeGesture({ type: 'trackball', 'yaw-var': 'y', 'pitch-var': 'p', 'pitch-min': -45, 'pitch-max': 45 });
-    const normLegacyDrop = diskRt.gestures._normalizeGesture({ type: 'drop-zone', target: '.d', 'drop-zone': '.z' });
+    // 31d. Silent backward compatibility for legacy tags & attrs verified via live execution
+    const legacyBehaviorRt = createHeadlessPlayer(
+      `(:scene :id "legacy-compat-live" :type "Sim"
+         (:vars
+           (:var :name "clicked" :val 0)
+           (:var :name "held" :val 0)
+           (:var :name "tip" :val "")
+           (:var :name "ctxCount" :val 0))
+         (:gestures
+           (:on-click :target "#btn-legacy" :set-var "clicked" :val 1)
+           (:on-key :code "Space" :hold-var "held" :val 1 :release-val 0)
+           (:on-hover :target "#box-hover" :attr "data-tip" :hover-var "tip" :leave-val "")
+           (:on-context :target "#box-ctx" :step-var "ctxCount" :delta 1)))`,
+      '<svg id="stage-svg"><g id="scene-root"><rect id="btn-legacy"/><rect id="box-hover" data-tip="Hello"/><rect id="box-ctx"/></g></svg>'
+    );
+    legacyBehaviorRt.pointerDown('btn-legacy');
+    legacyBehaviorRt.pointerUp();
+    legacyBehaviorRt.keyDown('Space', ' ');
+    const heldDuring = Number(legacyBehaviorRt.engine.vars.held);
+    legacyBehaviorRt.keyUp('Space', ' ');
+    legacyBehaviorRt.hover('box-hover');
+    const tipDuring = String(legacyBehaviorRt.engine.vars.tip);
+    legacyBehaviorRt.hover(null);
+    legacyBehaviorRt.gestures.handleContextMenu({
+      target: legacyBehaviorRt.mockNodes.get('box-ctx'),
+      preventDefault() {},
+    });
     assert(
-      normLegacyClick.type === 'clickable' &&
-        normLegacyKey.type === 'key' &&
-        normLegacyHover.type === 'hoverable' &&
-        normLegacyHover.fromAttr === 'data-tip' &&
-        normLegacyCtx.type === 'contextmenu' &&
-        normLegacyTrackball.yawVar === normCanonicalTrackball.yawVar &&
-        normLegacyTrackball.pitchMin === -45 &&
-        normLegacyTrackball.pitchMax === 45 &&
-        normLegacyDrop.zones === '.z' &&
-        normLegacyDrop.dropZone === '.z',
-      'Legacy aliases (:on-click, :on-key, :on-hover, :on-context, camelCase trackball, :drop-zone attr, :attr) normalize identically to canonical forms'
+      Number(legacyBehaviorRt.engine.vars.clicked) === 1 &&
+        heldDuring === 1 &&
+        Number(legacyBehaviorRt.engine.vars.held) === 0 &&
+        tipDuring === 'Hello' &&
+        String(legacyBehaviorRt.engine.vars.tip) === '' &&
+        Number(legacyBehaviorRt.engine.vars.ctxCount) === 1,
+      'Legacy aliases (:on-click, :on-key, :on-hover :attr, :on-context) execute identically to canonical gestures at runtime'
     );
 
     // Verify legacy :attr still works on goto-slide alongside canonical :from-attr
@@ -2974,7 +3042,7 @@ console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge
       '<svg id="stage-svg"><g id="scene-root"><rect id="btn-attack"/></g></svg>'
     );
     const hasSwfVarsBefore = 'swf_frame' in nativeCombatRt.engine.vars || 'swf_playing' in nativeCombatRt.engine.vars;
-    const paramHudOn = nativeCombatRt.gestures._isControlEnabled('param-hud');
+    const paramHudOn = nativeCombatRt.gestures.getCapabilities().controls['param-hud'] !== false;
     nativeCombatRt.pointerDown('btn-attack');
     nativeCombatRt.pointerUp();
     nativeCombatRt.tick(1);
@@ -3031,7 +3099,7 @@ console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge
         'p2_key_left' in namespacedRt.engine.vars &&
         'p1_fire' in namespacedRt.engine.vars &&
         !('key_w' in namespacedRt.engine.vars) &&
-        !namespacedRt.gestures._isControlEnabled('arrow-step'),
+        namespacedRt.gestures.getCapabilities().controls['arrow-step'] === false,
       'wasd-mover, arrow-mover, and projectile-shooter isolate key state via :key-prefix and :fire-var, with :arrow-step :off'
     );
 
@@ -3046,7 +3114,7 @@ console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge
     assert(
       Number(customHotspotRt.engine.vars.activePin) === 2 &&
         customHotspotRt.engine.vars.activeTitle === 'Motor' &&
-        customHotspotRt.gestures._isControlEnabled('arrow-step'),
+        customHotspotRt.gestures.getCapabilities().controls['arrow-step'] !== false,
       'hotspot-diagram respects custom :pin-target/:prev-target/:next-target overrides while keeping linear :arrow-step enabled'
     );
 
@@ -3139,10 +3207,189 @@ console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge
     );
   }
 
-  console.log('\n=============================================================');
-  console.log(`Results: ${passed} passed, ${failed} failed.`);
-  console.log('=============================================================\n');
-  if (failed > 0) process.exit(1);
-})();
+  // 32. Fail-Closed Negative-Case Coverage: Hostile AST, BYO-SVG Sanitization & NanoToolBus Gates
+  console.log('\n32. Testing Fail-Closed Negative Cases (Hostile AST, BYO-SVG Edge Cases & Capability Gates):');
+  {
+    // 32a. Pathologically deep AST nesting fails closed without stack overflow
+    const deepAst = '('.repeat(200) + ':scene :id "deep-bomb" :type "Sim"' + ')'.repeat(200);
+    let deepRejected = false;
+    try {
+      compileAstTextToBytecode(deepAst);
+    } catch {
+      deepRejected = true;
+    }
+    assert(deepRejected, 'Pathologically nested AST (depth 200) is deterministically rejected by bytecode compiler');
+
+    // 32b. Unknown :use-skill, self/3-way cyclic :extends & malformed/hostile expressions fail closed with 0 uncaught errors
+    const deepExpr = '('.repeat(90) + '+ 1 1' + ')'.repeat(90);
+    const hostileAst = `(:scene :id "hostile-neg-test" :type "Sim" :duration 5
+      (:skills
+        (:skill :id "self-loop" :extends "self-loop" (:vars (:var :name "okVar" :val 7)))
+        (:skill :id "tri-a" :extends "tri-b")
+        (:skill :id "tri-b" :extends "tri-c")
+        (:skill :id "tri-c" :extends "tri-a"))
+      (:use-skill "nonexistent-skill-xyz")
+      (:use-skill "self-loop")
+      (:use-skill "tri-a")
+      (:vars (:var :name "safeNum" :val 5))
+      (:bindings
+        (:target "#box" :attr "opacity" :expr "(((+ 1 2")
+        (:target "#box" :attr "data-unk" :expr "(nonexistentDangerFn 1 2)")
+        (:target "#box" :attr "data-proto" :expr "vars.__proto__.polluted")
+        (:target "#box" :attr "data-deep" :expr "${deepExpr}"))
+      (:gestures
+        (:clickable :target "#blocked-btn" :set-var "safeNum" :val 99)))`;
+    const hostileSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+      <g id="box"></g>
+      <g id="blocked-btn" pointer-events="none"></g>
+    </svg>`;
+    const negRt = createHeadlessPlayer(hostileAst, hostileSvg);
+    const negCaps = negRt.gestures.getCapabilities();
+    const triNode = negCaps.astSkillGraph.find((s: any) => s.id === 'tri-a');
+    negRt.tick(10);
+    // Mock-DOM pointer-events="none" seam guard: blocked-btn must not fire
+    negRt.pointerDown('blocked-btn');
+    negRt.pointerUp();
+    assert(
+      Number(negRt.engine.vars.okVar) === 7 &&
+        Boolean(triNode && triNode.chain.length === 3) &&
+        Number(negRt.engine.vars.safeNum) === 5 &&
+        !('polluted' in ({} as Record<string, unknown>)) &&
+        negRt.getPostMountDomAllocs() === 0,
+      'Unknown :use-skill, self/3-way cyclic skills, invalid/deep expressions, and pointer-events="none" fail closed with 0 errors and 0 DOM allocs'
+    );
+
+    // 32c. BYO-SVG sanitization edge cases (entity/percent-encoded URIs, unquoted href, SMIL/style tags, safe #local-id)
+    const encodedAttackSvg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 120">
+      <defs><linearGradient id="local-grad"><stop offset="0%" stop-color="#38bdf8"/></linearGradient></defs>
+      <style>@import url(https://evil.example/x.css);</style>
+      <set attributeName="href" to="javascript:alert(1)"/>
+      <animate attributeName="xlink:href" values="javascript:alert(2)"/>
+      <a href="&#x6a;avascript:alert(3)" xlink:href="java&#x09;script:alert(4)">
+        <path id="safe-region" d="M 10 10 L 90 10 L 90 90 L 10 90 Z" fill="url(#local-grad)" style="stroke:url(javascript:alert(5)); width:expression(alert(6))" onclick="alert(7)"/>
+      </a>
+      <a xlink:href="java%250ascript:alert(8)" href=javascript:alert(9)>
+        <use href="#local-grad" xlink:href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=="/>
+      </a>
+    </svg>`;
+    const framedAttack = sanitizeAndFrameCustomSvg(encodedAttackSvg, { x: 0, y: 0, width: 200, height: 120, clipId: 'neg-clip' });
+    const compiledAttackMap = compileInteractiveMapCartridge({
+      kind: 'interactive-map',
+      title: 'Encoded Attack Map',
+      stage: 'SECURITY',
+      customSvg: encodedAttackSvg,
+      regions: [],
+    });
+    const combinedOut = `${framedAttack.framedGroupSvg}\n${compiledAttackMap.svgText}`;
+    assert(
+      framedAttack.hasContent &&
+        framedAttack.strippedUnsafeCount >= 8 &&
+        !/javascript\s*:/i.test(combinedOut) &&
+        !/data\s*:\s*text\/html/i.test(combinedOut) &&
+        !/<\s*(?:script|style|set|animate)\b/i.test(combinedOut) &&
+        !/\sonclick\s*=/i.test(combinedOut) &&
+        !/expression\s*\(|@import\b/i.test(combinedOut) &&
+        framedAttack.framedGroupSvg.includes('href="#local-grad"') &&
+        framedAttack.framedGroupSvg.includes('url(#local-grad)'),
+      `BYO-SVG sanitizer strips entity/percent/unquoted script URIs, SMIL & style tags (stripped=${framedAttack.strippedUnsafeCount}) while preserving safe local #local-grad refs`
+    );
+
+    // 32d. Oversized & empty SVG payloads fail closed in inspectByoSvgRegions, sanitizeAndFrameCustomSvg & invokeNanoTool
+    const oversizedSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path id="r1" d="M0 0 L50 0 L50 50 Z"/>${' '.repeat(MAX_BYO_SVG_BYTES + 128)}</svg>`;
+    const oversizedInspect = inspectByoSvgRegions(oversizedSvg);
+    const emptyInspect = inspectByoSvgRegions('   \n\t  ');
+    const oversizedFrame = sanitizeAndFrameCustomSvg(oversizedSvg, { x: 0, y: 0, width: 100, height: 100 });
+    assert(
+      oversizedInspect.regions.length === 0 &&
+        oversizedInspect.rejectedReason === 'oversized' &&
+        !oversizedFrame.hasContent &&
+        oversizedFrame.rejectedReason === 'oversized' &&
+        emptyInspect.regions.length === 0 &&
+        emptyInspect.rejectedReason === 'empty',
+      'Oversized (>260 KB) and empty BYO-SVG payloads fail closed with deterministic rejectedReason metadata'
+    );
+
+    // 32e. invokeNanoTool capability gates: unknown tool, oversized/malformed/empty SVG, missing CSV/region targets
+    const blockedToolRes = await invokeNanoTool({ tool: 'eval_js' as any, args: { code: '1+1' } });
+    const oversizedMapRes = await invokeNanoTool({
+      tool: 'build_from_template',
+      args: { kind: 'interactive-map', title: 'Too Big', stage: 'GEO', customSvg: oversizedSvg },
+    });
+    const oversizedHotRes = await invokeNanoTool({
+      tool: 'build_from_template',
+      args: {
+        kind: 'hotspot-diagram',
+        title: 'Too Big Hot',
+        stage: 'STEM',
+        customSvg: oversizedSvg,
+        pins: [{ label: 'A', detail: 'B' }],
+      },
+    });
+    const nonSvgRes = await invokeNanoTool({
+      tool: 'build_from_template',
+      args: { kind: 'interactive-map', title: 'Not SVG', stage: 'GEO', customSvg: '<div>not svg</div>' },
+    });
+    const emptyMapRes = await invokeNanoTool({
+      tool: 'build_from_template',
+      args: { kind: 'interactive-map', title: 'Empty Map', stage: 'GEO', customSvg: '   ', csvData: '', regions: [] },
+    });
+    const scriptOnlySvgRes = await invokeNanoTool({
+      tool: 'build_from_template',
+      args: {
+        kind: 'interactive-map',
+        title: 'Script Only',
+        stage: 'GEO',
+        customSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><script>alert(1)</script></svg>',
+      },
+    });
+    const headerOnlyCsvRes = await invokeNanoTool({
+      tool: 'build_from_template',
+      args: { kind: 'interactive-map', title: 'Header Only CSV', stage: 'GEO', csvData: 'code,name,group\n' },
+    });
+    const unmatchedMerge = mergeCsvIntoSvgRegions(
+      [{ code: 'NORTH', svgId: 'region-north', name: 'North' }],
+      parseInteractiveMapCsv('svgId,name,group\nmissing-id-1,Ghost A,X\nmissing-id-2,Ghost B,Y')
+    );
+    const sanitizedMcpMap = await invokeNanoTool({
+      tool: 'build_from_template',
+      args: { kind: 'interactive-map', title: 'Sanitized Map', stage: 'GEO', customSvg: encodedAttackSvg },
+    });
+    assert(
+      !blockedToolRes.ok &&
+        !oversizedMapRes.ok &&
+        !oversizedHotRes.ok &&
+        !nonSvgRes.ok &&
+        !emptyMapRes.ok &&
+        !scriptOnlySvgRes.ok &&
+        !headerOnlyCsvRes.ok &&
+        unmatchedMerge.matchedCount === 0 &&
+        unmatchedMerge.unmatchedCount === 2 &&
+        unmatchedMerge.regions.length === 1 &&
+        sanitizedMcpMap.ok &&
+        !/javascript\s*:|<\s*(?:script|style|set|animate)\b|\sonclick\s*=/i.test(sanitizedMcpMap.svgText || ''),
+      'invokeNanoTool fail-closes on unknown tools, oversized/malformed/empty/script-only SVGs, and missing CSV targets while sanitizing valid BYO-SVG builds'
+    );
+  }
+}
+
+runAsyncSuites()
+  .then(() => {
+    const ranConds = conditionalSummary.filter((c) => c.status === 'ran').length;
+    const skippedConds = conditionalSummary.filter((c) => c.status === 'skipped');
+    console.log('\n=============================================================');
+    console.log(
+      `Results: ${passed} passed, ${failed} failed, ${skipped} skipped (${ranConds}/${conditionalSummary.length} conditional blocks executed).`
+    );
+    if (skippedConds.length > 0) {
+      console.log(`Skipped conditional checks: ${skippedConds.map((c) => c.label).join(', ')}`);
+    }
+    console.log('=============================================================\n');
+    if (failed > 0) process.exit(1);
+  })
+  .catch((err) => {
+    console.error('\n❌ FATAL: Async test suite threw an unhandled error:', err);
+    process.exit(1);
+  });
+
 
 

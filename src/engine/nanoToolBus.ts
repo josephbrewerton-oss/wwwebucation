@@ -23,6 +23,7 @@ import { hasBalancedParens, sanitizeSvgFragment } from './nanoRemixCopilot';
 import {
   compileAnySkillCartridge,
   parseInteractiveMapCsv,
+  inspectByoSvgRegions,
   type AnySkillCartridgeSpec,
   type SkillCartridgeKind,
   type CompiledSkillCartridge,
@@ -30,6 +31,7 @@ import {
   type InteractiveMapLayerMeta,
   type HotspotDiagramMotif,
 } from '../services/skillCartridgeCompilers';
+import { MAX_BYO_SVG_BYTES } from '../services/interactiveMapCompiler';
 import { normalizeStagePrimitives } from '../data/primitiveCatalogue';
 import { getSkillTemplateManifestSummary } from '../services/skillTemplateRegistry';
 import {
@@ -552,6 +554,23 @@ export function inspectCartridgeCompact(astText: string, svgText = ''): Cartridg
   };
 }
 
+function validateCustomSvgArg(raw: unknown): { ok: true; svg?: string } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, svg: undefined };
+  if (typeof raw !== 'string') return { ok: false, error: '"customSvg" must be a string containing an <svg> document.' };
+  if (raw.length > MAX_BYO_SVG_BYTES) {
+    return {
+      ok: false,
+      error: `"customSvg" exceeds the maximum allowed payload size (${MAX_BYO_SVG_BYTES} bytes).`,
+    };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, svg: undefined };
+  if (!/<svg[\s>]/i.test(trimmed)) {
+    return { ok: false, error: '"customSvg" must contain a valid <svg> root element.' };
+  }
+  return { ok: true, svg: trimmed };
+}
+
 function normalizeSkillSpec(args: Record<string, unknown>): {
   ok: true;
   spec: AnySkillCartridgeSpec;
@@ -619,10 +638,9 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
       'generic',
     ];
     const motif: HotspotDiagramMotif = validMotifs.includes(motifRaw) ? motifRaw : 'generic';
-    const customSvg =
-      typeof args.customSvg === 'string' && /<svg[\s>]/i.test(args.customSvg)
-        ? args.customSvg.slice(0, 260000)
-        : undefined;
+    const customSvgCheck = validateCustomSvgArg(args.customSvg);
+    if (!customSvgCheck.ok) return customSvgCheck;
+    const customSvg = customSvgCheck.svg;
     return {
       ok: true,
       spec: {
@@ -681,10 +699,9 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
   if (kind === 'drag-bucket' || kind === 'drag-order') {
     const rawZones = Array.isArray(args.zones) ? args.zones : [];
     const rawItems = Array.isArray(args.items) ? args.items : [];
-    const customSvg =
-      typeof args.customSvg === 'string' && /<svg[\s>]/i.test(args.customSvg)
-        ? args.customSvg.slice(0, 260000)
-        : undefined;
+    const customSvgCheck = validateCustomSvgArg(args.customSvg);
+    if (!customSvgCheck.ok) return customSvgCheck;
+    const customSvg = customSvgCheck.svg;
     const zones = rawZones.slice(0, 8).map((z: any, idx: number) => ({
       id: safeId(z?.id || `zone-${idx + 1}`, 'zone'),
       label: String(z?.label || `Zone ${idx + 1}`).trim().slice(0, 48),
@@ -744,10 +761,9 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
   }
 
   if (kind === 'interactive-map') {
-    const customSvg =
-      typeof args.customSvg === 'string' && /<svg[\s>]/i.test(args.customSvg)
-        ? args.customSvg.slice(0, 260000)
-        : undefined;
+    const customSvgCheck = validateCustomSvgArg(args.customSvg);
+    if (!customSvgCheck.ok) return customSvgCheck;
+    const customSvg = customSvgCheck.svg;
     const csvRegions =
       typeof args.csvData === 'string' && args.csvData.trim()
         ? parseInteractiveMapCsv(args.csvData)
@@ -795,6 +811,15 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
         ok: false,
         error: 'interactive-map requires at least 1 entry in "regions", "csvData", or a valid "customSvg".',
       };
+    }
+    if (customSvg) {
+      const inspected = inspectByoSvgRegions(customSvg);
+      if (inspected.regions.length === 0) {
+        return {
+          ok: false,
+          error: 'interactive-map "customSvg" contains zero detectable interactive vector regions after sanitization.',
+        };
+      }
     }
     const layers: InteractiveMapLayerMeta[] | undefined = Array.isArray(args.layers)
       ? args.layers.slice(0, 4).map((l: any, idx: number) => ({

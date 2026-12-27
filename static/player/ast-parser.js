@@ -293,6 +293,27 @@
       }
     }
 
+    // Fail-closed nesting-depth guard (O(N), zero allocations) against pathologically nested hostile AST payloads
+    {
+      const MAX_SEXPR_DEPTH = 128;
+      let d = 0;
+      let inQ = false;
+      for (let i = 0; i < astContent.length; i++) {
+        const cc = astContent.charCodeAt(i);
+        if (inQ) {
+          if (cc === 92) { i++; continue; }
+          if (cc === 34) inQ = false;
+          continue;
+        }
+        if (cc === 34) { inQ = true; continue; }
+        if (cc === 40) {
+          if (++d > MAX_SEXPR_DEPTH) return null;
+        } else if (cc === 41) {
+          if (d > 0) d--;
+        }
+      }
+    }
+
     // Compile-time (:for <var> (<start> <end> [<step>]) body...) / (:for <var> ("a" "b") body...)
     // and (:repeat ...) macro expander — supports nested loops and {{i}} / {{i+N}} / {{i-N}} / {{i*N}} placeholders.
     const expandForMacros = (src, depth = 0) => {
