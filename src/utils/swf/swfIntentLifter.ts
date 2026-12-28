@@ -15,14 +15,22 @@
  */
 
 import {
+  analyzeAndLiftAs3Abc,
+  type SwfAbcIntentResult,
+} from "./swfAbcIntentAnalyzer";
+import {
   liftAvm1ToNativeScript,
+  type SwfLiftedPoolBinding,
   type SwfTrackScriptTarget,
 } from "./swfActionScriptLifter";
+import { sanitizeAstIdent } from "./swfBinaryReader";
 import type {
   SwfActionRecord,
   SwfDisplayEntry,
   SwfIntentDetectedClip,
+  SwfIntentDetectedCollision,
   SwfIntentDetectedGrid,
+  SwfIntentDetectedPool,
   SwfIntentLiftMode,
   SwfIntentLiftReport,
   SwfParsedShape,
@@ -57,18 +65,19 @@ export interface SwfIntentLiftInput {
   emittedSpriteTimelines: SwfEmittedSpriteTimelineCandidate[];
   detectedGrids: SwfIntentDetectedGrid[];
   trackTargets?: SwfTrackScriptTarget[];
+  canonicalShapeIdMap?: Map<number, number>;
   svgDedupStats?: SwfSvgDedupStats;
 }
 
 export interface SwfIntentLiftOutput {
   report: SwfIntentLiftReport;
-  /** Native S-expression blocks (:clip-timelines, :grids) ready for insertion into (:scene ...). */
+  /** Native S-expression blocks (:clip-timelines, :grids, :entity-pools, :collides) ready for insertion into (:scene ...). */
   nativePrimitivesAst: string;
   /** Reusable (:use-skill "frame-timeline" ...) declaration emitted for clean lifted multi-frame timelines. */
   frameTimelineSkillAst: string;
   /** Additional lifted (:use-skill ...) declarations (e.g. arrow-mover, wasd-mover, morph-mask-reveal). */
   takeoverSkillsAst: string;
-  /** Capability-sandboxed (:script :id "swf-lifted-logic" ...) emitted when clean AVM1 logic lifts natively. */
+  /** Capability-sandboxed (:script :id "swf-lifted-logic" ...) emitted when clean AVM1 or AS3 logic lifts natively. */
   liftedScriptAst: string;
   /** Declarative gestures invoking lifted script handler functions (:action "call" :fn "..."). */
   liftedScriptGestures: string[];
@@ -86,6 +95,16 @@ export interface SwfIntentLiftOutput {
   liftedAimActor?: string;
   /** True when drag-and-drop rules were lifted directly onto stage-drop-zone skill. */
   liftedDropZoneActive?: boolean;
+  /** Pure-native AS3 (DoABC) lifted click gestures (zero-JS timeline actions). */
+  as3ClickGestures: string[];
+  /** Initial vars discovered during pure-native AS3 lifting. */
+  as3InitialVars: Array<{ name: string; initialVal: string | number }>;
+  /** Named read-only DynamicText instances bound by pure-native AS3 lifting. */
+  as3TextBindings: Array<{ instanceName: string; varName: string }>;
+  /** True when lifted AS3 code calls stop() on frame 1. */
+  as3EntryStops: boolean;
+  /** Native :entity-pool specs lifted from AVM1 attachMovie / duplicateMovieClip so stage emitter creates containers & <defs>. */
+  liftedPools: SwfIntentDetectedPool[];
   /** True when (:swf-vm "...") should be omitted completely for 100% native .ast / .astb execution. */
   omitSwfVm: boolean;
 }
@@ -409,6 +428,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     emittedSpriteTimelines,
     detectedGrids,
     trackTargets = [],
+    canonicalShapeIdMap,
     svgDedupStats,
   } = input;
 
@@ -776,7 +796,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     }
   }
 
-  // 1b4. AS3 / AVM2 ABC Signal Recognition (general-purpose takeover blueprints for Distiller & Nano)
+  // 1b4. AS3 / AVM2 ABC Signal Recognition & Pure-Native DoABC Lifting
   const abcSignalSet = new Set(ctx.abcSignals || []);
   if (abcSignalSet.size > 0) {
     if (abcSignalSet.has('KeyboardEvent')) detectedPatterns.add('keyboard-arcade-controls');
@@ -793,10 +813,313 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     if (abcSignalSet.has('TextField')) detectedPatterns.add('as3-text-input');
   }
 
+  let as3LiftResult: SwfAbcIntentResult | null = null;
+  if (
+    preferNativeIntentLift &&
+    vmFallbackReasons.has('actionscript3-abc') &&
+    vmFallbackReasons.size === 1 &&
+    ctx.abcBlocks.length > 0
+  ) {
+    const candidateAs3 = analyzeAndLiftAs3Abc(ctx, totalFrames, ctx.labels || []);
+    if (candidateAs3.canLiftPureNative) {
+      as3LiftResult = candidateAs3;
+      vmFallbackReasons.delete('actionscript3-abc');
+      for (const pat of candidateAs3.detectedPatterns) detectedPatterns.add(pat);
+      liftedReasons.push(
+        `Lifted AS3 DoABC (${candidateAs3.liftedHandlerCount} click handler(s), ${candidateAs3.liftedActionCount} action(s)) directly to pure native AST with zero AVM2 VM`
+      );
+    }
+  }
+
+  // 1b5. General-purpose AVM1 attachMovie / duplicateMovieClip + hitTest -> native :entity-pool & :collide detector
+  const detectedPools: SwfIntentDetectedPool[] = [];
+  const detectedCollisions: SwfIntentDetectedCollision[] = [];
+  const liftedPoolBindings = new Map<string, SwfLiftedPoolBinding>();
+  const liftedPoolVelocityVars = new Set<string>();
+  const liftedCollisionWhenKeys = new Set<string>();
+  let allPoolsCleanlyResolved = false;
+
+  const poolAndScriptBlockers = new Set([
+    'avm1-dynamic-clip-spawning',
+    'dynamic-export-linkage',
+    'avm1-clip-actions',
+    'avm1-enter-frame-loop',
+    'avm1-keyboard-polling',
+    'avm1-conditional-branching',
+    'avm1-script-event-handlers',
+    'avm1-timer-loop',
+    ...(dragClipSet.size > 0 ? ['avm1-drag-and-drop'] : []),
+  ]);
+  const hasHardNonPoolBlocker = Array.from(vmFallbackReasons).some((r) => !poolAndScriptBlockers.has(r));
+
+  if (
+    preferNativeIntentLift &&
+    !hasHardNonPoolBlocker &&
+    vmFallbackReasons.has('avm1-dynamic-clip-spawning')
+  ) {
+    const shapeByCharId = new Map<number, SwfParsedShape>();
+    for (const sh of ctx.shapes) {
+      if (!ctx.editTexts.has(sh.charId)) shapeByCharId.set(sh.charId, sh);
+    }
+
+    const exportsLower = new Map<string, number>();
+    for (const [expName, cid] of Object.entries(ctx.exportsMap || {})) {
+      exportsLower.set(expName.toLowerCase(), cid);
+    }
+
+    const resolveSimpleShapeCharId = (charId: number | undefined): number | null => {
+      if (!charId) return null;
+      if (shapeByCharId.has(charId)) return charId;
+      const sp = ctx.sprites.get(charId);
+      if (sp && sp.frameCount <= 1 && sp.actions.length === 0 && sp.frames.length > 0) {
+        const firstEntries = Array.from(sp.frames[0].entries.values());
+        if (firstEntries.length === 1 && shapeByCharId.has(firstEntries[0].characterId)) {
+          return firstEntries[0].characterId;
+        }
+      }
+      return null;
+    };
+
+    const rawPoolRequests = new Map<string, { sourceClip: string; poolBase: string }>();
+    for (const rec of allActionRecords) {
+      for (const pr of rec.poolRequests || []) {
+        const key = sanitizeAstIdent(pr.poolBase);
+        if (key && !rawPoolRequests.has(key)) {
+          rawPoolRequests.set(key, { sourceClip: pr.sourceClip, poolBase: pr.poolBase });
+        }
+      }
+      const stmts = [
+        ...(rec.statements || []),
+        ...(rec.enterFrameStatements || []),
+        ...((rec.eventHandlers || []).flatMap((eh) => eh.statements || [])),
+      ];
+      for (const st of stmts) {
+        if (st.kind === 'spawnPool' && st.poolBase) {
+          const key = sanitizeAstIdent(st.poolBase);
+          if (key && !rawPoolRequests.has(key)) {
+            rawPoolRequests.set(key, { sourceClip: st.sourceClip || st.poolBase, poolBase: st.poolBase });
+          }
+        }
+      }
+    }
+
+    // Collect constant per-frame pool velocities from enterFrame statements (e.g. bullet_y = (- bullet_y 8))
+    const poolVelPxPerFrame = new Map<string, { vx: number; vy: number }>();
+    for (const rec of allActionRecords) {
+      for (const st of [...(rec.enterFrameStatements || []), ...(rec.statements || [])]) {
+        if (st.kind !== 'setVar' || st.when || !st.varName || !st.expr) continue;
+        const mVar = st.varName.match(/^([a-zA-Z0-9_]+)_(x|y)$/);
+        if (!mVar) continue;
+        const baseKey = sanitizeAstIdent(mVar[1]);
+        if (!rawPoolRequests.has(baseKey)) continue;
+        const mStep = st.expr.match(/^\(\s*([+-])\s+([a-zA-Z0-9_]+)_(x|y)\s+(\d+(?:\.\d+)?)\s*\)$/);
+        if (!mStep || mStep[2] !== mVar[1] || mStep[3] !== mVar[2]) continue;
+        const step = (mStep[1] === '-' ? -1 : 1) * Number(mStep[4]);
+        const cur = poolVelPxPerFrame.get(baseKey) || { vx: 0, vy: 0 };
+        if (mVar[2] === 'x') cur.vx = step;
+        else cur.vy = step;
+        poolVelPxPerFrame.set(baseKey, cur);
+        liftedPoolVelocityVars.add(st.varName);
+      }
+    }
+
+    // Resolve each requested pool to a concrete canonical <defs> SVG shape & native :entity-pool spec
+    let canResolveAllPools = rawPoolRequests.size > 0;
+    const coveredExportCharIds = new Set<number>();
+
+    for (const [poolId, req] of rawPoolRequests.entries()) {
+      const exportChar =
+        ctx.exportsMap?.[req.sourceClip] ??
+        exportsLower.get(req.sourceClip.toLowerCase());
+      const namedSrc = namedEntries.get(req.sourceClip);
+      const rawCharId = exportChar ?? namedSrc?.characterId;
+      const shapeCharId = resolveSimpleShapeCharId(rawCharId);
+      if (!shapeCharId) {
+        canResolveAllPools = false;
+        break;
+      }
+      if (exportChar !== undefined) coveredExportCharIds.add(exportChar);
+
+      const canonicalId = canonicalShapeIdMap?.get(shapeCharId) ?? shapeCharId;
+      const shape = shapeByCharId.get(shapeCharId)!;
+      const w = Math.max(8, Math.round(shape.bbox?.w || 20));
+      const h = Math.max(8, Math.round(shape.bbox?.h || 20));
+      const r = Math.max(6, Math.round(Math.max(w, h) * 0.5));
+      const vel = poolVelPxPerFrame.get(poolId) || { vx: 0, vy: 0 };
+      const spawnVx = formatNumCompact(vel.vx * Math.max(1, nativeFps));
+      const spawnVy = formatNumCompact(vel.vy * Math.max(1, nativeFps));
+
+      const spawnOriginActor =
+        namedSrc && req.sourceClip
+          ? sanitizeAstIdent(req.sourceClip)
+          : undefined;
+      const defaultX = formatNumCompact(namedSrc?.matrix?.transX ?? stageW / 2);
+      const defaultY = formatNumCompact(namedSrc?.matrix?.transY ?? stageH / 2);
+
+      detectedPools.push({
+        id: poolId,
+        sourceClip: req.sourceClip,
+        charId: shapeCharId,
+        symbol: `#swf-shape-${canonicalId}`,
+        container: `#swf-pool-layer-${poolId}`,
+        capacity: 32,
+        width: w,
+        height: h,
+        radius: r,
+        spawnX: defaultX,
+        spawnY: defaultY,
+        spawnVx,
+        spawnVy,
+        bounds: 'despawn',
+        boundsRect: `0,0,${stageW},${stageH}`,
+        ttl: 8,
+        ...(spawnOriginActor ? { spawnOriginActor } : {}),
+      });
+      liftedPoolBindings.set(poolId, {
+        poolId,
+        spawnOriginActor,
+        defaultX,
+        defaultY,
+      });
+    }
+
+    // Ensure every ExportAssets entry is either lifted to a pool or a plain static shape (never an unlifted scripted sprite)
+    if (canResolveAllPools && Object.keys(ctx.exportsMap || {}).length > 0) {
+      for (const cid of Object.values(ctx.exportsMap)) {
+        if (coveredExportCharIds.has(cid)) continue;
+        if (!resolveSimpleShapeCharId(cid)) {
+          canResolveAllPools = false;
+          break;
+        }
+      }
+    }
+
+    if (canResolveAllPools && detectedPools.length > 0) {
+      allPoolsCleanlyResolved = true;
+      const poolIdSet = new Set(detectedPools.map((p) => p.id));
+
+      // Scan hitTest-guarded statements involving any lifted pool -> native (:collide ...) rules
+      const hitTestGroups = new Map<string, { clipA: string; clipB: string; stmts: Array<NonNullable<SwfActionRecord['statements']>[number]> }>();
+      const hitTestRe = /\(\s*<\s*\(\s*abs\s*\(\s*-\s+([a-zA-Z0-9_]+)_x\s+([a-zA-Z0-9_]+)_x\s*\)\s*\)\s+(\d+(?:\.\d+)?)\s*\)/;
+
+      for (const rec of allActionRecords) {
+        const allSt = [
+          ...(rec.statements || []),
+          ...(rec.enterFrameStatements || []),
+          ...((rec.eventHandlers || []).flatMap((eh) => eh.statements || [])),
+        ];
+        for (const st of allSt) {
+          if (!st.when) continue;
+          const m = st.when.match(hitTestRe);
+          if (!m) continue;
+          const aId = sanitizeAstIdent(m[1]);
+          const bId = sanitizeAstIdent(m[2]);
+          if (!poolIdSet.has(aId) && !poolIdSet.has(bId)) continue;
+          const g = hitTestGroups.get(st.when) || { clipA: aId, clipB: bId, stmts: [] };
+          g.stmts.push(st);
+          hitTestGroups.set(st.when, g);
+        }
+      }
+
+      // Check which stage actors actually have reactive x/y movement (vs fixed static placement)
+      const dynamicActorVars = new Set<string>();
+      for (const rec of allActionRecords) {
+        for (const st of [...(rec.statements || []), ...(rec.enterFrameStatements || [])]) {
+          if (st.kind === 'setVar' && st.varName) dynamicActorVars.add(st.varName);
+        }
+      }
+
+      for (const [whenKey, grp] of hitTestGroups.entries()) {
+        const aIsPool = poolIdSet.has(grp.clipA);
+        const bIsPool = poolIdSet.has(grp.clipB);
+        const poolA = aIsPool ? grp.clipA : grp.clipB;
+        const other = aIsPool ? grp.clipB : grp.clipA;
+        const otherIsPool = aIsPool ? bIsPool : aIsPool;
+
+        let despawnA = false;
+        let despawnB = false;
+        let incVar: string | undefined;
+        let delta: number | undefined;
+        let setVar: string | undefined;
+        let setVal: string | number | undefined;
+        let allStmtsSupported = grp.stmts.length > 0;
+
+        for (const st of grp.stmts) {
+          if (st.kind === 'removePool' && st.poolBase) {
+            const rid = sanitizeAstIdent(st.poolBase);
+            if (rid === poolA) despawnA = true;
+            else if (otherIsPool && rid === other) despawnB = true;
+            else allStmtsSupported = false;
+          } else if (st.kind === 'setVar' && st.varName && st.expr) {
+            if (st.varName === `${poolA}_visible` && st.expr.trim() === '0') {
+              despawnA = true;
+            } else if (otherIsPool && st.varName === `${other}_visible` && st.expr.trim() === '0') {
+              despawnB = true;
+            } else {
+              const mInc = st.expr.match(/^\(\s*([+-])\s+([a-zA-Z0-9_]+)\s+(\d+(?:\.\d+)?)\s*\)$/);
+              if (mInc && mInc[2] === st.varName && !incVar) {
+                incVar = st.varName;
+                delta = (mInc[1] === '-' ? -1 : 1) * Number(mInc[3]);
+              } else if (!setVar && /^-?\d+(?:\.\d+)?$/.test(st.expr.trim())) {
+                setVar = st.varName;
+                setVal = Number(st.expr.trim());
+              } else {
+                allStmtsSupported = false;
+              }
+            }
+          } else {
+            allStmtsSupported = false;
+          }
+        }
+
+        if (!allStmtsSupported) continue;
+
+        const col: SwfIntentDetectedCollision = {
+          a: poolA,
+          shape: 'aabb',
+          ...(despawnA ? { despawnA: true } : {}),
+          ...(despawnB ? { despawnB: true } : {}),
+          ...(incVar ? { incVar, delta: delta ?? 1 } : {}),
+          ...(setVar !== undefined && setVal !== undefined ? { setVar, setVal } : {}),
+          matchedWhenKeys: [whenKey],
+        };
+
+        if (otherIsPool) {
+          col.b = other;
+        } else {
+          const otherEntry = namedEntries.get(other);
+          const otherShape = otherEntry ? shapeByCharId.get(otherEntry.characterId) : undefined;
+          const ow = Math.max(12, Math.round(otherShape?.bbox?.w || 32));
+          const oh = Math.max(12, Math.round(otherShape?.bbox?.h || 32));
+          if (dynamicActorVars.has(`${other}_x`) || dynamicActorVars.has(`${other}_y`)) {
+            col.bX = `${other}_x`;
+            col.bY = `${other}_y`;
+            col.bW = ow;
+            col.bH = oh;
+          } else if (otherEntry) {
+            col.bX = formatNumCompact((otherEntry.matrix?.transX ?? 0) + (otherShape?.bbox?.x ?? 0) + ow * 0.5);
+            col.bY = formatNumCompact((otherEntry.matrix?.transY ?? 0) + (otherShape?.bbox?.y ?? 0) + oh * 0.5);
+            col.bW = ow;
+            col.bH = oh;
+          } else {
+            col.target = `#swf-inst-${other}`;
+          }
+        }
+
+        detectedCollisions.push(col);
+        liftedCollisionWhenKeys.add(whenKey);
+      }
+    } else {
+      detectedPools.length = 0;
+      liftedPoolBindings.clear();
+      liftedPoolVelocityVars.clear();
+    }
+  }
+
   // 1c. General-purpose AVM1 ActionScript -> Native Capability-Sandboxed (:script ...) Lifter:
   // When an SWF's remaining blockers are purely clean, self-contained AVM1 scripts (onEnterFrame loops,
-  // conditional branches, clipActions, eventHandlers, or multi-key/score logic) with zero hard VM-only
-  // dependencies (no ABC/AS3, no Flash audio/EditText/bitmaps/filters/RGB transforms/pools/unlifted opcodes),
+  // conditional branches, clipActions, eventHandlers, lifted :entity-pool spawns, or multi-key/score logic)
+  // with zero hard VM-only dependencies (no unlifted ABC/AS3, no Flash audio/EditText/bitmaps/filters/RGB transforms),
   // lift directly into a native (:script :id "swf-lifted-logic" ...) module powered by lazy ASTScriptVM and drop (:swf-vm)!
   const scriptLiftOnlyBlockers = new Set([
     'avm1-clip-actions',
@@ -806,6 +1129,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     'avm1-script-event-handlers',
     'avm1-timer-loop',
     ...(dragClipSet.size > 0 ? ['avm1-drag-and-drop'] : []),
+    ...(allPoolsCleanlyResolved ? ['avm1-dynamic-clip-spawning', 'dynamic-export-linkage'] : []),
   ]);
   let liftedScriptResult: ReturnType<typeof liftAvm1ToNativeScript> | null = null;
   const hasNonScriptBlocker = Array.from(vmFallbackReasons).some((r) => !scriptLiftOnlyBlockers.has(r));
@@ -817,7 +1141,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     })
   );
 
-  if (!liftedMoverSkill && !liftedDropZoneSkill && !liftedAimSkill && !hasNonScriptBlocker && (hasAnyScriptableBlocker || hasQuizButtons)) {
+  if (!liftedMoverSkill && !liftedDropZoneSkill && !liftedAimSkill && !as3LiftResult && !hasNonScriptBlocker && (hasAnyScriptableBlocker || hasQuizButtons)) {
     const candidate = liftAvm1ToNativeScript({
       ctx,
       entryFrame,
@@ -825,8 +1149,18 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
       playableFrameCount,
       trackTargets,
       allowDragDropCoexist: dragClipSet.size > 0,
+      ...(allPoolsCleanlyResolved
+        ? {
+            liftedPools: liftedPoolBindings,
+            liftedPoolVelocityVars,
+            liftedCollisionWhenKeys,
+          }
+        : {}),
     });
     const liftedCapSet = new Set(candidate.liftedCapabilities || []);
+    if (allPoolsCleanlyResolved && liftedCapSet.has('avm1-dynamic-clip-spawning')) {
+      liftedCapSet.add('dynamic-export-linkage');
+    }
     const coversAllRemaining = Array.from(vmFallbackReasons).every((r) => liftedCapSet.has(r));
     if (candidate.lifted && coversAllRemaining) {
       liftedScriptResult = candidate;
@@ -841,6 +1175,12 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
           : '.drop-target';
         liftedDropZoneSkill = { targetSel, zonesSel, snap: dropZoneSet.size > 0 };
         detectedPatterns.add('drag-and-drop-lifted');
+      }
+      if (allPoolsCleanlyResolved && detectedPools.length > 0) {
+        detectedPatterns.add('native-entity-pool-lifted');
+        liftedReasons.push(
+          `Lifted ${detectedPools.length} AVM1 attachMovie/duplicateMovieClip pool(s)${detectedCollisions.length > 0 ? ` & ${detectedCollisions.length} hitTest collision rule(s)` : ''} directly onto zero-GC (:entity-pool) & (:collide)`
+        );
       }
       detectedPatterns.add('avm1-lifted-to-native-script');
       for (const cp of candidate.classroomPatterns || []) {
@@ -1135,6 +1475,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
   const astSections: string[] = [];
   let frameTimelineSkillAst = '';
 
+  const effectiveEntryStops = Boolean(entryStops || as3LiftResult?.entryStops);
   if (useFrameTimelineSkill) {
     const safeFps = Math.max(1, Number(nativeFps.toFixed(2)) || 24);
     const labelPairs: string[] = [];
@@ -1145,7 +1486,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
       }
     }
     const labelsAttr = labelPairs.length > 0 ? ` :labels "${escapeAstString(labelPairs.join(','))}"` : '';
-    frameTimelineSkillAst = `  (:use-skill "frame-timeline" :timeline "swf" :frames ${totalFrames} :fps ${safeFps} :start-frame 1 :start-playing ${entryStops ? 0 : 1} :loop 1${labelsAttr})\n`;
+    frameTimelineSkillAst = `  (:use-skill "frame-timeline" :timeline "swf" :frames ${totalFrames} :fps ${safeFps} :start-frame 1 :start-playing ${effectiveEntryStops ? 0 : 1} :loop 1${labelsAttr})\n`;
   }
 
   if (omitSwfVm && detectedClips.length > 0) {
@@ -1165,6 +1506,35 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     astSections.push(`\n  (:grids (\n${gridLines.join('\n')}\n  ))\n`);
   }
 
+  const poolsLiftedActive = Boolean(omitSwfVm && allPoolsCleanlyResolved && detectedPools.length > 0);
+  if (poolsLiftedActive) {
+    const poolLines = detectedPools.map((p) =>
+      `    (:entity-pool :id "${escapeAstString(p.id)}" :symbol "${escapeAstString(p.symbol)}" :container "${escapeAstString(p.container)}" :capacity ${p.capacity} :width ${p.width} :height ${p.height} :radius ${p.radius} :spawn-x ${p.spawnX} :spawn-y ${p.spawnY} :spawn-vx ${p.spawnVx} :spawn-vy ${p.spawnVy} :bounds "${p.bounds}" :bounds-rect "${escapeAstString(p.boundsRect)}" :ttl ${p.ttl})`
+    );
+    astSections.push(`\n  (:entity-pools (\n${poolLines.join('\n')}\n  ))\n`);
+  }
+
+  if (poolsLiftedActive && detectedCollisions.length > 0) {
+    const collideLines = detectedCollisions.map((c) => {
+      const parts = [`:a "${escapeAstString(c.a)}"`];
+      if (c.b) parts.push(`:b "${escapeAstString(c.b)}"`);
+      if (c.target) parts.push(`:target "${escapeAstString(c.target)}"`);
+      if (c.bX !== undefined) parts.push(`:b-x ${typeof c.bX === 'number' ? c.bX : `"${escapeAstString(c.bX)}"`}`);
+      if (c.bY !== undefined) parts.push(`:b-y ${typeof c.bY === 'number' ? c.bY : `"${escapeAstString(c.bY)}"`}`);
+      if (c.bW !== undefined) parts.push(`:b-w ${c.bW}`);
+      if (c.bH !== undefined) parts.push(`:b-h ${c.bH}`);
+      parts.push(`:shape "${c.shape}"`);
+      if (c.despawnA) parts.push(`:despawn-a true`);
+      if (c.despawnB) parts.push(`:despawn-b true`);
+      if (c.incVar) parts.push(`:inc-var "${escapeAstString(c.incVar)}" :delta ${c.delta ?? 1}`);
+      if (c.setVar !== undefined && c.setVal !== undefined) {
+        parts.push(`:set-var "${escapeAstString(c.setVar)}" :set-val ${typeof c.setVal === 'number' ? c.setVal : `"${escapeAstString(c.setVal)}"`}`);
+      }
+      return `    (:collide ${parts.join(' ')})`;
+    });
+    astSections.push(`\n  (:collides (\n${collideLines.join('\n')}\n  ))\n`);
+  }
+
   if (svgDedupStats && (svgDedupStats.deduplicatedShapes > 0 || svgDedupStats.prunedUnusedDefs > 0)) {
     detectedPatterns.add('svg-symbol-deduplicated');
     liftedReasons.push(
@@ -1173,7 +1543,27 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
   }
 
   const recommendedSkills = Array.from(recommendedSkillsSet);
-  const scriptLiftedActive = Boolean(omitSwfVm && liftedScriptResult?.lifted);
+  const as3LiftedActive = Boolean(omitSwfVm && as3LiftResult?.canLiftPureNative);
+  const avm1ScriptLiftedActive = Boolean(omitSwfVm && liftedScriptResult?.lifted);
+  const as3ScriptLiftedActive = Boolean(as3LiftedActive && as3LiftResult?.scriptAst);
+  const scriptLiftedActive = avm1ScriptLiftedActive || as3ScriptLiftedActive;
+
+  const finalScriptAst = avm1ScriptLiftedActive && liftedScriptResult
+    ? liftedScriptResult.scriptAst
+    : as3ScriptLiftedActive && as3LiftResult
+    ? as3LiftResult.scriptAst
+    : '';
+  const finalScriptGestures = avm1ScriptLiftedActive && liftedScriptResult
+    ? liftedScriptResult.scriptGestures
+    : as3ScriptLiftedActive && as3LiftResult
+    ? as3LiftResult.scriptGestures
+    : [];
+  const finalScriptVars = avm1ScriptLiftedActive && liftedScriptResult
+    ? liftedScriptResult.referencedVars
+    : as3ScriptLiftedActive && as3LiftResult
+    ? as3LiftResult.referencedVars.map((v) => v.name)
+    : [];
+
   const report: SwfIntentLiftReport = {
     liftMode,
     canDropSwfVm,
@@ -1182,17 +1572,22 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
       clipTimelines: omitSwfVm ? detectedClips.filter((c) => c.kind !== 'morph').length : 0,
       morphTimelines: omitSwfVm ? detectedClips.filter((c) => c.kind === 'morph').length : 0,
       grids: omitSwfVm ? detectedGrids.length : 0,
-      entityPools: 0,
-      collisions: 0,
+      entityPools: poolsLiftedActive ? detectedPools.length : 0,
+      collisions: poolsLiftedActive ? detectedCollisions.length : 0,
       interactiveButtons: ctx.buttons.size,
       keyBindings: usedKeysCount,
       frameTimelines: useFrameTimelineSkill ? 1 : 0,
       stateButtons: liftedStateButtonsCount,
       ...(liftedDynamicTextCount > 0 ? { liftedDynamicTexts: liftedDynamicTextCount } : {}),
+      ...(as3LiftedActive && as3LiftResult && as3LiftResult.liftedHandlerCount > 0
+        ? { liftedAs3Handlers: as3LiftResult.liftedHandlerCount }
+        : {}),
       ...(scriptLiftedActive
         ? {
             liftedScripts: 1,
-            liftedScriptHandlers: liftedScriptResult?.handlerCount || 0,
+            liftedScriptHandlers: avm1ScriptLiftedActive
+              ? (liftedScriptResult?.handlerCount || 0)
+              : (as3LiftResult?.liftedHandlerCount || 0),
             ...(liftedScriptResult && liftedScriptResult.timerCount > 0 ? { liftedTimers: liftedScriptResult.timerCount } : {}),
           }
         : {}),
@@ -1205,6 +1600,8 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     vmFallbackReasons: Array.from(vmFallbackReasons),
     ...(detectedGrids.length > 0 ? { detectedGrids } : {}),
     ...(detectedClips.length > 0 ? { detectedClips } : {}),
+    ...(poolsLiftedActive ? { detectedPools } : {}),
+    ...(poolsLiftedActive && detectedCollisions.length > 0 ? { detectedCollisions } : {}),
     ...(svgDedupStats ? { svgDedupStats } : {}),
   };
 
@@ -1213,15 +1610,20 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     nativePrimitivesAst: astSections.join(''),
     frameTimelineSkillAst,
     takeoverSkillsAst: emittedTakeoverSkillLines.length > 0 ? `${emittedTakeoverSkillLines.join('\n')}\n` : '',
-    liftedScriptAst: scriptLiftedActive && liftedScriptResult ? liftedScriptResult.scriptAst : '',
-    liftedScriptGestures: scriptLiftedActive && liftedScriptResult ? liftedScriptResult.scriptGestures : [],
-    liftedScriptVars: scriptLiftedActive && liftedScriptResult ? liftedScriptResult.referencedVars : [],
-    liftedScriptButtonIds: scriptLiftedActive && liftedScriptResult ? liftedScriptResult.liftedButtonIds : [],
-    scriptOwnsActionRules: scriptLiftedActive,
+    liftedScriptAst: finalScriptAst,
+    liftedScriptGestures: finalScriptGestures,
+    liftedScriptVars: finalScriptVars,
+    liftedScriptButtonIds: avm1ScriptLiftedActive && liftedScriptResult ? liftedScriptResult.liftedButtonIds : [],
+    scriptOwnsActionRules: avm1ScriptLiftedActive,
     useFrameTimelineSkill,
     liftedMoverActor: omitSwfVm && liftedMoverSkill ? liftedMoverSkill.actor : undefined,
     liftedAimActor: omitSwfVm && liftedAimSkill ? liftedAimSkill.actor : undefined,
     liftedDropZoneActive: Boolean(omitSwfVm && liftedDropZoneSkill),
+    as3ClickGestures: as3LiftedActive && as3LiftResult ? as3LiftResult.clickGestures : [],
+    as3InitialVars: as3LiftedActive && as3LiftResult ? as3LiftResult.referencedVars : [],
+    as3TextBindings: as3LiftedActive && as3LiftResult ? as3LiftResult.textBindings : [],
+    as3EntryStops: Boolean(as3LiftedActive && as3LiftResult?.entryStops),
+    liftedPools: poolsLiftedActive ? detectedPools : [],
     omitSwfVm,
   };
 }

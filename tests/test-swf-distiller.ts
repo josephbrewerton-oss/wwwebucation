@@ -148,7 +148,7 @@ async function runSampleDistillTest(
   expectedMinStates: number
 ) {
   const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-  const parsed = await transpileSwfToAst(ab, name);
+  const parsed = await transpileSwfToAst(ab, name, { preferNativeIntentLift: false });
   assert.equal(parsed.success, true, `${name} SWF parse failed`);
   const vmMatch = parsed.astSource.match(/\(:swf-vm\s+"([^"]+)"\)/);
   assert.ok(vmMatch && vmMatch[1], `${name} missing (:swf-vm ...) payload in astSource`);

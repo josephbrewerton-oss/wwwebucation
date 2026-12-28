@@ -13,7 +13,15 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { loadAvm1RuntimeIntoSandbox } from './invariants/harness';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
-import { buildFlashArcadeSampleSwf, buildFlashPendulumSampleSwf } from '../src/utils/swfSampleBuilder';
+import {
+  AbcBuilder,
+  buildDoAbc2Tag,
+  buildFileAttributesTag,
+  buildFlashArcadeSampleSwf,
+  buildFlashAs3LabSampleSwf,
+  buildFlashPendulumSampleSwf,
+  buildSymbolClassTag,
+} from '../src/utils/swfSampleBuilder';
 import { parseSExpr } from '../src/utils/sexprParser';
 import { compileAstTextToBytecode, compileSceneToBytecode, decompileBytecodeToScene, isAstBytecode } from '../src/utils/astBytecode';
 import {
@@ -4034,6 +4042,442 @@ async function runSimulations() {
       passed: errors.length === 0,
       durationMs: duration,
       details: 'Verified AVM1 startDrag/hitTest lifts natively to stage-drop-zone, Math.atan2/_xmouse lifts natively to aim-target (zero VM), SharedObject recommends local-save, and AS3 ABC signals produce accurate skill blueprints.',
+      errors,
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // SIMULATION 28: DefineButton2 SVG Filters, Pure-Native AS3 DoABC Lifting &
+  //                AVM1 attachMovie + hitTest -> Native :entity-pool & :collide
+  // --------------------------------------------------------------------------
+  {
+    const start = performance.now();
+    const errors: string[] = [];
+
+    // Case A: DefineButton2 (Tag 34) with Over-state GlowFilter + Down-state DropShadowFilter & BlendMode
+    {
+      const tw = new BitWriter();
+      writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 120, 40, [37, 99, 235, 255]));
+      writeTag(tw, 22, buildRectShapeTag(2, 0, 0, 120, 40, [56, 189, 248, 255]));
+
+      const btn = new BitWriter();
+      btn.writeUI16(10); // buttonId
+      btn.writeUI8(0); // flags (push button)
+      btn.writeUI16(0); // actionOffset (no actions)
+
+      // Record 1: Up state (0x01) + HitTest (0x08), no filter/blend
+      btn.writeUI8(0x09);
+      btn.writeUI16(1);
+      btn.writeUI16(1);
+      btn.writeMatrix({});
+      btn.writeBits(0, 1); // CXFORMWITHALPHA: hasAdd=0
+      btn.writeBits(0, 1); // hasMult=0
+      btn.writeBits(0, 4); // nBits=0
+      btn.syncBits();
+
+      // Record 2: Over state (0x02) + HasFilterList (0x10) -> GlowFilter (id=2)
+      btn.writeUI8(0x12);
+      btn.writeUI16(2);
+      btn.writeUI16(2);
+      btn.writeMatrix({});
+      btn.writeBits(0, 1); btn.writeBits(0, 1); btn.writeBits(0, 4); btn.syncBits();
+      btn.writeUI8(1); // 1 filter
+      btn.writeUI8(2); // GlowFilter
+      btn.writeUI8(56); btn.writeUI8(189); btn.writeUI8(248); btn.writeUI8(255); // RGBA cyan
+      btn.writeUI32(6 << 16); // blurX = 6.0 (FIXED)
+      btn.writeUI32(6 << 16); // blurY = 6.0 (FIXED)
+      btn.writeUI16(2 << 8); // strength = 2.0 (FIXED8)
+      btn.writeUI8(1); // passes=1
+
+      // Record 3: Down state (0x04) + HasFilterList (0x10) + HasBlendMode (0x20) -> DropShadowFilter (id=0) + Screen (8)
+      btn.writeUI8(0x34);
+      btn.writeUI16(2);
+      btn.writeUI16(3);
+      btn.writeMatrix({});
+      btn.writeBits(0, 1); btn.writeBits(0, 1); btn.writeBits(0, 4); btn.syncBits();
+      btn.writeUI8(1); // 1 filter
+      btn.writeUI8(0); // DropShadowFilter
+      btn.writeUI8(15); btn.writeUI8(23); btn.writeUI8(42); btn.writeUI8(220); // RGBA dark shadow
+      btn.writeUI32(4 << 16); // blurX = 4.0
+      btn.writeUI32(4 << 16); // blurY = 4.0
+      btn.writeUI32(Math.round(0.785 * 65536)); // angle ~45deg
+      btn.writeUI32(5 << 16); // distance = 5.0
+      btn.writeUI16(1 << 8); // strength = 1.0
+      btn.writeUI8(1); // passes=1
+      btn.writeUI8(8); // blendMode = screen
+
+      btn.writeUI8(0); // end of button records
+      writeTag(tw, 34, btn.toByteArray());
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 10, matrix: { txPx: 100, tyPx: 80 } }));
+      writeTag(tw, 1, new Uint8Array(0));
+      writeTag(tw, 0, new Uint8Array(0));
+
+      const res = await transpileSwfToAst(assembleFwsSwf(400, 240, 24, 1, tw.toByteArray(), 8), 'swf-btn2-filters');
+      if (!res.success) {
+        errors.push(`Case A DefineButton2 transpile failed: ${res.error}`);
+      } else {
+        if (!res.svgMarkup.includes('<filter id="swf-btn-flt-1"') || !res.svgMarkup.includes('<filter id="swf-btn-flt-2"')) {
+          errors.push('Case A expected 2 deduplicated pure-SVG <filter id="swf-btn-flt-N"> defs for DefineButton2');
+        }
+        if (!res.svgMarkup.includes('filter="url(#swf-btn-flt-1)"') || !res.svgMarkup.includes('filter="url(#swf-btn-flt-2)"')) {
+          errors.push('Case A expected DefineButton2 Over/Down state <g> elements to reference filter="url(#swf-btn-flt-N)"');
+        }
+        if (!res.svgMarkup.includes('mix-blend-mode:screen')) {
+          errors.push('Case A expected DefineButton2 Down state blendMode=8 to emit mix-blend-mode:screen');
+        }
+      }
+    }
+
+    // Case B: Pure-Native AS3 DoABC2 Multi-Frame Interactive Slide Deck (Zero AVM2 VM)
+    {
+      const tw = new BitWriter();
+      writeTag(tw, 69, buildFileAttributesTag(true));
+      writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 120, 40, [14, 165, 233, 255]));
+      writeTag(tw, 22, buildRectShapeTag(2, 0, 0, 120, 40, [34, 197, 94, 255]));
+
+      const abc = new AbcBuilder();
+      const qMouseEvent = abc.addQName('flash.events', 'MouseEvent');
+      const qClick = abc.addQName('', 'CLICK');
+      const qAddEv = abc.addQName('', 'addEventListener');
+      const qStop = abc.addQName('', 'stop');
+      const qNextFrame = abc.addQName('', 'nextFrame');
+      const qGotoAndStop = abc.addQName('', 'gotoAndStop');
+      const qNextBtn = abc.addQName('', 'nextBtn');
+      const qBackBtn = abc.addQName('', 'backBtn');
+      const qOnNext = abc.addQName('', 'onNext');
+      const qOnBack = abc.addQName('', 'onBack');
+      const qObject = abc.addQName('', 'Object');
+      const qMovieClip = abc.addQName('flash.display', 'MovieClip');
+      const qDoc = abc.addQName('', 'SlideDeckDoc');
+
+      const onNextIdx = abc.addMethod({
+        name: 'onNext',
+        paramCount: 1,
+        build: (c) => {
+          c.op(0xd0).op(0x30); // getlocal_0; pushscope
+          c.op(0x5d).u30(qNextFrame).op(0x4f).u30(qNextFrame).u30(0); // nextFrame()
+          c.op(0x47);
+        },
+      });
+      const onBackIdx = abc.addMethod({
+        name: 'onBack',
+        paramCount: 1,
+        build: (c) => {
+          c.op(0xd0).op(0x30);
+          c.op(0x5d).u30(qGotoAndStop).op(0x24).s8(1).op(0x4f).u30(qGotoAndStop).u30(1); // gotoAndStop(1)
+          c.op(0x47);
+        },
+      });
+      const iinitIdx = abc.addMethod({
+        name: 'SlideDeckDoc',
+        build: (c) => {
+          c.op(0xd0).op(0x30);
+          c.op(0xd0).op(0x49).u30(0); // constructsuper(0)
+          c.op(0x5d).u30(qStop).op(0x4f).u30(qStop).u30(0); // stop()
+          // nextBtn.addEventListener(MouseEvent.CLICK, onNext)
+          c.op(0xd0).op(0x66).u30(qNextBtn)
+            .op(0x60).u30(qMouseEvent).op(0x66).u30(qClick)
+            .op(0xd0).op(0x66).u30(qOnNext)
+            .op(0x4f).u30(qAddEv).u30(2);
+          // backBtn.addEventListener(MouseEvent.CLICK, onBack)
+          c.op(0xd0).op(0x66).u30(qBackBtn)
+            .op(0x60).u30(qMouseEvent).op(0x66).u30(qClick)
+            .op(0xd0).op(0x66).u30(qOnBack)
+            .op(0x4f).u30(qAddEv).u30(2);
+          c.op(0x47);
+        },
+      });
+      const clsIdx = abc.addClass({
+        ns: '',
+        name: 'SlideDeckDoc',
+        superNs: 'flash.display',
+        superName: 'MovieClip',
+        iinit: iinitIdx,
+        methods: [
+          { name: 'onNext', methodIdx: onNextIdx },
+          { name: 'onBack', methodIdx: onBackIdx },
+        ],
+      });
+      const sinitIdx = abc.addMethod({
+        name: 'sinit',
+        build: (c) => {
+          c.op(0xd0).op(0x30)
+            .op(0x65).u8(0)
+            .op(0x60).u30(qObject).op(0x30)
+            .op(0x60).u30(qMovieClip).op(0x30)
+            .op(0x60).u30(qMovieClip)
+            .op(0x58).u30(clsIdx)
+            .op(0x1d).op(0x1d)
+            .op(0x68).u30(qDoc)
+            .op(0x47);
+        },
+      });
+      abc.addScript(sinitIdx, [clsIdx]);
+
+      writeTag(tw, 82, buildDoAbc2Tag('SlideDeckDoc', abc.build()));
+      writeTag(tw, 76, buildSymbolClassTag([{ id: 0, name: 'SlideDeckDoc' }]));
+      // Frame 1: nextBtn
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 1, name: 'nextBtn', matrix: { txPx: 220, tyPx: 140 } }));
+      writeTag(tw, 1, new Uint8Array(0));
+      // Frame 2: remove nextBtn, place backBtn
+      writeTag(tw, 28, buildRemoveObject2Tag(1));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 2, characterId: 2, name: 'backBtn', matrix: { txPx: 40, tyPx: 140 } }));
+      writeTag(tw, 1, new Uint8Array(0));
+      writeTag(tw, 0, new Uint8Array(0));
+
+      const res = await transpileSwfToAst(assembleFwsSwf(400, 240, 24, 2, tw.toByteArray(), 10), 'swf-as3-slides-native');
+      const lift = res.metadata?.intentLift;
+      if (!res.success || !lift) {
+        errors.push(`Case B AS3 slides transpile failed: ${res.error}`);
+      } else {
+        if (lift.liftMode !== 'pure-native-ast' || !lift.vmOmitted || res.astSource.includes('(:swf-vm')) {
+          errors.push(`Case B expected pure-native-ast with zero (:swf-vm), got mode=${lift.liftMode}, reasons=${JSON.stringify(lift.vmFallbackReasons)}`);
+        }
+        if (!res.astSource.includes('(:use-skill "frame-timeline"') || !res.astSource.includes(':start-playing 0')) {
+          errors.push('Case B expected (:use-skill "frame-timeline" ... :start-playing 0) from AS3 stop()');
+        }
+        if (!res.astSource.includes(':target "#swf-inst-nextBtn" :action "timeline-next"')) {
+          errors.push('Case B expected zero-JS (:on-click :target "#swf-inst-nextBtn" :action "timeline-next")');
+        }
+        if (!res.astSource.includes(':target "#swf-inst-backBtn" :action "timeline-goto" :timeline "swf" :frame 1 :play false')) {
+          errors.push('Case B expected zero-JS (:on-click :target "#swf-inst-backBtn" :action "timeline-goto" :timeline "swf" :frame 1 :play false)');
+        }
+        const bin = compileAstTextToBytecode(res.astSource);
+        if (!isAstBytecode(bin)) {
+          errors.push('Case B lifted AS3 AST failed .astb bytecode compilation');
+        }
+      }
+    }
+
+    // Case C: Pure-Native AS3 Click Counter + Read-Only DynamicText (.text) + Honest Bailout on Complex AS3 Lab
+    {
+      const tw = new BitWriter();
+      writeTag(tw, 69, buildFileAttributesTag(true));
+      writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 120, 40, [245, 158, 11, 255]));
+      // Read-only DynamicText (charId=5, instance="hud")
+      const etBw = new BitWriter();
+      etBw.writeUI16(5);
+      etBw.writeRect(20, 260, 20, 50);
+      etBw.syncBits();
+      etBw.writeUI8(0x85); // HasText | HasTextColor | HasFont (NOT editable)
+      etBw.writeUI8(0x00);
+      etBw.writeUI16(1);
+      etBw.writeUI16(18 * 20);
+      etBw.writeUI8(248); etBw.writeUI8(250); etBw.writeUI8(252); etBw.writeUI8(255);
+      etBw.writeString('');
+      etBw.writeString('Score: 0');
+      writeTag(tw, 37, etBw.toByteArray());
+
+      const abc = new AbcBuilder();
+      const qMouseEvent = abc.addQName('flash.events', 'MouseEvent');
+      const qClick = abc.addQName('', 'CLICK');
+      const qAddEv = abc.addQName('', 'addEventListener');
+      const qAddBtn = abc.addQName('', 'addBtn');
+      const qHud = abc.addQName('', 'hud');
+      const qText = abc.addQName('', 'text');
+      const qScore = abc.addQName('', 'score');
+      const qOnAdd = abc.addQName('', 'onAdd');
+      const qObject = abc.addQName('', 'Object');
+      const qSprite = abc.addQName('flash.display', 'Sprite');
+      const qDoc = abc.addQName('', 'CounterDoc');
+      const sPrefix = abc.addString('Score: ');
+
+      const onAddIdx = abc.addMethod({
+        name: 'onAdd',
+        paramCount: 1,
+        build: (c) => {
+          c.op(0xd0).op(0x30);
+          // this.score = this.score + 1
+          c.op(0xd0).op(0xd0).op(0x66).u30(qScore).op(0x24).s8(1).op(0xa0).op(0x61).u30(qScore);
+          // this.hud.text = "Score: " + this.score
+          c.op(0xd0).op(0x66).u30(qHud).op(0x2c).u30(sPrefix).op(0xd0).op(0x66).u30(qScore).op(0xa0).op(0x61).u30(qText);
+          c.op(0x47);
+        },
+      });
+      const iinitIdx = abc.addMethod({
+        name: 'CounterDoc',
+        build: (c) => {
+          c.op(0xd0).op(0x30);
+          c.op(0xd0).op(0x49).u30(0);
+          c.op(0xd0).op(0x24).s8(0).op(0x61).u30(qScore); // this.score = 0
+          c.op(0xd0).op(0x66).u30(qAddBtn)
+            .op(0x60).u30(qMouseEvent).op(0x66).u30(qClick)
+            .op(0xd0).op(0x66).u30(qOnAdd)
+            .op(0x4f).u30(qAddEv).u30(2);
+          c.op(0x47);
+        },
+      });
+      const clsIdx = abc.addClass({
+        ns: '',
+        name: 'CounterDoc',
+        superNs: 'flash.display',
+        superName: 'Sprite',
+        iinit: iinitIdx,
+        slots: [{ name: 'score' }],
+        methods: [{ name: 'onAdd', methodIdx: onAddIdx }],
+      });
+      const sinitIdx = abc.addMethod({
+        name: 'sinit',
+        build: (c) => {
+          c.op(0xd0).op(0x30)
+            .op(0x65).u8(0)
+            .op(0x60).u30(qObject).op(0x30)
+            .op(0x60).u30(qSprite).op(0x30)
+            .op(0x60).u30(qSprite)
+            .op(0x58).u30(clsIdx)
+            .op(0x1d).op(0x1d)
+            .op(0x68).u30(qDoc)
+            .op(0x47);
+        },
+      });
+      abc.addScript(sinitIdx, [clsIdx]);
+
+      writeTag(tw, 82, buildDoAbc2Tag('CounterDoc', abc.build()));
+      writeTag(tw, 76, buildSymbolClassTag([{ id: 0, name: 'CounterDoc' }]));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 5, name: 'hud' }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 2, characterId: 1, name: 'addBtn', matrix: { txPx: 140, tyPx: 120 } }));
+      writeTag(tw, 1, new Uint8Array(0));
+      writeTag(tw, 0, new Uint8Array(0));
+
+      const res = await transpileSwfToAst(assembleFwsSwf(400, 240, 24, 1, tw.toByteArray(), 10), 'swf-as3-counter-native');
+      const lift = res.metadata?.intentLift;
+      if (!res.success || !lift) {
+        errors.push(`Case C AS3 counter transpile failed: ${res.error}`);
+      } else {
+        if (lift.liftMode !== 'pure-native-ast' || !lift.vmOmitted || res.astSource.includes('(:swf-vm')) {
+          errors.push(`Case C expected pure-native-ast with zero (:swf-vm), got mode=${lift.liftMode}, reasons=${JSON.stringify(lift.vmFallbackReasons)}`);
+        }
+        if (!res.astSource.includes('(:script :id "swf-lifted-logic"') || !res.astSource.includes(':attr "textContent" :expr "swf_txt_hud"')) {
+          errors.push('Case C expected (:script "swf-lifted-logic") and reactive textContent binding for swf_txt_hud');
+        }
+        // Live execution in ASTScriptVM
+        const scriptVmSrc = fs.readFileSync(path.join(process.cwd(), 'static/player/ast-script-vm.js'), 'utf-8');
+        const sb: any = { console, Math, Number, String, Boolean, Array, Object, Date, JSON, isNaN, isFinite, parseFloat, parseInt };
+        sb.window = sb;
+        sb.self = sb;
+        vm.createContext(sb);
+        vm.runInContext(scriptVmSrc, sb);
+        const parsedScene = decompileBytecodeToScene(compileAstTextToBytecode(res.astSource));
+        const liveVars: Record<string, any> = { score: 0, swf_txt_hud: 'Score: 0' };
+        const mockEng = {
+          vars: liveVars,
+          setVar: (k: string, v: any) => { liveVars[k] = v; },
+        };
+        const sc = (parsedScene.scripts || [])[0];
+        if (!sc) {
+          errors.push('Case C compiled .astb did not preserve lifted AS3 (:script)');
+        } else {
+          const svm = new sb.ASTScriptVM(mockEng);
+          svm.loadScript(sc.code, { maxSteps: 10000 });
+          svm.call('onAs3Click_1');
+          if (liveVars.score !== 1 || liveVars.swf_txt_hud !== 'Score: 1') {
+            errors.push(`Case C live ASTScriptVM expected score=1 & swf_txt_hud="Score: 1", got score=${liveVars.score}, hud=${liveVars.swf_txt_hud}`);
+          }
+        }
+      }
+
+      // Honest bailout check: complex AS3 Lab must retain AVM2
+      const complexAs3Res = await transpileSwfToAst(buildFlashAs3LabSampleSwf(), 'swf-as3-complex-honest');
+      if (!complexAs3Res.success || complexAs3Res.metadata?.intentLift?.vmOmitted !== false) {
+        errors.push(`Case C complex AS3 Lab must retain AVM2 honestly, got vmOmitted=${complexAs3Res.metadata?.intentLift?.vmOmitted}`);
+      }
+    }
+
+    // Case D: AVM1 attachMovie + hitTest -> Native Zero-GC (:entity-pool) + (:collide) (Zero SWF VM)
+    {
+      const tw = new BitWriter();
+      // Shape 1: target (40x40 red), Shape 2: bolt (12x12 cyan)
+      writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 40, 40, [239, 68, 68, 255]));
+      writeTag(tw, 22, buildRectShapeTag(2, 0, 0, 12, 12, [56, 189, 248, 255]));
+      // Shape 3: fire button (90x32 amber)
+      writeTag(tw, 22, buildRectShapeTag(3, 0, 0, 90, 32, [245, 158, 11, 255]));
+      // ExportAssets (Tag 56): "BoltSym" -> Shape 2
+      const expBw = new BitWriter();
+      expBw.writeUI16(1);
+      expBw.writeUI16(2);
+      expBw.writeString('BoltSym');
+      writeTag(tw, 56, expBw.toByteArray());
+
+      // DefineButton2 (charId=10): on(release) { attachMovie("BoltSym", "bolt", 10); }
+      const fireAvm = new Avm1Builder()
+        .callMethod('_root', 'attachMovie', [
+          (a) => a.pushStr('BoltSym'),
+          (a) => a.pushStr('bolt'),
+          (a) => a.pushInt(10),
+        ])
+        .pop();
+      writeTag(tw, 34, buildDefineButton2Tag({
+        buttonId: 10,
+        upCharId: 3,
+        overCharId: 3,
+        downCharId: 3,
+        actions: [{ conditionFlags: 0x0008, actionBytes: fireAvm.toByteArray() }],
+      }));
+
+      // Place target (300, 120) and fire button (20, 180)
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 1, name: 'target', matrix: { txPx: 300, tyPx: 120 } }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 2, characterId: 10, matrix: { txPx: 20, tyPx: 180 } }));
+
+      // Main DoAction: score = 0; onEnterFrame = function() { bolt._y = bolt._y - 8; if (bolt.hitTest(target)) { score = score + 10; bolt.removeMovieClip(); } }; stop();
+      const efBody = new Avm1Builder()
+        // bolt._y = bolt._y - 8
+        .pushStr('bolt').getVariable().pushStr('_y')
+        .pushStr('bolt').getVariable().pushStr('_y').getMember()
+        .pushInt(8).subtract().setMember()
+        // if (bolt.hitTest(target)) { score = score + 10; bolt.removeMovieClip(); }
+        .callMethod('bolt', 'hitTest', [(a) => a.pushStr('target').getVariable()])
+        .not()
+        .ifSkip((body) => {
+          body
+            .pushStr('score')
+            .pushStr('score').getVariable()
+            .pushInt(10).add2().setVariable()
+            .callMethod('bolt', 'removeMovieClip', [])
+            .pop();
+        })
+        .toByteArray();
+
+      const mainAvm = new Avm1Builder()
+        .pushStr('score').pushInt(0).setVariable()
+        .defineFunc('onEnterFrame', [], efBody)
+        .stop();
+      writeTag(tw, 12, mainAvm.toByteArray());
+      writeTag(tw, 1, new Uint8Array(0));
+      writeTag(tw, 0, new Uint8Array(0));
+
+      const res = await transpileSwfToAst(assembleFwsSwf(640, 360, 24, 1, tw.toByteArray(), 8), 'swf-avm1-pool-collide');
+      const lift = res.metadata?.intentLift;
+      if (!res.success || !lift) {
+        errors.push(`Case D AVM1 pool+collide transpile failed: ${res.error}`);
+      } else {
+        if (lift.liftMode !== 'pure-native-ast' || !lift.vmOmitted || res.astSource.includes('(:swf-vm')) {
+          errors.push(`Case D expected pure-native-ast with zero (:swf-vm), got mode=${lift.liftMode}, reasons=${JSON.stringify(lift.vmFallbackReasons)}`);
+        }
+        if ((lift.nativePrimitives.entityPools || 0) < 1 || (lift.nativePrimitives.collisions || 0) < 1) {
+          errors.push(`Case D expected entityPools>=1 & collisions>=1, got ${JSON.stringify(lift.nativePrimitives)}`);
+        }
+        if (!res.astSource.includes('(:entity-pools') || !res.astSource.includes(':id "bolt"') || !res.astSource.includes(':spawn-vy -192')) {
+          errors.push('Case D missing lifted (:entity-pool :id "bolt" ... :spawn-vy -192)');
+        }
+        if (!res.astSource.includes('(:collides') || !res.astSource.includes(':a "bolt"') || !res.astSource.includes(':despawn-a true') || !res.astSource.includes(':inc-var "score" :delta 10')) {
+          errors.push('Case D missing lifted (:collide :a "bolt" ... :despawn-a true :inc-var "score" :delta 10)');
+        }
+        if (!res.svgMarkup.includes('<g id="swf-pool-layer-bolt"') || !res.svgMarkup.includes('id="swf-shape-2"')) {
+          errors.push('Case D SVG missing native pool container #swf-pool-layer-bolt or <defs> #swf-shape-2');
+        }
+        const decScene = decompileBytecodeToScene(compileAstTextToBytecode(res.astSource));
+        if (!decScene.entityPools || decScene.entityPools.length < 1 || !decScene.collisions || decScene.collisions.length < 1) {
+          errors.push('Case D .astb binary round-trip did not preserve lifted entityPools/collisions');
+        }
+      }
+    }
+
+    const duration = performance.now() - start;
+    reports.push({
+      name: 'Sim 28: DefineButton2 SVG Filters, Pure-Native AS3 DoABC Lifting & AVM1 attachMovie+hitTest :entity-pool/:collide',
+      passed: errors.length === 0,
+      durationMs: duration,
+      details: 'Verified DefineButton2 Glow/DropShadow SVG filters + blendMode, pure-native AS3 DoABC slide deck & counter/DynamicText lifting (with honest AVM2 bailout on complex lab), and AVM1 attachMovie+hitTest lifting to zero-GC :entity-pool + :collide + .astb round-trip.',
       errors,
     });
   }

@@ -32,6 +32,13 @@ export interface SwfTrackScriptTarget {
   clipActions: SwfClipAction[];
 }
 
+export interface SwfLiftedPoolBinding {
+  poolId: string;
+  spawnOriginActor?: string;
+  defaultX: number;
+  defaultY: number;
+}
+
 export interface SwfActionScriptLiftInput {
   ctx: SwfParsedStageContext;
   entryFrame: number;
@@ -40,6 +47,12 @@ export interface SwfActionScriptLiftInput {
   trackTargets: SwfTrackScriptTarget[];
   /** When true, startDrag/stopDrag are delegated to (:use-skill "stage-drop-zone") while hitTest/score logic runs natively in (:script). */
   allowDragDropCoexist?: boolean;
+  /** Map from sanitized poolBase -> native :entity-pool binding when attachMovie/duplicateMovieClip pools are lifted natively. */
+  liftedPools?: Map<string, SwfLiftedPoolBinding>;
+  /** Pool position vars (e.g. bullet_x, bullet_y) whose constant velocity is integrated directly by native :entity-pool. */
+  liftedPoolVelocityVars?: Set<string>;
+  /** Exact hitTest `when` guard expressions already delegated to native (:collide ...) rules. */
+  liftedCollisionWhenKeys?: Set<string>;
 }
 
 export interface SwfActionScriptLiftResult {
@@ -379,11 +392,23 @@ export function sexprToSafeJs(
   return compile(ast, preferNumeric);
 }
 
-function isRecordCleanForScriptLift(rec: SwfActionRecord | undefined): string | null {
+function isRecordCleanForScriptLift(
+  rec: SwfActionRecord | undefined,
+  liftedPools?: Map<string, SwfLiftedPoolBinding>
+): string | null {
   if (!rec) return null;
   if (rec.usesPreloaderApi) return 'avm1-preloader-api';
   if (rec.hasUnliftedBytecode) return 'avm1-unlifted-bytecode';
-  if (rec.poolRequests && rec.poolRequests.length > 0) return 'avm1-dynamic-clip-spawning';
+  const hasPool = (base?: string): boolean => {
+    if (!base || !liftedPools || liftedPools.size === 0) return false;
+    const key = sanitizeAstIdent(base);
+    return liftedPools.has(key) || liftedPools.has(base);
+  };
+  if (rec.poolRequests && rec.poolRequests.length > 0) {
+    if (!rec.poolRequests.every((pr) => hasPool(pr.poolBase))) {
+      return 'avm1-dynamic-clip-spawning';
+    }
+  }
   const allStmts = [
     ...(rec.statements || []),
     ...(rec.enterFrameStatements || []),
@@ -391,7 +416,9 @@ function isRecordCleanForScriptLift(rec: SwfActionRecord | undefined): string | 
   ];
   for (const st of allStmts) {
     if (st.kind === 'spawnPool' || st.kind === 'removePool') {
-      return 'avm1-dynamic-clip-spawning';
+      if (!hasPool(st.poolBase)) {
+        return 'avm1-dynamic-clip-spawning';
+      }
     }
   }
   return null;
@@ -402,7 +429,8 @@ function compileStatementToJs(
   labelMap: Map<string, number>,
   totalFrames: number,
   referencedVars: Set<string>,
-  indent = '  '
+  indent = '  ',
+  liftedPools?: Map<string, SwfLiftedPoolBinding>
 ): string | null {
   const targetPfx = !st.targetPrefix || st.targetPrefix === '__root__' ? 'swf' : sanitizeAstIdent(st.targetPrefix);
   const frameVar = targetPfx === 'swf' ? 'swf_frame' : `${targetPfx}_frame`;
@@ -443,6 +471,24 @@ function compileStatementToJs(
     referencedVars.add(frameVar);
     referencedVars.add(playVar);
     bodyLine = `_goto('${escapeSingleJsString(frameVar)}', '${escapeSingleJsString(playVar)}', Math.max(1, _n('${escapeSingleJsString(frameVar)}') - 1), 0);`;
+  } else if (st.kind === 'spawnPool' && st.poolBase && liftedPools) {
+    const key = sanitizeAstIdent(st.poolBase);
+    const binding = liftedPools.get(key) || liftedPools.get(st.poolBase);
+    if (!binding) return null;
+    if (binding.spawnOriginActor) {
+      const xVar = `${binding.spawnOriginActor}_x`;
+      const yVar = `${binding.spawnOriginActor}_y`;
+      referencedVars.add(xVar);
+      referencedVars.add(yVar);
+      bodyLine = `spawn('${escapeSingleJsString(binding.poolId)}', { x: _n('${escapeSingleJsString(xVar)}') || ${binding.defaultX}, y: _n('${escapeSingleJsString(yVar)}') || ${binding.defaultY} });`;
+    } else {
+      bodyLine = `spawn('${escapeSingleJsString(binding.poolId)}', { x: ${binding.defaultX}, y: ${binding.defaultY} });`;
+    }
+  } else if (st.kind === 'removePool' && st.poolBase && liftedPools) {
+    const key = sanitizeAstIdent(st.poolBase);
+    const binding = liftedPools.get(key) || liftedPools.get(st.poolBase);
+    if (!binding) return null;
+    bodyLine = `despawn('${escapeSingleJsString(binding.poolId)}');`;
   } else if (st.kind === 'startDrag' || st.kind === 'stopDrag') {
     // Pointer drag kinematics are owned declaratively by (:use-skill "stage-drop-zone") when coexist mode is enabled.
     return `${indent}/* ${st.kind} delegated to stage-drop-zone */`;
@@ -487,7 +533,17 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
     classroomPatterns: [],
   });
 
-  const { ctx, entryFrame, totalFrames, playableFrameCount, trackTargets, allowDragDropCoexist = false } = input;
+  const {
+    ctx,
+    entryFrame,
+    totalFrames,
+    playableFrameCount,
+    trackTargets,
+    allowDragDropCoexist = false,
+    liftedPools,
+    liftedPoolVelocityVars,
+    liftedCollisionWhenKeys,
+  } = input;
 
   // Build label lookup map
   const labelMap = new Map<string, number>();
@@ -501,7 +557,7 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
   // Verify sprite actions don't contain unlifted or side-effecting scripts (e.g. sprite constructor setVar / _root mutation)
   for (const sp of ctx.sprites.values()) {
     for (const ab of sp.actions) {
-      const bad = isRecordCleanForScriptLift(ab);
+      const bad = isRecordCleanForScriptLift(ab, liftedPools);
       if (bad) return emptyFail(`sprite-${bad}`);
       if ((ab.enterFrameStatements && ab.enterFrameStatements.length > 0) || (ab.eventHandlers && ab.eventHandlers.length > 0)) {
         return emptyFail('sprite-imperative-handlers');
@@ -530,6 +586,7 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
   let hasHitTestGuard = false;
   let hasScoreUpdate = false;
   let hasQuizButton = false;
+  let hasLiftedPoolStmt = false;
   const initLines: string[] = [];
   const tickLines: string[] = [];
   const timerDeclLines: string[] = [];
@@ -554,13 +611,25 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
     if (st.kind === 'setVar' && st.varName && /^(?:score|points|correct|attempts|lives|count|streak|timer|time_left|countdown)/i.test(st.varName)) {
       hasScoreUpdate = true;
     }
-    return compileStatementToJs(st, labelMap, totalFrames, referencedVars, indent);
+    if (st.kind === 'spawnPool' || st.kind === 'removePool') {
+      hasLiftedPoolStmt = true;
+    }
+    // Skip statements already owned by native (:collide ...) or (:entity-pool) physics
+    if (st.when && liftedCollisionWhenKeys && liftedCollisionWhenKeys.has(st.when)) {
+      hasLiftedPoolStmt = true;
+      return `${indent}/* collision handled natively by :collide */`;
+    }
+    if (st.kind === 'setVar' && !st.when && st.varName && liftedPoolVelocityVars && liftedPoolVelocityVars.has(st.varName)) {
+      hasLiftedPoolStmt = true;
+      return `${indent}/* pool kinematics handled natively by :entity-pool */`;
+    }
+    return compileStatementToJs(st, labelMap, totalFrames, referencedVars, indent, liftedPools);
   };
 
   // 1. Main timeline action blocks (frame >= entryFrame)
   const activeActionBlocks = ctx.actionBlocks.filter((ab) => ab.frame >= entryFrame);
   for (const ab of activeActionBlocks) {
-    const bad = isRecordCleanForScriptLift(ab);
+    const bad = isRecordCleanForScriptLift(ab, liftedPools);
     if (bad) return emptyFail(`main-${bad}`);
     for (const uk of ab.usedKeys || []) {
       if (uk?.varName) allUsedKeyVars.add(uk.varName);
@@ -662,7 +731,7 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
   // 2. Display-list PlaceObject2/3 ClipActions (onClipEvent(load / enterFrame / mouseDown / keyDown))
   for (const track of trackTargets) {
     for (const ca of track.clipActions) {
-      const bad = isRecordCleanForScriptLift(ca.actionRecord);
+      const bad = isRecordCleanForScriptLift(ca.actionRecord, liftedPools);
       if (bad) return emptyFail(`clip-${bad}`);
       for (const uk of ca.actionRecord.usedKeys || []) {
         if (uk?.varName) allUsedKeyVars.add(uk.varName);
@@ -774,17 +843,19 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
   for (const btn of ctx.buttons.values()) {
     let shouldLiftButton = false;
     for (const ba of btn.actions) {
-      const bad = isRecordCleanForScriptLift(ba.actionRecord);
+      const bad = isRecordCleanForScriptLift(ba.actionRecord, liftedPools);
       if (bad) return emptyFail(`button-${bad}`);
       for (const uk of ba.actionRecord.usedKeys || []) {
         if (uk?.varName) allUsedKeyVars.add(uk.varName);
       }
       const stmts = ba.actionRecord.statements || [];
       const hasVarMutation = stmts.some((s) => s.kind === 'setVar');
+      const hasPoolMutation = stmts.some((s) => s.kind === 'spawnPool' || s.kind === 'removePool');
       const hasNav = stmts.some((s) => s.kind === 'gotoFrame' || s.kind === 'gotoLabel' || s.kind === 'nextFrame' || s.kind === 'prevFrame');
       if (
         (ba.actionRecord.branches && ba.actionRecord.branches.length > 0) ||
         stmts.some((s) => Boolean(s.when)) ||
+        hasPoolMutation ||
         (hasVarMutation && (hasNav || stmts.length > 1))
       ) {
         shouldLiftButton = true;
@@ -820,6 +891,10 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
 
   if (hasGuardedStmt) {
     liftedCaps.add('avm1-conditional-branching');
+  }
+  if (hasLiftedPoolStmt && liftedPools && liftedPools.size > 0) {
+    liftedCaps.add('avm1-dynamic-clip-spawning');
+    classroomPatterns.add('native-entity-pool-lifted');
   }
   if (hasDragStmt && allowDragDropCoexist) {
     liftedCaps.add('avm1-drag-and-drop');

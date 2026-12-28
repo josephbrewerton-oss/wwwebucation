@@ -17,7 +17,6 @@ import {
   parseSwfFilterList,
   sanitizeAstIdent,
   sanitizeAstVarIdent,
-  skipSwfFilterList,
 } from "./swfBinaryReader";
 import type {
   Avm1LiftedStatement,
@@ -1722,13 +1721,24 @@ export function parseDefineButton(
     if (isButton2) {
       cxform = reader.readCXForm(true);
     }
+    let filters: SwfSurfaceFilter[] | undefined;
     if (isButton2 && (stateFlags & 0x10)) {
-      skipSwfFilterList(reader, tagEndOffset);
+      const parsedFilters = parseSwfFilterList(reader, tagEndOffset);
+      if (parsedFilters.length > 0) filters = parsedFilters;
     }
+    let blendMode: number | undefined;
     if (isButton2 && (stateFlags & 0x20)) {
-      reader.readUI8(); // BlendMode
+      blendMode = reader.readUI8(); // BlendMode
     }
-    records.push({ states: stateFlags & 0x0F, characterId, depth, matrix, cxform });
+    records.push({
+      states: stateFlags & 0x0F,
+      characterId,
+      depth,
+      matrix,
+      cxform,
+      ...(filters ? { filters } : {}),
+      ...(blendMode && blendMode > 1 ? { blendMode } : {}),
+    });
   }
 
   const actions: SwfButtonCondAction[] = [];

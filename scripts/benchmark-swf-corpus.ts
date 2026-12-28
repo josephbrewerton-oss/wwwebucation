@@ -25,7 +25,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
 import { compileAstTextToBytecode, decompileBytecodeToScene } from '../src/utils/astBytecode';
-import { AVM1_RUNTIME_MODULES, AVM2_RUNTIME_MODULES } from './invariants/harness';
+import { AVM1_RUNTIME_MODULES, AVM2_RUNTIME_MODULES } from '../tests/invariants/harness';
 import {
   buildFlashArcadeSampleSwf,
   buildFlashAs3LabSampleSwf,

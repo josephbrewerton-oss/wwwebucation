@@ -451,6 +451,8 @@ export async function emitSwfStageAndAst(
     };
 
     const maskClipDefs: string[] = [];
+    const buttonFilterDefs: string[] = [];
+    const buttonFilterIdByKey = new Map<string, string>();
 
     // Extracts SVG geometry primitives allowed inside <clipPath>, preserving nested <g transform="..."> chains
     const extractSvgClipPrimitives = (innerSvg: string, matrix?: SwfMatrix | null): string => {
@@ -575,13 +577,17 @@ export async function emitSwfStageAndAst(
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 
-    const renderReadOnlyEditTextSvg = (charId: number, domPrefix: string): string | null => {
+    const namedEditTextDomByInst = new Map<string, string>();
+    const renderReadOnlyEditTextSvg = (charId: number, domPrefix: string, instanceName?: string): string | null => {
       const et = editTexts.get(charId);
       if (!et || et.editable || et.isHtml) return null;
       usedCharIds.add(charId);
       const count = (charRenderCount.get(charId) || 0) + 1;
       charRenderCount.set(charId, count);
       const domId = count > 1 ? `${domPrefix}-swf-dyn-text-${charId}` : `swf-dyn-text-${charId}`;
+      if (instanceName && !namedEditTextDomByInst.has(instanceName)) {
+        namedEditTextDomByInst.set(instanceName, domId);
+      }
       const anchor = et.align === 2 ? 'middle' : et.align === 1 ? 'end' : 'start';
       const tx = et.align === 2 ? et.x + et.w / 2 : et.align === 1 ? et.x + et.w : et.x;
       const fontSize = Math.max(10, Math.round(et.fontSize || 16));
@@ -610,7 +616,7 @@ export async function emitSwfStageAndAst(
       ancestors: Set<number> = new Set()
     ): string => {
       if (depth > 12 || legacySvgChars >= MAX_LEGACY_SVG_CHARS) return '';
-      const dynText = renderReadOnlyEditTextSvg(charId, instanceDomPrefix);
+      const dynText = renderReadOnlyEditTextSvg(charId, instanceDomPrefix, instanceVarPrefix);
       if (dynText !== null) return dynText;
       const shape = shapeByCharId.get(charId);
       if (shape) {
@@ -847,6 +853,54 @@ export async function emitSwfStageAndAst(
 
         const btnAncestors = new Set(ancestors);
         btnAncestors.add(charId);
+        const registerButtonSvgFilter = (filters?: SwfSurfaceFilter[]): string => {
+          if (!filters || filters.length === 0) return '';
+          const key = JSON.stringify(filters);
+          const existing = buttonFilterIdByKey.get(key);
+          if (existing) return ` filter="url(#${existing})"`;
+          const primitives: string[] = [];
+          for (const f of filters) {
+            if (f.t === 'bl') {
+              const rx = Number(((f.bx ?? 4) / 2.2).toFixed(2));
+              const ry = Number(((f.by ?? 4) / 2.2).toFixed(2));
+              primitives.push(`<feGaussianBlur stdDeviation="${rx} ${ry}" />`);
+            } else if (f.t === 'ds') {
+              const rad = ((f.ang ?? 45) * Math.PI) / 180;
+              const dist = f.d ?? 4;
+              const dx = Number((Math.cos(rad) * dist).toFixed(2));
+              const dy = Number((Math.sin(rad) * dist).toFixed(2));
+              const std = Number((((f.bx ?? 4) + (f.by ?? 4)) / 4.4).toFixed(2));
+              const col = escapeXmlText(f.c || '#000000');
+              primitives.push(`<feDropShadow dx="${dx}" dy="${dy}" stdDeviation="${std}" flood-color="${col}" flood-opacity="0.75" />`);
+            } else if (f.t === 'gl') {
+              const std = Number((((f.bx ?? 6) + (f.by ?? 6)) / 4.4).toFixed(2));
+              const col = escapeXmlText(f.c || '#38bdf8');
+              primitives.push(`<feDropShadow dx="0" dy="0" stdDeviation="${std}" flood-color="${col}" flood-opacity="0.9" />`);
+            } else if (f.t === 'cm' && Array.isArray(f.m) && f.m.length === 20) {
+              const vals = f.m.map((v) => Number(v.toFixed(3))).join(' ');
+              primitives.push(`<feColorMatrix type="matrix" values="${vals}" />`);
+            }
+          }
+          if (primitives.length === 0) return '';
+          const fltId = `swf-btn-flt-${buttonFilterDefs.length + 1}`;
+          buttonFilterIdByKey.set(key, fltId);
+          buttonFilterDefs.push(`    <filter id="${fltId}" x="-35%" y="-35%" width="170%" height="170%">${primitives.join('')}</filter>`);
+          return ` filter="url(#${fltId})"`;
+        };
+        const formatButtonBlendAttr = (blendMode?: number): string => {
+          const map: Record<number, string> = {
+            3: 'multiply',
+            4: 'screen',
+            5: 'lighten',
+            6: 'darken',
+            7: 'difference',
+            8: 'plus-lighter',
+            13: 'overlay',
+            14: 'hard-light',
+          };
+          const css = blendMode ? map[blendMode] : '';
+          return css ? ` style="mix-blend-mode:${css}"` : '';
+        };
         const renderBtnStateList = (recs: SwfButtonRecord[], tag: string) =>
           recs
             .slice()
@@ -855,7 +909,9 @@ export async function emitSwfStageAndAst(
               const inner = renderCharacterSvg(rec.characterId, `${btnDomId}-${tag}-d${rec.depth}`, undefined, undefined, depth + 1, btnAncestors);
               const matAttr = rec.matrix ? ` transform="${formatMatrixAttr(rec.matrix)}"` : '';
               const opAttr = rec.cxform ? ` opacity="${formatNum(rec.cxform.alpha)}"` : '';
-              return `<g id="${btnDomId}-${tag}-${rec.depth}"${matAttr}${opAttr}>${inner}</g>`;
+              const fltAttr = registerButtonSvgFilter(rec.filters);
+              const blendAttr = formatButtonBlendAttr(rec.blendMode);
+              return `<g id="${btnDomId}-${tag}-${rec.depth}"${matAttr}${opAttr}${fltAttr}${blendAttr}>${inner}</g>`;
             });
 
         const childGroups: string[] = [];
@@ -878,7 +934,9 @@ export async function emitSwfStageAndAst(
             const inner = renderCharacterSvg(rec.characterId, `${btnDomId}-d${rec.depth}`, undefined, undefined, depth + 1, btnAncestors);
             const matAttr = rec.matrix ? ` transform="${formatMatrixAttr(rec.matrix)}"` : '';
             const opAttr = rec.cxform ? ` opacity="${formatNum(rec.cxform.alpha)}"` : '';
-            childGroups.push(`<g id="${btnDomId}-s${rec.depth}"${matAttr}${opAttr}>${inner}</g>`);
+            const fltAttr = registerButtonSvgFilter(rec.filters);
+            const blendAttr = formatButtonBlendAttr(rec.blendMode);
+            childGroups.push(`<g id="${btnDomId}-s${rec.depth}"${matAttr}${opAttr}${fltAttr}${blendAttr}>${inner}</g>`);
           }
         }
         // Render invisible HitTest-only regions inside #<btn>-hit with pointer-events="all" so transparent Flash buttons remain clickable
@@ -1689,7 +1747,104 @@ export async function emitSwfStageAndAst(
         ]
       : [];
 
-    const allSvgElements = [...placedSvgElements, ...unplacedSvgElements];
+    const hasAvm1Bytecode =
+      actionBlocks.some((a) => Boolean(a.rawBytecodeB64)) ||
+      initActions.length > 0 ||
+      Array.from(sprites.values()).some((sp) => sp.actions.some((a) => Boolean(a.rawBytecodeB64))) ||
+      Array.from(buttons.values()).some((b) => b.actions.some((a) => Boolean(a.actionRecord?.rawBytecodeB64))) ||
+      timelineFrames.some((tf) =>
+        Array.from(tf.entries.values()).some((e) =>
+          Boolean(e.clipActions?.some((ca) => Boolean(ca.actionRecord?.rawBytecodeB64)))
+        )
+      );
+    const isActionScript3 = Boolean(isAs3Flag || (hasDoAbcTag && !hasAvm1Bytecode));
+
+    const totalPoolSlotsPreLift = poolSlotsCreated.reduce((acc, p) => acc + p.count, 0);
+    const playableFrameCountFinal = Math.max(1, totalFrames - entryFrame + 1);
+
+    // Pre-compute dedup stats before Intent Lifter so lifted pools can reserve their canonical <defs> symbols
+    let preliminaryPruned = 0;
+    let preliminaryPrunedBytes = 0;
+    canonicalShapeSvgMap.forEach((svgStr, canonicalId) => {
+      if (!referencedCanonicalShapeIds.has(canonicalId)) {
+        preliminaryPruned++;
+        preliminaryPrunedBytes += svgStr.length;
+      }
+    });
+    const preliminaryDedupStats = shapes.length > 0
+      ? {
+          totalShapes: shapes.length,
+          uniqueSymbols: Math.max(0, canonicalShapeSvgMap.size - preliminaryPruned),
+          deduplicatedShapes: deduplicatedShapeCount,
+          useInstances: svgUseInstanceCount,
+          prunedUnusedDefs: preliminaryPruned,
+          estimatedBytesSaved: estimatedDedupBytesSaved + preliminaryPrunedBytes,
+        }
+      : undefined;
+
+    const intentLiftOut = analyzeAndLiftSwfIntent({
+      ctx,
+      entryFrame,
+      entryStops,
+      totalFrames,
+      playableFrameCount: playableFrameCountFinal,
+      nativeFps,
+      isActionScript3,
+      isComplexVmSwf,
+      hasDynamicSwf: isDynamicSwf,
+      preferNativeIntentLift,
+      usedKeysCount: allUsedKeys.size,
+      poolSlotCount: totalPoolSlotsPreLift,
+      liftedStateButtonsCount,
+      emittedSpriteTimelines,
+      detectedGrids,
+      trackTargets: scriptTrackTargets,
+      canonicalShapeIdMap,
+      svgDedupStats: preliminaryDedupStats,
+    });
+
+    // When native (:entity-pool) lifting succeeded, reserve canonical <defs> shapes for every lifted pool,
+    // replace legacy fixed-slot pool <g> nodes with clean native pool layer containers, and strip legacy pool bindings.
+    const nativePoolContainers: string[] = [];
+    if (intentLiftOut.omitSwfVm && intentLiftOut.liftedPools.length > 0) {
+      const liftedPoolBases = new Set(intentLiftOut.liftedPools.map((p) => p.id));
+      for (const lp of intentLiftOut.liftedPools) {
+        const canonicalId = canonicalShapeIdMap.get(lp.charId) ?? lp.charId;
+        referencedCanonicalShapeIds.add(canonicalId);
+        usedCharIds.add(lp.charId);
+        nativePoolContainers.push(`<g id="swf-pool-layer-${lp.id}" data-native-pool="${lp.id}" />`);
+      }
+      for (let i = placedSvgElements.length - 1; i >= 0; i--) {
+        if (placedSvgElements[i].includes('data-pool-base="')) {
+          placedSvgElements.splice(i, 1);
+        }
+      }
+      for (let i = dynamicBindings.length - 1; i >= 0; i--) {
+        if (dynamicBindings[i].includes('"#swf-pool-')) {
+          dynamicBindings.splice(i, 1);
+        }
+      }
+      for (const base of liftedPoolBases) {
+        reactiveVars.delete(`${base}_pool_idx`);
+        for (let si = 0; si < 4; si++) {
+          reactiveVars.delete(`${base}_${si}_x`);
+          reactiveVars.delete(`${base}_${si}_y`);
+          reactiveVars.delete(`${base}_${si}_visible`);
+        }
+      }
+    }
+
+    // Bind pure-native AS3 lifted read-only DynamicText instances (.text updates) to reactive SVG <text> elements
+    if (intentLiftOut.omitSwfVm && intentLiftOut.as3TextBindings.length > 0) {
+      for (const tb of intentLiftOut.as3TextBindings) {
+        const domId = namedEditTextDomByInst.get(tb.instanceName);
+        if (domId) {
+          dynamicBindings.push(`    (:target "#${domId}" :attr "textContent" :expr "${tb.varName}")`);
+        }
+      }
+    }
+
+    const allSvgElements = [...placedSvgElements, ...nativePoolContainers, ...unplacedSvgElements];
     let staticLayerInner = '';
     let dynamicLayerInner = '';
     if (!isDynamicSwf) {
@@ -1714,7 +1869,7 @@ export async function emitSwfStageAndAst(
       </g>`;
     }
 
-    // Emit ONLY canonical shapes actually referenced via <use> or lifted grids (pruning unused library defs).
+    // Emit ONLY canonical shapes actually referenced via <use>, lifted grids, or lifted native entity pools.
     const shapeDefsEntries: string[] = [];
     let prunedUnusedDefs = 0;
     let prunedBytesSaved = 0;
@@ -1727,21 +1882,17 @@ export async function emitSwfStageAndAst(
       }
     });
 
-    const svgDedupStats = shapes.length > 0
-      ? {
-          totalShapes: shapes.length,
-          uniqueSymbols: shapeDefsEntries.length,
-          deduplicatedShapes: deduplicatedShapeCount,
-          useInstances: svgUseInstanceCount,
-          prunedUnusedDefs,
-          estimatedBytesSaved: estimatedDedupBytesSaved + prunedBytesSaved,
-        }
-      : undefined;
+    if (intentLiftOut.report.svgDedupStats) {
+      intentLiftOut.report.svgDedupStats.uniqueSymbols = shapeDefsEntries.length;
+      intentLiftOut.report.svgDedupStats.prunedUnusedDefs = prunedUnusedDefs;
+      intentLiftOut.report.svgDedupStats.estimatedBytesSaved = estimatedDedupBytesSaved + prunedBytesSaved;
+    }
 
     // Complex VM SWFs hydrate all shapes lazily on demand from (:swf-vm) prog.sh;
     // omit duplicate multi-MB <defs> shape XML from the static SVG shell when zero <use> refs exist.
     const shapeDefsXml = !isComplexVmSwf && shapeDefsEntries.length > 0 ? `\n${shapeDefsEntries.join('\n')}` : '';
     const maskDefsXml = maskClipDefs.length > 0 ? `\n${maskClipDefs.join('\n')}` : '';
+    const buttonFilterDefsXml = buttonFilterDefs.length > 0 ? `\n${buttonFilterDefs.join('\n')}` : '';
     const staticLayerXml = staticLayerInner.trim()
       ? `<g id="stage-static-layer" data-static="true">\n      ${staticLayerInner}\n    </g>`
       : `<g id="stage-static-layer" data-static="true" />`;
@@ -1752,7 +1903,7 @@ export async function emitSwfStageAndAst(
   <defs>
     <clipPath id="swf-stage-clip">
       <rect x="0" y="0" width="${width}" height="${height}" />
-    </clipPath>${shapeDefsXml}${maskDefsXml}
+    </clipPath>${shapeDefsXml}${maskDefsXml}${buttonFilterDefsXml}
   </defs>
   <rect id="bg" width="${width}" height="${height}" fill="${backgroundColor}" />
   <g id="scene-root" clip-path="url(#swf-stage-clip)">
@@ -1789,40 +1940,6 @@ export async function emitSwfStageAndAst(
       bindingsAst = `  (:bindings (\n    (:target "#swf-orbiter" :attr "transform" :expr "'translate(' + (Math.sin(t * Math.PI * 2) * 40) + ', 0)'")\n  ))`;
     }
 
-    const hasAvm1Bytecode =
-      actionBlocks.some((a) => Boolean(a.rawBytecodeB64)) ||
-      initActions.length > 0 ||
-      Array.from(sprites.values()).some((sp) => sp.actions.some((a) => Boolean(a.rawBytecodeB64))) ||
-      Array.from(buttons.values()).some((b) => b.actions.some((a) => Boolean(a.actionRecord?.rawBytecodeB64))) ||
-      timelineFrames.some((tf) =>
-        Array.from(tf.entries.values()).some((e) =>
-          Boolean(e.clipActions?.some((ca) => Boolean(ca.actionRecord?.rawBytecodeB64)))
-        )
-      );
-    const isActionScript3 = Boolean(isAs3Flag || (hasDoAbcTag && !hasAvm1Bytecode));
-
-    const totalPoolSlotsPreLift = poolSlotsCreated.reduce((acc, p) => acc + p.count, 0);
-    const playableFrameCountFinal = Math.max(1, totalFrames - entryFrame + 1);
-    const intentLiftOut = analyzeAndLiftSwfIntent({
-      ctx,
-      entryFrame,
-      entryStops,
-      totalFrames,
-      playableFrameCount: playableFrameCountFinal,
-      nativeFps,
-      isActionScript3,
-      isComplexVmSwf,
-      hasDynamicSwf: isDynamicSwf,
-      preferNativeIntentLift,
-      usedKeysCount: allUsedKeys.size,
-      poolSlotCount: totalPoolSlotsPreLift,
-      liftedStateButtonsCount,
-      emittedSpriteTimelines,
-      detectedGrids,
-      trackTargets: scriptTrackTargets,
-      svgDedupStats,
-    });
-
     if (intentLiftOut.scriptOwnsActionRules) {
       const liftedBtnSet = new Set(intentLiftOut.liftedScriptButtonIds);
       for (const bg of complexButtonGestures) {
@@ -1841,6 +1958,12 @@ export async function emitSwfStageAndAst(
       for (const bg of complexButtonGestures) {
         dynamicGestures.push(bg.line);
       }
+      if (intentLiftOut.liftedScriptGestures.length > 0) {
+        dynamicGestures.push(...intentLiftOut.liftedScriptGestures);
+      }
+    }
+    if (intentLiftOut.as3ClickGestures.length > 0) {
+      dynamicGestures.push(...intentLiftOut.as3ClickGestures);
     }
 
     if (!intentLiftOut.useFrameTimelineSkill && deferredMainTimelineRules.length > 0) {
@@ -1869,7 +1992,7 @@ export async function emitSwfStageAndAst(
       ? `\n  (:gestures (\n${dynamicGestures.join('\n')}\n  ))\n`
       : '';
 
-    // Merge variables from legacy actionBlocks + reactiveVars + liftedScriptVars.
+    // Merge variables from legacy actionBlocks + reactiveVars + liftedScriptVars + as3InitialVars.
     // Flash AVM1 semantics: SWF <= 6 is case-insensitive (fold aliases to one canonical symbol);
     // SWF >= 7 is strictly case-sensitive (preserve verbatim distinct symbols like Score vs score, quttting, _score).
     const varMap = new Map<string, { val: any; min?: number; max?: number }>();
@@ -1898,6 +2021,9 @@ export async function emitSwfStageAndAst(
         setVarSafe(v.name, { val: v.value }, false);
       });
     });
+    for (const av of intentLiftOut.as3InitialVars) {
+      setVarSafe(av.name, { val: av.initialVal }, false);
+    }
     for (const vName of intentLiftOut.liftedScriptVars) {
       const defaultVal = vName === 'swf_frame' ? entryFrame : vName === 'swf_timer_active' ? 1 : 0;
       setVarSafe(vName, { val: defaultVal }, false);
@@ -2305,6 +2431,8 @@ export async function emitSwfStageAndAst(
             const cm = compactMat(rec.matrix);
             if (cm) o.m = cm;
             if (rec.cxform && Math.abs(rec.cxform.alpha - 1) > 0.001) o.a = Number(formatNum(rec.cxform.alpha));
+            if (rec.filters && rec.filters.length > 0) o.fl = rec.filters;
+            if (rec.blendMode && rec.blendMode > 1) o.bm = rec.blendMode;
             return o;
           }),
           a: btn.actions

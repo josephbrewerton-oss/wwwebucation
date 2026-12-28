@@ -184,6 +184,44 @@ export interface SwfIntentDetectedClip {
   frameVar?: string;
 }
 
+export interface SwfIntentDetectedPool {
+  id: string;
+  sourceClip: string;
+  charId: number;
+  symbol: string;
+  container: string;
+  capacity: number;
+  width: number;
+  height: number;
+  radius: number;
+  spawnX: number;
+  spawnY: number;
+  spawnVx: number;
+  spawnVy: number;
+  bounds: 'despawn' | 'clamp' | 'bounce' | 'wrap';
+  boundsRect: string;
+  ttl: number;
+  spawnOriginActor?: string;
+}
+
+export interface SwfIntentDetectedCollision {
+  a: string;
+  b?: string;
+  target?: string;
+  bX?: string | number;
+  bY?: string | number;
+  bW?: number;
+  bH?: number;
+  shape: 'aabb' | 'circle';
+  despawnA?: boolean;
+  despawnB?: boolean;
+  incVar?: string;
+  delta?: number;
+  setVar?: string;
+  setVal?: string | number;
+  matchedWhenKeys?: string[];
+}
+
 export interface SwfSvgDedupStats {
   totalShapes: number;
   uniqueSymbols: number;
@@ -211,6 +249,7 @@ export interface SwfIntentLiftReport {
     liftedScriptHandlers?: number;
     liftedDynamicTexts?: number;
     liftedTimers?: number;
+    liftedAs3Handlers?: number;
   };
   liftedSkills?: string[];
   recommendedSkills?: string[];
@@ -220,6 +259,8 @@ export interface SwfIntentLiftReport {
   vmFallbackReasons: string[];
   detectedGrids?: SwfIntentDetectedGrid[];
   detectedClips?: SwfIntentDetectedClip[];
+  detectedPools?: SwfIntentDetectedPool[];
+  detectedCollisions?: SwfIntentDetectedCollision[];
   svgDedupStats?: SwfSvgDedupStats;
 }
 
@@ -451,6 +492,8 @@ export interface SwfButtonRecord {
   depth: number;
   matrix: SwfMatrix;
   cxform?: SwfColorTransform | null;
+  filters?: SwfSurfaceFilter[];
+  blendMode?: number;
 }
 
 export interface SwfButtonCondAction {
