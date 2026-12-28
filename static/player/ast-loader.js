@@ -231,7 +231,7 @@
 
       // Custom Cartridge Protection Guard: do not allow a stale boot fallback ('welcome') or duplicate preset lookup
       // to overwrite a custom SWF / Local Vault cartridge just mounted directly via postMessage (LOAD_CUSTOM_CARTRIDGE)
-      const hasRenderableContent = this.scene && (this.scene.svgText || (Array.isArray(this.scene.shapes) && this.scene.shapes.length > 0) || this.scene.swfVm || this.scene.swfVmPayload || this.scene.render || this.scene.mount || (this.scene.keyframes && this.scene.keyframes.length));
+      const hasRenderableContent = this.scene && (this.scene.svgText || (Array.isArray(this.scene.shapes) && this.scene.shapes.length > 0) || this.scene.swfVm || this.scene.swfVmPayload || this.scene.pico8Vm || this.scene.pico8VmPayload || this.scene.render || this.scene.mount || (this.scene.keyframes && this.scene.keyframes.length));
       if (!forceReload && this._customMountedPresetId && this._mountedSceneId === this._customMountedPresetId && hasRenderableContent) {
         if (presetId === this._customMountedPresetId) {
           if ((shouldPlay || this.isContinuousSim) && !this.isPlaying) {
@@ -918,6 +918,8 @@
           controls: (parsedAst && parsedAst.controls) || registryScene.controls || null,
           swfVm: (parsedAst && (parsedAst.swfVm || parsedAst.swfVmPayload)) || registryScene.swfVm || registryScene.swfVmPayload || null,
           swfVmPayload: (parsedAst && (parsedAst.swfVm || parsedAst.swfVmPayload)) || registryScene.swfVm || registryScene.swfVmPayload || null,
+          pico8Vm: (parsedAst && (parsedAst.pico8Vm || parsedAst.pico8VmPayload)) || registryScene.pico8Vm || registryScene.pico8VmPayload || null,
+          pico8VmPayload: (parsedAst && (parsedAst.pico8Vm || parsedAst.pico8VmPayload)) || registryScene.pico8Vm || registryScene.pico8VmPayload || null,
           physics: (parsedAst && parsedAst.physics) || registryScene.physics || null,
           scopes: (parsedAst && parsedAst.scopes) || registryScene.scopes || [],
           ledgers: (parsedAst && parsedAst.ledgers) || registryScene.ledgers || [],
@@ -994,7 +996,7 @@
         (scene.vars && (Array.isArray(scene.vars) ? scene.vars.length > 0 : Object.keys(scene.vars).length > 0)) ||
         (scene.bindings && scene.bindings.some(b => b.type === '3d-node')) ||
         (scene.rawBindings && scene.rawBindings.some(b => b.type === '3d-node')) ||
-        Boolean(scene.swfVm || scene.swfVmPayload) ||
+        Boolean(scene.swfVm || scene.swfVmPayload || scene.pico8Vm || scene.pico8VmPayload) ||
         scene.continuous ||
         scene.isContinuous ||
         typeof scene.mount === 'function'
@@ -1198,7 +1200,7 @@
         hasInteractive: Boolean(this.scene && this.scene.interactive && this.scene.interactive.checkpoints && this.scene.interactive.checkpoints.length),
         keyframes: this.scene.keyframes || [],
         isPlaying: Boolean(this.isPlaying),
-        hasMediaInput: Boolean(this._avm1Vm || this._avm1VmPending || (this.scene && (this.scene.swfVm || this.scene.swfVmPayload))),
+        hasMediaInput: Boolean(this._avm1Vm || this._avm1VmPending || this._pico8Vm || this._pico8VmPending || (this.scene && (this.scene.swfVm || this.scene.swfVmPayload || this.scene.pico8Vm || this.scene.pico8VmPayload))),
         hasKeyBindings: Boolean(
           this.scene && (
             (Array.isArray(this.scene.keyBindings) && this.scene.keyBindings.length > 0) ||
@@ -1324,7 +1326,7 @@
       this._mountedSceneId === id &&
       this.scene.svgText === svgText &&
       this.scene.astSource === (astText || '') &&
-      (this._avm1Vm || this._avm1VmPending)
+      (this._avm1Vm || this._avm1VmPending || this._pico8Vm || this._pico8VmPending)
     ) {
       if (shouldPlay && !this.isPlaying && typeof this.play === 'function') {
         this.play();
@@ -1370,6 +1372,8 @@
       controls: sceneData.controls || (parsedAst && parsedAst.controls) || null,
       swfVm: sceneData.swfVm || sceneData.swfVmPayload || (parsedAst && (parsedAst.swfVm || parsedAst.swfVmPayload)) || null,
       swfVmPayload: sceneData.swfVm || sceneData.swfVmPayload || (parsedAst && (parsedAst.swfVm || parsedAst.swfVmPayload)) || null,
+      pico8Vm: sceneData.pico8Vm || sceneData.pico8VmPayload || (parsedAst && (parsedAst.pico8Vm || parsedAst.pico8VmPayload)) || null,
+      pico8VmPayload: sceneData.pico8Vm || sceneData.pico8VmPayload || (parsedAst && (parsedAst.pico8Vm || parsedAst.pico8VmPayload)) || null,
       physics: sceneData.physics || (parsedAst && parsedAst.physics) || null,
       scopes: sceneData.scopes || (parsedAst && parsedAst.scopes) || [],
       ledgers: sceneData.ledgers || (parsedAst && parsedAst.ledgers) || [],

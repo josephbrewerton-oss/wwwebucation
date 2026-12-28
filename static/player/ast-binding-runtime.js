@@ -111,7 +111,13 @@
       }
       return;
     }
-    if (this._avm1VmPending) {
+    if (this._pico8Vm && this._pico8Vm._mounted) {
+      if (isTickStep && this.isPlaying) {
+        this._pico8Vm.step(dt * (this.speed || 1.0));
+      }
+      return;
+    }
+    if (this._avm1VmPending || this._pico8VmPending) {
       return;
     }
 

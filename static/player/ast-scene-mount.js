@@ -179,10 +179,15 @@
         try { this._avm1Vm.destroy(); } catch (_) {}
         this._avm1Vm = null;
       }
+      if (this._pico8Vm) {
+        try { this._pico8Vm.destroy(); } catch (_) {}
+        this._pico8Vm = null;
+      }
       if (this.arcade && typeof this.arcade.destroy === 'function') {
         try { this.arcade.destroy(); } catch (_) {}
       }
       this._avm1VmPending = false;
+      this._pico8VmPending = false;
       const mountGen = (this._mountGeneration = (this._mountGeneration || 0) + 1);
       this._mountedContainer = container || null;
       this._mountedSceneId = this.activePresetId || scene.id;
@@ -1600,6 +1605,57 @@
         }
       }
 
+      // Lazy-mount pure-SVG PICO-8 Fantasy Console VM when the scene carries an embedded (:pico8-vm "...") payload
+      const pico8Vm = scene.pico8Vm || scene.pico8VmPayload || null;
+      if (pico8Vm && container) {
+        const stageSvgEl = this.getStageSvg();
+        const docRef = typeof document !== 'undefined' ? document : null;
+        const bootPico8Vm = (RuntimeCtor) => {
+          if (this._mountGeneration !== mountGen || this._mountedContainer !== container) return;
+          this._pico8VmPending = false;
+          if (!RuntimeCtor) return;
+          if (this._pico8Vm) {
+            try { this._pico8Vm.destroy(); } catch (_) {}
+            this._pico8Vm = null;
+          }
+          try {
+            const vm = new RuntimeCtor(pico8Vm, {
+              engine: this,
+              doc: docRef,
+              stageSvg: stageSvgEl,
+              container
+            });
+            vm.mount(container, stageSvgEl);
+            this._pico8Vm = vm;
+            this.emit('pico8mounted', { id: scene.id, fps: vm._targetFps || 30 });
+            if (typeof this.notifyParent === 'function') {
+              this.notifyParent({
+                type: 'MEDIA_INPUT_STATE',
+                active: true,
+                preset: scene.id,
+                runtime: 'pico8'
+              });
+            }
+          } catch (p8Err) {
+            console.warn('[AST Engine] PICO-8 VM boot error:', p8Err);
+          }
+        };
+
+        const existingPico8Ctor = global.ASTPico8Runtime || (typeof window !== 'undefined' ? window.ASTPico8Runtime : null);
+        if (existingPico8Ctor) {
+          bootPico8Vm(existingPico8Ctor);
+        } else {
+          const lazy = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+          if (lazy && typeof lazy.ensurePico8Vm === 'function') {
+            this._pico8VmPending = true;
+            lazy.ensurePico8Vm().then(bootPico8Vm).catch((loadErr) => {
+              if (this._mountGeneration === mountGen) this._pico8VmPending = false;
+              console.warn('[AST Engine] Failed lazy-loading ast-pico8-vm.js:', loadErr);
+            });
+          }
+        }
+      }
+
       if (this.profiler) {
         this.profiler.mount(this.getStageSvg());
       }
@@ -1612,7 +1668,7 @@
           activeGestures.enhanceSceneInteractivity();
         }
       }
-      if (!swfVm && typeof this.notifyParent === 'function') {
+      if (!swfVm && !pico8Vm && typeof this.notifyParent === 'function') {
         const gestureCache = (activeGestures && typeof activeGestures._getSceneGestureCache === 'function')
           ? activeGestures._getSceneGestureCache(scene)
           : null;

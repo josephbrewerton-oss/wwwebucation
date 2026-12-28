@@ -68,6 +68,8 @@
     avm2Builtins: { file: 'ast-avm2-builtins.js', check: () => Boolean(global.__AST_AVM2__ && global.__AST_AVM2__._Avm2BuiltinsMethods) },
     avm2Exec: { file: 'ast-avm2-exec.js', check: () => Boolean(global.__AST_AVM2__ && global.__AST_AVM2__._Avm2ExecMethods) },
     avm2Vm: { file: 'ast-avm2-vm.js', check: () => Boolean(global.ASTAVM2Runtime) },
+    pico8Lua: { file: 'ast-pico8-lua.js', check: () => Boolean(global.__AST_PICO8_LUA__ && global.__AST_PICO8_LUA__.Pico8LuaVM) },
+    pico8Vm: { file: 'ast-pico8-vm.js', check: () => Boolean(global.ASTPico8Runtime) },
   });
 
   const SCRIPT_BASE_URL = (() => {
@@ -438,6 +440,15 @@
     return global.ASTAVM2Runtime || null;
   }
 
+  async function ensurePico8Vm() {
+    await loadKeys([
+      'audioSynth',
+      'pico8Lua',
+      'pico8Vm',
+    ]);
+    return global.ASTPico8Runtime || null;
+  }
+
   const ASTLazyLoader = {
     LAZY_MODULES,
     SCRIPT_BASE_URL,
@@ -476,6 +487,7 @@
     ensureEventBus,
     ensureAvm1Vm,
     ensureAvm2Vm,
+    ensurePico8Vm,
   };
 
   global.ASTLazyLoader = ASTLazyLoader;

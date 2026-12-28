@@ -168,6 +168,22 @@
       }
     }
 
+    // Extract & strip optional embedded PICO-8 Pure-SVG VM payload (:pico8-vm "<base64-json>") linearly
+    let pico8VmPayload = null;
+    const pico8VmMarker = '(:pico8-vm "';
+    const pico8VmIdx = astContent.indexOf(pico8VmMarker);
+    if (pico8VmIdx !== -1) {
+      const valStart = pico8VmIdx + pico8VmMarker.length;
+      const valEnd = astContent.indexOf('"', valStart);
+      if (valEnd > valStart) {
+        pico8VmPayload = astContent.slice(valStart, valEnd);
+        const closeParen = astContent.indexOf(')', valEnd + 1);
+        if (closeParen !== -1) {
+          astContent = astContent.slice(0, pico8VmIdx) + astContent.slice(closeParen + 1);
+        }
+      }
+    }
+
     // Extract & strip declarative sandboxed inline script blocks (:script "...") or (:script :id "..." :max-steps N :code "...")
     // BEFORE macro/regex scans so JS syntax (for, {}, ;, :keys) never collides with S-expression scanners.
     const scripts = [];
@@ -1639,6 +1655,7 @@
       ...(definedSkills ? { definedSkills } : {}),
       controls,
       ...(swfVmPayload ? { swfVm: swfVmPayload, swfVmPayload } : {}),
+      ...(pico8VmPayload ? { pico8Vm: pico8VmPayload, pico8VmPayload } : {}),
       ...(assessment ? { assessment } : {}),
       interactive: checkpoints.length > 0 ? { checkpoints, hotspots: [] } : null
     };

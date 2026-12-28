@@ -113,6 +113,8 @@
     "ast-avm2-builtins.js",
     "ast-avm2-exec.js",
     "ast-avm2-vm.js",
+    "ast-pico8-lua.js",
+    "ast-pico8-vm.js",
     "ast-state-hex.js",
     "ast-compiler.js",
     "ast-webrtc-bus.js",

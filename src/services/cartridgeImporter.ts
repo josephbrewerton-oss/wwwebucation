@@ -40,7 +40,7 @@ function wrapSafeguardedSaver(saveCartridge: SaveCartridgeCallback): SaveCartrid
   };
 }
 
-export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.json,.mp4,.m4v,.mov,.webm,.mp3,.wav,.ogg,.m4a';
+export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.p8,.p8.png,.png,.json,.mp4,.m4v,.mov,.webm,.mp3,.wav,.ogg,.m4a';
 
 /** Maximum single-file import size (25 MB) to protect low-RAM classroom Chromebooks/tablets */
 export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
@@ -58,7 +58,8 @@ export type DetectedCartridgeFormat =
   | 'json'
   | 'film-video'
   | 'swf-film-duo'
-  | 'audio-lifted';
+  | 'audio-lifted'
+  | 'pico8';
 
 export interface UnifiedCartridgeImportResult {
   cartridge: CartridgeDefinition;
@@ -100,6 +101,20 @@ function isSwfMagic(bytes: Uint8Array): boolean {
     (bytes[0] === 0x46 || bytes[0] === 0x43 || bytes[0] === 0x5a) && // 'F', 'C', or 'Z'
     bytes[1] === 0x57 && // 'W'
     bytes[2] === 0x53 // 'S'
+  );
+}
+
+function isPngMagicBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
   );
 }
 
@@ -505,8 +520,91 @@ export async function importSingleCartridgeFileDetailed(
     };
   }
 
+  // 2b. PICO-8 Steganographic Cartridge (.p8.png or PNG with embedded PICO-8 ROM)
+  if (fileName.endsWith('.p8.png') || (fileName.endsWith('.png') && isPngMagicBytes(headerBytes))) {
+    const [buf, decoderMod, builderMod] = await Promise.all([
+      file.arrayBuffer(),
+      import('../utils/pico8/pico8PngDecoder'),
+      import('../utils/pico8/pico8AstBuilder'),
+    ]);
+    const p8 = await decoderMod.decodePico8Png(buf, file.name);
+    const stem = file.name.replace(/\.p8\.png$/i, '').replace(/\.png$/i, '');
+    const cleanId = sanitizeId(stem, 'pico8');
+    const built = builderMod.buildPico8CartridgeAst(p8, cleanId);
+
+    const cart: CartridgeDefinition = {
+      id: built.id,
+      title: built.title,
+      stage: 'PICO-8 FANTASY CONSOLE',
+      category: 'Imported PICO-8',
+      type: 'Sim',
+      desc: `PICO-8 (.p8.png v${p8.version}) cartridge running offline in Lumina's lazy pure-SVG 128×128 VM (${built.luaChars} Lua chars, 0 <canvas>, 0 external assets).`,
+      icon: '🕹️',
+      source: 'imported',
+      svgMarkup: built.svgMarkup,
+      astSource: built.astSource,
+      author: built.author,
+      version: `PICO-8 v${p8.version}`,
+      invariants: [
+        'Pure W3C SVG 128×128 RLE Renderer',
+        'CSP-Safe Sandboxed Lua VM',
+        '100% Offline Local Vault',
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveCartridge(cart);
+    return {
+      cartridge: cart,
+      detectedFormat: 'pico8',
+      formatLabel: 'PICO-8 Cartridge (.p8.png)',
+      summary: `🕹️ Decoded PICO-8 cartridge "${cart.title}" (${p8.codeEncoding}, ${built.luaChars} Lua chars) into pure-SVG + AST in Local Vault.`,
+    };
+  }
+
   // Text-based formats
   const text = await file.text();
+
+  // 2c. Plain-text PICO-8 Cartridge (.p8)
+  if (fileName.endsWith('.p8') || text.slice(0, 128).toLowerCase().includes('pico-8 cartridge')) {
+    const [decoderMod, builderMod] = await Promise.all([
+      import('../utils/pico8/pico8PngDecoder'),
+      import('../utils/pico8/pico8AstBuilder'),
+    ]);
+    const p8 = decoderMod.parsePico8Text(text, file.name);
+    const stem = file.name.replace(/\.p8$/i, '');
+    const cleanId = sanitizeId(stem, 'pico8');
+    const built = builderMod.buildPico8CartridgeAst(p8, cleanId);
+
+    const cart: CartridgeDefinition = {
+      id: built.id,
+      title: built.title,
+      stage: 'PICO-8 FANTASY CONSOLE',
+      category: 'Imported PICO-8',
+      type: 'Sim',
+      desc: `PICO-8 (.p8 source v${p8.version}) cartridge running offline in Lumina's lazy pure-SVG 128×128 VM (${built.luaChars} Lua chars, 0 <canvas>, 0 external assets).`,
+      icon: '🕹️',
+      source: 'imported',
+      svgMarkup: built.svgMarkup,
+      astSource: built.astSource,
+      author: built.author,
+      version: `PICO-8 v${p8.version}`,
+      invariants: [
+        'Pure W3C SVG 128×128 RLE Renderer',
+        'CSP-Safe Sandboxed Lua VM',
+        '100% Offline Local Vault',
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveCartridge(cart);
+    return {
+      cartridge: cart,
+      detectedFormat: 'pico8',
+      formatLabel: 'PICO-8 Source Cartridge (.p8)',
+      summary: `🕹️ Imported PICO-8 source "${cart.title}" (${built.luaChars} Lua chars) into pure-SVG + AST in Local Vault.`,
+    };
+  }
 
   // 3. Cartridge JSON export package
   if (fileName.endsWith('.json')) {
@@ -720,7 +818,7 @@ export async function importSingleCartridgeFileDetailed(
   }
 
   throw new Error(
-    `Unsupported file format: "${file.name}". Drop or choose .astb, .ast, .ast.svg, .svg, Flash .swf, or Cartridge .json.`
+    `Unsupported file format: "${file.name}". Drop or choose .astb, .ast, .ast.svg, .svg, Flash .swf, PICO-8 .p8/.p8.png, or Cartridge .json.`
   );
 }
 

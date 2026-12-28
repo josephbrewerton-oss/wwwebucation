@@ -175,6 +175,8 @@ export function createInitialSwfDistillSession(): SwfDistillSessionState {
 export function cartridgeNeedsStageKeyForwarding(cart?: CartridgeDefinition | null): boolean {
   return Boolean(
     cart?.astSource &&
-      (cart.astSource.includes('(:swf-vm') || cart.astSource.includes('(:key-bindings'))
+      (cart.astSource.includes('(:swf-vm') ||
+        cart.astSource.includes('(:pico8-vm') ||
+        cart.astSource.includes('(:key-bindings'))
   );
 }
