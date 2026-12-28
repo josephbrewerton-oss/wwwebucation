@@ -381,7 +381,9 @@ async function test3_UniversalGestureBusIndependence() {
   // Static check: site-gestures files must remain 100% media-agnostic
   const gCore = fs.readFileSync(path.resolve(process.cwd(), 'static/player/site-gestures.js'), 'utf8');
   const gInput = fs.readFileSync(path.resolve(process.cwd(), 'static/player/site-gestures-input.js'), 'utf8');
+  const gKeyboard = fs.readFileSync(path.resolve(process.cwd(), 'static/player/site-gestures-keyboard.js'), 'utf8');
   assert.equal(/avm1|avm2|\bswf\b/i.test(gCore), false, 'site-gestures.js must have ZERO Flash/AVM1/AVM2 references');
+  assert.equal(/avm1|avm2|\bswf\b/i.test(gKeyboard), false, 'site-gestures-keyboard.js must have ZERO Flash/AVM1/AVM2 references');
   assert.equal(/avm1|avm2|\bswf\b/i.test(gInput), false, 'site-gestures-input.js must have ZERO Flash/AVM1/AVM2 references');
 
   const swfBytes = buildFlashAs3LabSampleSwf();
@@ -392,6 +394,7 @@ async function test3_UniversalGestureBusIndependence() {
   loadScript('static/player/site-gestures-profile.js');
   loadScript('static/player/site-gestures-compound.js');
   loadScript('static/player/site-gestures-drag.js');
+  loadScript('static/player/site-gestures-keyboard.js');
   loadScript('static/player/site-gestures-input.js');
   loadScript('static/player/site-gestures.js');
 

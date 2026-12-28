@@ -1,4 +1,6 @@
 import './css/custom.css';
+import './css/accessibility-and-print.css';
+import './css/mobile-ergonomics.css';
 import './components/PersistentAppShell'; // Defines <app-shell>
 import { initLocalStateStore, getLocalState } from './services/localStateStore';
 import { initSiteConfigStore } from './services/siteConfigStore';

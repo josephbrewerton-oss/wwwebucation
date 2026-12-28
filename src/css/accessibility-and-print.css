@@ -1,0 +1,352 @@
+/* src/css/accessibility-and-print.css — WCAG Accessibility Modes, Irlen Tints & Print Stylesheet */
+
+/* Accessibility: Low-Vision & Font Scaling */
+html[data-font-size="normal"] {
+  font-size: 100%;
+}
+
+html[data-font-size="large"] {
+  font-size: 125%;
+}
+
+html[data-font-size="xlarge"] {
+  font-size: 150%;
+}
+
+/* Accessibility: High Contrast Mode */
+html.high-contrast-mode,
+html[data-high-contrast="true"] {
+  --stj-border: #000000;
+  --stj-text: #000000;
+  --stj-text-muted: #262626;
+  --stj-canvas: #ffffff;
+  --stj-surface: #ffffff;
+  --stj-surface-raised: #f5f5f5;
+  --stj-primary: #0000c8;
+  --stj-primary-hover: #000088;
+  --stj-primary-surface: #edf2ff;
+  --stj-success: #006600;
+  --stj-success-hover: #004d00;
+  --stj-success-surface: #e6ffe6;
+  --stj-warning: #804000;
+  --stj-warning-hover: #603000;
+  --stj-warning-surface: #fff0d4;
+  --stj-danger: #b30000;
+  --stj-danger-hover: #800000;
+  --stj-danger-surface: #ffe6e6;
+}
+
+[data-theme='dark'] html.high-contrast-mode,
+[data-theme='dark'] html[data-high-contrast="true"],
+html[data-high-contrast="true"][data-theme='dark'] {
+  --stj-border: #ffffff;
+  --stj-text: #ffffff;
+  --stj-text-muted: #e5e5e5;
+  --stj-canvas: #000000;
+  --stj-surface: #0a0a0a;
+  --stj-surface-raised: #171717;
+  --stj-primary: #38bdf8;
+  --stj-primary-hover: #7dd3fc;
+  --stj-primary-surface: #002233;
+  --stj-success: #22c55e;
+  --stj-success-hover: #4ade80;
+  --stj-success-surface: #002a10;
+  --stj-warning: #facc15;
+  --stj-warning-hover: #fde047;
+  --stj-warning-surface: #2b2200;
+  --stj-danger: #f87171;
+  --stj-danger-hover: #fca5a5;
+  --stj-danger-surface: #2f0707;
+}
+
+html.high-contrast-mode .card,
+html.high-contrast-mode section,
+html[data-high-contrast="true"] .stj-card {
+  border-width: 2px !important;
+  border-color: currentColor !important;
+}
+
+/* Accessibility: Screen Reader Only Utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Accessibility: Skip to Main Content Link (WCAG 2.4.1) */
+.skip-to-content {
+  position: fixed;
+  top: -120px;
+  left: 12px;
+  z-index: 10050;
+  padding: 10px 18px;
+  background: #0369a1;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.92rem;
+  border: 2px solid #ffffff;
+  border-radius: 8px;
+  text-decoration: none;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+  transition: top 0.12s ease;
+}
+
+.skip-to-content:focus,
+.skip-to-content:focus-visible {
+  top: 12px;
+  outline: 3px solid #facc15;
+  outline-offset: 2px;
+}
+
+/* Accessibility: Universal High-Visibility Keyboard & TV D-Pad Focus Rings (WCAG 2.4.7 / 2.4.11, CLS = 0) */
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="slider"]:focus-visible,
+[role="menuitem"]:focus-visible,
+[role="option"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible,
+svg [role="button"]:focus-visible,
+svg [tabindex="0"]:focus-visible {
+  outline: 3px solid #0284c7;
+  outline-offset: 2px;
+}
+
+[data-theme='dark'] a:focus-visible,
+[data-theme='dark'] button:focus-visible,
+[data-theme='dark'] select:focus-visible,
+[data-theme='dark'] input:focus-visible,
+[data-theme='dark'] textarea:focus-visible,
+[data-theme='dark'] [role="button"]:focus-visible,
+[data-theme='dark'] [role="tab"]:focus-visible,
+[data-theme='dark'] [role="slider"]:focus-visible,
+[data-theme='dark'] [role="menuitem"]:focus-visible,
+[data-theme='dark'] [role="option"]:focus-visible,
+[data-theme='dark'] [tabindex]:not([tabindex="-1"]):focus-visible,
+[data-theme='dark'] svg [role="button"]:focus-visible,
+[data-theme='dark'] svg [tabindex="0"]:focus-visible,
+#stj-universal-translator-bar button:focus-visible,
+#stj-universal-translator-bar select:focus-visible,
+#bsl-floating-card button:focus-visible,
+#bsl-floating-card select:focus-visible,
+#bsl-floating-card input:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+html[data-high-contrast="true"] :focus-visible {
+  outline: 3px solid #facc15 !important;
+  outline-offset: 2px !important;
+}
+
+main#ast-persistent-viewport:focus {
+  outline: none;
+}
+
+/* Accessibility: Dyslexia-Friendly Easy Read Mode (WCAG 1.4.12 Text Spacing) */
+html[data-dyslexia-reading="true"] body {
+  font-family: Verdana, Arial, system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.045em;
+  word-spacing: 0.14em;
+  line-height: 1.75;
+}
+
+html[data-dyslexia-reading="true"] p,
+html[data-dyslexia-reading="true"] li,
+html[data-dyslexia-reading="true"] dd,
+html[data-dyslexia-reading="true"] blockquote {
+  line-height: 1.85;
+  max-width: 72ch;
+}
+
+html[data-dyslexia-reading="true"] h1,
+html[data-dyslexia-reading="true"] h2,
+html[data-dyslexia-reading="true"] h3 {
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+}
+
+/* Accessibility: Irlen / Visual-Stress Pastel Reading Tint Overlays */
+#stj-reading-tint-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9990;
+  mix-blend-mode: multiply;
+}
+
+html[data-reading-tint="cream"]:not([data-high-contrast="true"]) #stj-reading-tint-overlay {
+  display: block;
+  background: rgba(254, 243, 199, 0.24);
+}
+
+html[data-reading-tint="blue"]:not([data-high-contrast="true"]) #stj-reading-tint-overlay {
+  display: block;
+  background: rgba(186, 230, 253, 0.22);
+}
+
+html[data-reading-tint="mint"]:not([data-high-contrast="true"]) #stj-reading-tint-overlay {
+  display: block;
+  background: rgba(167, 243, 208, 0.2);
+}
+
+html[data-reading-tint="rose"]:not([data-high-contrast="true"]) #stj-reading-tint-overlay {
+  display: block;
+  background: rgba(254, 205, 211, 0.2);
+}
+
+[data-theme='dark'] #stj-reading-tint-overlay {
+  mix-blend-mode: screen;
+  opacity: 0.45;
+}
+
+/* Compact Interpreter Dock WCAG 2.2 AA 24x24px Minimum & Coarse-Pointer Touch Ergonomics */
+.bsl-interpreter-dock {
+  max-width: calc(100vw - 16px);
+}
+
+.bsl-interpreter-dock button,
+.bsl-interpreter-dock select,
+.bsl-interpreter-dock input {
+  min-height: 24px;
+  touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  .bsl-interpreter-dock #bsl-header-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .bsl-interpreter-dock #bsl-header-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .bsl-interpreter-dock #bsl-header-bar button {
+    min-width: 28px !important;
+    min-height: 30px !important;
+  }
+  .bsl-interpreter-dock .bsl-touch-chip {
+    min-height: 30px !important;
+    padding: 0 8px !important;
+    font-size: 0.62rem !important;
+  }
+  .bsl-interpreter-dock #bsl-interactive-deck button,
+  .bsl-interpreter-dock #bsl-interactive-deck select,
+  .bsl-interpreter-dock #bsl-interactive-deck input {
+    min-height: 34px !important;
+    min-width: 30px !important;
+    font-size: 0.68rem !important;
+  }
+}
+
+
+.sr-only-focusable:focus,
+.sr-only-focusable:focus-within {
+  position: static;
+  width: auto;
+  height: auto;
+  padding: 0.5rem 1rem;
+  margin: 0.5rem 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+  background: var(--stj-primary);
+  color: #ffffff;
+  border-radius: var(--stj-radius-sm);
+  z-index: 100;
+}
+
+/* Accessible focus styling for SVG interactive elements */
+svg [role="button"]:focus-visible,
+svg g:focus-visible {
+  outline: 2px solid var(--stj-primary);
+  outline-offset: 4px;
+}
+
+
+/* Classroom Print-Off Stylesheet (@media print) */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt !important;
+  }
+
+  #ast-universal-translator,
+  #persistent-site-navbar,
+  #persistent-site-footer,
+  #mobile-nav-drawer,
+  nav,
+  header,
+  footer,
+  button,
+  .no-print {
+    display: none !important;
+  }
+
+  #vector-printable-worksheet {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  #vector-printable-worksheet svg {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  /* Isolate Lab Sheet Drawer cleanly when printing from the Interactive Player */
+  body.stj-printing-labsheet #player-iframe-wrapper,
+  body.stj-printing-labsheet #player-catalog-section,
+  body.stj-printing-labsheet #catholic-sanctuary-banner,
+  body.stj-printing-labsheet #player-swf-distiller-strip,
+  body.stj-printing-labsheet #player-integrity-readout,
+  body.stj-printing-labsheet .bsl-interpreter-dock,
+  body.stj-printing-labsheet .bsl-interpreter-minimized,
+  body.stj-printing-labsheet #media-player-stage-shell > div:not(#player-drawer-mount-point) {
+    display: none !important;
+  }
+
+  body.stj-printing-labsheet #media-player-stage-shell,
+  body.stj-printing-labsheet #player-drawer-mount-point,
+  body.stj-printing-labsheet .stj-labsheet-drawer,
+  body.stj-printing-labsheet .stj-labsheet-preview-frame {
+    display: block !important;
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .stj-sheet-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  @page {
+    margin: 1.2cm;
+    size: A4 portrait;
+  }
+}
+

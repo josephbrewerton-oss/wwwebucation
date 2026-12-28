@@ -35,8 +35,13 @@ function scanAndDigest() {
     'player/ast-profiler.js',
     'player/ast-audio-speech.js',
     'player/ast-physics.js',
+    'player/ast-maths-batch.js',
+    'player/ast-maths-grid.js',
+    'player/ast-maths-engine.js',
     'player/ast-expr.js',
     'player/ast-bytecode-decoder.js',
+    'player/ast-parser-gestures.js',
+    'player/ast-parser-ext.js',
     'player/ast-parser.js',
     'player/ast-3d.js',
     'player/ast-bridge-playback.js',
@@ -60,10 +65,12 @@ function scanAndDigest() {
     'player/site-gestures-map.js',
     'player/site-gestures-compound.js',
     'player/site-gestures-drag.js',
+    'player/site-gestures-keyboard.js',
     'player/site-gestures-input.js',
     'player/site-gestures.js',
     'player/player-gestures.ast',
-    'player/player.css'
+    'player/player.css',
+    'player/player-studio-drawers.css'
   ];
   for (const f of rootSubstrates) {
     const fullPath = path.join(STATIC_DIR, f);

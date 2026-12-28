@@ -185,6 +185,7 @@ function loadRuntime() {
     'site-gestures-actions.js',
     'site-gestures-compound.js',
     'site-gestures-drag.js',
+    'site-gestures-keyboard.js',
     'site-gestures-input.js',
     'site-gestures.js',
     'ast-swf-shared.js',

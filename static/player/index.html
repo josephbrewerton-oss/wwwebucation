@@ -6,6 +6,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https: blob: data:; object-src 'none'; base-uri 'self'; form-action 'none';">
   <title>Lumina Interactive Vector Player</title>
   <link rel="stylesheet" href="./player.css">
+  <link rel="stylesheet" href="./player-studio-drawers.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="./player-studio-drawers.css"></noscript>
 </head>
 <body data-theme="dark">
   <script>
@@ -670,6 +672,8 @@
   <script src="./ast-local-store.js"></script>
   <script src="./ast-registry.js"></script>
   <script src="./ast-audio-speech.js"></script>
+  <script src="./ast-maths-batch.js"></script>
+  <script src="./ast-maths-grid.js"></script>
   <script src="./ast-maths-engine.js"></script>
   <script src="./ast-expr.js"></script>
   <script src="./ast-bytecode-decoder.js"></script>
@@ -693,6 +697,7 @@
   <script src="./site-gestures-actions.js"></script>
   <script src="./site-gestures-compound.js"></script>
   <script src="./site-gestures-drag.js"></script>
+  <script src="./site-gestures-keyboard.js"></script>
   <script src="./site-gestures-input.js"></script>
   <script src="./site-gestures.js"></script>
   <script>

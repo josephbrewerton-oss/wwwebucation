@@ -423,6 +423,8 @@ async function runTests() {
   // Verify bit-exact 3D rung coordinates & helicase unzipping between .ast source parser and .astb binary decoder
   const runtimeCtx: any = { console, window: {}, globalThis: {}, TextDecoder, Math };
   vm.createContext(runtimeCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'ast-parser-gestures.js'), 'utf8'), runtimeCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'ast-parser-ext.js'), 'utf8'), runtimeCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'ast-parser.js'), 'utf8'), runtimeCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'ast-expr.js'), 'utf8'), runtimeCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'ast-bytecode-decoder.js'), 'utf8'), runtimeCtx);
@@ -655,6 +657,8 @@ async function runTests() {
   parserJsCtx.window = parserJsCtx;
   parserJsCtx.globalThis = parserJsCtx;
   vm.createContext(parserJsCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'ast-parser-gestures.js'), 'utf8'), parserJsCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'ast-parser-ext.js'), 'utf8'), parserJsCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'ast-parser.js'), 'utf8'), parserJsCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'ast-bytecode-decoder.js'), 'utf8'), parserJsCtx);
   const scenJsText = parserJsCtx.parseAst(interactiveScenarioAst);
@@ -706,6 +710,7 @@ async function runTests() {
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-actions.js'), 'utf8'), rtCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-compound.js'), 'utf8'), rtCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-drag.js'), 'utf8'), rtCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-keyboard.js'), 'utf8'), rtCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-input.js'), 'utf8'), rtCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'player-ui-checkpoints.js'), 'utf8'), rtCtx);
 

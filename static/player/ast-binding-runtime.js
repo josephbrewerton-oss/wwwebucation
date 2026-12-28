@@ -229,8 +229,7 @@
     if (isTickStep) {
       this._bindingTickCount = ((this._bindingTickCount || 0) + 1) | 0;
     }
-    const discreteVarsChanged = frameVarsVersion >= 0 && frameVarsVersion !== this._lastTextFlushVarsVer;
-    const allowContinuousTextFlush = !isTickStep || discreteVarsChanged || ((this._bindingTickCount & 3) === 0);
+    const allowContinuousTextFlush = !isTickStep || ((this._bindingTickCount & 3) === 0);
 
     // Evaluate 2D reactive bindings BEFORE 3D node projection so newly revealed 3D nodes/groups
     // have display="inline" and visibility state updated on the exact same frame.
@@ -286,7 +285,7 @@
           const b = this.activeBindings[indexList ? indexList[k] : k];
           if (!b || !b.node) continue;
           const isTextAttr = b.attr === 'textContent' || b.attr === 'text' || b.attr === 'wrapped-text';
-          if (isTextAttr && !allowContinuousTextFlush && b._textCommittedOnce) {
+          if (isTextAttr && b._isTimeDependent !== false && !allowContinuousTextFlush && b._textCommittedOnce) {
             continue;
           }
           try {

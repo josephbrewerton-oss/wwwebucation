@@ -30,6 +30,8 @@ export async function runModularArchitectureInvariants(): Promise<number> {
 
     const LAZY_PLAYER_MODULES = new Set([
       'ast-registry-fallbacks.js',
+      'ast-parser-gestures.js',
+      'ast-parser-ext.js',
       'ast-parser.js',
       'ast-primitives.js',
       'ast-math-primitives.js',
@@ -924,6 +926,8 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     ]) {
       assert.strictEqual(typeof dragExports[fnName], 'function', `ASTGesturesDrag must export function ${fnName}`);
     }
+    const kbdCode = fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'site-gestures-keyboard.js'), 'utf8');
+    vm.runInNewContext(kbdCode, inpSb, { filename: 'static/player/site-gestures-keyboard.js' });
     const inpCode = fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'site-gestures-input.js'), 'utf8');
     vm.runInNewContext(inpCode, inpSb, { filename: 'static/player/site-gestures-input.js' });
     const inpExports = inpSb.ASTGesturesInput || inpSb.window.ASTGesturesInput;
@@ -1110,6 +1114,16 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     };
     parserSb.globalThis = parserSb;
     parserSb.window = parserSb;
+    vm.runInNewContext(
+      fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'ast-parser-gestures.js'), 'utf8'),
+      parserSb,
+      { filename: 'static/player/ast-parser-gestures.js' }
+    );
+    vm.runInNewContext(
+      fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'ast-parser-ext.js'), 'utf8'),
+      parserSb,
+      { filename: 'static/player/ast-parser-ext.js' }
+    );
     vm.runInNewContext(
       fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'ast-parser.js'), 'utf8'),
       parserSb,

@@ -353,6 +353,8 @@ function createHeadlessPlayer(
   };
 
   loadScript('ast-expr.js');
+  loadScript('ast-parser-gestures.js');
+  loadScript('ast-parser-ext.js');
   loadScript('ast-parser.js');
   loadScript('ast-bytecode-decoder.js');
   loadScript('ast-binding-runtime.js');
@@ -364,6 +366,7 @@ function createHeadlessPlayer(
   loadScript('site-gestures-map.js');
   loadScript('site-gestures-compound.js');
   loadScript('site-gestures-drag.js');
+  loadScript('site-gestures-keyboard.js');
   loadScript('site-gestures-input.js');
   loadScript('site-gestures.js');
   if (opts.loadArcade) {

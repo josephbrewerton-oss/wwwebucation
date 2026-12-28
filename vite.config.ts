@@ -183,6 +183,8 @@ function astSceneAutoFinder(): import('vite').Plugin {
 
 function rawAstPlugin(): import('vite').Plugin {
   const bslSignsAstPath = path.resolve(import.meta.dirname, 'static/lexicons/bsl-signs.ast');
+  const astParserGesturesPath = path.resolve(import.meta.dirname, 'static/player/ast-parser-gestures.js');
+  const astParserExtPath = path.resolve(import.meta.dirname, 'static/player/ast-parser-ext.js');
   const astParserPath = path.resolve(import.meta.dirname, 'static/player/ast-parser.js');
   return {
     name: 'vite-raw-ast',
@@ -196,7 +198,15 @@ function rawAstPlugin(): import('vite').Plugin {
         return `export const BSL_SIGNS_AST_SOURCE = ${JSON.stringify(content)};`;
       }
       if (cleanId.endsWith('/src/utils/bytecode/astParserBridge.ts')) {
+        this.addWatchFile(astParserGesturesPath);
+        this.addWatchFile(astParserExtPath);
         this.addWatchFile(astParserPath);
+        const gesturesCode = fs.existsSync(astParserGesturesPath)
+          ? fs.readFileSync(astParserGesturesPath, 'utf8')
+          : '';
+        const extCode = fs.existsSync(astParserExtPath)
+          ? fs.readFileSync(astParserExtPath, 'utf8')
+          : '';
         const parserCode = fs.existsSync(astParserPath)
           ? fs.readFileSync(astParserPath, 'utf8')
           : '';
@@ -205,6 +215,8 @@ function rawAstPlugin(): import('vite').Plugin {
           'const module = { exports: {} };',
           'const exports = module.exports;',
           '(function (globalThis, window, self) {',
+          gesturesCode,
+          extCode,
           parserCode,
           '})(__astParserHost, __astParserHost, __astParserHost);',
           'export const parseAstSource = module.exports.parseAst || __astParserHost.parseAst;',

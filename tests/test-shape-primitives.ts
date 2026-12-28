@@ -30,7 +30,7 @@ function loadPlayerVm() {
   ctx.window = ctx;
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  for (const file of ['ast-primitives.js', 'ast-parser.js', 'ast-bytecode-decoder.js']) {
+  for (const file of ['ast-primitives.js', 'ast-parser-gestures.js', 'ast-parser-ext.js', 'ast-parser.js', 'ast-bytecode-decoder.js']) {
     const code = fs.readFileSync(path.join(PLAYER_DIR, file), 'utf8');
     vm.runInContext(code, ctx, { filename: file });
   }

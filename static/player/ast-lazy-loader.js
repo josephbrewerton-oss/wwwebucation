@@ -15,6 +15,8 @@
 
   const LAZY_MODULES = Object.freeze({
     registryFallbacks: { file: 'ast-registry-fallbacks.js', check: () => Boolean(global.ASTSceneRegistryFallbacks) },
+    parserGestures: { file: 'ast-parser-gestures.js', check: () => Boolean(global.ASTParserGestures) },
+    parserExt: { file: 'ast-parser-ext.js', check: () => Boolean(global.ASTParserExt) },
     parser: { file: 'ast-parser.js', check: () => typeof global.parseAst === 'function' },
     primitives: { file: 'ast-primitives.js', check: () => Boolean(global.ASTShapePrimitives) },
     mathPrimitives: { file: 'ast-math-primitives.js', check: () => Boolean(global.ASTMathPrimitives) },
@@ -133,7 +135,7 @@
   }
 
   async function ensureParser() {
-    await loadKeys(['parser']);
+    await loadKeys(['parserGestures', 'parserExt', 'parser']);
     return global.parseAst || (typeof window !== 'undefined' ? window.parseAst : null) || null;
   }
 
@@ -308,7 +310,7 @@
   }
 
   async function ensureFileIngest() {
-    await loadKeys(['parser', 'fileIngest']);
+    await loadKeys(['parserGestures', 'parserExt', 'parser', 'fileIngest']);
     return global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null) || null;
   }
 
@@ -346,7 +348,7 @@
   }
 
   async function ensureStudio(ui) {
-    await loadKeys(['parser', 'compiler', 'exporter', 'studioMatcher', 'studioRemix', 'studioStage', 'studio']);
+    await loadKeys(['parserGestures', 'parserExt', 'parser', 'compiler', 'exporter', 'studioMatcher', 'studioRemix', 'studioStage', 'studio']);
     if (ui) {
       const studioMod = global.ASTPlayerUIStudio || (typeof window !== 'undefined' ? window.ASTPlayerUIStudio : null);
       if (studioMod && Array.isArray(studioMod.DEFAULT_STARTER_TEMPLATES) && (!ui.starterTemplates || ui.starterTemplates.length === 0)) {
@@ -394,7 +396,7 @@
   }
 
   async function ensureCompiler() {
-    await loadKeys(['parser', 'compiler']);
+    await loadKeys(['parserGestures', 'parserExt', 'parser', 'compiler']);
     return global.ASTSlideScriptCompiler || null;
   }
 

@@ -146,6 +146,7 @@ function loadRuntime() {
     'site-gestures-compound.js',
     'site-gestures-drag.js',
     'site-gestures-hud.js',
+    'site-gestures-keyboard.js',
     'site-gestures-input.js',
     'site-gestures.js',
     'ast-avm2-core.js',

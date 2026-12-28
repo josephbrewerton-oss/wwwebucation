@@ -90,10 +90,10 @@ function loadVmRuntime() {
   sandbox.self = sandbox;
 
   const ctx = vm.createContext(sandbox);
-  const mathsCode = fs.readFileSync(path.join(ROOT, 'static', 'player', 'ast-maths-engine.js'), 'utf8');
-  const scriptVmCode = fs.readFileSync(path.join(ROOT, 'static', 'player', 'ast-script-vm.js'), 'utf8');
-  vm.runInContext(mathsCode, ctx, { filename: 'ast-maths-engine.js' });
-  vm.runInContext(scriptVmCode, ctx, { filename: 'ast-script-vm.js' });
+  for (const mf of ['ast-maths-batch.js', 'ast-maths-grid.js', 'ast-maths-engine.js', 'ast-script-vm.js']) {
+    const code = fs.readFileSync(path.join(ROOT, 'static', 'player', mf), 'utf8');
+    vm.runInContext(code, ctx, { filename: mf });
+  }
 
   assert.ok(sandbox.ASTMathsEngine, 'ASTMathsEngine must attach to global scope');
   assert.ok(sandbox.ASTScriptVM, 'ASTScriptVM must attach to global scope');
@@ -1389,7 +1389,7 @@ function testScriptedBootAndLanguageSyncContract(ASTScriptVM: any, resetRng: (se
   parseCtx.globalThis = parseCtx;
   parseCtx.self = parseCtx;
   vm.createContext(parseCtx);
-  for (const f of ['ast-expr.js', 'ast-bytecode-decoder.js', 'ast-parser.js', 'site-gestures-profile.js']) {
+  for (const f of ['ast-expr.js', 'ast-bytecode-decoder.js', 'ast-parser-gestures.js', 'ast-parser-ext.js', 'ast-parser.js', 'site-gestures-profile.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/player', f), 'utf8'), parseCtx, { filename: f });
   }
   const parseAstFn = parseCtx.parseAst || parseCtx.window.parseAst;

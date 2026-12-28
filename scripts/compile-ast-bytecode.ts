@@ -36,6 +36,8 @@ function sha256Hex(data: string | Buffer): string {
 
 function computeCompilerFingerprint(): string {
   const compilerFiles = [
+    path.join(ROOT_DIR, 'static', 'player', 'ast-parser-gestures.js'),
+    path.join(ROOT_DIR, 'static', 'player', 'ast-parser-ext.js'),
     path.join(ROOT_DIR, 'static', 'player', 'ast-parser.js'),
     path.join(ROOT_DIR, 'src', 'utils', 'bytecode', 'astbEncoder.ts'),
     path.join(ROOT_DIR, 'src', 'utils', 'bytecode', 'astbTextCompiler.ts'),

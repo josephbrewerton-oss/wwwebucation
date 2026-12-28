@@ -1,3 +1,4 @@
+import '../css/home.css';
 import { getBaseUrl } from '../utils/url';
 import { PRESET_OPTIONS, ScenePresetOption } from '../data/player/generatedScenes';
 import {

@@ -68,6 +68,8 @@ function runSuite() {
   const ctx = vm.createContext(sandbox);
 
   vm.runInContext(readPlayer('ast-expr.js'), ctx, { filename: 'ast-expr.js' });
+  vm.runInContext(readPlayer('ast-parser-gestures.js'), ctx, { filename: 'ast-parser-gestures.js' });
+  vm.runInContext(readPlayer('ast-parser-ext.js'), ctx, { filename: 'ast-parser-ext.js' });
   vm.runInContext(readPlayer('ast-parser.js'), ctx, { filename: 'ast-parser.js' });
   vm.runInContext(readPlayer('ast-bytecode-decoder.js'), ctx, { filename: 'ast-bytecode-decoder.js' });
   vm.runInContext(readPlayer('ast-math-primitives.js'), ctx, { filename: 'ast-math-primitives.js' });

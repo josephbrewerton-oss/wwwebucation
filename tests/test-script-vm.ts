@@ -62,6 +62,8 @@ function loadVmRuntime() {
   const files = [
     'ast-expr.js',
     'ast-bytecode-decoder.js',
+    'ast-parser-gestures.js',
+    'ast-parser-ext.js',
     'ast-parser.js',
     'ast-script-vm.js',
   ];

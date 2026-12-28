@@ -41,6 +41,8 @@ function assert(cond: unknown, msg: string) {
 }
 
 function loadAstRuntime() {
+  const parserGesturesSrc = fs.readFileSync(path.resolve('static/player/ast-parser-gestures.js'), 'utf8');
+  const parserExtSrc = fs.readFileSync(path.resolve('static/player/ast-parser-ext.js'), 'utf8');
   const parserSrc = fs.readFileSync(path.resolve('static/player/ast-parser.js'), 'utf8');
   const scriptVmSrc = fs.readFileSync(path.resolve('static/player/ast-script-vm.js'), 'utf8');
   const sandbox: any = {
@@ -71,6 +73,8 @@ function loadAstRuntime() {
   sandbox.globalThis = sandbox;
   sandbox.self = sandbox;
   vm.createContext(sandbox);
+  vm.runInContext(parserGesturesSrc, sandbox);
+  vm.runInContext(parserExtSrc, sandbox);
   vm.runInContext(parserSrc, sandbox);
   vm.runInContext(scriptVmSrc, sandbox);
   return {

@@ -1019,6 +1019,8 @@ async function runSimulations() {
 
     loadScript('ast-render-boundary.js');
     loadScript('ast-expr.js');
+    loadScript('ast-parser-gestures.js');
+    loadScript('ast-parser-ext.js');
     loadScript('ast-parser.js');
     loadScript('ast-bytecode-decoder.js');
     loadScript('ast-script-vm.js');
@@ -1029,6 +1031,7 @@ async function runSimulations() {
     loadScript('site-gestures-actions.js');
     loadScript('site-gestures-compound.js');
     loadScript('site-gestures-drag.js');
+    loadScript('site-gestures-keyboard.js');
     loadScript('site-gestures-input.js');
     loadScript('site-gestures.js');
 
@@ -2303,6 +2306,8 @@ async function runSimulations() {
 
     const ctx = vm.createContext(loaderSandbox);
     vm.runInContext(fs.readFileSync(path.join(playerDir, 'ast-expr.js'), 'utf8'), ctx, { filename: 'ast-expr.js' });
+    vm.runInContext(fs.readFileSync(path.join(playerDir, 'ast-parser-gestures.js'), 'utf8'), ctx, { filename: 'ast-parser-gestures.js' });
+    vm.runInContext(fs.readFileSync(path.join(playerDir, 'ast-parser-ext.js'), 'utf8'), ctx, { filename: 'ast-parser-ext.js' });
     vm.runInContext(fs.readFileSync(path.join(playerDir, 'ast-parser.js'), 'utf8'), ctx, { filename: 'ast-parser.js' });
     vm.runInContext(fs.readFileSync(path.join(playerDir, 'ast-scene-mount.js'), 'utf8'), ctx, { filename: 'ast-scene-mount.js' });
     vm.runInContext(fs.readFileSync(path.join(playerDir, 'ast-binding-runtime.js'), 'utf8'), ctx, { filename: 'ast-binding-runtime.js' });
@@ -2437,6 +2442,8 @@ async function runSimulations() {
       hudSandbox.window = hudSandbox;
       hudSandbox.globalThis = hudSandbox;
       const hudCtx = vm.createContext(hudSandbox);
+      vm.runInContext(fs.readFileSync(path.join(playerDir, 'ast-parser-gestures.js'), 'utf8'), hudCtx, { filename: 'ast-parser-gestures.js' });
+      vm.runInContext(fs.readFileSync(path.join(playerDir, 'ast-parser-ext.js'), 'utf8'), hudCtx, { filename: 'ast-parser-ext.js' });
       vm.runInContext(fs.readFileSync(path.join(playerDir, 'ast-parser.js'), 'utf8'), hudCtx, { filename: 'ast-parser.js' });
       vm.runInContext(fs.readFileSync(path.join(playerDir, 'ast-hud-controls.js'), 'utf8'), hudCtx, { filename: 'ast-hud-controls.js' });
 
@@ -2825,6 +2832,8 @@ async function runSimulations() {
       const playerDir = path.resolve(process.cwd(), 'static/player');
       const avmSandbox: any = { console, Math, Date, performance, Uint8Array, ArrayBuffer, DataView, Map, Set, Number, String, Boolean, Array, Object, JSON, Buffer, TextDecoder, atob };
       avmSandbox.globalThis = avmSandbox;
+      vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser-gestures.js'), 'utf8'), avmSandbox);
+      vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser-ext.js'), 'utf8'), avmSandbox);
       vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser.js'), 'utf8'), avmSandbox);
       loadAvm1RuntimeIntoSandbox(avmSandbox);
       const parsed = avmSandbox.parseAst(res.astSource);
@@ -3015,6 +3024,8 @@ async function runSimulations() {
       const playerDir = path.resolve(process.cwd(), 'static/player');
       const avmSandbox: any = { console, Math, Date, performance, Uint8Array, ArrayBuffer, DataView, Map, Set, Number, String, Boolean, Array, Object, JSON, Buffer, TextDecoder, atob };
       avmSandbox.globalThis = avmSandbox;
+      vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser-gestures.js'), 'utf8'), avmSandbox);
+      vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser-ext.js'), 'utf8'), avmSandbox);
       vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser.js'), 'utf8'), avmSandbox);
       loadAvm1RuntimeIntoSandbox(avmSandbox);
       const parsed = avmSandbox.parseAst(res.astSource);
@@ -3107,6 +3118,8 @@ async function runSimulations() {
     const playerDir = path.resolve(process.cwd(), 'static/player');
     const avmSandbox: any = { console, Math, Date, performance, Uint8Array, ArrayBuffer, DataView, Map, Set, Number, String, Boolean, Array, Object, JSON, Buffer, TextDecoder, atob };
     avmSandbox.globalThis = avmSandbox;
+    vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser-gestures.js'), 'utf8'), avmSandbox);
+    vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser-ext.js'), 'utf8'), avmSandbox);
     vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser.js'), 'utf8'), avmSandbox);
     loadAvm1RuntimeIntoSandbox(avmSandbox);
     const { parseAst, ASTAVM1Runtime } = avmSandbox;
@@ -3357,6 +3370,8 @@ async function runSimulations() {
     for (const file of [
       'ast-registry.js',
       'ast-lazy-loader.js',
+      'ast-parser-gestures.js',
+      'ast-parser-ext.js',
       'ast-parser.js',
       'ast-loader.js',
       'ast-scene-mount.js',
@@ -3527,6 +3542,8 @@ async function runSimulations() {
       };
       sb.globalThis = sb;
       sb.window = sb;
+      vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser-gestures.js'), 'utf8'), sb);
+      vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser-ext.js'), 'utf8'), sb);
       vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser.js'), 'utf8'), sb);
       vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-arcade-runtime.js'), 'utf8'), sb);
       return sb;

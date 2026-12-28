@@ -241,6 +241,8 @@ function loadPlayerVmSandbox() {
   const ctx = vm.createContext(sandbox);
   const files = [
     'static/player/ast-expr.js',
+    'static/player/ast-parser-gestures.js',
+    'static/player/ast-parser-ext.js',
     'static/player/ast-parser.js',
     'static/player/ast-bytecode-decoder.js',
     'static/player/site-gestures-profile.js',
@@ -248,6 +250,7 @@ function loadPlayerVmSandbox() {
     'static/player/site-gestures-map.js',
     'static/player/site-gestures-compound.js',
     'static/player/site-gestures-drag.js',
+    'static/player/site-gestures-keyboard.js',
     'static/player/site-gestures-input.js',
     'static/player/site-gestures-whiteboard.js',
     'static/player/site-gestures-hud.js',
