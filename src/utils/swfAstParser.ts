@@ -383,8 +383,8 @@ export async function transpileSwfToAst(
         } catch {
           bucketErrors.assets++;
         }
-      } else if (tagType === 6 || tagType === 20 || tagType === 21 || tagType === 35 || tagType === 36) {
-        // DefineBits (6), DefineBitsLossless (20), DefineBitsJPEG2 (21), DefineBitsJPEG3 (35), DefineBitsLossless2 (36)
+      } else if (tagType === 6 || tagType === 20 || tagType === 21 || tagType === 35 || tagType === 36 || tagType === 90) {
+        // DefineBits (6), DefineBitsLossless (20), DefineBitsJPEG2 (21), DefineBitsJPEG3 (35), DefineBitsLossless2 (36), DefineBitsJPEG4 (90)
         if (totalBitmapBytes < 4 * 1024 * 1024) {
           try {
             const bmp = await parseSwfBitmapTag(
@@ -397,7 +397,7 @@ export async function transpileSwfToAst(
             );
             if (bmp) {
               bitmaps.set(bmp.id, bmp);
-              totalBitmapBytes += bmp.uri.length;
+              totalBitmapBytes += bmp.uri.length + (bmp.alphaUri ? bmp.alphaUri.length : 0);
             }
           } catch {
             bucketErrors.assets++;

@@ -27,7 +27,7 @@ const SWF_TAG_BUCKET_ASSETS = new Set([
 ]);
 const SWF_TAG_BUCKET_CODE = new Set([12, 56, 57, 59, 71, 72, 76, 82]);
 const SWF_TAG_BUCKET_DISPLAY = new Set([1, 4, 5, 15, 26, 28, 70, 89]);
-const SWF_TAG_UNSUPPORTED_NATIVE = new Set([17, 57, 60, 61, 71, 78, 87, 89, 90, 91]);
+const SWF_TAG_UNSUPPORTED_NATIVE = new Set([57, 60, 61, 71, 91]);
 
 function computeFastSwfContentHash(bytes: Uint8Array): string {
   // Two-lane 32-bit FNV-1a fingerprint (deterministic, 0 crypto overhead, < 1 ms on 2 MB files)

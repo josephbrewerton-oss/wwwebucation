@@ -353,20 +353,45 @@
       const bms = this.program.bm || {};
       const bm = bms[p.b];
       if (!bm || !bm.u || !SAFE_DATA_IMAGE_RE.test(bm.u)) return;
+      const w = bm.w || 64;
+      const h = bm.h || 64;
+      let maskId = '';
+      if (bm.a && SAFE_DATA_IMAGE_RE.test(bm.a)) {
+        maskId = `${p.id}-amask`;
+        const maskEl = doc.createElementNS(SVG_NS, 'mask');
+        maskEl.setAttribute('id', maskId);
+        maskEl.setAttribute('data-swf-vm-def', '1');
+        maskEl.setAttribute('data-swf-vm-owner', this._defOwnerAttr);
+        maskEl.setAttribute('maskUnits', 'userSpaceOnUse');
+        maskEl.setAttribute('mask-type', 'luminance');
+        maskEl.setAttribute('x', '0');
+        maskEl.setAttribute('y', '0');
+        maskEl.setAttribute('width', String(w));
+        maskEl.setAttribute('height', String(h));
+        const mImg = doc.createElementNS(SVG_NS, 'image');
+        mImg.setAttribute('href', bm.a);
+        mImg.setAttribute('width', String(w));
+        mImg.setAttribute('height', String(h));
+        mImg.setAttribute('preserveAspectRatio', 'none');
+        maskEl.appendChild(mImg);
+        defs.appendChild(maskEl);
+      }
       const pat = doc.createElementNS(SVG_NS, 'pattern');
       pat.setAttribute('id', p.id);
       pat.setAttribute('data-swf-vm-def', '1');
       pat.setAttribute('data-swf-vm-owner', this._defOwnerAttr);
       pat.setAttribute('patternUnits', 'userSpaceOnUse');
-      pat.setAttribute('width', String(bm.w || 64));
-      pat.setAttribute('height', String(bm.h || 64));
+      pat.setAttribute('width', String(w));
+      pat.setAttribute('height', String(h));
       if (Array.isArray(p.m) && p.m.length === 6) {
         pat.setAttribute('patternTransform', `matrix(${p.m.join(' ')})`);
       }
       const img = doc.createElementNS(SVG_NS, 'image');
       img.setAttribute('href', bm.u);
-      img.setAttribute('width', String(bm.w || 64));
-      img.setAttribute('height', String(bm.h || 64));
+      img.setAttribute('width', String(w));
+      img.setAttribute('height', String(h));
+      img.setAttribute('preserveAspectRatio', 'none');
+      if (maskId) img.setAttribute('mask', `url(#${maskId})`);
       pat.appendChild(img);
       defs.appendChild(pat);
     }

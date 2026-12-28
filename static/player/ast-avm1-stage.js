@@ -1096,6 +1096,26 @@
       if (!bmp || !bmp.u || !safeDataUriRe.test(bmp.u)) return;
       const w = bmp.w || 64;
       const h = bmp.h || 64;
+      let maskId = '';
+      if (bmp.a && safeDataUriRe.test(bmp.a)) {
+        maskId = `${pat.id}-amask`;
+        const maskEl = createSvgEl(this.doc, 'mask');
+        maskEl.setAttribute('id', maskId);
+        maskEl.setAttribute('data-swf-vm-def', '1');
+        maskEl.setAttribute('maskUnits', 'userSpaceOnUse');
+        maskEl.setAttribute('mask-type', 'luminance');
+        maskEl.setAttribute('x', '0');
+        maskEl.setAttribute('y', '0');
+        maskEl.setAttribute('width', String(w));
+        maskEl.setAttribute('height', String(h));
+        const mImg = createSvgEl(this.doc, 'image');
+        mImg.setAttribute('href', bmp.a);
+        mImg.setAttribute('width', String(w));
+        mImg.setAttribute('height', String(h));
+        mImg.setAttribute('preserveAspectRatio', 'none');
+        maskEl.appendChild(mImg);
+        defs.appendChild(maskEl);
+      }
       const pel = createSvgEl(this.doc, 'pattern');
       pel.setAttribute('id', pat.id);
       pel.setAttribute('data-swf-vm-def', '1');
@@ -1110,6 +1130,7 @@
       img.setAttribute('width', String(w));
       img.setAttribute('height', String(h));
       img.setAttribute('preserveAspectRatio', 'none');
+      if (maskId) img.setAttribute('mask', `url(#${maskId})`);
       pel.appendChild(img);
       defs.appendChild(pel);
     }

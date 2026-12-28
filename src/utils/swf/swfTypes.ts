@@ -13,9 +13,11 @@ import type { SwfAudioLiftSummary } from "./swfAudioLifter";
 export const SWF_PARSER_SCHEMA_VERSION = 2;
 
 export interface SwfSurfaceFilter {
-  /** 'ds'=DropShadow, 'bl'=Blur, 'gl'=Glow, 'cm'=ColorMatrix, 'cv'=Convolution, 'dm'=DisplacementMap, 'tb'=Turbulence */
-  t: 'ds' | 'bl' | 'gl' | 'cm' | 'cv' | 'dm' | 'tb';
+  /** 'ds'=DropShadow, 'bl'=Blur, 'gl'=Glow, 'cm'=ColorMatrix, 'cv'=Convolution, 'dm'=DisplacementMap, 'tb'=Turbulence, 'bv'=Bevel, 'gg'=GradientGlow, 'gb'=GradientBevel */
+  t: 'ds' | 'bl' | 'gl' | 'cm' | 'cv' | 'dm' | 'tb' | 'bv' | 'gg' | 'gb';
   c?: string;
+  hc?: string;
+  sc?: string;
   bx?: number;
   by?: number;
   ang?: number;
@@ -504,11 +506,23 @@ export interface SwfButtonCondAction {
   actionRecord: SwfActionRecord;
 }
 
+export interface SwfButtonSounds {
+  /** Slot 0: OverUpToIdle (rollOut) */
+  out?: SwfStartSoundEvent;
+  /** Slot 1: IdleToOverUp (rollOver) */
+  over?: SwfStartSoundEvent;
+  /** Slot 2: OverUpToOverDown (press) */
+  down?: SwfStartSoundEvent;
+  /** Slot 3: OverDownToOverUp (release) */
+  up?: SwfStartSoundEvent;
+}
+
 export interface SwfButtonDefinition {
   buttonId: number;
   isButton2: boolean;
   records: SwfButtonRecord[];
   actions: SwfButtonCondAction[];
+  sounds?: SwfButtonSounds;
 }
 
 export interface ParsedPlaceTag {

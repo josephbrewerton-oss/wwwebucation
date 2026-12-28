@@ -47,6 +47,8 @@ export interface SwfBitmapDef {
   w?: number;
   h?: number;
   uri: string;
+  /** Optional SVG luminance mask PNG data URI decoded from DefineBitsJPEG3/4 BitmapAlphaData */
+  alphaUri?: string;
 }
 
 const MAX_SOUND_BYTES = 1024 * 1024; // 1 MB cap per sound
@@ -228,12 +230,12 @@ export function parseDefineSoundTag(
   return def;
 }
 
-function parseSoundInfoBody(
+function parseSoundInfoWithPos(
   payload: Uint8Array,
   startPos: number,
   endOffset: number,
   ev: SwfStartSoundEvent
-): SwfStartSoundEvent | null {
+): { ev: SwfStartSoundEvent; nextPos: number } | null {
   if (startPos >= endOffset) return null;
   let pos = startPos;
   const flags = payload[pos++];
@@ -287,7 +289,17 @@ function parseSoundInfoBody(
   if (syncStop) ev.stop = 1;
   if (syncNoMultiple) ev.noMult = 1;
   if (loops > 1) ev.loops = loops;
-  return ev;
+  return { ev, nextPos: pos };
+}
+
+function parseSoundInfoBody(
+  payload: Uint8Array,
+  startPos: number,
+  endOffset: number,
+  ev: SwfStartSoundEvent
+): SwfStartSoundEvent | null {
+  const res = parseSoundInfoWithPos(payload, startPos, endOffset, ev);
+  return res ? res.ev : null;
 }
 
 export function parseStartSoundTag(
@@ -299,6 +311,51 @@ export function parseStartSoundTag(
   if (endOffset - startOffset < 3) return null;
   const soundId = payload[startOffset] | (payload[startOffset + 1] << 8);
   return parseSoundInfoBody(payload, startOffset + 2, endOffset, { f: currentFrame, id: soundId });
+}
+
+/**
+ * Parses SWF Tag 17 (DefineButtonSound):
+ *  - ButtonId (UI16)
+ *  - 4 transition slots: [0]=OverUpToIdle (out), [1]=IdleToOverUp (over),
+ *    [2]=OverUpToOverDown (down), [3]=OverDownToOverUp (up)
+ */
+export function parseDefineButtonSoundTag(
+  payload: Uint8Array,
+  startOffset: number,
+  endOffset: number
+): {
+  buttonId: number;
+  sounds: {
+    out?: SwfStartSoundEvent;
+    over?: SwfStartSoundEvent;
+    down?: SwfStartSoundEvent;
+    up?: SwfStartSoundEvent;
+  };
+} | null {
+  if (endOffset - startOffset < 2) return null;
+  let pos = startOffset;
+  const buttonId = payload[pos] | (payload[pos + 1] << 8);
+  pos += 2;
+  const keys = ['out', 'over', 'down', 'up'] as const;
+  const sounds: {
+    out?: SwfStartSoundEvent;
+    over?: SwfStartSoundEvent;
+    down?: SwfStartSoundEvent;
+    up?: SwfStartSoundEvent;
+  } = {};
+  let foundAny = false;
+  for (let i = 0; i < 4 && pos + 2 <= endOffset; i++) {
+    const soundId = payload[pos] | (payload[pos + 1] << 8);
+    pos += 2;
+    if (soundId !== 0) {
+      const parsed = parseSoundInfoWithPos(payload, pos, endOffset, { f: 0, id: soundId });
+      if (!parsed) break;
+      sounds[keys[i]] = parsed.ev;
+      pos = parsed.nextPos;
+      foundAny = true;
+    }
+  }
+  return foundAny ? { buttonId, sounds } : null;
 }
 
 export function parseStartSound2Tag(
@@ -369,6 +426,52 @@ export async function parseSwfBitmapTag(
   if (endOffset - startOffset < 6) return null;
   const charId = payload[startOffset] | (payload[startOffset + 1] << 8);
 
+  const readImageDimensions = (bytes: Uint8Array, mime: string): { w?: number; h?: number } => {
+    if (mime === 'image/png' && bytes.length >= 24) {
+      const w = ((bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19]) >>> 0;
+      const h = ((bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23]) >>> 0;
+      if (w > 0 && h > 0 && w <= 8192 && h <= 8192) return { w, h };
+      return {};
+    }
+    if (mime === 'image/gif' && bytes.length >= 10) {
+      const w = bytes[6] | (bytes[7] << 8);
+      const h = bytes[8] | (bytes[9] << 8);
+      if (w > 0 && h > 0 && w <= 8192 && h <= 8192) return { w, h };
+      return {};
+    }
+    if (mime === 'image/jpeg' && bytes.length >= 11) {
+      let i = 2;
+      while (i + 3 < bytes.length) {
+        if (bytes[i] !== 0xff) {
+          i++;
+          continue;
+        }
+        while (i < bytes.length && bytes[i] === 0xff) i++;
+        if (i >= bytes.length) break;
+        const marker = bytes[i++];
+        if (marker === 0xd9 || marker === 0xda) break; // EOI / SOS
+        if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue;
+        if (i + 2 > bytes.length) break;
+        const segLen = (bytes[i] << 8) | bytes[i + 1];
+        if (segLen < 2 || i + segLen > bytes.length) break;
+        // SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15
+        const isSof =
+          (marker >= 0xc0 && marker <= 0xc3) ||
+          (marker >= 0xc5 && marker <= 0xc7) ||
+          (marker >= 0xc9 && marker <= 0xcb) ||
+          (marker >= 0xcd && marker <= 0xcf);
+        if (isSof && segLen >= 7 && i + 7 <= bytes.length) {
+          const h = (bytes[i + 3] << 8) | bytes[i + 4];
+          const w = (bytes[i + 5] << 8) | bytes[i + 6];
+          if (w > 0 && h > 0 && w <= 8192 && h <= 8192) return { w, h };
+          break;
+        }
+        i += segLen;
+      }
+    }
+    return {};
+  };
+
   if (tagType === 6) {
     // DefineBits (6): JPEG scan data sharing quantization/Huffman tables from Tag 8 (JPEGTables)
     let imgStart = startOffset + 2;
@@ -397,25 +500,32 @@ export async function parseSwfBitmapTag(
     } else {
       jpegBytes = payload.subarray(imgStart, imgEnd);
     }
+    const dims = readImageDimensions(jpegBytes, 'image/jpeg');
     return {
       id: charId,
+      w: dims.w,
+      h: dims.h,
       uri: `data:image/jpeg;base64,${bytesToBase64(jpegBytes)}`,
     };
   }
 
-  if (tagType === 21 || tagType === 35) {
-    // DefineBitsJPEG2 (21) / DefineBitsJPEG3 (35)
+  if (tagType === 21 || tagType === 35 || tagType === 90) {
+    // DefineBitsJPEG2 (21) / DefineBitsJPEG3 (35) / DefineBitsJPEG4 (90)
     let imgStart = startOffset + 2;
     let imgEnd = endOffset;
-    if (tagType === 35) {
-      if (endOffset - startOffset < 6) return null;
+    let alphaStart = endOffset;
+    if (tagType === 35 || tagType === 90) {
+      const minHdr = tagType === 90 ? 8 : 6;
+      if (endOffset - startOffset < minHdr) return null;
       const alphaDataOffset =
         (payload[startOffset + 2] |
           (payload[startOffset + 3] << 8) |
           (payload[startOffset + 4] << 16) |
           (payload[startOffset + 5] << 24)) >>> 0;
-      imgStart = startOffset + 6;
+      // Tag 90 adds a 2-byte DeblockParam UI16 at startOffset + 6..7
+      imgStart = startOffset + minHdr;
       imgEnd = Math.min(endOffset, imgStart + alphaDataOffset);
+      alphaStart = imgEnd;
     }
     // Strip legacy SWF erroneous 4-byte EOI+SOI prefix (FF D9 FF D8)
     if (
@@ -442,10 +552,56 @@ export async function parseSwfBitmapTag(
     } else {
       return null;
     }
-    return {
+    const dims = readImageDimensions(slice, mime);
+    let alphaUri: string | undefined;
+    if (
+      (tagType === 35 || tagType === 90) &&
+      mime === 'image/jpeg' &&
+      alphaStart < endOffset &&
+      dims.w &&
+      dims.h &&
+      dims.w * dims.h <= MAX_LOSSLESS_PIXELS
+    ) {
+      const compAlpha = payload.subarray(alphaStart, endOffset);
+      if (compAlpha.length > 0 && compAlpha.length <= MAX_BITMAP_BYTES) {
+        try {
+          const alphaRaw = await inflateFn(compAlpha);
+          const pixelCount = dims.w * dims.h;
+          if (alphaRaw.length >= pixelCount) {
+            let hasTransparency = false;
+            for (let i = 0; i < pixelCount; i++) {
+              if (alphaRaw[i] < 255) {
+                hasTransparency = true;
+                break;
+              }
+            }
+            if (hasTransparency) {
+              // Encode 8-bit alpha channel as SVG luminance mask (R=G=B=alpha, A=255)
+              const maskRgba = new Uint8Array(pixelCount * 4);
+              for (let i = 0; i < pixelCount; i++) {
+                const a = alphaRaw[i];
+                const d = i * 4;
+                maskRgba[d] = a;
+                maskRgba[d + 1] = a;
+                maskRgba[d + 2] = a;
+                maskRgba[d + 3] = 255;
+              }
+              alphaUri = encodeRgbaToPngDataUri(dims.w, dims.h, maskRgba);
+            }
+          }
+        } catch {
+          // Malformed optional alpha plane: keep base JPEG intact
+        }
+      }
+    }
+    const def: SwfBitmapDef = {
       id: charId,
+      w: dims.w,
+      h: dims.h,
       uri: `data:${mime};base64,${bytesToBase64(slice)}`,
     };
+    if (alphaUri) def.alphaUri = alphaUri;
+    return def;
   }
 
   if (tagType === 20 || tagType === 36) {
