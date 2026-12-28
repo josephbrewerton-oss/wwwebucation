@@ -1,7 +1,7 @@
 {
-  "name": "@wwwebucation/lumina-player",
-  "version": "2.6.0",
-  "description": "Zero-dependency embeddable Web Component SDK (<lumina-player> / <ast-player>) and Action Tuple v2 TypeScript contract for Lumina Pure-SVG Interactive Vector Media Player.",
+  "name": "@wwwebucation/lumina-embed",
+  "version": "2.7.0",
+  "description": "Zero-dependency embeddable Web Component SDK (<lumina-player> / <ast-player>) and Action Tuple v2 TypeScript contract for @wwwebucation/lumina-player.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "main": "./lumina-embed.js",

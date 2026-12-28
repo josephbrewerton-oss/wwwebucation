@@ -1,0 +1,101 @@
+name: Build & Publish Offline Release Bundles
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional release tag label for artifact naming'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package-bundles:
+    name: Build Slim & Full Offline Bundles
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile bytecode, manifests & SHA-256 registries
+        run: npm run sync:cartridges
+
+      - name: Verify bytecode & checksum integrity
+        run: |
+          npm run test:bytecode
+          npm run test:integrity
+
+      - name: Build & verify slim parish/seeds & full offline ZIP bundles
+        run: |
+          python3 scripts/build-player-zip.py --mode all --verify
+          (cd release-bundles && sha256sum -c SHA256SUMS.txt)
+
+      - name: Upload release bundle artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lumina-offline-bundles-${{ github.ref_name }}
+          path: |
+            release-bundles/lumina-player-seeds.zip
+            release-bundles/lumina-vector-player.zip
+            release-bundles/SHA256SUMS.txt
+          retention-days: 30
+
+  publish-release:
+    name: Attach Bundles to GitHub Release
+    needs: package-bundles
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download built bundles
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: lumina-offline-bundles-${{ github.ref_name }}
+          path: release-bundles
+
+      - name: Create or update GitHub Release with offline bundles
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          PRERELEASE_FLAG=""
+          if [[ "$TAG_NAME" == *-* ]]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" \
+              release-bundles/lumina-player-seeds.zip \
+              release-bundles/lumina-vector-player.zip \
+              release-bundles/SHA256SUMS.txt \
+              --clobber
+          else
+            gh release create "$TAG_NAME" \
+              release-bundles/lumina-player-seeds.zip \
+              release-bundles/lumina-vector-player.zip \
+              release-bundles/SHA256SUMS.txt \
+              --title "Lumina Player & Offline Bundles ${TAG_NAME}" \
+              --generate-notes \
+              $PRERELEASE_FLAG
+          fi

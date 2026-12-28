@@ -1,6 +1,6 @@
-# @wwwebucation/lumina-player
+# @wwwebucation/lumina-embed
 
-Zero-dependency drop-in Web Component SDK (`<lumina-player>` / `<ast-player>`) and **Action Tuple v2** contract for embedding Lumina pure-SVG interactive media cartridges on any website, LMS (Moodle, Canvas, Blackboard), or air-gapped offline bundle.
+Zero-dependency drop-in Web Component SDK (`<lumina-player>` / `<ast-player>`) and **Action Tuple v2** contract for embedding the standalone `@wwwebucation/lumina-player` (`static/player/`) pure-SVG interactive media runtime on any website, LMS (Moodle, Canvas, Blackboard), or air-gapped offline bundle.
 
 - **~3 KiB gzipped** standalone embed loader (0 framework dependencies)
 - **Instant SVG Poster Facade** (`poster="..."`) — 0 KB player JS fetched until click or scroll

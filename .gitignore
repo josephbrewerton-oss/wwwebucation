@@ -5,6 +5,7 @@ node_modules/
 dist/
 build/
 dist-public-release/
+release-bundles/
 .cache-loader
 
 # AI Studio session artifacts & screenshots

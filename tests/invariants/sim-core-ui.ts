@@ -440,19 +440,18 @@ export async function runCoreUiInvariants(): Promise<number> {
   }
 
   // =========================================================================
-  // TEST 9: Offline Simulator Suite ZIP Export & Protocol Invariants
+  // TEST 9: Offline Release Bundle Packaging & Embed Protocol Invariants
   // =========================================================================
-  console.log('\n--- TEST 9: Offline Simulator Suite ZIP Export & Embed Protocol ---');
+  console.log('\n--- TEST 9: Offline Release Bundle Packaging & Embed Protocol ---');
   {
-    const staticZipPath = 'static/lumina-vector-player.zip';
-    const duplicatePlayerZipPath = 'static/player/lumina-vector-player.zip';
+    assert(!fs.existsSync('static/lumina-vector-player.zip'), 'static/lumina-vector-player.zip must not be committed into static/ (built on release tags into release-bundles/)');
+    assert(!fs.existsSync('static/player/lumina-vector-player.zip'), 'static/player/lumina-vector-player.zip must not exist');
+    assert(!fs.existsSync('dist/lumina-vector-player.zip'), 'dist/lumina-vector-player.zip must not ship inside the Vite web build');
 
-    assert(fs.existsSync(staticZipPath), `Primary distribution zip '${staticZipPath}' must exist on disk`);
-    assert(!fs.existsSync(duplicatePlayerZipPath), `Duplicate zip '${duplicatePlayerZipPath}' must not exist (canonical archive lives at static/lumina-vector-player.zip)`);
-
-    const staticZipSize = fs.statSync(staticZipPath).size;
-
-    assert(staticZipSize > 500000, `ZIP file size (${staticZipSize} bytes) must be comprehensive (> 500 KB)`);
+    assert(fs.existsSync('scripts/build-player-zip.py'), 'scripts/build-player-zip.py release bundler must exist');
+    assert(fs.existsSync('.github/workflows/release-bundles.yml'), 'Release-tag bundle workflow .github/workflows/release-bundles.yml must exist');
+    const releaseWorkflow = fs.readFileSync('.github/workflows/release-bundles.yml', 'utf-8');
+    assert(releaseWorkflow.includes("tags:") && releaseWorkflow.includes("lumina-player-seeds.zip"), 'release-bundles.yml must build slim lumina-player-seeds.zip on release tags');
 
     // Verify display configuration defaults include showExportZip: true in suite and classroom profiles
     assert.strictEqual(SUITE_PRESET.showExportZip, true, 'SUITE_PRESET must have showExportZip enabled');
@@ -473,7 +472,7 @@ export async function runCoreUiInvariants(): Promise<number> {
     const astBridge = fs.readFileSync('static/player/ast-bridge.js', 'utf-8');
     assert(astBridge.includes('DOWNLOAD_OFFLINE_ZIP'), 'ast-bridge.js must listen for DOWNLOAD_OFFLINE_ZIP');
 
-    console.log(`[✅ PASS] Sim 9: Offline Simulator Suite ZIP Bundle (${(staticZipSize / 1024).toFixed(1)} KB), postMessage protocol, and UI binding verified.`);
+    console.log('[✅ PASS] Sim 9: Zero zip bloat in static/dist, release-tag slim/full bundle workflow, postMessage protocol, and UI binding verified.');
     passedTests++;
   }
 

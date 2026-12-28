@@ -422,7 +422,8 @@ export async function runAiWebMcpInvariants(): Promise<number> {
 
     const settingsUi = fs.readFileSync('src/components/player/PlayerSettingsModal.ts', 'utf8');
     assert(!settingsUi.includes('[Beta]'), 'PlayerSettingsModal must be promoted from [Beta] to [RC1]');
-    assert(fs.existsSync('static/lumina-vector-player.zip'), 'Offline vector player archive static/lumina-vector-player.zip must exist');
+    assert(!fs.existsSync('static/lumina-vector-player.zip'), 'static/lumina-vector-player.zip must not ship inside static/ (built on release tags)');
+    assert(fs.existsSync('scripts/build-player-zip.py') && fs.existsSync('.github/workflows/release-bundles.yml'), 'Release-tag offline bundler script and workflow must exist');
 
     console.log(`[✅ PASS] Sim 19: Additive WebMCP coexistence (5+3=8 tools), E2E postMessage round-trips, & Lumina v${expectedPlayerVersion} version parity verified.`);
     passedTests++;
