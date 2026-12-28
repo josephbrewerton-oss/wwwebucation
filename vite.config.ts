@@ -505,6 +505,7 @@ export default defineConfig(({ mode }) => ({
         manualChunks(id) {
           if (
             id.includes('vite/preload-helper') ||
+            id.includes('/src/packs/') ||
             id.includes('/src/services/dbStore') ||
             id.includes('/src/services/localStateStore') ||
             id.includes('/src/services/siteConfigStore') ||

@@ -6,9 +6,13 @@ import { initLocalStateStore, getLocalState } from './services/localStateStore';
 import { initSiteConfigStore } from './services/siteConfigStore';
 import { registerServiceWorker } from './registerServiceWorker';
 import { isDataSaverActive, applyDataSaverToDOM } from './services/dataSaverStore';
+import { registerDefaultContentPacks } from './packs';
 import { initRouter } from './router';
 
 async function bootstrapOfflinePortal(): Promise<void> {
+  // 0. Register decoupled ContentPacks (Lumina Core + St Joseph's Educational Sample Pack)
+  registerDefaultContentPacks();
+
   // 1. Hydrate core persisted state & declarative site config
   await initLocalStateStore().catch(() => {});
   await initSiteConfigStore().catch(() => {});

@@ -35,9 +35,12 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 # virtual DOM diffing, and video streaming bills, this platform operates on three
 # strictly standalone, zero-bloat systems unified by an asynchronous event bus:
 #
-# SYSTEM 1: THE PORTAL SITE SPA (Native Web Standards & Web Components)
-# - Toolchain: Vite ^8.3.6 (Rolldown / esbuild ^0.28.1) & TypeScript ^5.6.3.
+# SYSTEM 1: THE PORTAL SITE SPA (Native Web Standards, Web Components & Swappable ContentPacks)
+# - Toolchain: Single unified Vite ^8.4.6 (Rolldown / esbuild) & TypeScript ^5.6.3.
 # - Framework: Zero React, Zero Virtual DOM, Zero Server-Side Hydration lag.
+# - Swappable ContentPacks (src/packs/): Domain-agnostic micro-router (src/router.ts) mounts
+#   src/packs/lumina-core/ (core player/studio/shell routes) + src/packs/st-josephs/ (Reference
+#   Sample Pack #1) via src/packs/index.ts so white-label or Ministry packs swap cleanly.
 # - Bundle Budget: Initial critical SPA boot chunk strictly < 20 KB gzipped (~19.4 KB JS,
 #   ~8.3 KB CSS after splitting custom.css + accessibility-and-print.css + mobile-ergonomics.css
 #   and lazy-loading home.css on /).

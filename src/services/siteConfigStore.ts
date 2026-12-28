@@ -17,6 +17,7 @@ import { getBaseUrl } from '../utils/url';
 import { getLocalState, setLocalState } from './localStateStore';
 import { parseAstOrJson } from '../utils/astDataCodec';
 import type { ScenePresetOption } from '../data/player/generatedScenes';
+import { getContentPackBySkin, setActiveContentPack } from '../packs/registry';
 
 export interface SiteNavItem {
   id: string;
@@ -515,9 +516,14 @@ export async function initSiteConfigStore(): Promise<void> {
     } catch {}
 
     // 2. Check optional URL query overrides (?skin=lumina|school|stjosephs, ?siteConfig=https://..., ?catalog=https://...)
-    // Default root landing view is the WWWebucation / Lumina Showcase; St Joseph's is Teaching Demo #1 (?skin=school).
-    let siteConfigUrl = `${base}manifests/lumina-showcase.ast`;
+    // Default root landing view is the WWWebucation / Lumina Core Pack; St Joseph's is Reference Sample Pack #1 (?skin=school).
+    const defaultCorePack = getContentPackBySkin('lumina');
+    const defaultSamplePack = getContentPackBySkin('stjosephs');
+    const luminaManifestPath = defaultCorePack?.siteConfigManifest || 'manifests/lumina-showcase.ast';
+    const sampleManifestPath = defaultSamplePack?.siteConfigManifest || 'manifests/site-config.ast';
+    let siteConfigUrl = `${base}${luminaManifestPath}`;
     let detectedSkin: SiteSkinId = 'lumina';
+    let resolvedPackId: string = defaultCorePack?.id || 'lumina-core';
     const extraCatalogUrls: string[] = [];
     let querySignedOnly = false;
     if (typeof window !== 'undefined') {
@@ -528,11 +534,18 @@ export async function initSiteConfigStore(): Promise<void> {
           params.get('signedOnly') === 'true' ||
           params.get('signed-only') === '1';
         const skinParam = (params.get('skin') || params.get('demo') || '').trim().toLowerCase();
-        if (skinParam === 'stjosephs' || skinParam === 'school') {
-          siteConfigUrl = `${base}manifests/site-config.ast`;
+        const matchedPack = skinParam ? getContentPackBySkin(skinParam) : undefined;
+        if (matchedPack) {
+          siteConfigUrl = `${base}${matchedPack.siteConfigManifest}`;
+          resolvedPackId = matchedPack.id;
+          detectedSkin = matchedPack.id === 'lumina-core' ? 'lumina' : (matchedPack.id === 'st-josephs' ? 'stjosephs' : 'custom');
+        } else if (skinParam === 'stjosephs' || skinParam === 'school') {
+          siteConfigUrl = `${base}${sampleManifestPath}`;
+          resolvedPackId = 'st-josephs';
           detectedSkin = 'stjosephs';
         } else if (skinParam === 'lumina' || skinParam === 'showcase' || skinParam === 'pitch' || skinParam === 'wwwebucation') {
-          siteConfigUrl = `${base}manifests/lumina-showcase.ast`;
+          siteConfigUrl = `${base}${luminaManifestPath}`;
+          resolvedPackId = 'lumina-core';
           detectedSkin = 'lumina';
         }
         const overrideCfg = params.get('siteConfig');
@@ -548,21 +561,24 @@ export async function initSiteConfigStore(): Promise<void> {
     }
 
     // 3. Fetch local AST/JSON (or external override) manifests concurrently
-    const isDefaultLumina = siteConfigUrl === `${base}manifests/lumina-showcase.ast`;
+    const isDefaultLumina = siteConfigUrl === `${base}${luminaManifestPath}`;
     const isCustomCfg = !isDefaultLumina;
+    const catalogManifestPath =
+      getContentPackBySkin(resolvedPackId)?.cartridgeCatalogManifest || 'manifests/cartridge-catalog.ast';
     const [fetchedCfgAst, fetchedCat] = await Promise.all([
       fetchManifestWithTimeout<Partial<SiteConfig>>(siteConfigUrl),
-      fetchManifestWithTimeout<Partial<CartridgeCatalogManifest>>(`${base}manifests/cartridge-catalog.ast`),
+      fetchManifestWithTimeout<Partial<CartridgeCatalogManifest>>(`${base}${catalogManifestPath}`),
     ]);
     const fetchedCfg = fetchedCfgAst
       || (isDefaultLumina
-        ? (await fetchManifestWithTimeout<Partial<SiteConfig>>(`${base}manifests/site-config.ast`))
+        ? (await fetchManifestWithTimeout<Partial<SiteConfig>>(`${base}${sampleManifestPath}`))
           || (await fetchManifestWithTimeout<Partial<SiteConfig>>(`${base}manifests/site-config.json`))
         : null);
 
     if (fetchedCfg) {
       activeSiteConfig = mergeSiteConfig(fetchedCfg);
       activeSkinId = detectedSkin;
+      setActiveContentPack(resolvedPackId);
       if (!isCustomCfg) {
         try {
           setLocalState(CACHE_KEY_SITE_CONFIG, JSON.stringify(activeSiteConfig));
@@ -610,15 +626,19 @@ export function getActiveSiteSkin(): SiteSkinId {
  */
 export async function switchSiteConfigSkin(skin: 'stjosephs' | 'lumina'): Promise<boolean> {
   const base = getBaseUrl();
-  const targetUrl = skin === 'lumina'
-    ? `${base}manifests/lumina-showcase.ast`
-    : `${base}manifests/site-config.ast`;
+  const pack = getContentPackBySkin(skin);
+  const targetUrl = pack
+    ? `${base}${pack.siteConfigManifest}`
+    : skin === 'lumina'
+      ? `${base}manifests/lumina-showcase.ast`
+      : `${base}manifests/site-config.ast`;
 
   const fetched = await fetchManifestWithTimeout<Partial<SiteConfig>>(targetUrl, 3000);
   if (!fetched) return false;
 
   activeSiteConfig = mergeSiteConfig(fetched);
   activeSkinId = skin;
+  setActiveContentPack(pack?.id || (skin === 'lumina' ? 'lumina-core' : 'st-josephs'));
 
   if (typeof window !== 'undefined' && window.history?.replaceState) {
     try {

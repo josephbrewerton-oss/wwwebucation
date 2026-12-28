@@ -1,82 +1,17 @@
-// src/router.ts - Native Micro-Router (Zero Dependencies, Zero React)
-export type RouteView = HTMLElement | string;
-export type RouteHandler = () => Promise<RouteView>;
-
-function resolveView(mod: any, namedFn?: string): RouteView {
-  if (namedFn && typeof mod[namedFn] === 'function') {
-    return mod[namedFn]();
-  }
-  if (typeof mod.default === 'function') {
-    return mod.default();
-  }
-  if (mod.default instanceof HTMLElement) {
-    return mod.default;
-  }
-  if (typeof mod.default === 'string') {
-    return mod.default;
-  }
-  return '';
-}
-
-let isInitialBoot = true;
-
-const routes: Record<string, RouteHandler> = {
-  '/': () => import('./pages/index').then(m => resolveView(m, 'renderHomePage')),
-  '/player': () => import('./pages/media-player').then(m => resolveView(m, 'renderPlayerPage')),
-  '/media-player': () => import('./pages/media-player').then(m => resolveView(m, 'renderPlayerPage')),
-  '/simulator': () => import('./pages/media-player').then(m => resolveView(m, 'renderPlayerPage')),
-  '/simulations': () => import('./pages/media-player').then(m => resolveView(m, 'renderPlayerPage')),
-  '/simulators': () => import('./pages/media-player').then(m => resolveView(m, 'renderPlayerPage')),
-  '/simulation': () => import('./pages/media-player').then(m => resolveView(m, 'renderPlayerPage')),
-  '/church-tour': () => import('./pages/catholic-life').then(m => resolveView(m, 'renderCatholicLifePage')),
-  '/altar': () => import('./pages/catholic-life').then(m => resolveView(m, 'renderCatholicLifePage')),
-  '/altar-anatomy': () => import('./pages/catholic-life').then(m => resolveView(m, 'renderCatholicLifePage')),
-  '/sanctuary': () => import('./pages/catholic-life').then(m => resolveView(m, 'renderCatholicLifePage')),
-  '/latin-prayers': () => import('./pages/catholic-life').then(m => resolveView(m, 'renderCatholicLifePage')),
-  '/latin-mass': () => import('./pages/catholic-life').then(m => resolveView(m, 'renderCatholicLifePage')),
-  '/catholic-life': () => import('./pages/catholic-life').then(m => resolveView(m, 'renderCatholicLifePage')),
-  '/first-communion': () => import('./pages/catholic-life').then(m => resolveView(m, 'renderCatholicLifePage')),
-  '/practice-lab': () => import('./pages/practice-lab').then(m => resolveView(m, 'renderPracticePage')),
-  '/revision': () => import('./pages/revision-suite').then(m => resolveView(m, 'renderRevisionSuitePage')),
-  '/exam-prep': () => import('./pages/revision-suite').then(m => resolveView(m, 'renderRevisionSuitePage')),
-  '/flashcards': () => import('./pages/revision-suite').then(m => resolveView(m, 'renderRevisionSuitePage')),
-  '/learning-zone': () => import('./pages/learning-zone').then(m => resolveView(m, 'renderLearningZonePage')),
-  '/settings': () => import('./pages/settings').then(m => resolveView(m, 'renderSettingsPage')),
-  '/phonics': () => import('./pages/phonics-suite').then(m => resolveView(m, 'renderPhonicsPage')),
-  '/languages': () => import('./pages/languages-suite').then(m => resolveView(m, 'renderLanguagesPage')),
-  '/bsl': () => {
-    if (typeof window !== 'undefined' && !window.location.search.includes('preset=')) {
-      window.history.replaceState({}, '', `${getBaseUrl()}media-player?preset=bsl-fingerspelling`);
-    }
-    return import('./pages/media-player').then(m => resolveView(m, 'renderPlayerPage'));
-  },
-  '/bsl-interpreting': () => {
-    if (typeof window !== 'undefined' && !window.location.search.includes('preset=')) {
-      window.history.replaceState({}, '', `${getBaseUrl()}media-player?preset=bsl-fingerspelling`);
-    }
-    return import('./pages/media-player').then(m => resolveView(m, 'renderPlayerPage'));
-  },
-  '/shakespeare': () => import('./pages/shakespeare-theatre').then(m => resolveView(m, 'renderShakespearePage')),
-  '/news': () => import('./pages/blog').then(m => resolveView(m, 'renderBlogPage')),
-  '/blog': () => import('./pages/blog').then(m => resolveView(m, 'renderBlogPage')),
-  '/teacher-beacon': () => import('./pages/teacher-beacon').then(m => resolveView(m, 'renderTeacherBeaconPage')),
-  '/studio': () => import('./pages/studio').then(m => resolveView(m, 'renderStudioPage')),
-  '/cartridge-studio': () => import('./pages/studio').then(m => resolveView(m, 'renderStudioPage')),
-  '/author': () => import('./pages/studio').then(m => resolveView(m, 'renderStudioPage')),
-  '/curriculum-studio': () => import('./pages/curriculum-studio').then(m => resolveView(m, 'renderCurriculumStudioPage')),
-  '/overseas-curriculums': () => import('./pages/curriculum-studio').then(m => resolveView(m, 'renderCurriculumStudioPage')),
-  '/overseas-curriculum': () => import('./pages/curriculum-studio').then(m => resolveView(m, 'renderCurriculumStudioPage')),
-  '/curriculum-import': () => import('./pages/curriculum-studio').then(m => resolveView(m, 'renderCurriculumStudioPage')),
-  '/international': () => import('./pages/curriculum-studio').then(m => resolveView(m, 'renderCurriculumStudioPage')),
-  '/licensing': () => import('./pages/licensing').then(m => resolveView(m, 'renderLicensingPage')),
-  '/privacy': () => import('./pages/privacy').then(m => resolveView(m, 'renderPrivacyPage')),
-  '/child-safety': () => import('./pages/child-safety').then(m => resolveView(m, 'renderChildSafetyPage')),
-  '/profile': () => import('./pages/profile').then(m => resolveView(m, 'renderProfilePage')),
-  '/404': () => import('./pages/not-found').then(m => resolveView(m, 'renderNotFoundPage')),
-};
-
+// src/router.ts - Domain-Agnostic Native Micro-Router (Zero Dependencies, Zero React)
+// Routes are contributed dynamically by registered ContentPacks (`src/packs/`).
 import { getBaseUrl } from './utils/url';
 import { isDynamicImportError, isStaleChunkReloadPending, recoverFromStaleChunk } from './registerServiceWorker';
+import {
+  registerDefaultContentPacks,
+  resolvePackRouteHandler,
+  type RouteHandler,
+  type RouteView,
+} from './packs';
+
+export type { RouteView, RouteHandler };
+
+let isInitialBoot = true;
 
 export function normalizePath(rawPath: string): string {
   const base = getBaseUrl();
@@ -115,10 +50,7 @@ export async function navigate(path: string) {
 export const navigateTo = navigate;
 
 function getRouteHandler(path: string): RouteHandler | undefined {
-  const routeMap = new Map<string, unknown>(Object.entries(routes));
-  if (!routeMap.has(path)) return undefined;
-  const candidate = routeMap.get(path);
-  return typeof candidate === 'function' ? (candidate as RouteHandler) : undefined;
+  return resolvePackRouteHandler(path);
 }
 
 export async function handleRouteChange() {
@@ -146,7 +78,7 @@ export async function handleRouteChange() {
     const mountedCartridge = getCartridgeByMount(normalized);
     if (mountedCartridge) {
       window.history.replaceState({}, '', `${getBaseUrl()}c/${encodeURIComponent(mountedCartridge.id)}/`);
-      handler = routes['/player'];
+      handler = getRouteHandler('/player');
     } else {
       // 2. Check harmonised curriculum route resolver for fuzzy and legacy aliases
       const { resolveHarmonisedRoute } = await import('./utils/harmonisedRouteResolver');
@@ -276,6 +208,7 @@ export async function handleRouteChange() {
 }
 
 export function initRouter() {
+  registerDefaultContentPacks();
   window.addEventListener('popstate', handleRouteChange);
 
   // Intercept standard anchor clicks
