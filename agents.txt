@@ -117,6 +117,14 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   authentic Frame-1 preloader self-completion, and decoupled exclusive keyboard/pointer
 #   routing through site-gestures.js—bringing legacy 1998–2015 educational SWFs into the
 #   offline Local Vault with smartboard ink and BSL/Makaton layered on top.
+# - Lazy Pure-SVG PICO-8 Runtime (.p8.png / .p8, ~17.6 KB gz, 0 KB initial boot): Client-side
+#   zero-dependency steganographic PNG decoder (raw, legacy :c:\0 LZ, modern \0pxa PXA via Web
+#   Streams DecompressionStream) and plain-text .p8 parser (src/utils/pico8/) paired with
+#   strictly lazy ASTLazyLoader.ensurePico8Vm() peers (ast-pico8-lua.js + ast-pico8-vm.js):
+#   zero-eval/zero-new-Function Lua interpreter with 120k steps/frame budget guardrail, 128x128
+#   16-color framebuffer rendered via <= 16 reusable RLE SVG <path> elements (zero <canvas>),
+#   procedural Web Audio chiptune sfx/music, touch D-pad/O/X bezel, and decoupled site-gestures.js
+#   media input routing.
 # - Procedural Web Audio Synth & Browser-Native Audio Intent Lifter (ast-audio-synth.js +
 #   src/utils/audioIntentLifter.ts, Strictly Lazy): Executes ~100-250 B declarative "patch:..."
 #   SFX and "melody:..." note sequences (with :note-var real-time musical notation follow-along,
