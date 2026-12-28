@@ -472,7 +472,106 @@ export async function runCoreUiInvariants(): Promise<number> {
     const astBridge = fs.readFileSync('static/player/ast-bridge.js', 'utf-8');
     assert(astBridge.includes('DOWNLOAD_OFFLINE_ZIP'), 'ast-bridge.js must listen for DOWNLOAD_OFFLINE_ZIP');
 
-    console.log('[✅ PASS] Sim 9: Zero zip bloat in static/dist, release-tag slim/full bundle workflow, postMessage protocol, and UI binding verified.');
+    // Verify exact asset filenames emitted by player-ui.js match release-bundles.yml uploads,
+    // and execute downloadOfflineSuiteZip() against valid + malicious ?releaseTag= inputs.
+    const uploadedAssets = Array.from(
+      new Set(Array.from(releaseWorkflow.matchAll(/release-bundles\/([A-Za-z0-9._-]+\.zip)/g), (m) => m[1]))
+    ).sort();
+    assert.deepStrictEqual(
+      uploadedAssets,
+      ['lumina-player-seeds.zip', 'lumina-vector-player.zip'],
+      'release-bundles.yml must upload exact expected zip asset filenames'
+    );
+
+    const runZipDownloadCase = async (search: string) => {
+      let posted: any = null;
+      let anchorHref = '';
+      let anchorDownload = '';
+      const createdAnchors: any[] = [];
+      const docStub: any = {
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: (tag: string) => {
+          const el: any = {
+            tagName: tag.toUpperCase(),
+            attrs: {} as Record<string, string>,
+            setAttribute(k: string, v: string) { this.attrs[k] = v; },
+            click() {
+              anchorHref = this.href || '';
+              anchorDownload = this.attrs.download || this.download || '';
+            },
+            remove() {},
+          };
+          createdAnchors.push(el);
+          return el;
+        },
+        body: { appendChild: () => {} },
+        addEventListener: () => {},
+      };
+      const winStub: any = {
+        location: { href: `https://example.org/player.html${search}`, pathname: '/player.html', hostname: 'example.org', origin: 'https://example.org', search },
+        parent: null,
+        addEventListener: () => {},
+        URL,
+        URLSearchParams,
+      };
+      winStub.parent = winStub;
+      const sb: any = {
+        window: winStub,
+        document: docStub,
+        URL,
+        URLSearchParams,
+        fetch: async () => ({ ok: false, headers: { get: () => 'text/html' } }),
+        console,
+        setTimeout,
+        clearTimeout,
+      };
+      sb.globalThis = sb;
+      vm.runInNewContext(playerUi, sb, { filename: 'static/player/player-ui.js' });
+      const UI = sb.window.ASTPlayerUI || sb.ASTPlayerUI;
+      const inst = Object.create(UI.prototype);
+      inst.engine = { options: {}, notifyParent: (msg: any) => { posted = msg; } };
+      inst.showToast = () => {};
+      await inst.downloadOfflineSuiteZip();
+      return { posted, anchorHref, anchorDownload };
+    };
+
+    const defaultCase = await runZipDownloadCase('');
+    assert.strictEqual(defaultCase.anchorHref, 'https://github.com/josephbrewerton-oss/wwwebucation/releases/latest/download/lumina-vector-player.zip');
+    assert.strictEqual(defaultCase.anchorDownload, 'lumina-vector-player.zip');
+    assert(uploadedAssets.includes(defaultCase.anchorDownload), 'Default download filename must match release-bundles.yml asset');
+
+    const rcFullCase = await runZipDownloadCase('?releaseTag=v2.7.0-rc1');
+    assert.strictEqual(rcFullCase.anchorHref, 'https://github.com/josephbrewerton-oss/wwwebucation/releases/download/v2.7.0-rc1/lumina-vector-player.zip');
+    assert(uploadedAssets.includes(rcFullCase.anchorDownload), 'RC full filename must match release-bundles.yml asset');
+
+    const rcSeedsCase = await runZipDownloadCase('?releaseTag=v2.7.0-rc.1&bundle=seeds');
+    assert.strictEqual(rcSeedsCase.anchorHref, 'https://github.com/josephbrewerton-oss/wwwebucation/releases/download/v2.7.0-rc.1/lumina-player-seeds.zip');
+    assert(uploadedAssets.includes(rcSeedsCase.anchorDownload), 'RC seeds filename must match release-bundles.yml asset');
+
+    const badTags = [
+      '../../evil',
+      'v2.7.0/../../evil',
+      'v..',
+      'v2.7.0..1',
+      'v2.7.0?x=1',
+      'v2.7.0#frag',
+      'javascript:alert(1)',
+      'latest',
+      'v' + '1'.repeat(50),
+    ];
+    for (const bad of badTags) {
+      const res = await runZipDownloadCase(`?releaseTag=${encodeURIComponent(bad)}`);
+      assert.strictEqual(
+        res.anchorHref,
+        'https://github.com/josephbrewerton-oss/wwwebucation/releases/latest/download/lumina-vector-player.zip',
+        `Invalid releaseTag '${bad}' must fall back cleanly to latest release URL`
+      );
+      assert.strictEqual(res.posted?.url, res.anchorHref, `Invalid releaseTag '${bad}' notifyParent url must also fall back`);
+    }
+
+    console.log('[✅ PASS] Sim 9: Zero zip bloat in static/dist, release-tag slim/full bundle workflow, bad-input ?releaseTag= fallback, asset-name parity & UI binding verified.');
     passedTests++;
   }
 

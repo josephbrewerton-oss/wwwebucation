@@ -1125,6 +1125,18 @@
 
         // Candidate URLs for self-hosted mirrors, followed by GitHub Releases canonical archive
         const releaseZipUrl = 'https://github.com/josephbrewerton-oss/wwwebucation/releases/latest/download/lumina-vector-player.zip';
+        const params = typeof window !== 'undefined' && window.location ? new URLSearchParams(window.location.search) : null;
+        const rawTag = (params && params.get('releaseTag')) || (this.engine && this.engine.options && this.engine.options.releaseTag) || '';
+        const rawTagStr = String(rawTag).trim();
+        const releaseTag = rawTagStr.length <= 40 && /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/.test(rawTagStr) ? rawTagStr : '';
+        const rawBundle = ((params && params.get('bundle')) || (this.engine && this.engine.options && this.engine.options.offlineBundle) || '').trim().toLowerCase();
+        const zipFilename = rawBundle === 'seeds' || rawBundle === 'slim' ? 'lumina-player-seeds.zip' : 'lumina-vector-player.zip';
+        const defaultReleaseUrl = releaseTag
+          ? `https://github.com/josephbrewerton-oss/wwwebucation/releases/download/${releaseTag}/${zipFilename}`
+          : (zipFilename === 'lumina-vector-player.zip'
+              ? releaseZipUrl
+              : `https://github.com/josephbrewerton-oss/wwwebucation/releases/latest/download/${zipFilename}`);
+
         const customZipUrl = this.engine && this.engine.options && typeof this.engine.options.offlineZipUrl === 'string'
           ? this.engine.options.offlineZipUrl.trim()
           : '';
@@ -1133,11 +1145,11 @@
           candidateUrls.push(customZipUrl);
         }
         try {
-          candidateUrls.push(new URL('../lumina-vector-player.zip', window.location.href).href);
+          candidateUrls.push(new URL(`../${zipFilename}`, window.location.href).href);
         } catch (_) {}
 
         let basePath = (this.engine && this.engine.options && this.engine.options.basePath) || '';
-        const urlParamBase = typeof window !== 'undefined' && window.location ? new URLSearchParams(window.location.search).get('base') : null;
+        const urlParamBase = params ? params.get('base') : null;
         if (urlParamBase && /^(\/|\.\/)[a-zA-Z0-9_\-\/]*$/.test(urlParamBase)) {
           basePath = urlParamBase;
         } else if (!basePath && typeof window !== 'undefined' && window.location) {
@@ -1158,32 +1170,32 @@
           }
         }
         const cleanBase = (basePath || '/').endsWith('/') ? (basePath || '/') : `${basePath}/`;
-        const baseZipUrl = `${cleanBase}lumina-vector-player.zip`;
+        const baseZipUrl = `${cleanBase}${zipFilename}`;
 
         if (!candidateUrls.includes(baseZipUrl)) candidateUrls.push(baseZipUrl);
         try {
-          const siblingZipUrl = new URL('lumina-vector-player.zip', window.location.href).href;
+          const siblingZipUrl = new URL(zipFilename, window.location.href).href;
           if (!candidateUrls.includes(siblingZipUrl)) candidateUrls.push(siblingZipUrl);
         } catch (_) {}
 
-        const primaryUrl = customZipUrl || releaseZipUrl;
+        const primaryUrl = customZipUrl || defaultReleaseUrl;
 
         // 1. Notify host / parent application so top-level window can trigger browser download
         if (this.engine && typeof this.engine.notifyParent === 'function') {
           this.engine.notifyParent({
             type: 'DOWNLOAD_ZIP',
-            filename: 'lumina-vector-player.zip',
+            filename: zipFilename,
             url: primaryUrl,
-            candidateUrls: candidateUrls.concat([releaseZipUrl]),
+            candidateUrls: candidateUrls.concat([defaultReleaseUrl]),
           });
         } else if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
           try {
             window.parent.postMessage({
               source: 'ast-vector-player',
               type: 'DOWNLOAD_ZIP',
-              filename: 'lumina-vector-player.zip',
+              filename: zipFilename,
               url: primaryUrl,
-              candidateUrls: candidateUrls.concat([releaseZipUrl]),
+              candidateUrls: candidateUrls.concat([defaultReleaseUrl]),
             }, '*');
           } catch (_) {}
         }
@@ -1200,7 +1212,7 @@
                 const blobUrl = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = blobUrl;
-                a.download = 'lumina-vector-player.zip';
+                a.download = zipFilename;
                 document.body.appendChild(a);
                 a.click();
                 setTimeout(() => {
@@ -1219,9 +1231,9 @@
         }
 
         // 3. Fallback to canonical GitHub Release bundle (when zip is not co-hosted in dist/)
-        if (!downloadedLocally && (!window.parent || window.parent === window)) {
+        if (!downloadedLocally) {
           const fallbackLink = document.createElement('a');
-          let safeDownloadUrl = releaseZipUrl;
+          let safeDownloadUrl = defaultReleaseUrl;
           try {
             const parsed = new URL(primaryUrl, window.location.href);
             if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && parsed.origin === window.location.origin)) {
@@ -1229,7 +1241,7 @@
             }
           } catch (_) {}
           fallbackLink.href = safeDownloadUrl;
-          fallbackLink.setAttribute('download', 'lumina-vector-player.zip');
+          fallbackLink.setAttribute('download', zipFilename);
           fallbackLink.target = '_blank';
           fallbackLink.rel = 'noopener noreferrer';
           document.body.appendChild(fallbackLink);
