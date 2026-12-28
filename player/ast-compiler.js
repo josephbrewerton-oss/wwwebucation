@@ -50,13 +50,12 @@
 `,n+=t}),n+=`  ))
 `),e.bindings.length>0?(n+=`  (:bindings (
 `,e.bindings.forEach(e=>{n+=`    (:target "${e.target}" :attr "${e.attr}" :expr "${this._escapeQuotes(e.expr)}")
-`}),n+=`  ))
-`):(n+=`  (:bindings (
+`})):(n+=`  (:bindings (
 `,n+=`    (:target "#orbit-node" :attr "cx" :expr "400 + Math.cos(t * Math.PI * 2) * 130")
 `,n+=`    (:target "#orbit-node" :attr "cy" :expr "240 + Math.sin(t * Math.PI * 2) * 130")
 `,n+=`    (:target "#status-txt" :attr "textContent" :expr "'Keyframe Cycle: ' + Math.round(t * 100) + '%'")
-`,n+=`  ))
-`),e.checkpoints.length>0&&(n+=`  (:checkpoints (
+`),n+=`  ))
+`,e.checkpoints.length>0&&(n+=`  (:checkpoints (
 `,e.checkpoints.forEach(e=>{let t=e.options.map(e=>`"${this._escapeQuotes(e)}"`).join(` `);n+=`    (:t ${e.t.toFixed(2)} :title "${this._escapeQuotes(e.title)}" :prompt "${this._escapeQuotes(e.prompt)}" :options (${t}) :answer ${e.answer} :explanation "${this._escapeQuotes(e.explanation)}")
 `}),n+=`  ))
 `),e.emitters&&e.emitters.length>0&&(n+=`  (:emitters (

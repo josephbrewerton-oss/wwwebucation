@@ -1,6 +1,6 @@
 # WWWebucation · Lumina Player ("Bring your media to life, your way.") — Comprehensive LLM Architecture Dossier (llms-full.txt)
 
-> **WWWebucation** ships three decoupled, zero-dependency products running via Native Web Standards (**Vite `^8.4.4`**, **TypeScript `^5.6.3`**, Zero React) and optional Chrome Prompt API (Gemini Nano): **(1) The Site** (St Joseph's Curriculum Portal SPA hosting 96 compiled UK National Curriculum & Catholic Sanctuary cartridges, 18.2 KiB gzipped entry JS), **(2) The Avatar** (Procedural 3D-projected SVG BSL/Makaton In-Vision Interpreter, `<native-bsl-interpreter>`), and **(3) Lumina Player** (`@wwwebucation/lumina-player`, *"Bring your media to life, your way."*, a standalone domain-agnostic interactive vector cartridge runtime). The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform plus standalone decoupled **Lumina Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs.
+> **WWWebucation** ships three decoupled, zero-dependency products running via Native Web Standards (**Vite `^8.4.6`**, **TypeScript `^5.6.3`**, Zero React) and optional Chrome Prompt API (Gemini Nano): **(1) The Site** (Domain-agnostic Portal SPA shell + swappable `ContentPack` boundary in `src/packs/` hosting `lumina-core` + `st-josephs` 99-cartridge Reference Sample Pack, 19.37 KiB gz entry JS + 8.31 KiB gz initial CSS with route-lazy `home.css`), **(2) The Avatar** (Procedural 3D-projected SVG BSL/Makaton In-Vision Interpreter, `<native-bsl-interpreter>`, backed by a modular retained SVG rig), and **(3) Lumina Player** (`@wwwebucation/lumina-player`, *"Bring your media to life, your way."*, a standalone domain-agnostic interactive vector cartridge runtime). The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform plus standalone decoupled **Lumina Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs.
 
 ---
 
@@ -9,7 +9,7 @@
 1. **Education Should Be Free**: The portal is perpetually free and open-source under a dual-licensing humanitarian model (GNU AGPLv3 for public and humanitarian use, commercial dual-licence for proprietary deployments).
 2. **Zero Cloud Leakage**: Student logs, responses, voice transcripts, and mastery progress remain strictly client-side in browser IndexedDB (`services/dbStore.ts`). No student data egresses to remote cloud servers.
 3. **Multi-Modal Tuples Architecture**: Unifies vector graphics, synchronized video underlays/overlays, procedural audio synthesis, reactive S-Expression data bindings, sub-pixel pointer gestures, and formative assessment gates into a coherent, atomic tuple structure.
-4. **Decoupled & Domain-Agnostic Engine**: Built as three discrete, independent products—**The Site** (Vite `^8.4.4` Portal SPA in `src/`), **The Avatar** (Procedural 3D-projected SVG BSL/Makaton Interpreter in `src/components/NativeBslInterpreter.ts`), and **Lumina Player** (`static/player/`, v2.7.0)—with zero runtime npm dependencies. All domain-specific hardcoding has been eliminated; dynamic parameter HUDs discover variables, bounds, and interactive controls automatically for any domain.
+4. **Decoupled & Domain-Agnostic Engine**: Built as three discrete, independent products—**The Site** (Vite `^8.4.6` Portal SPA shell in `src/` with swappable `ContentPack` modules under `src/packs/`), **The Avatar** (Procedural 3D-projected SVG BSL/Makaton Interpreter in `src/components/NativeBslInterpreter.ts` + `src/components/bsl/`), and **Lumina Player** (`static/player/`, v2.7.0)—with zero runtime npm dependencies. All domain-specific hardcoding has been eliminated; dynamic parameter HUDs discover variables, bounds, and interactive controls automatically for any domain.
 5. **Bandwidth & Hardware Sovereignty**: Designed to operate flawlessly on $30 legacy hardware, Chromebooks, and metered mobile 2G/3G connections. Cold start is < 15 ms, with a memory footprint < 8 MB RAM.
 6. **Air-Gap Classroom Readiness**: Standalone HTML cartridges and the full portal can be bundled as an air-gapped single file (`exportAirgapHtmlBundle.ts`), bootable directly from USB thumb drives in off-grid rural schools with zero internet connection.
 7. **Classroom Smartboard First**: Built-in quadratic Bézier ink whiteboard layer (`#annotation-ink-root`) optimized for stylus pen interaction on Promethean, SMART, ViewSonic boards, and iPads.
@@ -83,7 +83,7 @@ $$\text{Tuple} = \Big\langle \mathbf{V}_{\text{vector}},\, \mathbf{V}_{\text{vid
 
 ## 4. Lumina — Decoupled, Domain-Agnostic Flash-Caliber Engine
 
-The Lumina Vector Engine (`static/player/ast-engine.js` and `@wwwebucation/lumina-player`) is fully decoupled from the host application shell (built with Native Web Standards & Web Components, Zero React) and completely domain-agnostic:
+The Lumina Vector Engine (`static/player/ast-engine.js`, modular parser peers `ast-parser{,-gestures,-ext}.js`, modular maths co-processor `ast-maths-{engine,batch,grid}.js`, split `player.css` + non-blocking `player-studio-drawers.css`, and `@wwwebucation/lumina-player`) is fully decoupled from the host application shell (built with Native Web Standards & Web Components, Zero React) and completely domain-agnostic:
 
 ### 4.1. Elimination of Domain-Specific Coupling
 - **Universal 3D Detection**: `has3D()` dynamically detects `:3d-node`, `:camera`, `:mesh`, `:3d-line`, `:3d-ring`, or `:3d-polygon` tags rather than checking hardcoded scene IDs.
@@ -120,7 +120,8 @@ The Lumina Vector Engine (`static/player/ast-engine.js` and `@wwwebucation/lumin
   - `site-gestures-actions.js`: Core declarative action dispatcher, hold loop, audio/TTS queue, and `SITE_DIRECTIVE` bridge.
   - `site-gestures-compound.js`: Compound `:sequence` chains/2-step connects, `:chord` modifier/key/dual-touch combos, and automatic Motor-Assist sticky sequential lowering.
   - `site-gestures-drag.js`: Trackball orbit, generic/rotary/bind-input drags, accessible keyboard slider & `GrabDragInteraction`, `:aimable`, and `:drop-zone`.
-  - `site-gestures-input.js`: Pointer/keyboard event orchestration, Host Gesture Policy enforcement, and decoupled exclusive media-input bus.
+  - `site-gestures-keyboard.js`: Checkpoint modal keyboard shortcuts, universal key rule matcher/dispatcher, TV-remote normalization, and `handleKeyDown`/`handleKeyUp`/`handleWindowBlur`.
+  - `site-gestures-input.js`: Pointer event orchestration, Host Gesture Policy enforcement, and decoupled exclusive media-input bus.
   - Strictly lazy-loaded plugins (`0 KB` on boot): `site-gestures-whiteboard.js` (stylus ink) and `site-gestures-map.js` (`ASTLazyLoader.ensureMapSkill()`, all `map-*` actions for `interactive-map`).
 - **Compound Gestures, Mode-Gating & Host Gesture Policy**:
   - `:sequence` supports multi-step ordered chains and compact 2-step connections (`:from-target`, `:to-target`, `:from-var`, `:to-var`, `:allow-same`, `:timeout-ms`, `:cancel-on-miss`, `:progress-var`, `:steps`, `:do`).
@@ -208,7 +209,7 @@ The portal integrates on-device AI through the W3C Chrome Prompt API (`window.La
 2. **Declarative S-Expression Compactness**: AST S-Expressions represent complete, functioning, multi-modal simulations in just 1–4 KB of text (typically 200–600 tokens).
 3. **GBNF Grammar Enforcement**: Decoding can be constrained at the logit level via GGML/GBNF grammars (`ast-sexpr.gbnf` and `ast-scene.gbnf`). This guarantees that 100% of generated tokens conform to valid AST language syntax, producing zero syntax errors.
 4. **Sub-Second Generation Speed**: An on-device Small Language Model (SLM) such as Gemini Nano generates a complete interactive science lab or calculus curve in ~500 ms.
-5. **Zero Cloud Egress**: Student inquiries, dialogue, and diagnostic hints execute locally on the user's NPU/GPU/CPU without network requests, satisfying GDPR, COPPA, and safeguarding mandates.
+5. **Zero Cloud Egress**: Student inquiries, dialogue, and diagnostic hints execute locally on the user's NPU/GPU/CPU without network requests, satisfying GDPR, COPPA, and safeguarding mandates. The lazy-loaded Studio authoring assistant (`src/services/studioNanoGuide.ts`) is cleanly modularized under `src/services/nanoGuide/` (`types.ts`, `helpers.ts`, `mapAndSlides.ts`, `hotspotsAndQuiz.ts`, `sortCrosswordStory.ts`).
 
 ---
 
@@ -223,7 +224,7 @@ The portal features a built-in multilingual synthesis engine:
 
 ## 8. British Sign Language (BSL) In-Vision Vector Interpreter
 
-The player incorporates a world-first zero-video procedural 3D British Sign Language (BSL) "In-Vision" Vector Interpreter (`src/components/NativeBslInterpreter.ts` rendering `<native-bsl-interpreter>` & `/lexicons/bsl-signs.ast`), running independently from the AST Vector Engine:
+The player incorporates a world-first zero-video procedural 3D British Sign Language (BSL) "In-Vision" Vector Interpreter (`src/components/NativeBslInterpreter.ts` rendering `<native-bsl-interpreter>`, backed by the modular retained SVG rig `src/components/bsl/{bslRetainedSvgRig,bslRigTypes,bslRigMount,bslRigHands}.ts` & `/lexicons/bsl-signs.ast`), running independently from the AST Vector Engine:
 - **Full 68-Sign Primary Curriculum Corpus**: Unlike legacy digital tools that rely on pre-recorded video files (15–50 MB/min) or flat fingerspelling cards, the interpreter runs an extensive 68-sign procedural 3D lexicon covering primary Religious Education (`JESUS`, `PRAY`, `CHURCH`, `ALTAR`, `GOD`, `CROSS`, `BIBLE`, `PEACE`), STEM (`SCIENCE`, `MATHS`, `TIME`, `ENERGY`, `FORCE`, `GRAVITY`, `EARTH`, `SUN`, `MOON`, `PLANET`, `ORBIT`), and Classroom Core (`WHAT`, `WHERE`, `WHO`, `WHY`, `WHEN`, `HOW`, `START`, `STOP`, `HELLO`, `GOODBYE`, `THANK YOU`, `SORRY`, `HAPPY`, `SAD`, `MORE`, `AGAIN`, `CORRECT`, `WRONG`).
 - **99.99% Compression Invariant**: The complete 68-sign lexicon is encoded as declarative AST S-Expressions in `static/lexicons/bsl-signs.ast`. Total payload size is **11.33 KB gzipped** (~170 bytes per sign) and parses in **< 8 ms** (< 0.4 ms/sign), eliminating the video bandwidth bottleneck for rural or low-bandwidth schools.
 - **Procedural 3D Kinematics & Coordinate Tuples**: Hand trajectories and finger joint poses are codified using 3D coordinate tuples `(:xyz [x y z])` with continuous 60 FPS cubic Hermite spline interpolation.

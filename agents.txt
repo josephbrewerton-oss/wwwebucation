@@ -35,10 +35,15 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 # virtual DOM diffing, and video streaming bills, this platform operates on three
 # strictly standalone, zero-bloat systems unified by an asynchronous event bus:
 #
-# SYSTEM 1: THE PORTAL SITE SPA (Native Web Standards & Web Components)
-# - Toolchain: Vite ^8.3.6 (Rolldown / esbuild ^0.28.1) & TypeScript ^5.6.3.
+# SYSTEM 1: THE PORTAL SITE SPA (Native Web Standards, Web Components & Swappable ContentPacks)
+# - Toolchain: Single unified Vite ^8.4.6 (Rolldown / esbuild) & TypeScript ^5.6.3.
 # - Framework: Zero React, Zero Virtual DOM, Zero Server-Side Hydration lag.
-# - Bundle Budget: Initial critical SPA boot chunk strictly < 20 KB gzipped (~19.1 KB).
+# - Swappable ContentPacks (src/packs/): Domain-agnostic micro-router (src/router.ts) mounts
+#   src/packs/lumina-core/ (core player/studio/shell routes) + src/packs/st-josephs/ (Reference
+#   Sample Pack #1) via src/packs/index.ts so white-label or Ministry packs swap cleanly.
+# - Bundle Budget: Initial critical SPA boot chunk strictly < 20 KB gzipped (~19.4 KB JS,
+#   ~8.3 KB CSS after splitting custom.css + accessibility-and-print.css + mobile-ergonomics.css
+#   and lazy-loading home.css on /).
 # - UI Architecture: Custom Web Components (<app-shell>, <native-bsl-interpreter>)
 #   with in-memory micro-routing inside #ast-persistent-viewport via #page-outlet.
 # - Stability: html { scrollbar-gutter: stable; } prevents Cumulative Layout Shift (CLS).
@@ -52,11 +57,13 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   player-gestures.ast are pure, zero-JS declarative drivers so on-device Gemini Nano
 #   always sees exact semantic intent, while all JS execution mechanics live strictly in
 #   the two gesture/action layers (modular Player Gesture VM in site-gestures-{profile,hud,
-#   actions,compound,drag,input}.js + site-gestures.js + lazy site-gestures-{whiteboard,map}.js,
-#   with single-source-of-truth player-gestures.ast auto-synced via scripts/sync-gesture-profile.mjs,
-#   and the Site Control Plane in nanoSiteManager.ts). Zero direct DOM input listeners in
-#   ast-arcade-runtime.js and zero hardcoded scene IDs or cartridge selectors; 27 reusable AST
-#   skills with :extends inheritance (:skills in player-gestures.ast & lazy ARCADE_SKILLS_AST,
+#   actions,compound,drag,keyboard,input}.js + site-gestures.js + lazy site-gestures-{whiteboard,
+#   map}.js, modular parser peers ast-parser.js + ast-parser-{gestures,ext}.js, modular maths
+#   peers ast-maths-engine.js + ast-maths-{batch,grid}.js, split player.css + non-blocking
+#   player-studio-drawers.css, single-source-of-truth player-gestures.ast auto-synced via
+#   scripts/sync-gesture-profile.mjs, and the Site Control Plane in nanoSiteManager.ts). Zero
+#   direct DOM input listeners in ast-arcade-runtime.js and zero hardcoded scene IDs or cartridge
+#   selectors; 27 reusable AST skills with :extends inheritance (:skills in player-gestures.ast & lazy ARCADE_SKILLS_AST,
 #   including interactive-map via lazy ASTLazyLoader.ensureMapSkill(), electronic-lab,
 #   brick-builder, storybook-reader, slide-deck, hotspot-diagram, scenario-quiz, stage-drop-zone,
 #   and jigsaw-puzzle extending stage-drop-zone, activated via (:use-skill "<id>" ...)) and
@@ -117,8 +124,9 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   strips dropped .mp3/.wav/.ogg/.m4a SFX/melodies into pure-SVG Audio Capsules (0 KB MP3s).
 #
 # SYSTEM 3: THE SOVEREIGN "IN-VISION" BSL / MAKATON VECTOR AVATAR
-# - Zero-Video Architecture: Pure procedural SVG skeletal avatar running at 60 FPS
-#   (< 15 KB uncompressed code, 0 KB external video feeds, £0 streaming bandwidth bills).
+# - Zero-Video Architecture: Pure procedural SVG skeletal avatar running at 60 FPS via a
+#   modular retained SVG rig (bslRetainedSvgRig.ts + bslRigTypes.ts, bslRigMount.ts,
+#   bslRigHands.ts; 163 persistent nodes, 0 per-frame DOM allocations, 0 KB external video feeds).
 # - BSL Level 6 Linguistic Syntax Engine: 10-point 3D spatial register grid, directional
 #   agreement verbs, polycomponential classifier predicates (CL:V, CL:B, CL:C, handling),
 #   aspectual modulators (durative, intensive, habitual), and adverbial mouth morphemes.
