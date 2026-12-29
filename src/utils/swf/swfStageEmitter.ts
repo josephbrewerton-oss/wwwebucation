@@ -10,8 +10,6 @@ import {
   inspectAvm1BytecodeKeyUsage,
 } from "./swfActionAndTagDecoders";
 import {
-  bytesToBase64,
-  compressGzipUtf8,
   domKeyFromDomCode,
   formatMatrixAttr as _sharedFormatMatrixAttr,
   mapFlashKeyCode,
@@ -19,32 +17,40 @@ import {
   sanitizeAstIdent,
   sanitizeAstVarIdent,
   swfBlendModeToCss,
-  utf8ToBase64,
 } from "./swfBinaryReader";
-import type { SwfSoundDef } from "../swfMediaDecoders";
 import {
   analyzeAndLiftSwfIntent,
   detectSymbolGridLattices,
   type SwfEmittedSpriteTimelineCandidate,
 } from "./swfIntentLifter";
 import type { SwfTrackScriptTarget } from "./swfActionScriptLifter";
+import { runSwfSpectrumCentrifuge } from "./swfSpectrumCentrifuge";
+import {
+  escapeAstStr,
+  escapeTitleStr,
+  escapeXmlText,
+  extractSvgClipPrimitives as _extractSvgClipPrimitives,
+  formatButtonBlendAttr,
+  formatMatrixAttr,
+  formatNum,
+  normalizeShapeSignature,
+  registerButtonSvgFilterDef,
+  type SwfStageShapeRecord,
+} from "./swfStageSvgHelpers";
+import { buildSwfVmPayloadAst } from "./swfVmPayloadBuilder";
 import type {
   Avm1LiftedStatement,
   SwfActionRecord,
   SwfButtonCondAction,
   SwfButtonRecord,
-  SwfCentrifugeReport,
-  SwfCentrifugeVerdict,
   SwfClipAction,
   SwfColorTransform,
   SwfDisplayEntry,
-  SwfFrameSnapshot,
   SwfKeyBindingSpec,
   SwfMatrix,
   SwfMetadata,
   SwfMorphShape,
   SwfParsedStageContext,
-  SwfShapePrimitive,
   SwfSurfaceFilter,
   SwfTranspileOptions,
   SwfTranspileResult,
@@ -117,14 +123,7 @@ export async function emitSwfStageAndAst(
     const height = Math.max(240, Math.round(frameRect.height || 480));
     const duration = Math.max(3, Math.round(totalFrames / (frameRate || 24)));
 
-    const formatNum = (n: number): string => {
-      const cleaned = Math.abs(n) < 1e-6 ? 0 : Number(n.toFixed(4));
-      return String(cleaned === 0 ? 0 : cleaned);
-    };
-    const formatMatrixAttr = (m: SwfMatrix): string =>
-      `matrix(${formatNum(m.scaleX)} ${formatNum(m.rotateSkew0)} ${formatNum(m.rotateSkew1)} ${formatNum(m.scaleY)} ${formatNum(m.transX)} ${formatNum(m.transY)})`;
-
-    const shapeByCharId = new Map<number, { id: string; charId: number; svg: string; primitives?: SwfShapePrimitive[]; bbox: { x: number; y: number; w: number; h: number } }>();
+    const shapeByCharId = new Map<number, SwfStageShapeRecord>();
     for (const s of shapes) shapeByCharId.set(s.charId, s);
     const morphByCharId = new Map<number, SwfMorphShape>();
     for (const m of morphShapes) morphByCharId.set(m.shapeId, m);
@@ -224,8 +223,6 @@ export async function emitSwfStageAndAst(
     const allUsedKeys = new Map<number, SwfKeyBindingSpec>();
     const poolSlotsCreated: { poolBase: string; sourceClip: string; count: number }[] = [];
     const emittedSpriteTimelines: SwfEmittedSpriteTimelineCandidate[] = [];
-
-    const escapeAstStr = (s: string): string => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
     const ensureVar = (name: string, val: any, min?: number, max?: number) => {
       if (!reactiveVars.has(name)) {
@@ -454,73 +451,8 @@ export async function emitSwfStageAndAst(
     const buttonFilterDefs: string[] = [];
     const buttonFilterIdByKey = new Map<string, string>();
 
-    // Extracts SVG geometry primitives allowed inside <clipPath>, preserving nested <g transform="..."> chains
-    const extractSvgClipPrimitives = (innerSvg: string, matrix?: SwfMatrix | null): string => {
-      const expandedSvg = innerSvg.replace(
-        /<use\b([^>]*?)\bhref="#swf-shape-(\d+)"([^>]*?)\/?>/gi,
-        (_m, pre: string, idStr: string, post: string) => {
-          const cid = parseInt(idStr, 10);
-          const sh = shapeByCharId.get(cid);
-          if (!sh || !sh.svg) return '';
-          const combined = `${pre} ${post}`;
-          const tm = combined.match(/\btransform="([^"]*)"/i);
-          return tm && tm[1] ? `<g transform="${tm[1]}">${sh.svg}</g>` : sh.svg;
-        }
-      );
-      const rootMat = matrix ? formatMatrixAttr(matrix) : '';
-      const transformStack: string[] = rootMat ? [rootMat] : [];
-      const out: string[] = [];
-      const ALLOWED_CLIP_ATTRS = new Set([
-        'd', 'x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'points', 'fill-rule', 'clip-rule'
-      ]);
-      const escAttr = (val: string): string =>
-        val
-          .replace(/&/g, '&amp;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;');
-      const parseAttrMap = (rawAttrs: string): Map<string, string> => {
-        const map = new Map<string, string>();
-        const attrRe = /([a-zA-Z_][\w:-]*)\s*=\s*"([^"]*)"/g;
-        let am: RegExpExecArray | null;
-        while ((am = attrRe.exec(rawAttrs)) !== null) {
-          map.set(am[1].toLowerCase(), am[2]);
-        }
-        return map;
-      };
-      const tokenRe = /<(\/?)(g|path|rect|circle|ellipse|polygon|polyline)\b([^>]*?)(\/?)>/gi;
-      let match: RegExpExecArray | null;
-      while ((match = tokenRe.exec(expandedSvg)) !== null) {
-        const isClose = match[1] === '/';
-        const tagName = match[2].toLowerCase();
-        const attrMap = parseAttrMap(match[3] || '');
-        const isSelfClose = match[4] === '/';
-        if (tagName === 'g') {
-          if (isClose) {
-            if (transformStack.length > (rootMat ? 1 : 0)) transformStack.pop();
-          } else if (!isSelfClose) {
-            transformStack.push(attrMap.get('transform') || '');
-          }
-          continue;
-        }
-        if (isClose) continue;
-        const safeParts: string[] = [];
-        for (const [k, v] of attrMap.entries()) {
-          if (ALLOWED_CLIP_ATTRS.has(k)) {
-            safeParts.push(` ${k}="${escAttr(v)}"`);
-          }
-        }
-        const chain = transformStack.filter(Boolean);
-        const selfTransform = attrMap.get('transform');
-        if (selfTransform) chain.push(selfTransform);
-        if (chain.length > 0) {
-          safeParts.push(` transform="${escAttr(chain.join(' '))}"`);
-        }
-        out.push(`<${tagName}${safeParts.join('')} />`);
-      }
-      return out.join('\n      ');
-    };
+    const extractSvgClipPrimitives = (innerSvg: string, matrix?: SwfMatrix | null): string =>
+      _extractSvgClipPrimitives(innerSvg, shapeByCharId, matrix);
 
     let legacySvgChars = 0;
     const MAX_LEGACY_SVG_CHARS = 350000;
@@ -534,13 +466,6 @@ export async function emitSwfStageAndAst(
     const shapeSigToCanonicalId = new Map<string, number>();
     let deduplicatedShapeCount = 0;
     let estimatedDedupBytesSaved = 0;
-
-    const normalizeShapeSignature = (svgStr: string, shapeId: string): string => {
-      return svgStr
-        .replace(`id="${shapeId}"`, 'id="__CANON__"')
-        .replace(/\s+/g, ' ')
-        .trim();
-    };
 
     for (const sh of shapes) {
       if (sh.id === `swf-shape-${sh.charId}` && !cachedShapeDefIds.has(sh.charId)) {
@@ -568,14 +493,6 @@ export async function emitSwfStageAndAst(
       svgUseInstanceCount++;
       return `<use href="#swf-shape-${canonicalId}" />`;
     };
-
-    const escapeXmlText = (s: string): string =>
-      String(s || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
 
     const namedEditTextDomByInst = new Map<string, string>();
     const renderReadOnlyEditTextSvg = (charId: number, domPrefix: string, instanceName?: string): string | null => {
@@ -853,54 +770,8 @@ export async function emitSwfStageAndAst(
 
         const btnAncestors = new Set(ancestors);
         btnAncestors.add(charId);
-        const registerButtonSvgFilter = (filters?: SwfSurfaceFilter[]): string => {
-          if (!filters || filters.length === 0) return '';
-          const key = JSON.stringify(filters);
-          const existing = buttonFilterIdByKey.get(key);
-          if (existing) return ` filter="url(#${existing})"`;
-          const primitives: string[] = [];
-          for (const f of filters) {
-            if (f.t === 'bl') {
-              const rx = Number(((f.bx ?? 4) / 2.2).toFixed(2));
-              const ry = Number(((f.by ?? 4) / 2.2).toFixed(2));
-              primitives.push(`<feGaussianBlur stdDeviation="${rx} ${ry}" />`);
-            } else if (f.t === 'ds') {
-              const rad = ((f.ang ?? 45) * Math.PI) / 180;
-              const dist = f.d ?? 4;
-              const dx = Number((Math.cos(rad) * dist).toFixed(2));
-              const dy = Number((Math.sin(rad) * dist).toFixed(2));
-              const std = Number((((f.bx ?? 4) + (f.by ?? 4)) / 4.4).toFixed(2));
-              const col = escapeXmlText(f.c || '#000000');
-              primitives.push(`<feDropShadow dx="${dx}" dy="${dy}" stdDeviation="${std}" flood-color="${col}" flood-opacity="0.75" />`);
-            } else if (f.t === 'gl') {
-              const std = Number((((f.bx ?? 6) + (f.by ?? 6)) / 4.4).toFixed(2));
-              const col = escapeXmlText(f.c || '#38bdf8');
-              primitives.push(`<feDropShadow dx="0" dy="0" stdDeviation="${std}" flood-color="${col}" flood-opacity="0.9" />`);
-            } else if (f.t === 'cm' && Array.isArray(f.m) && f.m.length === 20) {
-              const vals = f.m.map((v) => Number(v.toFixed(3))).join(' ');
-              primitives.push(`<feColorMatrix type="matrix" values="${vals}" />`);
-            }
-          }
-          if (primitives.length === 0) return '';
-          const fltId = `swf-btn-flt-${buttonFilterDefs.length + 1}`;
-          buttonFilterIdByKey.set(key, fltId);
-          buttonFilterDefs.push(`    <filter id="${fltId}" x="-35%" y="-35%" width="170%" height="170%">${primitives.join('')}</filter>`);
-          return ` filter="url(#${fltId})"`;
-        };
-        const formatButtonBlendAttr = (blendMode?: number): string => {
-          const map: Record<number, string> = {
-            3: 'multiply',
-            4: 'screen',
-            5: 'lighten',
-            6: 'darken',
-            7: 'difference',
-            8: 'plus-lighter',
-            13: 'overlay',
-            14: 'hard-light',
-          };
-          const css = blendMode ? map[blendMode] : '';
-          return css ? ` style="mix-blend-mode:${css}"` : '';
-        };
+        const registerButtonSvgFilter = (filters?: SwfSurfaceFilter[]): string =>
+          registerButtonSvgFilterDef(filters, buttonFilterIdByKey, buttonFilterDefs);
         const renderBtnStateList = (recs: SwfButtonRecord[], tag: string) =>
           recs
             .slice()
@@ -2171,435 +2042,25 @@ export async function emitSwfStageAndAst(
 
     const controlsAst = `\n  (:controls (:param-hud :off) (:arrow-step :off) (:num-jump :off) (:space-play :off) (:scrub :off))\n`;
 
-    // Compact AVM1 Micro-VM Program Payload (Option 2: lazy-loaded pure-SVG AVM1 runtime)
+    // Compact AVM1/AVM2 Micro-VM Program Payload (lazy-loaded pure-SVG runtime)
     // Omitted completely when Static SWF Intent Lifter achieves 100% pure native .ast / .astb lifting!
-    let swfVmAst = '';
-    let vmCompressed = false;
-    const hasAvm1Content =
-      !intentLiftOut.omitSwfVm &&
-      (isDynamicSwf ||
-        hasAvm1Bytecode ||
-        isActionScript3 ||
-        abcBlocks.length > 0 ||
-        rawShapes.size > 0 ||
-        sprites.size > 0 ||
-        buttons.size > 0 ||
-        editTexts.size > 0 ||
-        sounds.size > 0 ||
-        startSounds.length > 0 ||
-        Object.keys(exportsMap).length > 0 ||
-        timelineFrames.length > 1);
+    const { swfVmAst, vmCompressed } = await buildSwfVmPayloadAst({
+      ctx,
+      options,
+      width,
+      height,
+      isActionScript3,
+      hasAvm1Bytecode,
+      isDynamicSwf,
+      omitSwfVm: intentLiftOut.omitSwfVm,
+      nativeFps,
+      totalFrames,
+      entryFrame,
+      strippedPreloaderFrames,
+      cachedShapeDefCount: cachedShapeDefIds.size,
+      allUsedKeys,
+    });
 
-    if (hasAvm1Content) {
-      const compactMat = (m?: SwfMatrix | null): number[] | undefined => {
-        if (!m) return undefined;
-        const arr = [
-          Number(formatNum(m.scaleX)),
-          Number(formatNum(m.rotateSkew0)),
-          Number(formatNum(m.rotateSkew1)),
-          Number(formatNum(m.scaleY)),
-          Number(formatNum(m.transX)),
-          Number(formatNum(m.transY)),
-        ];
-        if (arr[0] === 1 && arr[1] === 0 && arr[2] === 0 && arr[3] === 1 && arr[4] === 0 && arr[5] === 0) {
-          return undefined;
-        }
-        return arr;
-      };
-
-      // Deduplicated AVM1 bytecode pool (eliminates repeating multi-KB ActionScript blocks across frames/clips)
-      const vmBytecodePool: string[] = [];
-      const vmBytecodeIndex = new Map<string, number>();
-      const internBytecode = (b64: string): number => {
-        const hit = vmBytecodeIndex.get(b64);
-        if (hit !== undefined) return hit;
-        const idx = vmBytecodePool.length;
-        vmBytecodePool.push(b64);
-        vmBytecodeIndex.set(b64, idx);
-        return idx;
-      };
-
-      // Deduplicated ClipActions table (prevents duplicating clipActions on every frame a clip remains on stage)
-      const vmClipActionTable: any[][] = [];
-      const vmClipActionIndex = new Map<string, number>();
-      const internClipActions = (clipActions: SwfClipAction[]): number | undefined => {
-        const cas: any[] = [];
-        for (let i = 0; i < clipActions.length; i++) {
-          const ca = clipActions[i];
-          if (ca.actionRecord && ca.actionRecord.rawBytecodeB64) {
-            const o: any = { f: ca.eventFlags || 0, bi: internBytecode(ca.actionRecord.rawBytecodeB64) };
-            if (ca.keyCode !== undefined) o.k = ca.keyCode;
-            cas.push(o);
-          }
-        }
-        if (cas.length === 0) return undefined;
-        const key = JSON.stringify(cas);
-        const hit = vmClipActionIndex.get(key);
-        if (hit !== undefined) return hit;
-        const idx = vmClipActionTable.length;
-        vmClipActionTable.push(cas);
-        vmClipActionIndex.set(key, idx);
-        return idx;
-      };
-
-      const serializeFrameList = (frameSnaps: SwfFrameSnapshot[], count: number) => {
-        const snapByFrame = new Map<number, SwfFrameSnapshot>();
-        let maxSnapFrame = 1;
-        for (let si = 0; si < frameSnaps.length; si++) {
-          const s = frameSnaps[si];
-          snapByFrame.set(s.frame, s);
-          if (s.frame > maxSnapFrame) maxSnapFrame = s.frame;
-        }
-        const fallbackSnap = frameSnaps[frameSnaps.length - 1];
-        const limit = Math.min(Math.max(1, count), Math.max(1, maxSnapFrame), 2400);
-        const out: any[] = [];
-        let prevJson = '';
-        let prevEntriesMap: Map<number, SwfDisplayEntry> | null = null;
-        for (let f = 1; f <= limit; f++) {
-          const snap = snapByFrame.get(f) || fallbackSnap;
-          if (!snap) {
-            if (f > 1 && prevJson === '[]') {
-              out.push('=');
-            } else {
-              prevJson = '[]';
-              prevEntriesMap = null;
-              out.push([]);
-            }
-            continue;
-          }
-          if (f > 1 && prevEntriesMap !== null && snap.entries === prevEntriesMap) {
-            // Instant O(1) hold-frame dedup (same Map reference -> zero serialization cost!)
-            out.push('=');
-            continue;
-          }
-          const entries: any[] = [];
-          const sortedDepths = Array.from(snap.entries.keys()).sort((a, b) => a - b);
-          for (const d of sortedDepths) {
-            const e = snap.entries.get(d)!;
-            const item: any = { d, c: e.characterId };
-            const cm = compactMat(e.matrix);
-            if (cm) item.m = cm;
-            if (e.cxform) {
-              if (Math.abs(e.cxform.alpha - 1) > 0.001) {
-                item.a = Number(formatNum(e.cxform.alpha));
-              }
-              const hasRgbTransform =
-                e.cxform.rMult !== 256 ||
-                e.cxform.gMult !== 256 ||
-                e.cxform.bMult !== 256 ||
-                e.cxform.rAdd !== 0 ||
-                e.cxform.gAdd !== 0 ||
-                e.cxform.bAdd !== 0;
-              if (hasRgbTransform) {
-                item.cx = [
-                  e.cxform.rMult,
-                  e.cxform.gMult,
-                  e.cxform.bMult,
-                  e.cxform.aMult,
-                  e.cxform.rAdd,
-                  e.cxform.gAdd,
-                  e.cxform.bAdd,
-                  e.cxform.aAdd,
-                ];
-              }
-            }
-            if (e.filters && e.filters.length > 0) item.fl = e.filters;
-            if (e.blendMode && e.blendMode > 1) item.bm = e.blendMode;
-            if (e.visible === false) item.vis = 0;
-            if (e.name) item.n = e.name;
-            if (e.clipDepth && e.clipDepth > d) item.cd = e.clipDepth;
-            if (e.ratio !== undefined && e.ratio > 0) item.r = e.ratio;
-            if (e.placementGen && e.placementGen > 0) item.g = e.placementGen;
-            if (e.clipActions && e.clipActions.length > 0) {
-              const ci = internClipActions(e.clipActions);
-              if (ci !== undefined) item.ci = ci;
-            }
-            entries.push(item);
-          }
-          prevEntriesMap = snap.entries;
-          const frameJson = JSON.stringify(entries);
-          if (f > 1 && frameJson === prevJson) {
-            // Identical hold frame marker -> decoded to direct shared array reference in AVM1MovieClip
-            out.push('=');
-          } else {
-            prevJson = frameJson;
-            out.push(entries);
-          }
-        }
-        return out;
-      };
-
-      const vmShapes: Record<number, { p?: SwfShapePrimitive[]; tx?: any; svg?: string; bb: number[] }> = {};
-      const usedFontGlyphs = new Map<number, Set<number>>();
-      for (const s of shapes) {
-        if (!editTexts.has(s.charId)) {
-          const bb = [
-            Number(formatNum(s.bbox.x)),
-            Number(formatNum(s.bbox.y)),
-            Number(formatNum(s.bbox.w)),
-            Number(formatNum(s.bbox.h)),
-          ];
-          if (s.staticText && s.staticText.r && s.staticText.r.length > 0) {
-            vmShapes[s.charId] = { tx: s.staticText, bb };
-            for (const run of s.staticText.r) {
-              const fontId = run[0];
-              const pairs = run[5];
-              let glyphSet = usedFontGlyphs.get(fontId);
-              if (!glyphSet) {
-                glyphSet = new Set<number>();
-                usedFontGlyphs.set(fontId, glyphSet);
-              }
-              for (let pi = 0; pi + 1 < pairs.length; pi += 2) {
-                const gIdx = pairs[pi];
-                if (gIdx >= 0) glyphSet.add(gIdx);
-              }
-            }
-          } else if (s.primitives) {
-            vmShapes[s.charId] = { p: s.primitives, bb };
-          } else {
-            vmShapes[s.charId] = { svg: s.svg, bb };
-          }
-        }
-      }
-      const vmFontGlyphs: Record<number, Record<number, string>> = {};
-      const fmtGlyphCoord = (v: number): string => String(Math.round(v * 10) / 10);
-      usedFontGlyphs.forEach((glyphIndices, fontId) => {
-        const fontDef = vectorFonts.get(fontId);
-        if (!fontDef) return;
-        const gMap: Record<number, string> = {};
-        glyphIndices.forEach((gIdx) => {
-          const cmds = fontDef.glyphs[gIdx];
-          if (!cmds || cmds.length === 0) return;
-          let d = '';
-          for (let ci = 0; ci < cmds.length; ci++) {
-            const cmd = cmds[ci];
-            if (cmd[0] === 'M' || cmd[0] === 'L') {
-              d += (d ? ' ' : '') + `${cmd[0]} ${fmtGlyphCoord(cmd[1])} ${fmtGlyphCoord(cmd[2])}`;
-            } else if (cmd[0] === 'Q') {
-              d += (d ? ' ' : '') + `Q ${fmtGlyphCoord(cmd[1])} ${fmtGlyphCoord(cmd[2])} ${fmtGlyphCoord(cmd[3])} ${fmtGlyphCoord(cmd[4])}`;
-            }
-          }
-          if (d) gMap[gIdx] = d;
-        });
-        if (Object.keys(gMap).length > 0) {
-          vmFontGlyphs[fontId] = gMap;
-        }
-      });
-      const vmMorphs: Record<number, any> = {};
-      for (const m of morphShapes) {
-        vmMorphs[m.shapeId] = {
-          s: m.startD,
-          e: m.endD,
-          sf: m.startFill,
-          ef: m.endFill,
-          st: m.stroke,
-          sw: m.strokeWidth,
-          bb: [
-            Number(formatNum(m.bbox.x)),
-            Number(formatNum(m.bbox.y)),
-            Number(formatNum(m.bbox.w)),
-            Number(formatNum(m.bbox.h)),
-          ],
-        };
-      }
-      const vmEditTexts: Record<number, any> = {};
-      editTexts.forEach((et, cid) => {
-        const o: any = {
-          x: et.x,
-          y: et.y,
-          w: et.w,
-          h: et.h,
-          fs: et.fontSize,
-          col: et.color,
-          al: et.align,
-          v: et.varName,
-          t: et.text,
-          html: et.isHtml ? 1 : 0,
-        };
-        if (et.editable) o.ed = 1;
-        if (et.password) o.pw = 1;
-        if (et.multiline) o.ml = 1;
-        if (et.border) o.bd = 1;
-        if (et.maxLength) o.mx = et.maxLength;
-        vmEditTexts[cid] = o;
-      });
-      const vmButtons: Record<number, any> = {};
-      buttons.forEach((btn, bid) => {
-        const bObj: any = {
-          r: btn.records.map((rec) => {
-            const o: any = { s: rec.states, c: rec.characterId, d: rec.depth };
-            const cm = compactMat(rec.matrix);
-            if (cm) o.m = cm;
-            if (rec.cxform) {
-              if (Math.abs(rec.cxform.alpha - 1) > 0.001) o.a = Number(formatNum(rec.cxform.alpha));
-              const hasRgbTransform =
-                rec.cxform.rMult !== 256 ||
-                rec.cxform.gMult !== 256 ||
-                rec.cxform.bMult !== 256 ||
-                rec.cxform.rAdd !== 0 ||
-                rec.cxform.gAdd !== 0 ||
-                rec.cxform.bAdd !== 0;
-              if (hasRgbTransform) {
-                o.cx = [
-                  rec.cxform.rMult,
-                  rec.cxform.gMult,
-                  rec.cxform.bMult,
-                  rec.cxform.aMult,
-                  rec.cxform.rAdd,
-                  rec.cxform.gAdd,
-                  rec.cxform.bAdd,
-                  rec.cxform.aAdd,
-                ];
-              }
-            }
-            if (rec.filters && rec.filters.length > 0) o.fl = rec.filters;
-            if (rec.blendMode && rec.blendMode > 1) o.bm = rec.blendMode;
-            return o;
-          }),
-          a: btn.actions
-            .filter((a) => a.actionRecord && a.actionRecord.rawBytecodeB64)
-            .map((a) => ({ f: a.conditionFlags, k: a.keyCode || 0, bi: internBytecode(a.actionRecord.rawBytecodeB64!) })),
-        };
-        if (btn.sounds && Object.keys(btn.sounds).length > 0) {
-          bObj.snd = btn.sounds;
-        }
-        vmButtons[bid] = bObj;
-      });
-      const vmSprites: Record<number, any> = {};
-      sprites.forEach((sp, sid) => {
-        const spObj: any = {
-          fc: sp.frameCount,
-          l: sp.labels,
-          fr: serializeFrameList(sp.frames, sp.frameCount),
-          ac: sp.actions
-            .filter((a) => Boolean(a.rawBytecodeB64))
-            .map((a) => ({ f: a.frame, bi: internBytecode(a.rawBytecodeB64!) })),
-        };
-        if (sp.sounds && sp.sounds.length > 0) spObj.sf = sp.sounds;
-        vmSprites[sid] = spObj;
-      });
-
-      const vmInitActions = initActions.map((ia) => ({
-        c: ia.c,
-        bi: internBytecode(ia.b64),
-      }));
-
-      const vmMainActions = actionBlocks
-        .filter((a) => Boolean(a.rawBytecodeB64))
-        .map((a) => ({ f: a.frame, bi: internBytecode(a.rawBytecodeB64!) }));
-
-      const vmProgram: Record<string, any> = {
-        v: 2,
-        swfVer: version,
-        w: width,
-        h: height,
-        fps: nativeFps,
-        bg: backgroundColor,
-        fl: effectiveFileLength,
-        fc: totalFrames,
-        ef: entryFrame,
-        ps: strippedPreloaderFrames > 0 ? 1 : 0,
-        as3: isActionScript3 ? 1 : 0,
-        exp: exportsMap,
-        l: labels,
-        bc: vmBytecodePool,
-        cat: vmClipActionTable,
-        sh: vmShapes,
-        mo: vmMorphs,
-        et: vmEditTexts,
-        bt: vmButtons,
-        sp: vmSprites,
-        ia: vmInitActions,
-        fr: serializeFrameList(timelineFrames, totalFrames),
-        ac: vmMainActions,
-      };
-      if (sounds.size > 0) {
-        const vmSounds: Record<number, SwfSoundDef> = {};
-        sounds.forEach((s, id) => { vmSounds[id] = s; });
-        vmProgram.sn = vmSounds;
-      }
-      if (startSounds.length > 0) vmProgram.sf = startSounds;
-      if (bitmaps.size > 0) {
-        const vmBitmaps: Record<number, { w?: number; h?: number; u: string; a?: string }> = {};
-        bitmaps.forEach((b, id) => {
-          const entry: { w?: number; h?: number; u: string; a?: string } = { w: b.w, h: b.h, u: b.uri };
-          if (b.alphaUri) entry.a = b.alphaUri;
-          vmBitmaps[id] = entry;
-        });
-        vmProgram.bm = vmBitmaps;
-      }
-      if (binaryDatas.size > 0) {
-        const vmBinaryData: Record<number, string> = {};
-        binaryDatas.forEach((b64, id) => { vmBinaryData[id] = b64; });
-        vmProgram.bd = vmBinaryData;
-      }
-      if (fillDefsCollector.gradients.length > 0) vmProgram.gr = fillDefsCollector.gradients;
-      if (fillDefsCollector.patterns.length > 0) vmProgram.bp = fillDefsCollector.patterns;
-      const skippedTagIdsList = Array.from(skippedTagIdSet).sort((a, b) => a - b);
-      vmProgram.dbg = {
-        tt: totalTagsParsed,
-        ds: cachedShapeDefIds.size,
-        sk: skippedTagIdsList,
-      };
-      if (allUsedKeys.size > 0) {
-        vmProgram.kb = Array.from(allUsedKeys.values()).map((spec) => ({
-          code: spec.domCode,
-          key: domKeyFromDomCode(spec.domCode),
-          fk: spec.keyCode,
-          v: spec.varName,
-        }));
-      }
-      if (rawShapes.size > 0) {
-        const vmRawShapes: Record<number, { v: number; bb: number[]; b64: string }> = {};
-        rawShapes.forEach((rs, cid) => {
-          if (!editTexts.has(cid)) {
-            vmRawShapes[cid] = {
-              v: rs.tagVer,
-              bb: [
-                Number(formatNum(rs.bbox.x)),
-                Number(formatNum(rs.bbox.y)),
-                Number(formatNum(rs.bbox.w)),
-                Number(formatNum(rs.bbox.h)),
-              ],
-              b64: rs.b64,
-            };
-          }
-        });
-        if (Object.keys(vmRawShapes).length > 0) vmProgram.rsh = vmRawShapes;
-      }
-      if (Object.keys(vmFontGlyphs).length > 0) {
-        vmProgram.fg = vmFontGlyphs;
-      }
-      if (scalingGrids.size > 0) {
-        const vmScale9: Record<number, [number, number, number, number]> = {};
-        scalingGrids.forEach((grid, cid) => {
-          vmScale9[cid] = grid;
-        });
-        vmProgram.s9 = vmScale9;
-      }
-      if (documentClass) vmProgram.dc = documentClass;
-      if (Object.keys(symbolClassMap).length > 0) vmProgram.sym = symbolClassMap;
-      if (abcBlocks.length > 0) vmProgram.abc = abcBlocks;
-      if (abcTraits.length > 0) vmProgram.traits = abcTraits;
-      const vmJson = JSON.stringify(vmProgram);
-      const shouldCompressVm =
-        options?.compressVmPayload === true ||
-        (options?.compressVmPayload !== false && vmJson.length > 65536);
-      let vmPayloadStr = '';
-      if (shouldCompressVm) {
-        const gzBytes = await compressGzipUtf8(vmJson);
-        if (gzBytes && gzBytes.length > 0 && (options?.compressVmPayload === true || gzBytes.length + 3 < vmJson.length)) {
-          vmPayloadStr = `gz:${bytesToBase64(gzBytes)}`;
-          vmCompressed = true;
-        }
-      }
-      if (!vmPayloadStr) {
-        vmPayloadStr = utf8ToBase64(vmJson);
-      }
-      swfVmAst = `\n  (:swf-vm "${vmPayloadStr}")\n`;
-    }
-
-    const escapeTitleStr = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ').trim();
     const resolvedTitle = xmpMetadata?.title ? escapeTitleStr(xmpMetadata.title) : `Imported Flash (${sceneId})`;
 
     const staticElementsAst = usedPlaceholderCard
@@ -2664,300 +2125,26 @@ ${keyframesAst}
   )${interactiveAst}
 )`;
 
-    const skippedTagIds = Array.from(skippedTagIdSet).sort((a, b) => a - b);
-
-    // Deterministic SWF Spectrum Centrifuge: separate Signal, Suspect/Approximable, and Sludge
-    const extDepSet = new Set<string>();
-    const sponsorSet = new Set<string>();
-    const EXT_DEP_PATTERNS: Array<{ re: RegExp; label: string }> = [
-      { re: /\bloadMovie(?:Num)?\b/i, label: 'loadMovie' },
-      { re: /\bURLLoader\b|\bLoader\b/i, label: 'Loader/URLLoader' },
-      { re: /\bExternalInterface\b/i, label: 'ExternalInterface' },
-      { re: /\bnavigateToURL\b|\bgetURL\b/i, label: 'getURL/navigateToURL' },
-      { re: /\bXMLSocket\b|\bNetConnection\b/i, label: 'NetworkSocket' },
-    ];
-    const SPONSOR_PATTERNS: Array<{ re: RegExp; label: string }> = [
-      { re: /\bmochi(?:ads|bot|services)?\b/i, label: 'mochi' },
-      { re: /\barmor\s*games\b/i, label: 'armor-games' },
-      { re: /\bkongregate\b/i, label: 'kongregate' },
-      { re: /\bnewgrounds\b/i, label: 'newgrounds' },
-      { re: /\bminiclip\b/i, label: 'miniclip' },
-      { re: /\bmore\s+games\b|\bsponsor(?:ed)?\b/i, label: 'sponsor-chrome' },
-    ];
-    const inspectCorpus: string[] = [];
-    if (documentClass) inspectCorpus.push(documentClass);
-    for (const lbl of labels) inspectCorpus.push(lbl.name);
-    for (const tr of abcTraits) inspectCorpus.push(tr.name);
-    for (const expName of Object.keys(exportsMap)) inspectCorpus.push(expName);
-    for (const symName of Object.values(symbolClassMap)) inspectCorpus.push(symName);
-    for (const ed of editTexts.values()) {
-      if (ed.text) inspectCorpus.push(ed.text);
-      if (ed.varName) inspectCorpus.push(ed.varName);
-    }
-    const inspectActionRecord = (ab: SwfActionRecord | undefined) => {
-      if (!ab) return;
-      if (ab.gotoLabels) {
-        for (const gl of ab.gotoLabels) inspectCorpus.push(gl);
-      }
-      if (ab.setVariables) {
-        for (const sv of ab.setVariables.slice(0, 64)) {
-          if (sv.name) inspectCorpus.push(sv.name);
-          if (typeof sv.value === 'string') inspectCorpus.push(sv.value);
-        }
-      }
-      if (ab.referencedProps) {
-        for (const prop of ab.referencedProps) inspectCorpus.push(prop);
-      }
-      if (ab.unliftedReasons) {
-        for (const reason of ab.unliftedReasons) inspectCorpus.push(reason);
-      }
-    };
-    const bcB64Seen = new Set<string>();
-    const collectBcB64 = (b64: string | undefined) => {
-      if (b64 && bcB64Seen.size < 256) bcB64Seen.add(b64);
-    };
-    for (const ab of actionBlocks) {
-      inspectActionRecord(ab);
-      collectBcB64(ab.rawBytecodeB64);
-    }
-    sprites.forEach((sp) => {
-      for (const ab of sp.actions || []) {
-        inspectActionRecord(ab);
-        collectBcB64(ab.rawBytecodeB64);
-      }
+    const {
+      centrifuge,
+      totalActionCount,
+      importDebugSummary,
+      keyBindingDiagnostics,
+    } = runSwfSpectrumCentrifuge({
+      ctx,
+      isActionScript3,
+      totalShapeCount,
+      totalFrames,
+      dynamicRulesCount: dynamicRules.length,
+      stateMachinesMeta: smMeta,
+      varMapSize: varMap.size,
+      cachedShapeDefCount: cachedShapeDefIds.size,
+      allUsedKeys,
+      gameplayStaticKeyCount,
+      initActionHasKeyPolling,
+      initActionOpaqueKeyWrapper,
+      omitSwfVm: intentLiftOut.omitSwfVm,
     });
-    buttons.forEach((btn) => {
-      for (const ba of btn.actions || []) {
-        inspectActionRecord(ba.actionRecord);
-        collectBcB64(ba.actionRecord?.rawBytecodeB64);
-      }
-    });
-    for (const ia of initActions) {
-      collectBcB64(ia.b64);
-    }
-
-    for (const sample of inspectCorpus) {
-      for (const pat of EXT_DEP_PATTERNS) {
-        if (pat.re.test(sample)) extDepSet.add(pat.label);
-      }
-      for (const pat of SPONSOR_PATTERNS) {
-        if (pat.re.test(sample)) sponsorSet.add(pat.label);
-      }
-    }
-
-    // Scan AVM1 bytecode constant-pool / literal strings for high-signal external hooks
-    // (avoiding generic words like "Loader" that match local preloader clips).
-    const AVM1_BC_EXT_PATTERNS: Array<{ re: RegExp; label: string }> = [
-      { re: /\bloadMovie(?:Num)?\b|\bMovieClipLoader\b/i, label: 'loadMovie' },
-      { re: /\bURLLoader\b/i, label: 'Loader/URLLoader' },
-      { re: /\bExternalInterface\b/i, label: 'ExternalInterface' },
-      { re: /\bnavigateToURL\b|\bgetURL\b/i, label: 'getURL/navigateToURL' },
-      { re: /\bXMLSocket\b|\bNetConnection\b/i, label: 'NetworkSocket' },
-      { re: /[A-Za-z0-9_./-]+\.swf\b/i, label: 'external-swf' },
-    ];
-    if (typeof atob === 'function') {
-      bcB64Seen.forEach((b64) => {
-        try {
-          const bin = atob(b64);
-          let cur = '';
-          const flushRun = () => {
-            if (cur.length >= 6) {
-              for (const pat of AVM1_BC_EXT_PATTERNS) {
-                if (pat.re.test(cur)) extDepSet.add(pat.label);
-              }
-              for (const pat of SPONSOR_PATTERNS) {
-                if (pat.re.test(cur)) sponsorSet.add(pat.label);
-              }
-            }
-            cur = '';
-          };
-          for (let i = 0; i < bin.length; i++) {
-            const c = bin.charCodeAt(i);
-            if (c >= 32 && c <= 126) {
-              cur += bin[i];
-            } else if (cur.length > 0) {
-              flushRun();
-            }
-          }
-          if (cur.length > 0) flushRun();
-        } catch {
-          // Ignore malformed base64 snippets
-        }
-      });
-    }
-
-    const externalDependencyHits = Array.from(extDepSet);
-    const sponsorSignalHits = Array.from(sponsorSet);
-    const signalReasons: string[] = [];
-    const suspectReasons: string[] = [];
-    const sludgeReasons: string[] = [];
-
-    const drawableAssetCount = totalShapeCount + sprites.size + buttons.size + editTexts.size + morphShapes.length;
-    const totalActionCount =
-      actionBlocks.length +
-      Array.from(sprites.values()).reduce((a, sp) => a + (sp.actions ? sp.actions.length : 0), 0) +
-      Array.from(buttons.values()).reduce((a, b) => a + (b.actions ? b.actions.length : 0), 0);
-    const totalBucketErrors = bucketErrors.config + bucketErrors.assets + bucketErrors.code + bucketErrors.display;
-
-    if (drawableAssetCount > 0) signalReasons.push(`${drawableAssetCount} vector/display definitions extracted`);
-    if (buttons.size > 0 || allUsedKeys.size > 0) {
-      signalReasons.push(`interactive triggers (${buttons.size} buttons, ${allUsedKeys.size} keys)`);
-    }
-    if (dynamicRules.length > 0 || (Array.isArray(smMeta) && smMeta.length > 0) || totalActionCount > 0) {
-      signalReasons.push(`behavioral core (${totalActionCount} action blocks, ${dynamicRules.length} rules)`);
-    }
-    if (labels.length > 0) signalReasons.push(`${labels.length} frame labels`);
-    if (ctx.unwrappedFrom) {
-      const kindLabel =
-        ctx.unwrappedFrom.wrapperKind === 'mochicrypt'
-          ? 'MochiCrypt preloader'
-          : ctx.unwrappedFrom.wrapperKind === 'zlib-embedded-swf'
-          ? 'zlib-embedded SWF wrapper'
-          : 'embedded SWF wrapper';
-      signalReasons.push(
-        `auto-unwrapped ${kindLabel}${ctx.unwrappedFrom.outerDocumentClass ? ` (${ctx.unwrappedFrom.outerDocumentClass})` : ''} -> ${(ctx.unwrappedFrom.innerBytes / 1024).toFixed(1)} KB inner SWF`
-      );
-    }
-
-    if (binaryDataTagCount > 0 && binaryDatas.size < binaryDataTagCount) {
-      suspectReasons.push(`Tag 87 DefineBinaryData (${binaryDataTagCount - binaryDatas.size} oversized payload(s) truncated)`);
-    }
-    if (totalBucketErrors > 0) {
-      suspectReasons.push(`${totalBucketErrors} tag decode error(s) recovered safely`);
-    }
-    if (externalDependencyHits.length > 0) {
-      suspectReasons.push(`external dependency hooks detected: ${externalDependencyHits.join(', ')}`);
-    }
-    if (sponsorSignalHits.length > 0) {
-      suspectReasons.push(`sponsor/portal branding markers: ${sponsorSignalHits.join(', ')}`);
-    }
-
-    if (drawableAssetCount === 0) {
-      sludgeReasons.push('zero surviving displayable assets after Frame 1 commit');
-    }
-    const isLoaderOnlyStub =
-      externalDependencyHits.some((h) => h === 'loadMovie' || h === 'Loader/URLLoader' || h === 'NetworkSocket') &&
-      totalShapeCount <= 2 &&
-      sprites.size === 0 &&
-      buttons.size === 0 &&
-      dynamicRules.length === 0;
-    if (isLoaderOnlyStub) {
-      sludgeReasons.push('external loader stub without self-contained interactive core');
-    }
-    const isSponsorShellOnly =
-      sponsorSignalHits.length > 0 &&
-      totalFrames <= 2 &&
-      sprites.size === 0 &&
-      dynamicRules.length === 0 &&
-      varMap.size === 0;
-    if (isSponsorShellOnly) {
-      sludgeReasons.push('sponsor/preloader shell without substantive multi-state content');
-    }
-
-    const centrifugeVerdict: SwfCentrifugeVerdict =
-      sludgeReasons.length > 0
-        ? 'reject-low-value'
-        : suspectReasons.length > 0
-        ? 'suspect'
-        : 'signal';
-
-    const centrifuge: SwfCentrifugeReport = {
-      verdict: centrifugeVerdict,
-      signalReasons,
-      suspectReasons,
-      sludgeReasons,
-      bucketErrors,
-      binaryDataTagCount,
-      binaryDataBytes,
-      externalDependencyHits,
-      sponsorSignalHits,
-      scriptLimits,
-      hasXmlMetadata,
-    };
-
-    const importDebugSummary = {
-      totalTagsParsed,
-      cachedDefsShapes: cachedShapeDefIds.size,
-      skippedTagIds,
-      bucketErrors,
-      centrifugeVerdict,
-    };
-
-    // Update opt-in global diagnostic import summary without adding per-frame overhead
-    try {
-      const g: any = typeof window !== 'undefined' ? window : globalThis;
-      if (typeof g.__SWF_DEBUG__ === 'undefined') g.__SWF_DEBUG__ = false;
-      if (!g.__SWF_DEBUG_STATE__) {
-        g.__SWF_DEBUG_STATE__ = { importSummary: importDebugSummary, activeRuntime: null };
-      } else {
-        g.__SWF_DEBUG_STATE__.importSummary = importDebugSummary;
-      }
-      if (typeof g.__getSwfDebugReport !== 'function') {
-        g.__getSwfDebugReport = () => {
-          const st = g.__SWF_DEBUG_STATE__;
-          if (st?.activeRuntime && typeof st.activeRuntime.getDebugReport === 'function') {
-            return st.activeRuntime.getDebugReport();
-          }
-          const imp = st?.importSummary || { totalTagsParsed: 0, cachedDefsShapes: 0, skippedTagIds: [] };
-          return {
-            enabled: g.__SWF_DEBUG__ === true,
-            importSummary: {
-              totalTagsParsed: imp.totalTagsParsed || 0,
-              cachedDefsShapes: imp.cachedDefsShapes || 0,
-              skippedTagIds: Array.isArray(imp.skippedTagIds) ? imp.skippedTagIds.slice() : [],
-              bucketErrors: imp.bucketErrors || { config: 0, assets: 0, code: 0, display: 0 },
-              centrifugeVerdict: imp.centrifugeVerdict || 'signal',
-            },
-            avm1Faults: { unhandledOpcodes: [], nanProperties: [] },
-            frameTiming: { sampleCount: 0, avgAvm1ExecMs: 0, avgSvgRenderMs: 0, activeDynamicDomNodes: 0 },
-          };
-        };
-      }
-    } catch {}
-
-    const allActionRecsForKeyDiag = [
-      ...actionBlocks,
-      ...Array.from(sprites.values()).flatMap((sp) => sp.actions || []),
-      ...Array.from(buttons.values()).flatMap((b) => b.actions.map((ba) => ba.actionRecord)),
-      ...timelineFrames.flatMap((tf) =>
-        Array.from(tf.entries.values()).flatMap((e) => (e.clipActions || []).map((ca) => ca.actionRecord))
-      ),
-    ];
-    const abcSignalList = ctx.abcSignals || [];
-    const hasRuntimeKeyboardApi =
-      initActionHasKeyPolling ||
-      abcSignalList.includes('KeyboardEvent') ||
-      allActionRecsForKeyDiag.some((r) => Boolean(r?.usesRuntimeKeyboardApi));
-    const opaqueKeyWrapper = Boolean(
-      hasRuntimeKeyboardApi &&
-      (gameplayStaticKeyCount === 0 ||
-        initActionOpaqueKeyWrapper ||
-        allActionRecsForKeyDiag.some((r) => Boolean(r?.hasOpaqueKeyWrapper)))
-    );
-    const packedOrObfuscatedAs3 = Boolean(
-      abcSignalList.includes('PackedSWF') ||
-      abcSignalList.includes('ObfuscatedABC') ||
-      (isActionScript3 && binaryDataTagCount > 0 && abcSignalList.includes('loadBytes') && !ctx.unwrappedFrom)
-    );
-    const runtimePassthroughActive = !intentLiftOut.omitSwfVm;
-    let keyDiagNote: string | undefined;
-    if (packedOrObfuscatedAs3 && gameplayStaticKeyCount === 0) {
-      keyDiagNote = runtimePassthroughActive
-        ? 'Packed or obfuscated AS3 detected with 0 statically enumerable keys; full live VM keyboard passthrough is active.'
-        : 'Packed or obfuscated AS3 detected with 0 statically enumerable keys.';
-    } else if (opaqueKeyWrapper && gameplayStaticKeyCount === 0) {
-      keyDiagNote = runtimePassthroughActive
-        ? 'Custom/dynamic keyboard wrapper detected with 0 statically enumerable keys; full live VM keyboard passthrough is active.'
-        : 'Custom/dynamic keyboard wrapper detected with 0 statically enumerable keys.';
-    }
-    const keyBindingDiagnostics = {
-      declaredCount: allUsedKeys.size,
-      hasRuntimeKeyboardApi,
-      opaqueKeyWrapper: Boolean(opaqueKeyWrapper && gameplayStaticKeyCount === 0),
-      packedOrObfuscatedAs3,
-      runtimePassthroughActive,
-      ...(keyDiagNote ? { note: keyDiagNote } : {}),
-    };
 
     const totalPoolSlots = poolSlotsCreated.reduce((acc, p) => acc + p.count, 0);
     const metadata: SwfMetadata = {

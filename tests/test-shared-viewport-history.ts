@@ -151,7 +151,8 @@ function loadRuntime() {
     'site-gestures.js',
     'ast-avm2-core.js',
     'ast-avm2-types.js',
-    'ast-avm2-display.js'
+    'ast-avm2-display.js',
+    'ast-avm2-bitmapdata.js'
   ];
   for (const f of files) {
     const code = fs.readFileSync(path.join(PLAYER_DIR, f), 'utf8');

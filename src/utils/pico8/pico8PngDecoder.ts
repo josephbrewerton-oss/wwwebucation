@@ -45,6 +45,20 @@ export function isPngMagic(bytes: Uint8Array): boolean {
   return true;
 }
 
+/**
+ * Fast 24-byte header check for PICO-8 steganographic cartridges:
+ * PNG signature + IHDR chunk with exact 160×205 dimensions.
+ */
+export function isPico8PngHeader(bytes: Uint8Array): boolean {
+  if (!isPngMagic(bytes) || bytes.length < 24) return false;
+  if (bytes[12] !== 0x49 || bytes[13] !== 0x48 || bytes[14] !== 0x44 || bytes[15] !== 0x52) {
+    return false;
+  }
+  const w = ((bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19]) >>> 0;
+  const h = ((bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23]) >>> 0;
+  return w === 160 && h === 205;
+}
+
 export function isPico8TextHeader(text: string): boolean {
   if (!text) return false;
   const head = text.slice(0, 256).toLowerCase();

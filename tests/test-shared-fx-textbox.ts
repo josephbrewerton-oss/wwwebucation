@@ -193,6 +193,7 @@ function loadRuntime() {
     'ast-avm2-types.js',
     'ast-avm2-data.js',
     'ast-avm2-display.js',
+    'ast-avm2-bitmapdata.js',
     'ast-avm2-builtins.js',
     'ast-avm2-exec.js',
     'ast-avm2-vm.js',

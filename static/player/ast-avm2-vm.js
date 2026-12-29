@@ -7,7 +7,8 @@
  *
  * Thin runtime coordinator that composes the modular lazy-loaded AVM2 peer stack:
  *   ast-event-bus.js -> ast-swf-shared.js -> ast-avm2-core.js -> ast-avm2-types.js ->
- *   ast-avm2-data.js -> ast-avm2-display.js -> ast-avm2-builtins.js -> ast-avm2-exec.js -> ast-avm2-vm.js
+ *   ast-avm2-data.js -> ast-avm2-display.js -> ast-avm2-bitmapdata.js ->
+ *   ast-avm2-builtins.js -> ast-avm2-exec.js -> ast-avm2-vm.js
  *
  * Owns ASTAVM2Runtime lifecycle, SVG stage mounting, filters/masks/morphs/timeline sync,
  * universal media input sink, stepping, health watchdog, and Run-to-Convert distillation.
@@ -25,6 +26,7 @@
     try { require("./ast-avm2-types.js"); } catch (_) {}
     try { require("./ast-avm2-data.js"); } catch (_) {}
     try { require("./ast-avm2-display.js"); } catch (_) {}
+    try { require("./ast-avm2-bitmapdata.js"); } catch (_) {}
     try { require("./ast-avm2-builtins.js"); } catch (_) {}
     try { require("./ast-avm2-exec.js"); } catch (_) {}
   }

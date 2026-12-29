@@ -22,6 +22,7 @@
   const COMPOUND_OPS = Object.freeze({
     '+=': '+', '-=': '-', '*=': '*', '/=': '/', '\\=': '\\', '%=': '%', '..=': '..'
   });
+  const _toFix16 = (v) => (Math.floor((Number(v) || 0) * 65536) | 0);
 
   // =========================================================================
   // 1. PICO-8 Lua Tokenizer (supports // comments, !=, compound ops, 0x/0b, [[...]])
@@ -821,13 +822,21 @@
         return u * bound;
       };
 
-      g.band = (a, b) => ((Number(a) | 0) & (Number(b) | 0));
-      g.bor = (a, b) => ((Number(a) | 0) | (Number(b) | 0));
-      g.bxor = (a, b) => ((Number(a) | 0) ^ (Number(b) | 0));
-      g.bnot = (a) => (~(Number(a) | 0));
-      g.shl = (a, b) => ((Number(a) | 0) << (Number(b) | 0));
-      g.shr = (a, b) => ((Number(a) | 0) >> (Number(b) | 0));
-      g.lshr = (a, b) => ((Number(a) >>> 0) >>> (Number(b) | 0));
+      g.band = (a, b) => (_toFix16(a) & _toFix16(b)) / 65536;
+      g.bor = (a, b) => (_toFix16(a) | _toFix16(b)) / 65536;
+      g.bxor = (a, b) => (_toFix16(a) ^ _toFix16(b)) / 65536;
+      g.bnot = (a) => (~_toFix16(a)) / 65536;
+      g.shl = (a, b) => (_toFix16(a) << (Number(b) & 31)) / 65536;
+      g.shr = (a, b) => (_toFix16(a) >> (Number(b) & 31)) / 65536;
+      g.lshr = (a, b) => (((_toFix16(a) >>> 0) >>> (Number(b) & 31)) | 0) / 65536;
+      g.rotl = (a, b) => {
+        const x = _toFix16(a) >>> 0, s = Number(b) & 31;
+        return (((x << s) | (s ? (x >>> (32 - s)) : 0)) | 0) / 65536;
+      };
+      g.rotr = (a, b) => {
+        const x = _toFix16(a) >>> 0, s = Number(b) & 31;
+        return (((x >>> s) | (s ? (x << (32 - s)) : 0)) | 0) / 65536;
+      };
     }
 
     resetBudget(limit) {
@@ -1118,12 +1127,12 @@
             case '<=': return l <= r;
             case '>': return l > r;
             case '>=': return l >= r;
-            case '&': return (Number(l) | 0) & (Number(r) | 0);
-            case '|': return (Number(l) | 0) | (Number(r) | 0);
-            case '^^': return (Number(l) | 0) ^ (Number(r) | 0);
-            case '<<': return (Number(l) | 0) << (Number(r) | 0);
-            case '>>': return (Number(l) | 0) >> (Number(r) | 0);
-            case '>>>': return (Number(l) >>> 0) >>> (Number(r) | 0);
+            case '&': return (_toFix16(l) & _toFix16(r)) / 65536;
+            case '|': return (_toFix16(l) | _toFix16(r)) / 65536;
+            case '^^': return (_toFix16(l) ^ _toFix16(r)) / 65536;
+            case '<<': return (_toFix16(l) << (Number(r) & 31)) / 65536;
+            case '>>': return (_toFix16(l) >> (Number(r) & 31)) / 65536;
+            case '>>>': return (((_toFix16(l) >>> 0) >>> (Number(r) & 31)) | 0) / 65536;
             default: return null;
           }
         }

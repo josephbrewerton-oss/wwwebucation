@@ -100,6 +100,40 @@ export class BitWriter {
     this.syncBits();
   }
 
+  writeBits(val: number, nbits: number): void {
+    this.writeUBits(val, nbits);
+  }
+
+  writeMatrix(opts: { scaleX?: number; scaleY?: number; rot0?: number; rot1?: number; txPx?: number; tyPx?: number } = {}): void {
+    this.syncBits();
+    if (opts.scaleX !== undefined && opts.scaleY !== undefined) {
+      this.writeUBits(1, 1);
+      this.writeUBits(20, 5);
+      this.writeSBits(Math.round(opts.scaleX * 65536), 20);
+      this.writeSBits(Math.round(opts.scaleY * 65536), 20);
+    } else {
+      this.writeUBits(0, 1);
+    }
+    if (opts.rot0 !== undefined && opts.rot1 !== undefined) {
+      this.writeUBits(1, 1);
+      this.writeUBits(20, 5);
+      this.writeSBits(Math.round(opts.rot0 * 65536), 20);
+      this.writeSBits(Math.round(opts.rot1 * 65536), 20);
+    } else {
+      this.writeUBits(0, 1);
+    }
+    if (opts.txPx || opts.tyPx) {
+      const txTwips = Math.round((opts.txPx || 0) * 20);
+      const tyTwips = Math.round((opts.tyPx || 0) * 20);
+      this.writeUBits(16, 5);
+      this.writeSBits(txTwips, 16);
+      this.writeSBits(tyTwips, 16);
+    } else {
+      this.writeUBits(0, 5);
+    }
+    this.syncBits();
+  }
+
   toByteArray(): Uint8Array {
     this.syncBits();
     return new Uint8Array(this.bytes);

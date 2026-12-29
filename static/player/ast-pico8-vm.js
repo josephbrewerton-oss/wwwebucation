@@ -103,12 +103,17 @@
       this.gff = new Uint8Array(0x100);
       this.sfx = new Uint8Array(0x1100);
       this.music = new Uint8Array(0x100);
+      this.userRam = new Uint8Array(0x1b00); // 0x4300..0x5DFF general RAM
+      this.cartData = new Float64Array(64);
+      this._cartDataKey = null;
 
       // Draw state
       this.drawPal = new Uint8Array(16);
       this.screenPal = new Uint8Array(16);
       this.transp = new Uint8Array(16);
       this.penColor = 7;
+      this.fillPattern = 0;
+      this.fillPatternTrans = false;
       this.cursorX = 0;
       this.cursorY = 0;
       this.camX = 0;
@@ -134,17 +139,26 @@
       this._hasDraw = false;
       this._lastError = null;
       this._sfxLog = [];
+      this._musicLog = [];
+      this._musicPat = -1;
+      this._musicLoopStart = 0;
+      this._musicTicksLeft = 0;
+      this._musicChannelMask = 0;
+      this._activeOscs = new Set();
+      this._pendingRunRestart = false;
 
       this._resetStateBanks();
     }
 
     _resetStateBanks() {
+      this._stopAllAudio();
       this.fb.fill(0);
       this.gfx.set(decodeBase64ToBytes(this.program.gfx, 0x2000));
       this.map.set(decodeBase64ToBytes(this.program.map, 0x2000));
       this.gff.set(decodeBase64ToBytes(this.program.gff, 0x100));
       this.sfx.set(decodeBase64ToBytes(this.program.sfx, 0x1100));
       this.music.set(decodeBase64ToBytes(this.program.music, 0x100));
+      this.userRam.fill(0);
 
       for (let i = 0; i < 16; i++) {
         this.drawPal[i] = i;
@@ -152,6 +166,8 @@
         this.transp[i] = i === 0 ? 1 : 0;
       }
       this.penColor = 7;
+      this.fillPattern = 0;
+      this.fillPatternTrans = false;
       this.cursorX = 0;
       this.cursorY = 0;
       this.camX = 0;
@@ -167,11 +183,18 @@
       this._tickCount = 0;
       this._elapsedMs = 0;
       this._accumSec = 0;
+      this._pendingRunRestart = false;
     }
 
     _buildApiGlobals() {
       const rt = this;
       const g = Object.create(null);
+
+      const flr = (v) => Math.floor(Number(v) || 0);
+      const useCol = (c) => {
+        if (c !== undefined && c !== null) rt.penColor = (Number(c) | 0) & 15;
+        return rt.drawPal[rt.penColor];
+      };
 
       // Graphics primitives
       g.cls = (c = 0) => {
@@ -187,23 +210,20 @@
         return prev;
       };
       g.cursor = (x = 0, y = 0, c) => {
-        rt.cursorX = Math.floor(Number(x) || 0);
-        rt.cursorY = Math.floor(Number(y) || 0);
+        rt.cursorX = flr(x);
+        rt.cursorY = flr(y);
         if (c !== undefined && c !== null) rt.penColor = (Number(c) | 0) & 15;
       };
       g.camera = (x = 0, y = 0) => {
-        rt.camX = Math.floor(Number(x) || 0);
-        rt.camY = Math.floor(Number(y) || 0);
+        rt.camX = flr(x);
+        rt.camY = flr(y);
       };
       g.clip = (x, y, w, h) => {
         if (x === undefined || x === null) {
           rt.clipX0 = 0; rt.clipY0 = 0; rt.clipX1 = 128; rt.clipY1 = 128;
           return;
         }
-        const cx = Math.floor(Number(x) || 0);
-        const cy = Math.floor(Number(y) || 0);
-        const cw = Math.floor(Number(w) || 0);
-        const ch = Math.floor(Number(h) || 0);
+        const cx = flr(x), cy = flr(y), cw = flr(w), ch = flr(h);
         rt.clipX0 = Math.max(0, Math.min(128, cx));
         rt.clipY0 = Math.max(0, Math.min(128, cy));
         rt.clipX1 = Math.max(rt.clipX0, Math.min(128, cx + cw));
@@ -214,10 +234,22 @@
           for (let i = 0; i < 16; i++) { rt.drawPal[i] = i; rt.screenPal[i] = i; }
           return;
         }
-        const a = (Number(c0) | 0) & 15;
-        const b = (Number(c1) | 0) & 15;
+        if (typeof c0 === 'object') {
+          const target = Number(c1) === 1 ? rt.screenPal : rt.drawPal;
+          for (const k of Object.keys(c0)) {
+            const idx = Number(k);
+            if (Number.isFinite(idx)) target[(idx | 0) & 15] = (Number(c0[k]) | 0) & 15;
+          }
+          return;
+        }
+        const a = (Number(c0) | 0) & 15, b = (Number(c1) | 0) & 15;
         if (Number(p) === 1) rt.screenPal[a] = b;
         else rt.drawPal[a] = b;
+      };
+      g.fillp = (p = 0) => {
+        const raw = Math.floor((Number(p) || 0) * 65536) | 0;
+        rt.fillPattern = (raw >>> 16) & 0xffff;
+        rt.fillPatternTrans = Boolean((raw & 0x8000) !== 0);
       };
       g.palt = (c, t) => {
         if (c === undefined || c === null) {
@@ -232,31 +264,22 @@
         rt.transp[(Number(c) | 0) & 15] = t ? 1 : 0;
       };
 
-      g.pset = (x, y, c) => {
-        const col = c !== undefined && c !== null ? ((Number(c) | 0) & 15) : rt.penColor;
-        rt.penColor = col;
-        rt._plot(Math.floor(Number(x) || 0) - rt.camX, Math.floor(Number(y) || 0) - rt.camY, rt.drawPal[col]);
-      };
+      g.pset = (x, y, c) => rt._plot(flr(x) - rt.camX, flr(y) - rt.camY, useCol(c));
       g.pget = (x, y) => {
-        const sx = Math.floor(Number(x) || 0) - rt.camX;
-        const sy = Math.floor(Number(y) || 0) - rt.camY;
-        if (sx < 0 || sx >= 128 || sy < 0 || sy >= 128) return 0;
-        return rt.fb[sy * 128 + sx];
+        const sx = flr(x) - rt.camX, sy = flr(y) - rt.camY;
+        return (sx < 0 || sx >= 128 || sy < 0 || sy >= 128) ? 0 : rt.fb[(sy << 7) | sx];
       };
       g.line = (x0, y0, x1, y1, c) => {
-        const col = c !== undefined && c !== null ? ((Number(c) | 0) & 15) : rt.penColor;
-        rt.penColor = col;
-        const mapped = rt.drawPal[col];
-        let ax = Math.floor(Number(x0) || 0) - rt.camX;
-        let ay = Math.floor(Number(y0) || 0) - rt.camY;
-        const bx = Math.floor(Number(x1) || 0) - rt.camX;
-        const by = Math.floor(Number(y1) || 0) - rt.camY;
-        const dx = Math.abs(bx - ax);
-        const dy = -Math.abs(by - ay);
-        const sx = ax < bx ? 1 : -1;
-        const sy = ay < by ? 1 : -1;
-        let err = dx + dy;
-        let guard = 512;
+        const mapped = useCol(c);
+        let ax = flr(x0) - rt.camX, ay = flr(y0) - rt.camY;
+        const bx = flr(x1) - rt.camX, by = flr(y1) - rt.camY;
+        if (ay === by) {
+          rt._hline(ax <= bx ? ax : bx, ax <= bx ? bx : ax, ay, mapped);
+          return;
+        }
+        const dx = Math.abs(bx - ax), dy = -Math.abs(by - ay);
+        const sx = ax < bx ? 1 : -1, sy = ay < by ? 1 : -1;
+        let err = dx + dy, guard = 512;
         while (guard-- > 0) {
           rt._plot(ax, ay, mapped);
           if (ax === bx && ay === by) break;
@@ -266,43 +289,27 @@
         }
       };
       g.rect = (x0, y0, x1, y1, c) => {
-        const col = c !== undefined && c !== null ? ((Number(c) | 0) & 15) : rt.penColor;
-        rt.penColor = col;
-        const mapped = rt.drawPal[col];
-        let ax = Math.floor(Number(x0) || 0) - rt.camX;
-        let ay = Math.floor(Number(y0) || 0) - rt.camY;
-        let bx = Math.floor(Number(x1) || 0) - rt.camX;
-        let by = Math.floor(Number(y1) || 0) - rt.camY;
-        if (ax > bx) { const tmp = ax; ax = bx; bx = tmp; }
-        if (ay > by) { const tmp = ay; ay = by; by = tmp; }
+        const mapped = useCol(c);
+        let ax = flr(x0) - rt.camX, ay = flr(y0) - rt.camY;
+        let bx = flr(x1) - rt.camX, by = flr(y1) - rt.camY;
+        if (ax > bx) { const t = ax; ax = bx; bx = t; }
+        if (ay > by) { const t = ay; ay = by; by = t; }
         rt._hline(ax, bx, ay, mapped);
         rt._hline(ax, bx, by, mapped);
-        for (let y = ay + 1; y < by; y++) {
-          rt._plot(ax, y, mapped);
-          rt._plot(bx, y, mapped);
-        }
+        for (let y = ay + 1; y < by; y++) { rt._plot(ax, y, mapped); rt._plot(bx, y, mapped); }
       };
       g.rectfill = (x0, y0, x1, y1, c) => {
-        const col = c !== undefined && c !== null ? ((Number(c) | 0) & 15) : rt.penColor;
-        rt.penColor = col;
-        const mapped = rt.drawPal[col];
-        let ax = Math.floor(Number(x0) || 0) - rt.camX;
-        let ay = Math.floor(Number(y0) || 0) - rt.camY;
-        let bx = Math.floor(Number(x1) || 0) - rt.camX;
-        let by = Math.floor(Number(y1) || 0) - rt.camY;
-        if (ax > bx) { const tmp = ax; ax = bx; bx = tmp; }
-        if (ay > by) { const tmp = ay; ay = by; by = tmp; }
-        const yStart = Math.max(rt.clipY0, ay);
+        const mapped = useCol(c);
+        let ax = flr(x0) - rt.camX, ay = flr(y0) - rt.camY;
+        let bx = flr(x1) - rt.camX, by = flr(y1) - rt.camY;
+        if (ax > bx) { const t = ax; ax = bx; bx = t; }
+        if (ay > by) { const t = ay; ay = by; by = t; }
         const yEnd = Math.min(rt.clipY1 - 1, by);
-        for (let y = yStart; y <= yEnd; y++) rt._hline(ax, bx, y, mapped);
+        for (let y = Math.max(rt.clipY0, ay); y <= yEnd; y++) rt._hline(ax, bx, y, mapped);
       };
       g.circ = (cx, cy, r = 4, c) => {
-        const col = c !== undefined && c !== null ? ((Number(c) | 0) & 15) : rt.penColor;
-        rt.penColor = col;
-        const mapped = rt.drawPal[col];
-        const x0 = Math.floor(Number(cx) || 0) - rt.camX;
-        const y0 = Math.floor(Number(cy) || 0) - rt.camY;
-        const rad = Math.floor(Number(r) || 0);
+        const mapped = useCol(c);
+        const x0 = flr(cx) - rt.camX, y0 = flr(cy) - rt.camY, rad = flr(r);
         if (rad < 0) return;
         let x = rad, y = 0, err = 1 - x;
         while (x >= y) {
@@ -316,12 +323,8 @@
         }
       };
       g.circfill = (cx, cy, r = 4, c) => {
-        const col = c !== undefined && c !== null ? ((Number(c) | 0) & 15) : rt.penColor;
-        rt.penColor = col;
-        const mapped = rt.drawPal[col];
-        const x0 = Math.floor(Number(cx) || 0) - rt.camX;
-        const y0 = Math.floor(Number(cy) || 0) - rt.camY;
-        const rad = Math.floor(Number(r) || 0);
+        const mapped = useCol(c);
+        const x0 = flr(cx) - rt.camX, y0 = flr(cy) - rt.camY, rad = flr(r);
         if (rad < 0) return;
         let x = rad, y = 0, err = 1 - x;
         while (x >= y) {
@@ -335,26 +338,18 @@
         }
       };
       g.oval = (x0, y0, x1, y1, c) => {
-        const cx = (Number(x0) + Number(x1)) * 0.5;
-        const cy = (Number(y0) + Number(y1)) * 0.5;
-        const r = Math.max(Math.abs(Number(x1) - Number(x0)), Math.abs(Number(y1) - Number(y0))) * 0.5;
-        g.circ(cx, cy, r, c);
+        g.circ((Number(x0) + Number(x1)) * 0.5, (Number(y0) + Number(y1)) * 0.5, Math.max(Math.abs(Number(x1) - Number(x0)), Math.abs(Number(y1) - Number(y0))) * 0.5, c);
       };
       g.ovalfill = (x0, y0, x1, y1, c) => {
-        const col = c !== undefined && c !== null ? ((Number(c) | 0) & 15) : rt.penColor;
-        rt.penColor = col;
-        const mapped = rt.drawPal[col];
-        const ax = Math.floor(Math.min(Number(x0), Number(x1))) - rt.camX;
-        const bx = Math.floor(Math.max(Number(x0), Number(x1))) - rt.camX;
-        const ay = Math.floor(Math.min(Number(y0), Number(y1))) - rt.camY;
-        const by = Math.floor(Math.max(Number(y0), Number(y1))) - rt.camY;
-        const rx = Math.max(0.5, (bx - ax) * 0.5);
-        const ry = Math.max(0.5, (by - ay) * 0.5);
-        const cx = (ax + bx) * 0.5;
-        const cy = (ay + by) * 0.5;
+        const mapped = useCol(c);
+        const ax = flr(Math.min(Number(x0), Number(x1))) - rt.camX;
+        const bx = flr(Math.max(Number(x0), Number(x1))) - rt.camX;
+        const ay = flr(Math.min(Number(y0), Number(y1))) - rt.camY;
+        const by = flr(Math.max(Number(y0), Number(y1))) - rt.camY;
+        const rx = Math.max(0.5, (bx - ax) * 0.5), ry = Math.max(0.5, (by - ay) * 0.5);
+        const cx = (ax + bx) * 0.5, cy = (ay + by) * 0.5;
         for (let y = Math.max(rt.clipY0, ay); y <= Math.min(rt.clipY1 - 1, by); y++) {
-          const dy = (y - cy) / ry;
-          const span = 1 - dy * dy;
+          const dy = (y - cy) / ry, span = 1 - dy * dy;
           if (span < 0) continue;
           const dx = Math.floor(rx * Math.sqrt(span));
           rt._hline(Math.ceil(cx - dx), Math.floor(cx + dx), y, mapped);
@@ -363,104 +358,76 @@
 
       // Sprite sheet & tilemap
       g.sget = (x, y) => {
-        const sx = Math.floor(Number(x) || 0);
-        const sy = Math.floor(Number(y) || 0);
+        const sx = flr(x), sy = flr(y);
         if (sx < 0 || sx >= 128 || sy < 0 || sy >= 128) return 0;
         const byte = rt.gfx[sy * 64 + (sx >> 1)];
         return (sx & 1) ? ((byte >> 4) & 15) : (byte & 15);
       };
       g.sset = (x, y, c) => {
-        const sx = Math.floor(Number(x) || 0);
-        const sy = Math.floor(Number(y) || 0);
+        const sx = flr(x), sy = flr(y);
         if (sx < 0 || sx >= 128 || sy < 0 || sy >= 128) return;
         const col = (c !== undefined && c !== null ? Number(c) : rt.penColor) & 15;
         const off = sy * 64 + (sx >> 1);
         rt.gfx[off] = (sx & 1) ? ((rt.gfx[off] & 0x0f) | (col << 4)) : ((rt.gfx[off] & 0xf0) | col);
       };
       g.fget = (n, f) => {
-        const idx = Math.floor(Number(n) || 0) & 255;
-        const flags = rt.gff[idx];
-        if (f === undefined || f === null) return flags;
-        return Boolean((flags >> (Number(f) & 7)) & 1);
+        const flags = rt.gff[flr(n) & 255];
+        return (f === undefined || f === null) ? flags : Boolean((flags >> (Number(f) & 7)) & 1);
       };
       g.fset = (n, f, v) => {
-        const idx = Math.floor(Number(n) || 0) & 255;
-        if (v === undefined || v === null) {
-          rt.gff[idx] = Number(f) & 255;
-        } else {
-          const bit = 1 << (Number(f) & 7);
-          rt.gff[idx] = v ? (rt.gff[idx] | bit) : (rt.gff[idx] & ~bit);
-        }
+        const idx = flr(n) & 255;
+        if (v === undefined || v === null) rt.gff[idx] = Number(f) & 255;
+        else { const bit = 1 << (Number(f) & 7); rt.gff[idx] = v ? (rt.gff[idx] | bit) : (rt.gff[idx] & ~bit); }
       };
       g.mget = (cx, cy) => {
-        const x = Math.floor(Number(cx) || 0);
-        const y = Math.floor(Number(cy) || 0);
-        if (x < 0 || x >= 128 || y < 0 || y >= 64) return 0;
-        return rt.map[y * 128 + x];
+        const x = flr(cx), y = flr(cy);
+        return (x < 0 || x >= 128 || y < 0 || y >= 64) ? 0 : rt.map[y * 128 + x];
       };
       g.mset = (cx, cy, v) => {
-        const x = Math.floor(Number(cx) || 0);
-        const y = Math.floor(Number(cy) || 0);
-        if (x < 0 || x >= 128 || y < 0 || y >= 64) return;
-        rt.map[y * 128 + x] = Number(v) & 255;
+        const x = flr(cx), y = flr(cy);
+        if (x >= 0 && x < 128 && y >= 0 && y < 64) rt.map[y * 128 + x] = Number(v) & 255;
       };
       g.spr = (n, x = 0, y = 0, w = 1, h = 1, flipX = false, flipY = false) => {
-        const idx = Math.floor(Number(n) || 0);
+        const idx = flr(n);
         if (idx < 0 || idx > 255) return;
-        const sx0 = (idx & 15) * 8;
-        const sy0 = (idx >> 4) * 8;
-        const pw = Math.floor((Number(w) || 1) * 8);
-        const ph = Math.floor((Number(h) || 1) * 8);
-        const dx0 = Math.floor(Number(x) || 0) - rt.camX;
-        const dy0 = Math.floor(Number(y) || 0) - rt.camY;
+        const sx0 = (idx & 15) * 8, sy0 = (idx >> 4) * 8;
+        const pw = Math.floor((Number(w) || 1) * 8), ph = Math.floor((Number(h) || 1) * 8);
+        const dx0 = flr(x) - rt.camX, dy0 = flr(y) - rt.camY;
         for (let py = 0; py < ph; py++) {
           const sy = sy0 + (flipY ? (ph - 1 - py) : py);
-          if (sy < 0 || sy >= 128) continue;
           const dy = dy0 + py;
-          if (dy < rt.clipY0 || dy >= rt.clipY1) continue;
+          if (sy < 0 || sy >= 128 || dy < rt.clipY0 || dy >= rt.clipY1) continue;
           for (let px = 0; px < pw; px++) {
             const sx = sx0 + (flipX ? (pw - 1 - px) : px);
             if (sx < 0 || sx >= 128) continue;
             const b = rt.gfx[sy * 64 + (sx >> 1)];
             const col = (sx & 1) ? ((b >> 4) & 15) : (b & 15);
-            if (rt.transp[col]) continue;
-            rt._plot(dx0 + px, dy, rt.drawPal[col]);
+            if (!rt.transp[col]) rt._plot(dx0 + px, dy, rt.drawPal[col]);
           }
         }
       };
       g.sspr = (sx, sy, sw, sh, dx, dy, dw, dh, flipX = false, flipY = false) => {
-        const srcX = Math.floor(Number(sx) || 0);
-        const srcY = Math.floor(Number(sy) || 0);
-        const srcW = Math.floor(Number(sw) || 0);
-        const srcH = Math.floor(Number(sh) || 0);
-        const dstW = Math.floor(dw !== undefined && dw !== null ? Number(dw) : srcW);
-        const dstH = Math.floor(dh !== undefined && dh !== null ? Number(dh) : srcH);
+        const srcX = flr(sx), srcY = flr(sy), srcW = flr(sw), srcH = flr(sh);
+        const dstW = dw !== undefined && dw !== null ? flr(dw) : srcW;
+        const dstH = dh !== undefined && dh !== null ? flr(dh) : srcH;
         if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) return;
-        const dx0 = Math.floor(Number(dx) || 0) - rt.camX;
-        const dy0 = Math.floor(Number(dy) || 0) - rt.camY;
+        const dx0 = flr(dx) - rt.camX, dy0 = flr(dy) - rt.camY;
         for (let py = 0; py < dstH; py++) {
           const uY = srcY + Math.floor(((flipY ? (dstH - 1 - py) : py) * srcH) / dstH);
-          if (uY < 0 || uY >= 128) continue;
           const outY = dy0 + py;
-          if (outY < rt.clipY0 || outY >= rt.clipY1) continue;
+          if (uY < 0 || uY >= 128 || outY < rt.clipY0 || outY >= rt.clipY1) continue;
           for (let px = 0; px < dstW; px++) {
             const uX = srcX + Math.floor(((flipX ? (dstW - 1 - px) : px) * srcW) / dstW);
             if (uX < 0 || uX >= 128) continue;
             const b = rt.gfx[uY * 64 + (uX >> 1)];
             const col = (uX & 1) ? ((b >> 4) & 15) : (b & 15);
-            if (rt.transp[col]) continue;
-            rt._plot(dx0 + px, outY, rt.drawPal[col]);
+            if (!rt.transp[col]) rt._plot(dx0 + px, outY, rt.drawPal[col]);
           }
         }
       };
       g.map = (celX = 0, celY = 0, sx = 0, sy = 0, celW = 128, celH = 64, layer = 0) => {
-        const cx0 = Math.floor(Number(celX) || 0);
-        const cy0 = Math.floor(Number(celY) || 0);
-        const px0 = Math.floor(Number(sx) || 0);
-        const py0 = Math.floor(Number(sy) || 0);
-        const w = Math.floor(Number(celW) || 128);
-        const h = Math.floor(Number(celH) || 64);
-        const mask = Number(layer) | 0;
+        const cx0 = flr(celX), cy0 = flr(celY), px0 = flr(sx), py0 = flr(sy);
+        const w = flr(celW) || 128, h = flr(celH) || 64, mask = Number(layer) | 0;
         for (let ty = 0; ty < h; ty++) {
           const my = cy0 + ty;
           if (my < 0 || my >= 64) continue;
@@ -468,8 +435,7 @@
             const mx = cx0 + tx;
             if (mx < 0 || mx >= 128) continue;
             const tile = rt.map[my * 128 + mx];
-            if (tile === 0) continue;
-            if (mask && (rt.gff[tile] & mask) !== mask) continue;
+            if (tile === 0 || (mask && (rt.gff[tile] & mask) !== mask)) continue;
             g.spr(tile, px0 + tx * 8, py0 + ty * 8, 1, 1, false, false);
           }
         }
@@ -528,79 +494,215 @@
         return idx >= 0 && idx <= 5 ? isPressed(idx) : false;
       };
 
-      // Audio: sfx / music (procedural Web Audio chiptune synthesis)
+      // Audio: sfx / music (4-channel PICO-8 pattern sequencer + Web Audio synth)
       g.sfx = (n, channel = -1, offset = 0, length = 32) => {
         const idx = Math.floor(Number(n) ?? -1);
         rt._sfxLog.push(idx);
+        if (idx === -1) {
+          rt._stopAllAudio();
+          return;
+        }
         if (idx >= 0 && idx < 64) {
-          rt._playPico8Sfx(idx, Math.floor(Number(offset) || 0), Math.floor(Number(length) || 32));
+          rt._playPico8Sfx(idx, Math.max(0, Math.floor(Number(offset) || 0)), Math.max(1, Math.floor(Number(length) || 32)));
         }
       };
-      g.music = (n) => {
+      g.music = (n = -1, fadeLen = 0, channelMask = 0) => {
         const idx = Math.floor(Number(n) ?? -1);
-        if (idx >= 0 && idx < 64) {
-          const base = idx * 4;
-          for (let c = 0; c < 4; c++) {
-            const chByte = rt.music[base + c];
-            if ((chByte & 0x40) === 0) {
-              rt._playPico8Sfx(chByte & 0x3f, 0, 32);
-              break;
-            }
-          }
+        rt._musicLog.push(idx);
+        if (idx < 0 || idx >= 64) {
+          rt._musicPat = -1;
+          rt._musicTicksLeft = 0;
+          rt._stopAllAudio();
+          return;
         }
+        rt._musicPat = idx;
+        rt._musicLoopStart = idx;
+        rt._musicChannelMask = Number(channelMask) | 0;
+        rt._triggerMusicPattern(idx);
       };
 
       // Timing, Memory & System helpers
       g.time = () => rt._elapsedMs / 1000;
       g.t = g.time;
       g.flip = () => rt.flushSvg();
+      g.run = () => { rt._pendingRunRestart = true; };
       g.stat = (n) => {
         const id = Number(n) | 0;
-        if (id === 7) return rt._targetFps;
-        if (id === 8) return rt._targetFps;
-        if (id === 32) return 64;
-        if (id === 33) return 64;
+        if (id === 7 || id === 8) return rt._targetFps;
+        if (id === 32 || id === 33) return 64;
+        if (id === 54) return rt._musicPat;
+        if (id >= 46 && id <= 49) return rt._musicPat >= 0 ? (rt.music[rt._musicPat * 4 + (id - 46)] & 0x3f) : -1;
         return 0;
       };
-      g.peek = (addr) => {
-        const a = Number(addr) | 0;
+      const readByte = (a) => {
         if (a >= 0 && a < 0x2000) return rt.gfx[a];
         if (a >= 0x2000 && a < 0x3000) return rt.map[a - 0x2000];
         if (a >= 0x3000 && a < 0x3100) return rt.gff[a - 0x3000];
+        if (a >= 0x3100 && a < 0x3200) return rt.music[a - 0x3100];
+        if (a >= 0x3200 && a < 0x4300) return rt.sfx[a - 0x3200];
+        if (a >= 0x4300 && a < 0x5e00) return rt.userRam[a - 0x4300];
+        if (a >= 0x6000 && a < 0x8000) {
+          const p = (a - 0x6000) << 1;
+          return (rt.fb[p] & 15) | ((rt.fb[p + 1] & 15) << 4);
+        }
         return 0;
       };
-      g.poke = (addr, val) => {
+      const writeByte = (a, v) => {
+        const b = v & 0xff;
+        if (a >= 0 && a < 0x2000) {
+          rt.gfx[a] = b;
+          if (a >= 0x1000) rt.map[a] = b; // shared gfx/map lower half
+        } else if (a >= 0x2000 && a < 0x3000) rt.map[a - 0x2000] = b;
+        else if (a >= 0x3000 && a < 0x3100) rt.gff[a - 0x3000] = b;
+        else if (a >= 0x3100 && a < 0x3200) rt.music[a - 0x3100] = b;
+        else if (a >= 0x3200 && a < 0x4300) rt.sfx[a - 0x3200] = b;
+        else if (a >= 0x4300 && a < 0x5e00) rt.userRam[a - 0x4300] = b;
+        else if (a >= 0x6000 && a < 0x8000) {
+          const p = (a - 0x6000) << 1;
+          rt.fb[p] = b & 15;
+          rt.fb[p + 1] = (b >> 4) & 15;
+        }
+      };
+      g.peek = (addr) => readByte(Number(addr) | 0);
+      g.poke = (addr, val) => writeByte(Number(addr) | 0, Number(val) | 0);
+      g.peek2 = (addr) => {
         const a = Number(addr) | 0;
-        const v = Number(val) & 0xff;
-        if (a >= 0 && a < 0x2000) rt.gfx[a] = v;
-        else if (a >= 0x2000 && a < 0x3000) rt.map[a - 0x2000] = v;
-        else if (a >= 0x3000 && a < 0x3100) rt.gff[a - 0x3000] = v;
+        return readByte(a) | (readByte(a + 1) << 8);
+      };
+      g.poke2 = (addr, val) => {
+        const a = Number(addr) | 0, v = Number(val) | 0;
+        writeByte(a, v); writeByte(a + 1, v >> 8);
+      };
+      g.peek4 = (addr) => {
+        const a = Number(addr) | 0;
+        const w = readByte(a) | (readByte(a + 1) << 8) | (readByte(a + 2) << 16) | (readByte(a + 3) << 24);
+        return w / 65536;
+      };
+      g.poke4 = (addr, val) => {
+        const a = Number(addr) | 0, w = Math.floor((Number(val) || 0) * 65536) | 0;
+        writeByte(a, w); writeByte(a + 1, w >> 8); writeByte(a + 2, w >> 16); writeByte(a + 3, w >> 24);
+      };
+      g.memcpy = (dst, src, len) => {
+        const d = Number(dst) | 0, s = Number(src) | 0, n = Math.min(0x8000, Math.max(0, Number(len) | 0));
+        const tmp = new Uint8Array(n);
+        for (let i = 0; i < n; i++) tmp[i] = readByte(s + i);
+        for (let i = 0; i < n; i++) writeByte(d + i, tmp[i]);
+      };
+      g.memset = (dst, val, len) => {
+        const d = Number(dst) | 0, v = Number(val) & 0xff, n = Math.min(0x8000, Math.max(0, Number(len) | 0));
+        for (let i = 0; i < n; i++) writeByte(d + i, v);
+      };
+      g.reload = (dst = 0, src = 0, len = 0x4300) => {
+        if (dst === 0 && src === 0 && len >= 0x4300) {
+          rt.gfx.set(decodeBase64ToBytes(rt.program.gfx, 0x2000));
+          rt.map.set(decodeBase64ToBytes(rt.program.map, 0x2000));
+          rt.gff.set(decodeBase64ToBytes(rt.program.gff, 0x100));
+        }
       };
       g.printh = () => {};
       g.menuitem = () => {};
-      g.cartdata = () => {};
-      g.dget = () => 0;
-      g.dset = () => {};
+      g.cartdata = (id) => {
+        rt._cartDataKey = 'ast_p8_cd_' + String(id || 'default').replace(/[^a-zA-Z0-9_-]/g, '_');
+        try {
+          if (typeof global.localStorage !== 'undefined') {
+            const raw = global.localStorage.getItem(rt._cartDataKey);
+            if (raw) {
+              const arr = JSON.parse(raw);
+              if (Array.isArray(arr)) for (let i = 0; i < 64 && i < arr.length; i++) rt.cartData[i] = Number(arr[i]) || 0;
+            }
+          }
+        } catch (_) {}
+      };
+      g.dget = (i) => {
+        const idx = Number(i) | 0;
+        return idx >= 0 && idx < 64 ? rt.cartData[idx] : 0;
+      };
+      g.dset = (i, v) => {
+        const idx = Number(i) | 0;
+        if (idx < 0 || idx >= 64) return;
+        rt.cartData[idx] = Number(v) || 0;
+        if (rt._cartDataKey) {
+          try {
+            if (typeof global.localStorage !== 'undefined') {
+              global.localStorage.setItem(rt._cartDataKey, JSON.stringify(Array.from(rt.cartData)));
+            }
+          } catch (_) {}
+        }
+      };
 
       return g;
     }
 
     _plot(x, y, col) {
       if (x < this.clipX0 || x >= this.clipX1 || y < this.clipY0 || y >= this.clipY1) return;
-      this.fb[y * 128 + x] = col & 15;
+      if (this.fillPattern) {
+        const bit = 15 - (((y & 3) << 2) | (x & 3));
+        if ((this.fillPattern >> bit) & 1) {
+          if (this.fillPatternTrans) return;
+          this.fb[(y << 7) | x] = (col >> 4) & 15;
+          return;
+        }
+      }
+      this.fb[(y << 7) | x] = col & 15;
     }
 
     _hline(x0, x1, y, col) {
       if (y < this.clipY0 || y >= this.clipY1) return;
-      const sx = Math.max(this.clipX0, x0);
-      const ex = Math.min(this.clipX1 - 1, x1);
+      const sx = x0 > this.clipX0 ? x0 : this.clipX0;
+      const ex = x1 < this.clipX1 - 1 ? x1 : this.clipX1 - 1;
       if (sx > ex) return;
-      const c = col & 15;
-      const row = y * 128;
-      for (let x = sx; x <= ex; x++) this.fb[row + x] = c;
+      const row = y << 7;
+      if (!this.fillPattern) {
+        this.fb.fill(col & 15, row + sx, row + ex + 1);
+        return;
+      }
+      const c1 = col & 15;
+      const c2 = (col >> 4) & 15;
+      const yRow = (y & 3) << 2;
+      for (let x = sx; x <= ex; x++) {
+        if ((this.fillPattern >> (15 - (yRow | (x & 3)))) & 1) {
+          if (!this.fillPatternTrans) this.fb[row + x] = c2;
+        } else {
+          this.fb[row + x] = c1;
+        }
+      }
     }
 
-    _playPico8Sfx(sfxIdx, noteOffset, noteCount) {
+    _stopAllAudio() {
+      if (!this._activeOscs) return;
+      this._activeOscs.forEach((osc) => { try { osc.stop(); } catch (_) {} });
+      this._activeOscs.clear();
+    }
+
+    _triggerMusicPattern(patIdx) {
+      if (patIdx < 0 || patIdx >= 64) { this._musicPat = -1; return; }
+      const base = patIdx * 4;
+      if (this.music[base] & 0x80) this._musicLoopStart = patIdx;
+      let slowestSpeed = 0;
+      for (let c = 0; c < 4; c++) {
+        const chByte = this.music[base + c];
+        if ((chByte & 0x40) !== 0) continue;
+        const sfxIdx = chByte & 0x3f;
+        const spd = Math.max(1, this.sfx[sfxIdx * 68 + 65] || 16);
+        if (spd > slowestSpeed) slowestSpeed = spd;
+        this._playPico8Sfx(sfxIdx, 0, 32, 0.055);
+      }
+      const patSec = ((slowestSpeed || 16) * 32) / 128.0;
+      this._musicTicksLeft = Math.max(1, Math.round(patSec * this._targetFps));
+    }
+
+    _stepMusicSequencer() {
+      if (this._musicPat < 0) return;
+      if (--this._musicTicksLeft > 0) return;
+      const base = this._musicPat * 4;
+      if (this.music[base + 2] & 0x80) { this._musicPat = -1; return; }
+      const next = (this.music[base + 1] & 0x80) ? this._musicLoopStart : (this._musicPat + 1);
+      if (next >= 64) { this._musicPat = -1; return; }
+      this._musicPat = next;
+      this._triggerMusicPattern(next);
+    }
+
+    _playPico8Sfx(sfxIdx, noteOffset, noteCount, gainScale = 0.085) {
       try {
         if (this.engine && this.engine.muted) return;
         const synth = this.engine && this.engine.audioSynth;
@@ -614,26 +716,24 @@
         const noteDur = speed / 128.0;
         const startTime = ctx.currentTime + 0.005;
         const waveTypes = ['triangle', 'sawtooth', 'sawtooth', 'square', 'square', 'sine', 'sawtooth', 'triangle'];
-
-        const maxNotes = Math.min(32 - noteOffset, noteCount, 12);
+        const maxNotes = Math.min(32 - noteOffset, noteCount, 32);
         for (let i = 0; i < maxNotes; i++) {
           const n = noteOffset + i;
           const word = this.sfx[base + n * 2] | (this.sfx[base + n * 2 + 1] << 8);
-          const pitch = word & 0x3f;
-          const wave = (word >> 6) & 0x07;
           const vol = (word >> 9) & 0x07;
           if (vol === 0) continue;
-
-          const freq = 65.40639 * Math.pow(2, pitch / 12);
+          const freq = 65.40639 * Math.pow(2, (word & 0x3f) / 12);
           const t0 = startTime + i * noteDur;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          osc.type = waveTypes[wave] || 'square';
+          osc.type = waveTypes[(word >> 6) & 0x07] || 'square';
           osc.frequency.setValueAtTime(freq, t0);
-          gain.gain.setValueAtTime((vol / 7) * 0.09, t0);
+          gain.gain.setValueAtTime((vol / 7) * gainScale, t0);
           gain.gain.exponentialRampToValueAtTime(0.001, t0 + Math.max(0.03, noteDur * 0.92));
           osc.connect(gain);
           gain.connect(ctx.destination);
+          this._activeOscs.add(osc);
+          osc.onended = () => this._activeOscs.delete(osc);
           osc.start(t0);
           osc.stop(t0 + Math.max(0.035, noteDur));
         }
@@ -808,11 +908,16 @@
 
       this._tickCount++;
       this._elapsedMs += 1000 / this._targetFps;
+      this._stepMusicSequencer();
 
       try {
         if (this._hasUpdate60) this.luaVm.callGlobal('_update60');
         else if (this._hasUpdate) this.luaVm.callGlobal('_update');
 
+        if (this._pendingRunRestart) {
+          this.reset();
+          return;
+        }
         if (this._hasDraw) this.luaVm.callGlobal('_draw');
       } catch (err) {
         this._lastError = err && err.message ? err.message : String(err);
@@ -824,25 +929,16 @@
       this.flushSvg();
     }
 
-    /**
-     * Flushes the 128x128 indexed framebuffer into <= 16 run-length-encoded SVG <path> nodes.
-     * Skips pixels matching the dominant/background color so total path commands stay tiny.
-     */
     flushSvg() {
       if (!this.colorPaths || this.colorPaths.length !== 16) return;
       const fb = this.fb;
       const sPal = this.screenPal;
       const bgIdx = sPal[this.bgColor & 15];
-      if (this.bgRect) {
-        this.bgRect.setAttribute('fill', PICO8_PALETTE[bgIdx]);
-      }
+      if (this.bgRect) this.bgRect.setAttribute('fill', PICO8_PALETTE[bgIdx]);
 
-      // Build compact horizontal run-length SVG path segments per active non-bg color
-      const pathParts = new Array(16);
-      for (let c = 0; c < 16; c++) pathParts[c] = '';
-
+      const buckets = [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []];
       for (let y = 0; y < 128; y++) {
-        const rowOff = y * 128;
+        const rowOff = y << 7;
         let x = 0;
         while (x < 128) {
           const col = sPal[fb[rowOff + x] & 15];
@@ -850,7 +946,7 @@
           while (xEnd < 128 && sPal[fb[rowOff + xEnd] & 15] === col) xEnd++;
           if (col !== bgIdx) {
             const w = xEnd - x;
-            pathParts[col] += `M${x} ${y}h${w}v1h-${w}z`;
+            buckets[col].push(`M${x} ${y}h${w}v1h-${w}z`);
           }
           x = xEnd;
         }
@@ -859,7 +955,7 @@
       for (let c = 0; c < 16; c++) {
         const node = this.colorPaths[c];
         if (!node) continue;
-        const d = pathParts[c];
+        const d = buckets[c].length ? buckets[c].join('') : '';
         if (node._lastD !== d) {
           node._lastD = d;
           node.setAttribute('d', d);
@@ -877,6 +973,8 @@
 
     destroy() {
       this._mounted = false;
+      this._musicPat = -1;
+      this._stopAllAudio();
       const gestures = (this.engine && this.engine.gestures) || (typeof window !== 'undefined' ? window.__astGestures : null);
       if (gestures && typeof gestures.unregisterMediaInputSink === 'function') {
         gestures.unregisterMediaInputSink(this._sinkId);

@@ -99,6 +99,7 @@ function scanAndDigest() {
     'player/ast-avm2-types.js',
     'player/ast-avm2-data.js',
     'player/ast-avm2-display.js',
+    'player/ast-avm2-bitmapdata.js',
     'player/ast-avm2-builtins.js',
     'player/ast-avm2-exec.js',
     'player/ast-avm2-vm.js',

@@ -520,15 +520,22 @@ export async function importSingleCartridgeFileDetailed(
     };
   }
 
-  // 2b. PICO-8 Steganographic Cartridge (.p8.png or PNG with embedded PICO-8 ROM)
-  if (fileName.endsWith('.p8.png') || (fileName.endsWith('.png') && isPngMagicBytes(headerBytes))) {
+  // 2b. PICO-8 Steganographic Cartridge (.p8.png or any 160×205 PNG with embedded PICO-8 ROM)
+  const isPico8PngDims =
+    headerBytes.length >= 24 &&
+    isPngMagicBytes(headerBytes) &&
+    headerBytes[12] === 0x49 && headerBytes[13] === 0x48 && headerBytes[14] === 0x44 && headerBytes[15] === 0x52 &&
+    (((headerBytes[16] << 24) | (headerBytes[17] << 16) | (headerBytes[18] << 8) | headerBytes[19]) >>> 0) === 160 &&
+    (((headerBytes[20] << 24) | (headerBytes[21] << 16) | (headerBytes[22] << 8) | headerBytes[23]) >>> 0) === 205;
+
+  if (fileName.endsWith('.p8.png') || isPico8PngDims) {
     const [buf, decoderMod, builderMod] = await Promise.all([
       file.arrayBuffer(),
       import('../utils/pico8/pico8PngDecoder'),
       import('../utils/pico8/pico8AstBuilder'),
     ]);
     const p8 = await decoderMod.decodePico8Png(buf, file.name);
-    const stem = file.name.replace(/\.p8\.png$/i, '').replace(/\.png$/i, '');
+    const stem = file.name.replace(/\.p8\.png$/i, '').replace(/\.p8png.*$/i, '').replace(/\.png$/i, '');
     const cleanId = sanitizeId(stem, 'pico8');
     const built = builderMod.buildPico8CartridgeAst(p8, cleanId);
 
@@ -538,7 +545,7 @@ export async function importSingleCartridgeFileDetailed(
       stage: 'PICO-8 FANTASY CONSOLE',
       category: 'Imported PICO-8',
       type: 'Sim',
-      desc: `PICO-8 (.p8.png v${p8.version}) cartridge running offline in Lumina's lazy pure-SVG 128×128 VM (${built.luaChars} Lua chars, 0 <canvas>, 0 external assets).`,
+      desc: `PICO-8 (.p8.png v${p8.version}) cartridge running offline in Lumina's lazy pure-SVG 128×128 VM (${built.luaChars} Lua chars, ${built.nonZeroMusicPatterns} music patterns, 0 <canvas>).`,
       icon: '🕹️',
       source: 'imported',
       svgMarkup: built.svgMarkup,
@@ -558,7 +565,7 @@ export async function importSingleCartridgeFileDetailed(
       cartridge: cart,
       detectedFormat: 'pico8',
       formatLabel: 'PICO-8 Cartridge (.p8.png)',
-      summary: `🕹️ Decoded PICO-8 cartridge "${cart.title}" (${p8.codeEncoding}, ${built.luaChars} Lua chars) into pure-SVG + AST in Local Vault.`,
+      summary: `🕹️ Decoded PICO-8 cartridge "${cart.title}" (${p8.codeEncoding}, ${built.luaChars} Lua chars, ${built.nonZeroMusicPatterns} music patterns) into pure-SVG + AST in Local Vault.`,
     };
   }
 

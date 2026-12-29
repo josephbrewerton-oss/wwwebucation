@@ -20,6 +20,7 @@ export interface BuiltPico8Cartridge {
   nonZeroSprites: number;
   nonZeroMapTiles: number;
   nonZeroSfx: number;
+  nonZeroMusicPatterns: number;
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {
@@ -181,6 +182,14 @@ export function buildPico8CartridgeAst(
   (:bindings ())
 )`;
 
+  let nonZeroMusicPatterns = 0;
+  for (let p = 0; p < 64; p++) {
+    const b = p * 4;
+    if ((cart.music[b] & 0x40) === 0 || (cart.music[b + 1] & 0x40) === 0 || (cart.music[b + 2] & 0x40) === 0 || (cart.music[b + 3] & 0x40) === 0) {
+      if (cart.music[b] || cart.music[b + 1] || cart.music[b + 2] || cart.music[b + 3]) nonZeroMusicPatterns++;
+    }
+  }
+
   return {
     id: cleanId,
     title: cart.title,
@@ -192,5 +201,6 @@ export function buildPico8CartridgeAst(
     nonZeroSprites: countNonZeroBytes(cart.gfx),
     nonZeroMapTiles: countNonZeroBytes(cart.map),
     nonZeroSfx: countNonZeroBytes(cart.sfx),
+    nonZeroMusicPatterns,
   };
 }
