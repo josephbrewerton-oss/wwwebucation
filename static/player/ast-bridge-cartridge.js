@@ -465,15 +465,16 @@
     if (typeof engine.setKeyBindingState === 'function') {
       engine.setKeyBindingState(payload.code, payload.key, kind === 'keydown');
     }
-    if (engine.gestures && typeof engine.gestures.dispatchExternalMediaInput === 'function') {
-      if (engine.gestures.dispatchExternalMediaInput(channel, payload)) return;
+    const gestures = engine.gestures || global.__astGestures || (typeof window !== 'undefined' ? window.__astGestures : null);
+    if (gestures && typeof gestures.dispatchExternalMediaInput === 'function') {
+      if (gestures.dispatchExternalMediaInput(channel, payload)) return;
     }
-    const vm = engine._swfVm || engine._avm1Vm;
+    const vm = engine._swfVm || engine._avm1Vm || engine._pico8Vm;
     if (vm && typeof vm.handleForwardedKeyEvent === 'function') {
       vm.handleForwardedKeyEvent(kind, payload);
       return;
     }
-    if (engine.gestures) {
+    if (gestures) {
       const syntheticEv = {
         code: payload.code,
         key: payload.key,
@@ -487,10 +488,10 @@
         preventDefault: () => {},
         stopImmediatePropagation: () => {},
       };
-      if (kind === 'keydown' && typeof engine.gestures.handleKeyDown === 'function') {
-        engine.gestures.handleKeyDown(syntheticEv);
-      } else if (kind === 'keyup' && typeof engine.gestures.handleKeyUp === 'function') {
-        engine.gestures.handleKeyUp(syntheticEv);
+      if (kind === 'keydown' && typeof gestures.handleKeyDown === 'function') {
+        gestures.handleKeyDown(syntheticEv);
+      } else if (kind === 'keyup' && typeof gestures.handleKeyUp === 'function') {
+        gestures.handleKeyUp(syntheticEv);
       }
     }
   };
@@ -500,10 +501,11 @@
     if (typeof engine.clearKeyBindingsState === 'function') {
       engine.clearKeyBindingsState();
     }
-    if (engine.gestures && typeof engine.gestures.dispatchExternalMediaInput === 'function') {
-      if (engine.gestures.dispatchExternalMediaInput('release-all', {})) return;
+    const gestures = engine.gestures || global.__astGestures || (typeof window !== 'undefined' ? window.__astGestures : null);
+    if (gestures && typeof gestures.dispatchExternalMediaInput === 'function') {
+      if (gestures.dispatchExternalMediaInput('release-all', {})) return;
     }
-    const vm = engine._swfVm || engine._avm1Vm;
+    const vm = engine._swfVm || engine._avm1Vm || engine._pico8Vm;
     if (vm && typeof vm.releaseAllInputs === 'function') {
       vm.releaseAllInputs();
     }

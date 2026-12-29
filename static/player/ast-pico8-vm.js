@@ -1,20 +1,7 @@
 /**
- * static/player/ast-pico8-vm.js
- *
- * Lumina Player — Pure-SVG 128x128 PICO-8 Fantasy Console Runtime VM
- * Copyright (c) 2026 Joseph Brewerton.
- * SPDX-License-Identifier: AGPL-3.0-or-later OR Commercial-License
- *
- * Strictly lazy-loaded ONLY when a (:pico8-vm "...") cartridge mounts (0 KB initial boot).
- * Features:
- *  - 100% Pure W3C SVG DOM rendering (0 <canvas>, 0 WebGL): flushes the 128x128 16-color
- *    framebuffer into <= 16 run-length-encoded SVG <path> elements + 1 background <rect>.
- *  - Full PICO-8 drawing API: cls, pset, pget, line, rect, rectfill, circ, circfill,
- *    oval, ovalfill, spr, sspr, map, mget, mset, fget, fset, sget, sset, pal, palt,
- *    camera, clip, color, cursor, print (compact 4x6 pixel font), peek, poke.
- *  - Procedural Web Audio PICO-8 chiptune SFX/Music synthesizer (0 KB external audio).
- *  - Decoupled universal media input sink on site-gestures.js (zero duplicate window listeners)
- *    plus on-stage touch D-Pad / O / X SVG buttons for mobile & smartboards.
+ * static/player/ast-pico8-vm.js — Lumina Pure-SVG 128x128 PICO-8 Runtime VM
+ * Copyright (c) 2026 Joseph Brewerton. SPDX-License-Identifier: AGPL-3.0-or-later OR Commercial-License
+ * Strictly lazy-loaded on (:pico8-vm) mount (0 KB initial boot; 0 <canvas>; <= 16 RLE SVG <path>s).
  */
 
 (function (global) {
@@ -45,6 +32,18 @@
     'S': 0x79cf, 'T': 0x7492, 'U': 0x5b6f, 'V': 0x5b6a, 'W': 0x5b7f, 'X': 0x5aad,
     'Y': 0x5aa4, 'Z': 0x72a7,
     '[': 0x6926, '\\': 0x4491, ']': 0x3243, '^': 0x2a00, '_': 0x0007
+  });
+
+  const FONT_P8_GLYPHS = Object.freeze({
+    0x83: 0x0427dc4, 0x87: 0x0affdc4, 0x89: 0x0effffe, 0x8b: 0x0467d84,
+    0x8c: 0x1151151, 0x8e: 0x0e8c62e, 0x91: 0x0437cc4, 0x92: 0x04fb951,
+    0x94: 0x0477c84, 0x97: 0x1151151
+  });
+  const KEY_TO_BTN = Object.freeze({
+    arrowleft: 0, keya: 0, a: 0, arrowright: 1, keyd: 1, d: 1,
+    arrowup: 2, keyw: 2, w: 2, arrowdown: 3, keys: 3, s: 3,
+    keyz: 4, keyc: 4, keyn: 4, enter: 4, space: 4, z: 4, c: 4, n: 4, ' ': 4,
+    keyx: 5, keyv: 5, keym: 5, shiftleft: 5, shiftright: 5, x: 5, v: 5, m: 5, shift: 5
   });
 
   function decodeBase64ToBytes(b64, targetLen) {
@@ -126,8 +125,13 @@
 
       // Button state (6 PICO-8 buttons: 0=L, 1=R, 2=U, 3=D, 4=O, 5=X)
       this.btnMask = 0;
+      this._keyBtnMask = 0;
+      this._ptrBtnMask = 0;
+      this._btnLatchMask = 0;
+      this._activeBtnMask = 0;
       this.btnPrevMask = 0;
       this.btnHoldFrames = new Int32Array(6);
+      this._padEls = [];
 
       // SVG DOM nodes (1 bg rect + 16 reusable color paths)
       this.rootGroup = null;
@@ -178,6 +182,10 @@
       this.clipY1 = 128;
       this.bgColor = 0;
       this.btnMask = 0;
+      this._keyBtnMask = 0;
+      this._ptrBtnMask = 0;
+      this._btnLatchMask = 0;
+      this._activeBtnMask = 0;
       this.btnPrevMask = 0;
       this.btnHoldFrames.fill(0);
       this._tickCount = 0;
@@ -457,6 +465,18 @@
             py += 6;
             continue;
           }
+          const code = ch.charCodeAt(0);
+          const p8Glyph = FONT_P8_GLYPHS[code];
+          if (p8Glyph !== undefined) {
+            for (let row = 0; row < 5; row++) {
+              const bits = (p8Glyph >> ((4 - row) * 5)) & 31;
+              for (let colBit = 0; colBit < 5; colBit++) {
+                if (bits & (16 >> colBit)) rt._plot(px + colBit - rt.camX, py + row - rt.camY, mapped);
+              }
+            }
+            px += 6;
+            continue;
+          }
           const glyph = FONT_3X5[ch.toUpperCase()] ?? 0;
           for (let row = 0; row < 5; row++) {
             const bits = (glyph >> ((4 - row) * 3)) & 7;
@@ -474,10 +494,11 @@
       // Input: btn / btnp
       g.btn = (i, p = 0) => {
         if (Number(p) > 0) return i === undefined ? 0 : false;
-        if (i === undefined || i === null) return rt.btnMask;
+        const mask = rt._activeBtnMask | rt.btnMask;
+        if (i === undefined || i === null) return mask;
         const idx = Number(i) | 0;
         if (idx < 0 || idx > 5) return false;
-        return Boolean((rt.btnMask >> idx) & 1);
+        return Boolean((mask >> idx) & 1);
       };
       g.btnp = (i, p = 0) => {
         if (Number(p) > 0) return i === undefined ? 0 : false;
@@ -741,14 +762,26 @@
     }
 
     _mapKeyToButtonBit(code, key) {
-      const k = String(key || '').toLowerCase();
-      if (code === 'ArrowLeft' || code === 'KeyA' || k === 'arrowleft') return 0;
-      if (code === 'ArrowRight' || code === 'KeyD' || k === 'arrowright') return 1;
-      if (code === 'ArrowUp' || code === 'KeyW' || k === 'arrowup') return 2;
-      if (code === 'ArrowDown' || code === 'KeyS' || k === 'arrowdown') return 3;
-      if (code === 'KeyZ' || code === 'KeyC' || code === 'KeyN' || code === 'Enter' || code === 'Space' || k === 'z' || k === 'c') return 4;
-      if (code === 'KeyX' || code === 'KeyV' || code === 'KeyM' || code === 'ShiftLeft' || code === 'ShiftRight' || k === 'x' || k === 'v') return 5;
-      return -1;
+      const c = KEY_TO_BTN[String(code || '').toLowerCase()];
+      if (c !== undefined) return c;
+      const k = KEY_TO_BTN[String(key || '').toLowerCase()];
+      return k !== undefined ? k : -1;
+    }
+
+    _wakeEnginePlayback() {
+      if (this.engine && !this.engine.isPlaying && typeof this.engine.play === 'function') {
+        try { this.engine.play(); } catch (_) {}
+      }
+    }
+
+    _syncButtonVisuals() {
+      const mask = this.btnMask | this._btnLatchMask;
+      for (let i = 0; i < this._padEls.length; i++) {
+        const p = this._padEls[i];
+        if (p.el && typeof p.el.setAttribute === 'function') {
+          p.el.setAttribute('opacity', (mask & p.mask) === p.mask ? '0.68' : '1');
+        }
+      }
     }
 
     _handleMediaInput(packet) {
@@ -757,31 +790,74 @@
       if (ch === 'key-down' || ch === 'key-up') {
         const bit = this._mapKeyToButtonBit(packet.code, packet.key);
         if (bit < 0) return false;
-        if (ch === 'key-down') this.btnMask |= (1 << bit);
-        else this.btnMask &= ~(1 << bit);
+        const flag = 1 << bit;
+        if (ch === 'key-down') {
+          this._keyBtnMask |= flag;
+          this._btnLatchMask |= flag;
+          this._wakeEnginePlayback();
+        } else {
+          this._keyBtnMask &= ~flag;
+        }
+        this.btnMask = this._keyBtnMask | this._ptrBtnMask;
+        this._syncButtonVisuals();
         return { consumed: true, exclusive: true };
       }
       if (ch === 'release-all') {
-        this.btnMask = 0;
+        this.releaseAllInputs();
         return true;
       }
       return false;
     }
 
+    handleForwardedKeyEvent(kind, payload) {
+      return this._handleMediaInput({
+        channel: kind === 'keyup' ? 'key-up' : 'key-down',
+        code: payload && payload.code ? payload.code : '',
+        key: payload && payload.key ? payload.key : ''
+      });
+    }
+
+    releaseAllInputs() {
+      this._keyBtnMask = 0;
+      this._ptrBtnMask = 0;
+      this._btnLatchMask = 0;
+      this.btnMask = 0;
+      this._syncButtonVisuals();
+    }
+
     _bindOnStageTouchButtons() {
+      this._padEls = [];
       if (!this.stageSvg || typeof this.stageSvg.querySelectorAll !== 'function') return;
-      const nodes = this.stageSvg.querySelectorAll('[data-p8-btn]');
+      const nodes = this.stageSvg.querySelectorAll('[data-p8-btn], [data-p8-chord]');
       if (!nodes || !nodes.length) return;
       for (let i = 0; i < nodes.length; i++) {
         const el = nodes[i];
-        const bit = parseInt(el.getAttribute('data-p8-btn'), 10);
-        if (!Number.isFinite(bit) || bit < 0 || bit > 5) continue;
+        const raw = el.getAttribute('data-p8-chord') || el.getAttribute('data-p8-btn');
+        if (!raw) continue;
+        let mask = 0;
+        for (const s of String(raw).split(',')) {
+          const b = parseInt(s.trim(), 10);
+          if (b >= 0 && b <= 5) mask |= (1 << b);
+        }
+        if (!mask) continue;
+        this._padEls.push({ el, mask });
         const onDown = (ev) => {
-          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
-          this.btnMask |= (1 << bit);
+          if (ev && ev.preventDefault) ev.preventDefault();
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          this._ptrBtnMask |= mask;
+          this._btnLatchMask |= mask;
+          this.btnMask = this._keyBtnMask | this._ptrBtnMask;
+          this._syncButtonVisuals();
+          this._wakeEnginePlayback();
+          if (this.stageSvg && typeof this.stageSvg.focus === 'function') {
+            try { this.stageSvg.focus({ preventScroll: true }); } catch (_) {}
+          }
         };
         const onUp = () => {
-          this.btnMask &= ~(1 << bit);
+          if ((this._ptrBtnMask & mask) === 0) return;
+          this._ptrBtnMask &= ~mask;
+          this.btnMask = this._keyBtnMask | this._ptrBtnMask;
+          this._syncButtonVisuals();
         };
         if (typeof el.addEventListener === 'function') {
           el.addEventListener('pointerdown', onDown);
@@ -899,12 +975,15 @@
     }
 
     _stepSingleFrame() {
-      // Update button hold counters for btnp()
+      // Sample live holds + latched sub-frame taps so quick taps/clicks never drop between 30fps ticks
+      const sampledMask = this.btnMask | this._btnLatchMask;
+      this._btnLatchMask = 0;
+      this._activeBtnMask = sampledMask;
       for (let b = 0; b < 6; b++) {
-        if ((this.btnMask >> b) & 1) this.btnHoldFrames[b]++;
+        if ((sampledMask >> b) & 1) this.btnHoldFrames[b]++;
         else this.btnHoldFrames[b] = 0;
       }
-      this.btnPrevMask = this.btnMask;
+      this.btnPrevMask = sampledMask;
 
       this._tickCount++;
       this._elapsedMs += 1000 / this._targetFps;

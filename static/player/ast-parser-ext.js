@@ -271,20 +271,20 @@
     if (controlsBlocks.length > 0) {
       controls = {};
       controlsBlocks.forEach(cb => {
-        const pairRe = /\(\s*:([a-zA-Z0-9_-]+)\s+(:on|:off|:true|:false|true|false)\s*\)/gi;
+        const pairRe = /\(\s*:([a-zA-Z0-9_-]+)\s+(:on|:off|:true|:false|on|off|true|false)\s*\)/gi;
         let pm;
         while ((pm = pairRe.exec(cb)) !== null) {
           const flag = pm[1].toLowerCase();
           const tok = pm[2].toLowerCase();
-          controls[flag] = (tok === ':on' || tok === ':true' || tok === 'true');
+          controls[flag] = (tok === ':on' || tok === 'on' || tok === ':true' || tok === 'true');
         }
         const plistBody = cb.replace(/^\(\s*:controls\b/i, '').replace(/\([^\)]*\)/g, ' ');
-        const plistRe = /:([a-zA-Z0-9_-]+)\s+(:on|:off|:true|:false|true|false)(?=[\s)]|$)/gi;
+        const plistRe = /:([a-zA-Z0-9_-]+)\s+(:on|:off|:true|:false|on|off|true|false)(?=[\s)]|$)/gi;
         let plm;
         while ((plm = plistRe.exec(plistBody)) !== null) {
           const flag = plm[1].toLowerCase();
           const tok = plm[2].toLowerCase();
-          controls[flag] = (tok === ':on' || tok === ':true' || tok === 'true');
+          controls[flag] = (tok === ':on' || tok === 'on' || tok === ':true' || tok === 'true');
         }
       });
       if (Object.keys(controls).length === 0) controls = null;

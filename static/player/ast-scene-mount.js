@@ -1627,6 +1627,13 @@
             });
             vm.mount(container, stageSvgEl);
             this._pico8Vm = vm;
+            const p8Gestures = this.gestures || (typeof window !== 'undefined' ? window.__astGestures : null);
+            if (p8Gestures && typeof p8Gestures._syncCartridgeControls === 'function') {
+              p8Gestures._syncCartridgeControls();
+            }
+            if (!this.isPlaying && typeof this.play === 'function') {
+              this.play();
+            }
             this.emit('pico8mounted', { id: scene.id, fps: vm._targetFps || 30 });
             if (typeof this.notifyParent === 'function') {
               this.notifyParent({

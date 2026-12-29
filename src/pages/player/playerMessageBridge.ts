@@ -101,9 +101,34 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
       return;
     }
     const focusedHostControl = isInteractiveHostControl(activeEl);
-    if (isSwfStageInputActive() && !focusedHostControl && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const isGameKey =
+      e.code.startsWith('Arrow') ||
+      e.key.startsWith('DPad') ||
+      e.code === 'KeyW' ||
+      e.code === 'KeyA' ||
+      e.code === 'KeyS' ||
+      e.code === 'KeyD' ||
+      e.code === 'KeyZ' ||
+      e.code === 'KeyX' ||
+      e.code === 'KeyC' ||
+      e.code === 'KeyV' ||
+      e.code === 'KeyN' ||
+      e.code === 'KeyM' ||
+      e.code === 'ShiftLeft' ||
+      e.code === 'ShiftRight';
+    const allowForwardOverHostButton =
+      focusedHostControl &&
+      isGameKey &&
+      activeTag !== 'select' &&
+      activeTag !== 'input' &&
+      activeTag !== 'textarea' &&
+      !(activeEl as Element | null)?.closest('[role="slider"], [role="listbox"], [role="menu"]');
+    if (isSwfStageInputActive() && (!focusedHostControl || allowForwardOverHostButton) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       // Never swallow Tab so keyboard and Fire TV D-pad users can always move focus to host controls
       if (e.code === 'Tab' || e.key === 'Tab') return;
+      if (allowForwardOverHostButton) {
+        transport.focusPlayerStage();
+      }
       if (
         e.code === 'Space' ||
         e.code.startsWith('Arrow') ||
@@ -141,7 +166,15 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
   const onKeyUp = (e: KeyboardEvent) => {
     if (!isSwfStageInputActive()) return;
     const activeEl = document.activeElement;
-    if (isInteractiveHostControl(activeEl)) return;
+    const activeTag = activeEl?.tagName.toLowerCase();
+    if (
+      activeTag === 'input' ||
+      activeTag === 'textarea' ||
+      activeTag === 'select' ||
+      (activeEl as HTMLElement | null)?.isContentEditable
+    ) {
+      return;
+    }
     if (e.code === 'Tab' || e.key === 'Tab') return;
     transport.postToPlayer({
       type: 'SWF_KEY_EVENT',

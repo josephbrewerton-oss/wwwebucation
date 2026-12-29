@@ -233,6 +233,14 @@ async function main() {
 
   const parsedAst = sandbox.parseAst(built.astSource);
   assert.ok(parsedAst && parsedAst.pico8Vm && parsedAst.pico8Vm.length > 40, 'ast-parser.js must linearly extract (:pico8-vm)');
+  assert.equal(parsedAst.controls?.['arrow-step'], false, 'PICO-8 (:controls (:arrow-step :off)) must parse to false');
+  assert.equal(parsedAst.controls?.['space-play'], false, 'PICO-8 (:controls (:space-play :off)) must parse to false');
+  assert.equal(parsedAst.controls?.['media-input'], true, 'PICO-8 (:controls (:media-input :on)) must parse to true');
+
+  // Legacy bare on/off syntax (already-vaulted PICO-8 cartridges) must also parse cleanly
+  const legacyControlsAst = sandbox.parseAst('(:scene :id "legacy-p8" (:controls :arrow-step off :space-play off :media-input on))');
+  assert.equal(legacyControlsAst.controls?.['arrow-step'], false, 'Legacy bare :arrow-step off must parse to false');
+  assert.equal(legacyControlsAst.controls?.['media-input'], true, 'Legacy bare :media-input on must parse to true');
 
   const stageSvg = new MockSvgNode('svg');
   const bgRect = new MockSvgNode('rect');
@@ -245,7 +253,14 @@ async function main() {
   (stageSvg as any).createSVGPoint = () => ({ x: 0, y: 0, matrixTransform() { return { x: this.x, y: this.y }; } });
   (stageSvg as any).getScreenCTM = () => ({ inverse: () => ({}) });
 
-  const engine: any = { vars: { p8_frame: 0, p8_fps: 30 }, scene: { id: 'star-hop', gestures: [] }, progress: 0 };
+  let playWakeCalls = 0;
+  const engine: any = {
+    vars: { p8_frame: 0, p8_fps: 30 },
+    scene: { id: 'star-hop', gestures: [], controls: parsedAst.controls },
+    progress: 0,
+    isPlaying: false,
+    play() { this.isPlaying = true; playWakeCalls++; },
+  };
   const gestures = new sandbox.ASTDirectGestureSubsystem(engine);
   gestures.stageSvg = stageSvg;
   gestures._parsePlayerGesturesAST(fs.readFileSync(path.resolve('static/player/player-gestures.ast'), 'utf8'));
@@ -262,22 +277,42 @@ async function main() {
   assert.ok(rt.colorPaths[7].getAttribute('d').length > 0, 'print(..., 7) must emit white pixel-font SVG RLE path commands');
   assert.equal(rt.luaVm.globals.px, 16);
 
-  // Route ArrowRight + KeyZ through decoupled site-gestures.js universal media input bus!
+  // Route ArrowRight + quick sub-frame KeyZ tap through decoupled site-gestures.js universal media input bus!
   gestures.handleKeyDown({ code: 'ArrowRight', key: 'ArrowRight', keyCode: 39, target: stageSvg, preventDefault() {} });
   gestures.handleKeyDown({ code: 'KeyZ', key: 'z', keyCode: 90, target: stageSvg, preventDefault() {} });
+  // Release KeyZ immediately BEFORE step() to verify 30fps sub-frame tap latching never drops taps!
+  gestures.handleKeyUp({ code: 'KeyZ', key: 'z', keyCode: 90, target: stageSvg, preventDefault() {} });
+  assert.equal(engine.isPlaying, true, 'Pressing a mapped PICO-8 key must wake paused engine playback');
+  assert.ok(playWakeCalls >= 1);
   rt.step(1 / 30);
   rt.step(1 / 30);
   assert.equal(rt.luaVm.globals.px, 20, '2 frames of ArrowRight via site-gestures.js must advance px by +4');
-  assert.equal(rt.luaVm.globals.score, 10, 'btnp(4) via KeyZ must trigger once on press and increment score');
+  assert.equal(rt.luaVm.globals.score, 10, 'Sub-frame quick KeyZ tap must latch into btnp(4) and increment score');
   assert.deepEqual(Array.from(rt._sfxLog), [0], 'sfx(0) must trigger cleanly');
   assert.equal(engine.vars.p8_frame, 2, 'engine.vars.p8_frame must track stepped frames');
+
+  // Verify bridged fallback handleForwardedKeyEvent + PICO-8 button glyph rendering
+  rt.handleForwardedKeyEvent('keydown', { code: 'KeyX', key: 'x' });
+  assert.equal(Boolean(rt.btnMask & (1 << 5)), true, 'handleForwardedKeyEvent must set X button bit');
+  rt.releaseAllInputs();
+  assert.equal(rt.btnMask, 0, 'releaseAllInputs must clear all button bits');
+  rt.luaVm.globals.cls(0);
+  const endX = rt.luaVm.globals.print('\x8e+\x97\x8b\x91', 2, 2, 7);
+  assert.ok(endX >= 28, 'PICO-8 PETSCII button glyphs must advance cursor cleanly');
+  let glyphPixels = 0;
+  for (let y = 2; y < 7; y++) {
+    for (let x = 2; x < 30; x++) {
+      if (rt.fb[y * 128 + x] === 7) glyphPixels++;
+    }
+  }
+  assert.ok(glyphPixels >= 30, `PICO-8 button glyphs must draw crisp pixels (got ${glyphPixels})`);
 
   // Reset & clean teardown
   rt.reset();
   assert.equal(rt.luaVm.globals.px, 16, 'reset() must restore initial Lua state');
   rt.destroy();
   assert.equal(gestures.hasActiveMediaInputSink(), false, 'destroy() must unregister PICO-8 sink from gesture bus');
-  console.log('  ✅ PASS: Pure-SVG 128×128 RLE rendering, Lua execution & decoupled site-gestures.js bus verified');
+  console.log('  ✅ PASS: Pure-SVG 128×128 RLE rendering, Lua execution, sub-frame latching, glyphs & decoupled site-gestures.js bus verified');
 
   // 5. Infinite-loop instruction budget guardrail
   const loopLua = 'function _init() while true do x = 1 end end';
@@ -417,6 +452,29 @@ async function main() {
     rRt.mount(rRoot, rStage);
     for (let f = 0; f < 5; f++) rRt.step(1 / 30);
     assert.equal(rRt._lastError, null, `Real cartridge "${dec.title}" must run 5 frames with zero runtime errors`);
+    if (relCart.includes('dominion_ex')) {
+      for (let f = 0; f < 65; f++) rRt.step(1 / 30);
+      assert.equal(rRt.luaVm.globals.game_state, 'title_screen', 'Dominion EX must reach title_screen');
+      rRt.handleForwardedKeyEvent('keydown', { code: 'ArrowRight', key: 'ArrowRight' });
+      rRt.handleForwardedKeyEvent('keyup', { code: 'ArrowRight', key: 'ArrowRight' });
+      rRt.step(1 / 30);
+      assert.equal(rRt.luaVm.globals.cur_function, 'select_difficulty', 'ArrowRight tap must select difficulty option');
+      rRt.handleForwardedKeyEvent('keydown', { code: 'KeyX', key: 'x' });
+      rRt.handleForwardedKeyEvent('keyup', { code: 'KeyX', key: 'x' });
+      rRt.step(1 / 30);
+      assert.equal(rRt.luaVm.globals.difficulty, 'hard', 'X tap must toggle Dominion EX difficulty to hard');
+      rRt.handleForwardedKeyEvent('keydown', { code: 'ArrowLeft', key: 'ArrowLeft' });
+      rRt.handleForwardedKeyEvent('keyup', { code: 'ArrowLeft', key: 'ArrowLeft' });
+      rRt.step(1 / 30);
+      assert.equal(rRt.luaVm.globals.cur_function, 'select_start', 'ArrowLeft tap must return to select_start');
+      rRt.handleForwardedKeyEvent('keydown', { code: 'KeyZ', key: 'z' });
+      rRt.handleForwardedKeyEvent('keydown', { code: 'KeyX', key: 'x' });
+      rRt.step(1 / 30);
+      rRt.releaseAllInputs();
+      assert.equal(rRt.luaVm.globals.game_state, 'main', 'O+X chord (KeyZ+KeyX) must start Dominion EX gameplay');
+      for (let f = 0; f < 10; f++) rRt.step(1 / 30);
+      assert.equal(rRt._lastError, null, 'Dominion EX active gameplay frames must run with zero errors');
+    }
     rRt.destroy();
   }
   console.log('  ✅ PASS: 16.16 fixed-point bitwise math, 4-channel music sequencer, run(), fillp, extended RAM, cartdata & real-cartridge smoke checks verified');

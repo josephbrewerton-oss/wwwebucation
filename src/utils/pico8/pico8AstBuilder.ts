@@ -133,8 +133,12 @@ export function buildPico8SvgStage(title: string, author: string): string {
         <circle cx="28" cy="-20" r="26" fill="#008751" stroke="#00e436" stroke-width="2.5"/>
         <text x="28" y="-14" fill="#fff1e8" font-size="16" font-weight="900" text-anchor="middle" font-family="monospace">X</text>
       </g>
+      <g id="p8-btn-ox" data-p8-chord="4,5" style="cursor:pointer">
+        <rect x="-34" y="54" width="68" height="22" rx="11" fill="#1e293b" stroke="#ffec27" stroke-width="1.5"/>
+        <text x="0" y="69" fill="#ffec27" font-size="10" font-weight="800" text-anchor="middle" font-family="monospace">O + X</text>
+      </g>
     </g>
-    <text x="716" y="344" fill="#94a3b8" font-size="9" text-anchor="middle" font-family="monospace">Z/C = O · X/V = X</text>
+    <text x="716" y="352" fill="#94a3b8" font-size="9" text-anchor="middle" font-family="monospace">Z/C = O · X/V = X</text>
   </g>
 </svg>`;
 }
@@ -167,12 +171,12 @@ export function buildPico8CartridgeAst(
   :type "Sim"
   :duration 60.0
   (:controls
-    :arrow-step off
-    :space-play off
-    :num-jump off
-    :media-input on
-    :whiteboard on
-    :audio on
+    (:arrow-step :off)
+    (:space-play :off)
+    (:num-jump :off)
+    (:media-input :on)
+    (:whiteboard :on)
+    (:audio :on)
   )
   (:pico8-vm "${payloadB64}")
   (:vars
