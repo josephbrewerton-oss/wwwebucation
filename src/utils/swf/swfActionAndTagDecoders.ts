@@ -735,6 +735,7 @@ export function parseDoAction(
         code === 0x10 || // And
         code === 0x11 || // Or
         code === 0x60 || code === 0x61 || code === 0x62 || // BitAnd / BitOr / BitXor
+        code === 0x63 || code === 0x64 || code === 0x65 || // BitLShift / BitRShift / BitURShift
         code === 0x21 // StringAdd
       ) {
         const rhs = stack.pop();
@@ -754,6 +755,9 @@ export function parseDoAction(
         else if (code === 0x60) op = 'bitand';
         else if (code === 0x61) op = 'bitor';
         else if (code === 0x62) op = 'bitxor';
+        else if (code === 0x63) op = 'shl';
+        else if (code === 0x64) op = 'shr';
+        else if (code === 0x65) op = 'lshr';
         else if (code === 0x21) op = 'str';
         stack.push({ kind: 'sexpr', code: `(${op} ${a} ${b})` });
       } else if (code === 0x12) {

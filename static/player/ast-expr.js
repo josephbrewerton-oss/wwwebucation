@@ -180,8 +180,27 @@
     },
     scale9Path(d, bx, by, bw, bh, gx, gy, gw, gh, sx, sy) {
       return _scale9PathAst(d, bx, by, bw, bh, gx, gy, gw, gh, sx, sy);
-    }
+    },
+    band(a, b) { return (Number(a) | 0) & (Number(b) | 0); },
+    bor(a, b) { return (Number(a) | 0) | (Number(b) | 0); },
+    bxor(a, b) { return (Number(a) | 0) ^ (Number(b) | 0); },
+    bnot(a) { return ~(Number(a) | 0); },
+    shl(a, b) { return (Number(a) | 0) << (Number(b) & 31); },
+    shr(a, b) { return (Number(a) | 0) >> (Number(b) & 31); },
+    lshr(a, b) { return (Number(a) | 0) >>> (Number(b) & 31); },
+    bitHas(mask, bit) { return (((Number(mask) | 0) & (1 << (Number(bit) & 31))) !== 0); },
+    bitSet(mask, bit) { return ((Number(mask) | 0) | (1 << (Number(bit) & 31))); },
+    bitClear(mask, bit) { return ((Number(mask) | 0) & ~(1 << (Number(bit) & 31))); },
+    bitToggle(mask, bit) { return ((Number(mask) | 0) ^ (1 << (Number(bit) & 31))); },
+    popcount(v) { return _popcount32(v); }
   };
+
+  function _popcount32(v) {
+    let n = (Number(v) | 0) >>> 0;
+    n = n - ((n >>> 1) & 0x55555555);
+    n = (n & 0x33333333) + ((n >>> 2) & 0x33333333);
+    return (((n + (n >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+  }
 
   // Zero-GC Analytical 2-Bone IK Solver (Law of Cosines) with single-entry memo cache
   const _IK2_OUT = { jx: 0, jy: 0, ex: 0, ey: 0, a1: 0, a2: 0 };
@@ -423,7 +442,8 @@
               'let', 'let*', 'cond', 'case', 'match', 'nth', 'pick',
               'clamp', 'lerp', 'map', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2',
               'sqrt', 'abs', 'round', 'floor', 'ceil', 'min', 'max', 'pow', 'exp', 'log', 'log10',
-              'random', 'bitand', 'bitor', 'bitxor', 'shl', 'shr',
+              'random', 'bitand', 'bitor', 'bitxor', 'band', 'bor', 'bxor', 'bnot', 'bitnot',
+              'shl', 'shr', 'lshr', 'ushr', 'bit-has', 'bit-set', 'bit-clear', 'bit-toggle', 'bit-count', 'popcount',
               'concat', 'str', 'rad', 'deg', 'dist', 'sineWave', 'smoothstep', 'fixed',
               'translate', 'rotate', 'scale', 'step', 'spring',
               'len', 'upper', 'lower', 'slice', 'substr', 'replace', 'contains', 'includes',
@@ -440,7 +460,7 @@
                   if (a === 'true' || a === 'false' || a === 'null' || a === 't' || a === 'Math.PI' || a === 'Math.E') return a;
                   if (a === 'PI') return 'Math.PI';
                   if (a === 'E') return 'Math.E';
-                  if (/^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(a)) return a;
+                  if (/^-?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)$/.test(a)) return String(Number(a));
                   if (/^(?:vars|computed)\.[a-zA-Z_$][a-zA-Z0-9_$-]*$/.test(a)) {
                     const prop = a.split('.')[1];
                     if (FORBIDDEN_EXPR_KEYS.has(prop)) return 'undefined';
@@ -575,16 +595,30 @@
                     return `astMorphColor(${args[0]}, ${args[1]}, ${args[2]})`;
                   case 'random':
                     return args.length === 0 ? 'Math.random()' : `Math.floor(Math.random() * (${args[0]}))`;
-                  case 'bitand':
+                  case 'bitand': case 'band':
                     return `((${args[0]}) & (${args[1]}))`;
-                  case 'bitor':
+                  case 'bitor': case 'bor':
                     return `((${args[0]}) | (${args[1]}))`;
-                  case 'bitxor':
+                  case 'bitxor': case 'bxor':
                     return `((${args[0]}) ^ (${args[1]}))`;
+                  case 'bnot': case 'bitnot':
+                    return `(~(${args[0]}))`;
                   case 'shl':
                     return `((${args[0]}) << (${args[1]}))`;
                   case 'shr':
                     return `((${args[0]}) >> (${args[1]}))`;
+                  case 'lshr': case 'ushr':
+                    return `((${args[0]}) >>> (${args[1]}))`;
+                  case 'bit-has':
+                    return `((((${args[0]}) | 0) & (1 << ((${args[1]}) & 31))) !== 0)`;
+                  case 'bit-set':
+                    return `(((${args[0]}) | 0) | (1 << ((${args[1]}) & 31)))`;
+                  case 'bit-clear':
+                    return `(((${args[0]}) | 0) & ~(1 << ((${args[1]}) & 31)))`;
+                  case 'bit-toggle':
+                    return `(((${args[0]}) | 0) ^ (1 << ((${args[1]}) & 31)))`;
+                  case 'bit-count': case 'popcount':
+                    return `Math.popcount(${args[0]})`;
                   default:
                     return '0';
                 }
@@ -934,6 +968,13 @@
           case 0x35: { const b = S[--sp]; S[sp - 1] = S[sp - 1] << b; break; }
           case 0x36: { const b = S[--sp]; S[sp - 1] = S[sp - 1] >> b; break; }
           case 0x37: S[sp - 1] = +S[sp - 1]; break;
+          case 0x38: { const b = S[--sp]; S[sp - 1] = S[sp - 1] >>> b; break; }
+          case 0x39: S[sp - 1] = ~S[sp - 1]; break;
+          case 0x3a: { const b = S[--sp]; S[sp - 1] = (((S[sp - 1] | 0) & (1 << (b & 31))) !== 0); break; }
+          case 0x3b: { const b = S[--sp]; S[sp - 1] = ((S[sp - 1] | 0) | (1 << (b & 31))); break; }
+          case 0x3c: { const b = S[--sp]; S[sp - 1] = ((S[sp - 1] | 0) & ~(1 << (b & 31))); break; }
+          case 0x3d: { const b = S[--sp]; S[sp - 1] = ((S[sp - 1] | 0) ^ (1 << (b & 31))); break; }
+          case 0x3e: S[sp - 1] = _popcount32(S[sp - 1]); break;
 
           // Control flow
           case 0x40: {
@@ -1197,7 +1238,7 @@
                 if (a === 'null') return () => null;
                 if (a === 'PI' || a === 'Math.PI') return () => Math.PI;
                 if (a === 'E' || a === 'Math.E') return () => Math.E;
-                if (/^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(a)) {
+                if (/^-?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)$/.test(a)) {
                   const n = Number(a);
                   return () => n;
                 }
@@ -1431,11 +1472,18 @@
                 case 'random':
                   if (len === 0) return () => Math.random();
                   return (t, v, c, M) => Math.floor(Math.random() * Number(f0(t, v, c, M)));
-                case 'bitand': return (t, v, c, M) => (f0(t, v, c, M) & f1(t, v, c, M));
-                case 'bitor': return (t, v, c, M) => (f0(t, v, c, M) | f1(t, v, c, M));
-                case 'bitxor': return (t, v, c, M) => (f0(t, v, c, M) ^ f1(t, v, c, M));
+                case 'bitand': case 'band': return (t, v, c, M) => (f0(t, v, c, M) & f1(t, v, c, M));
+                case 'bitor': case 'bor': return (t, v, c, M) => (f0(t, v, c, M) | f1(t, v, c, M));
+                case 'bitxor': case 'bxor': return (t, v, c, M) => (f0(t, v, c, M) ^ f1(t, v, c, M));
+                case 'bnot': case 'bitnot': return (t, v, c, M) => (~f0(t, v, c, M));
                 case 'shl': return (t, v, c, M) => (f0(t, v, c, M) << f1(t, v, c, M));
                 case 'shr': return (t, v, c, M) => (f0(t, v, c, M) >> f1(t, v, c, M));
+                case 'lshr': case 'ushr': return (t, v, c, M) => (f0(t, v, c, M) >>> f1(t, v, c, M));
+                case 'bit-has': return (t, v, c, M) => ((((f0(t, v, c, M) | 0) & (1 << (f1(t, v, c, M) & 31))) !== 0));
+                case 'bit-set': return (t, v, c, M) => ((f0(t, v, c, M) | 0) | (1 << (f1(t, v, c, M) & 31)));
+                case 'bit-clear': return (t, v, c, M) => ((f0(t, v, c, M) | 0) & ~(1 << (f1(t, v, c, M) & 31)));
+                case 'bit-toggle': return (t, v, c, M) => ((f0(t, v, c, M) | 0) ^ (1 << (f1(t, v, c, M) & 31)));
+                case 'bit-count': case 'popcount': return (t, v, c, M) => _popcount32(f0(t, v, c, M));
                 default:
                   return makeHelperCall(op, fns);
               }

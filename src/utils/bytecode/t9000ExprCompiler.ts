@@ -67,6 +67,13 @@ export const T9K = {
   SHL: 0x35,
   SHR: 0x36,
   UNARY_PLUS: 0x37,
+  LSHR: 0x38,
+  BITNOT: 0x39,
+  BIT_HAS: 0x3a,
+  BIT_SET: 0x3b,
+  BIT_CLEAR: 0x3c,
+  BIT_TOGGLE: 0x3d,
+  POPCOUNT: 0x3e,
 
   // Control flow (u16 LE forward relative byte offset)
   JMP_IF_FALSE: 0x40,
@@ -216,6 +223,15 @@ function asConstNumber(node: SNode | undefined): number | null {
   const a = node.val;
   if (a === 'PI' || a === 'Math.PI') return Math.PI;
   if (a === 'E' || a === 'Math.E') return Math.E;
+  if (/^-?0[xX][0-9a-fA-F]+$/.test(a)) {
+    const neg = a.charCodeAt(0) === 45;
+    const n = parseInt(neg ? a.slice(3) : a.slice(2), 16);
+    return Number.isFinite(n) ? (neg ? -n : n) : null;
+  }
+  if (/^0[bB][01]+$/.test(a)) {
+    const n = parseInt(a.slice(2), 2);
+    return Number.isFinite(n) ? n : null;
+  }
   if (/^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(a)) {
     const n = Number(a);
     return Number.isFinite(n) ? n : null;
@@ -726,7 +742,9 @@ export class T9000ExprTableBuilder {
       }
 
       if (op === '%' || op === 'mod' || op === 'pow' || op === 'atan2' || op === 'step' ||
-          op === 'bitand' || op === 'bitor' || op === 'bitxor' || op === 'shl' || op === 'shr' ||
+          op === 'bitand' || op === 'band' || op === 'bitor' || op === 'bor' || op === 'bitxor' || op === 'bxor' ||
+          op === 'shl' || op === 'shr' || op === 'lshr' || op === 'ushr' ||
+          op === 'bit-has' || op === 'bit-set' || op === 'bit-clear' || op === 'bit-toggle' ||
           op === '=' || op === '==' || op === '===' || op === '!=' || op === '!==' ||
           op === '<' || op === '<=' || op === '>' || op === '>=') {
         if (node.length !== 3) return false;
@@ -734,7 +752,9 @@ export class T9000ExprTableBuilder {
         if (!emitNode(node[2], locals)) return false;
         const opMap: Record<string, number> = {
           '%': T9K.REM, mod: T9K.MOD, pow: T9K.POW, atan2: T9K.ATAN2, step: T9K.STEP,
-          bitand: T9K.BITAND, bitor: T9K.BITOR, bitxor: T9K.BITXOR, shl: T9K.SHL, shr: T9K.SHR,
+          bitand: T9K.BITAND, band: T9K.BITAND, bitor: T9K.BITOR, bor: T9K.BITOR, bitxor: T9K.BITXOR, bxor: T9K.BITXOR,
+          shl: T9K.SHL, shr: T9K.SHR, lshr: T9K.LSHR, ushr: T9K.LSHR,
+          'bit-has': T9K.BIT_HAS, 'bit-set': T9K.BIT_SET, 'bit-clear': T9K.BIT_CLEAR, 'bit-toggle': T9K.BIT_TOGGLE,
           '=': T9K.EQ, '==': T9K.EQ, '===': T9K.EQ, '!=': T9K.NEQ, '!==': T9K.NEQ,
           '<': T9K.LT, '<=': T9K.LTE, '>': T9K.GT, '>=': T9K.GTE,
         };
@@ -744,11 +764,13 @@ export class T9000ExprTableBuilder {
 
       // Unary ops
       if (op === 'not' || op === 'num' || op === 'int' || op === 'bool' ||
+          op === 'bnot' || op === 'bitnot' || op === 'bit-count' || op === 'popcount' ||
           op === 'len' || op === 'upper' || op === 'lower' || op === 'fmt-int' || op === 'hex') {
         if (node.length !== 2) return false;
         if (!emitNode(node[1], locals)) return false;
         const uMap: Record<string, number> = {
           not: T9K.NOT, num: T9K.NUM, int: T9K.INT, bool: T9K.BOOL,
+          bnot: T9K.BITNOT, bitnot: T9K.BITNOT, 'bit-count': T9K.POPCOUNT, popcount: T9K.POPCOUNT,
           len: T9K.STR_LEN, upper: T9K.STR_UPPER, lower: T9K.STR_LOWER,
           'fmt-int': T9K.STR_FMT_INT, hex: T9K.STR_HEX,
         };
@@ -963,6 +985,11 @@ _DECOMP_BIN_OPS[T9K.BITOR] = 'bitor';
 _DECOMP_BIN_OPS[T9K.BITXOR] = 'bitxor';
 _DECOMP_BIN_OPS[T9K.SHL] = 'shl';
 _DECOMP_BIN_OPS[T9K.SHR] = 'shr';
+_DECOMP_BIN_OPS[T9K.LSHR] = 'lshr';
+_DECOMP_BIN_OPS[T9K.BIT_HAS] = 'bit-has';
+_DECOMP_BIN_OPS[T9K.BIT_SET] = 'bit-set';
+_DECOMP_BIN_OPS[T9K.BIT_CLEAR] = 'bit-clear';
+_DECOMP_BIN_OPS[T9K.BIT_TOGGLE] = 'bit-toggle';
 _DECOMP_BIN_OPS[T9K.ATAN2] = 'atan2';
 _DECOMP_BIN_OPS[T9K.MIN2] = 'min';
 _DECOMP_BIN_OPS[T9K.MAX2] = 'max';
@@ -976,6 +1003,8 @@ const _DECOMP_UN_OPS: Array<string | undefined> = [];
 _DECOMP_UN_OPS[T9K.NEG] = '-';
 _DECOMP_UN_OPS[T9K.UNARY_PLUS] = '+';
 _DECOMP_UN_OPS[T9K.NOT] = 'not';
+_DECOMP_UN_OPS[T9K.BITNOT] = 'bnot';
+_DECOMP_UN_OPS[T9K.POPCOUNT] = 'bit-count';
 _DECOMP_UN_OPS[T9K.NUM] = 'num';
 _DECOMP_UN_OPS[T9K.INT] = 'int';
 _DECOMP_UN_OPS[T9K.BOOL] = 'bool';

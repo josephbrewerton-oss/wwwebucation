@@ -119,6 +119,20 @@
           ...(stepFrameLabel ? { frameLabel: stepFrameLabel } : {}),
           ...(stepPlay !== undefined ? { play: stepPlay } : {}),
           ...(stepLoop !== undefined ? { loop: stepLoop } : {}),
+          ...(extractSlotValue(hdr, 'bit') !== undefined ? { bit: extractSlotValue(hdr, 'bit') } : {}),
+          ...(extractSlotValue(hdr, 'mask') !== undefined ? { mask: extractSlotValue(hdr, 'mask') } : {}),
+          ...(extractSlotValue(hdr, 'slot') !== undefined ? { slot: extractSlotValue(hdr, 'slot') } : {}),
+          ...(extractQuoted(hdr, 'slot-var') || extractQuoted(hdr, 'slotVar') ? { slotVar: extractQuoted(hdr, 'slot-var') || extractQuoted(hdr, 'slotVar') } : {}),
+          ...(extractQuoted(hdr, 'slots') ? { slots: extractQuoted(hdr, 'slots') } : {}),
+          ...(extractQuoted(hdr, 'slot-mask-var') || extractQuoted(hdr, 'slotMaskVar') ? { slotMaskVar: extractQuoted(hdr, 'slot-mask-var') || extractQuoted(hdr, 'slotMaskVar') } : {}),
+          ...(extractQuoted(hdr, 'status-var') || extractQuoted(hdr, 'statusVar') ? { statusVar: extractQuoted(hdr, 'status-var') || extractQuoted(hdr, 'statusVar') } : {}),
+          ...(extractQuoted(hdr, 'score-var') || extractQuoted(hdr, 'scoreVar') ? { scoreVar: extractQuoted(hdr, 'score-var') || extractQuoted(hdr, 'scoreVar') } : {}),
+          ...(extractQuoted(hdr, 'best-var') || extractQuoted(hdr, 'bestVar') ? { bestVar: extractQuoted(hdr, 'best-var') || extractQuoted(hdr, 'bestVar') } : {}),
+          ...(extractQuoted(hdr, 'vars') ? { vars: extractQuoted(hdr, 'vars') } : {}),
+          ...(extractQuoted(hdr, 'namespace') ? { namespace: extractQuoted(hdr, 'namespace') } : {}),
+          ...(extractSlotValue(hdr, 'global') !== undefined ? { global: extractSlotValue(hdr, 'global') } : {}),
+          ...(extractSlotValue(hdr, 'autoload') !== undefined ? { autoload: extractSlotValue(hdr, 'autoload') } : {}),
+          ...(extractSlotValue(hdr, 'reset-empty') !== undefined ? { resetEmpty: extractSlotValue(hdr, 'reset-empty') } : (extractSlotValue(hdr, 'resetEmpty') !== undefined ? { resetEmpty: extractSlotValue(hdr, 'resetEmpty') } : {})),
         };
       }
       if (kind === 'tone') {
@@ -437,6 +451,23 @@
         const actScale = extractSlotValue(bodyText, 'scale');
         const actT = extractSlotValue(bodyText, 't');
 
+        // Declarative Bitmask & Multi-Slot Persistence action slots (:bit, :mask, :slot, :slot-var, :slots, :slot-mask-var, :status-var, :vars, :score-var, :best-var, :namespace, :global, :autoload, :reset-empty)
+        const bitRaw = extractSlotValue(bodyText, 'bit');
+        const maskRaw = extractSlotValue(bodyText, 'mask');
+        const slotVal = extractSlotValue(bodyText, 'slot');
+        const slotVar = extractQuoted(bodyText, 'slot-var') || extractQuoted(bodyText, 'slotVar') || undefined;
+        const slotsList = extractQuoted(bodyText, 'slots') || undefined;
+        const slotMaskVar = extractQuoted(bodyText, 'slot-mask-var') || extractQuoted(bodyText, 'slotMaskVar') || undefined;
+        const statusVar = extractQuoted(bodyText, 'status-var') || extractQuoted(bodyText, 'statusVar') || undefined;
+        const scoreVar = extractQuoted(bodyText, 'score-var') || extractQuoted(bodyText, 'scoreVar') || undefined;
+        const bestVar = extractQuoted(bodyText, 'best-var') || extractQuoted(bodyText, 'bestVar') || undefined;
+        const storeVars = extractQuoted(bodyText, 'vars') || undefined;
+        const storeNamespace = extractQuoted(bodyText, 'namespace') || undefined;
+        const storeGlobal = extractSlotValue(bodyText, 'global');
+        const storeAutoload = extractSlotValue(bodyText, 'autoload');
+        const storeResetEmptyRaw = extractSlotValue(bodyText, 'reset-empty');
+        const storeResetEmpty = storeResetEmptyRaw !== undefined ? storeResetEmptyRaw : extractSlotValue(bodyText, 'resetEmpty');
+
         // Compound Gesture AST slots (:when, :sequence, :chord)
         const gestureId = extractQuoted(bodyText, 'id') || undefined;
         const whenExpr = extractQuoted(bodyText, 'when') || undefined;
@@ -605,6 +636,20 @@
             ...(actRot !== undefined ? { rot: actRot } : {}),
             ...(actScale !== undefined ? { scale: actScale } : {}),
             ...(typeof actT === 'number' ? { t: actT } : {}),
+            ...(bitRaw !== undefined ? { bit: bitRaw } : {}),
+            ...(maskRaw !== undefined ? { mask: maskRaw } : {}),
+            ...(slotVal !== undefined ? { slot: slotVal } : {}),
+            ...(slotVar ? { slotVar } : {}),
+            ...(slotsList ? { slots: slotsList } : {}),
+            ...(slotMaskVar ? { slotMaskVar } : {}),
+            ...(statusVar ? { statusVar } : {}),
+            ...(scoreVar ? { scoreVar } : {}),
+            ...(bestVar ? { bestVar } : {}),
+            ...(storeVars ? { vars: storeVars } : {}),
+            ...(storeNamespace ? { namespace: storeNamespace } : {}),
+            ...(storeGlobal !== undefined ? { global: storeGlobal } : {}),
+            ...(storeAutoload !== undefined ? { autoload: storeAutoload } : {}),
+            ...(storeResetEmpty !== undefined ? { resetEmpty: storeResetEmpty } : {}),
             ...(fromTarget ? { fromTarget } : {}),
             ...(toTarget ? { toTarget } : {}),
             ...(fromVar ? { fromVar } : {}),

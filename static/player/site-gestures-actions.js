@@ -1208,28 +1208,201 @@
     return true;
   }
 
-  function _handleStoreAction(g) {
+  function _handleBitAction(g, matchedEl, attrVal) {
     const vars = this.engine && this.engine.vars;
     if (!vars) return false;
-    const key = 'ast_slot_' + String(g.slot || 'default').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const varName = String(g.var || g.setVar || g.targetVar || '').trim();
+    if (!varName || !(varName in vars)) return false;
+    let mask = 0;
+    const rawMask = g.mask;
+    if (rawMask !== undefined && rawMask !== null && rawMask !== '') {
+      const mNum = typeof rawMask === 'number' ? rawMask : Number(String(rawMask).trim());
+      if (!Number.isFinite(mNum)) return false;
+      mask = mNum | 0;
+    } else {
+      const rawBit = g.bit !== undefined && g.bit !== null && g.bit !== ''
+        ? g.bit
+        : (g.val !== undefined && g.val !== null && g.val !== '' ? g.val : attrVal);
+      if (rawBit === undefined || rawBit === null || String(rawBit).trim() === '') return false;
+      const bNum = typeof rawBit === 'number' ? rawBit : Number(String(rawBit).trim());
+      if (!Number.isFinite(bNum)) return false;
+      mask = 1 << ((bNum | 0) & 31);
+    }
+    const cur = (Number(vars[varName]) || 0) | 0;
+    let next = cur;
+    if (g.action === 'bit-set') next = (cur | mask) | 0;
+    else if (g.action === 'bit-clear') next = (cur & ~mask) | 0;
+    else if (g.action === 'bit-toggle') next = (cur ^ mask) | 0;
+    else return false;
+    this._writeEngineVar(varName, next);
+    return true;
+  }
+
+  function _resolveStoreBackend() {
     const st = global.ASTLocalStore || (typeof window !== 'undefined' && window.ASTLocalStore);
+    if (st && typeof st.getItem === 'function' && typeof st.setItem === 'function') return st;
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function') {
+        return localStorage;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function _handleStoreAction(g, matchedEl, attrVal, scene) {
+    const vars = this.engine && this.engine.vars;
+    if (!vars) return false;
+    const st = _resolveStoreBackend();
     const mem = this._memStore || (this._memStore = Object.create(null));
-    const sv = String(g.scoreVar || g['score-var'] || ''), bv = String(g.bestVar || g['best-var'] || '');
-    if (g.action === 'store-clear') {
-      if (st && st.removeItem) st.removeItem(key);
-      delete mem[key];
+    const safeGet = (k) => {
+      if (Object.prototype.hasOwnProperty.call(mem, k)) return mem[k];
+      if (st && typeof st.getItem === 'function') {
+        try {
+          const v = st.getItem(k);
+          if (v !== null && v !== undefined && v !== '') return v;
+        } catch (_) {}
+      }
+      return null;
+    };
+    const safeSet = (k, val) => {
+      mem[k] = val;
+      if (st && typeof st.setItem === 'function') {
+        try { st.setItem(k, val); } catch (_) {}
+      }
+    };
+    const safeRemove = (k) => {
+      delete mem[k];
+      if (st && typeof st.removeItem === 'function') {
+        try { st.removeItem(k); } catch (_) {}
+      }
+    };
+
+    const isGlobal = g.global === true || g.global === 'true';
+    const activeScene = scene || (this.engine && this.engine.scene) || null;
+    const rawNs = g.namespace || (activeScene && (activeScene.id || activeScene.slug || activeScene.title)) || '';
+    const ns = String(rawNs).trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+    const makeKey = (slotId) => {
+      const cleanSlot = String(slotId === undefined || slotId === null || slotId === '' ? 'default' : slotId)
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]/g, '_') || 'default';
+      return (!isGlobal && ns) ? ('ast_slot_' + ns + '_' + cleanSlot) : ('ast_slot_' + cleanSlot);
+    };
+    const legacyKey = (slotId) => 'ast_slot_' + (String(slotId === undefined || slotId === null || slotId === '' ? 'default' : slotId)
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '_') || 'default');
+
+    const slotVar = String(g.slotVar || g['slot-var'] || '').trim();
+    const slotMaskVar = String(g.slotMaskVar || g['slot-mask-var'] || '').trim();
+    const statusVar = String(g.statusVar || g['status-var'] || '').trim();
+    const sv = String(g.scoreVar || g['score-var'] || '').trim();
+    const bv = String(g.bestVar || g['best-var'] || '').trim();
+    const action = g.action;
+
+    const setStatus = (code) => {
+      if (statusVar && statusVar in vars) this._writeEngineVar(statusVar, code);
+    };
+    const syncSlotMask = () => {
+      if (!slotMaskVar || !(slotMaskVar in vars)) return;
+      const rawSlots = String(g.slots || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const list = rawSlots.length > 0 ? rawSlots : ['0', '1', '2'];
+      let mask = 0;
+      const limit = Math.min(31, list.length);
+      for (let i = 0; i < limit; i++) {
+        if (safeGet(makeKey(list[i])) !== null) mask |= (1 << i);
+      }
+      this._writeEngineVar(slotMaskVar, mask | 0);
+    };
+
+    let activeSlot;
+    if (action === 'store-select') {
+      const chosen = g.slot !== undefined && g.slot !== ''
+        ? g.slot
+        : (g.val !== undefined && g.val !== '' ? g.val : (attrVal !== undefined && attrVal !== '' ? attrVal : '0'));
+      activeSlot = chosen;
+      if (slotVar && slotVar in vars) {
+        const curSlotVal = vars[slotVar];
+        const trimmed = String(chosen).trim();
+        const coerced = (typeof curSlotVal === 'number' && /^-?\d+(?:\.\d+)?$/.test(trimmed)) ? Number(trimmed) : chosen;
+        this._writeEngineVar(slotVar, coerced);
+      }
+    } else if (slotVar && slotVar in vars && vars[slotVar] !== undefined && vars[slotVar] !== '') {
+      activeSlot = vars[slotVar];
+    } else if (g.fromAttr && attrVal !== undefined && attrVal !== '') {
+      activeSlot = attrVal;
+    } else {
+      activeSlot = g.slot !== undefined && g.slot !== '' ? g.slot : 'default';
+    }
+
+    const key = makeKey(activeSlot);
+
+    if (action === 'store-clear') {
+      safeRemove(key);
       if (bv && bv in vars) this._writeEngineVar(bv, 0);
+      setStatus(0);
+      syncSlotMask();
       return true;
     }
-    if (g.action === 'store-load') {
-      const raw = (st && st.getItem ? st.getItem(key) : null) ?? mem[key];
-      if (!raw) return true;
+
+    if (action === 'store-load' || action === 'store-select') {
+      const shouldLoad = action === 'store-load' || (g.autoload !== false && g.autoload !== 'false');
+      if (!shouldLoad) {
+        syncSlotMask();
+        return true;
+      }
+      let raw = safeGet(key);
+      // Backward compatibility for pre-namespaced single-slot local-save cartridges
+      if (raw === null && !isGlobal && ns && !slotVar && g.legacyFallback !== false) {
+        raw = safeGet(legacyKey(activeSlot));
+      }
+      if (!raw) {
+        const shouldReset = action === 'store-select' && (
+          g.resetEmpty === true || g.resetEmpty === 'true' ||
+          g['reset-empty'] === true || g['reset-empty'] === 'true'
+        );
+        if (shouldReset) {
+          const metaMap = (activeScene && activeScene.vars) || Object.create(null);
+          const resetVarToDefault = (k) => {
+            if (!k || !(k in vars) || k === slotVar || k === slotMaskVar || k === statusVar) return;
+            const meta = metaMap[k];
+            let def;
+            if (meta && typeof meta === 'object') {
+              if (meta.val !== undefined) def = meta.val;
+              else if (meta.defaultValue !== undefined) def = meta.defaultValue;
+            } else if (meta !== undefined) {
+              def = meta;
+            }
+            if (def === undefined) {
+              def = typeof vars[k] === 'number' ? 0 : (typeof vars[k] === 'boolean' ? false : '');
+            }
+            this._writeEngineVar(k, def);
+          };
+          if (bv) resetVarToDefault(bv);
+          for (const k of String(g.vars || '').split(',').map((s) => s.trim()).filter(Boolean)) {
+            resetVarToDefault(k);
+          }
+        }
+        setStatus(0);
+        syncSlotMask();
+        return true;
+      }
       try {
         const d = JSON.parse(raw);
-        if (d && typeof d === 'object') for (const k of Object.keys(d)) if (k in vars) this._writeEngineVar(k, d[k]);
-      } catch (_) {}
+        if (d && typeof d === 'object') {
+          for (const k of Object.keys(d)) {
+            if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+            if (k === slotVar || k === slotMaskVar || k === statusVar) continue;
+            if (k in vars) this._writeEngineVar(k, d[k]);
+          }
+        }
+        setStatus(1);
+      } catch (_) {
+        setStatus(0);
+      }
+      syncSlotMask();
       return true;
     }
+
+    // store-save
     const out = Object.create(null);
     if (bv && bv in vars) {
       const best = sv && sv in vars ? Math.max(Number(vars[bv]) || 0, Number(vars[sv]) || 0) : vars[bv];
@@ -1237,11 +1410,13 @@
       out[bv] = best;
     }
     for (const k of String(g.vars || '').split(',').map((s) => s.trim()).filter(Boolean)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
       if (k in vars) out[k] = vars[k];
     }
     const json = JSON.stringify(out);
-    mem[key] = json;
-    if (st && st.setItem) st.setItem(key, json);
+    safeSet(key, json);
+    setStatus(1);
+    syncSlotMask();
     return true;
   }
 
@@ -1265,9 +1440,13 @@
     'text-clear': _handleTextBoxAction,
     'text-append': _handleTextBoxAction,
     'text-backspace': _handleTextBoxAction,
+    'bit-set': _handleBitAction,
+    'bit-clear': _handleBitAction,
+    'bit-toggle': _handleBitAction,
     'store-save': _handleStoreAction,
     'store-load': _handleStoreAction,
     'store-clear': _handleStoreAction,
+    'store-select': _handleStoreAction,
     'stop-melody': function (g) {
       const synth = global.ASTAudioSynth || (typeof window !== 'undefined' ? window.ASTAudioSynth : null);
       if (synth && typeof synth.stopActiveMelody === 'function') synth.stopActiveMelody();

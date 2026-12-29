@@ -30,7 +30,7 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-29T08:45:39.623Z",
+  "generatedAt": "2026-12-29T09:04:37.529Z",
   "totalCartridges": 99,
   "masterChecksum": "ef3da51d42184f9cfc26aa3e347265c86c58d784055b410e8f9d8a7194ad65ba",
   "cartridges": {
@@ -73,8 +73,8 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "type": "Sim",
       "astSha256": "3dc806d6437522bb217ef4ff41270351606fb614bb16aad3a36d6e0b423283a8",
       "svgSha256": "bcb76cb901dc754424d614da3b2be22785b53dcffe6c4045bce74fce6fc96592",
-      "astbSha256": "eb5af241a6a7b7bf95e357385cbea5a41c8700c15f94e281cd66c3645b8c2b24",
-      "astbBytes": 8358,
+      "astbSha256": "d798e799108aa6562c2d4ea621cd1ea1f3a3176366450ba1e9dc97dc93b9b2d2",
+      "astbBytes": 8364,
       "astBytes": 16191,
       "svgBytes": 24719,
       "tier": "native",
