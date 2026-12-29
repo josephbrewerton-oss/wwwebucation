@@ -19,16 +19,16 @@
 
   ;; 2. Declarative Gesture Primitives
   (:primitives
-    (:primitive :type "clickable"   :actions ("call" "step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "viewport-zoom" "viewport-pan" "viewport-focus" "viewport-reset" "snapshot-save" "snapshot-undo" "snapshot-redo" "snapshot-clear" "fx-set" "fx-cycle" "fx-clear" "text-focus" "text-blur" "text-clear" "text-append" "text-backspace" "store-save" "store-load" "store-clear" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "when" "fn" "arg" "hit-target" "touch-pad" "drag-threshold" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var" "zoom-var" "x-var" "y-var" "min-zoom" "max-zoom" "dx" "dy" "fx" "fy" "zoom" "width" "height" "cx" "cy" "undo-var" "redo-var" "vars" "fx-var" "fx-target" "presets" "text-var" "focus-var" "max-chars" "upper" "restrict" "slot" "score-var" "best-var"))
+    (:primitive :type "clickable"   :actions ("call" "step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "viewport-zoom" "viewport-pan" "viewport-focus" "viewport-reset" "snapshot-save" "snapshot-undo" "snapshot-redo" "snapshot-clear" "fx-set" "fx-cycle" "fx-clear" "text-focus" "text-blur" "text-clear" "text-append" "text-backspace" "bit-set" "bit-clear" "bit-toggle" "store-save" "store-load" "store-clear" "store-select" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "when" "fn" "arg" "hit-target" "touch-pad" "drag-threshold" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var" "zoom-var" "x-var" "y-var" "min-zoom" "max-zoom" "dx" "dy" "fx" "fy" "zoom" "width" "height" "cx" "cy" "undo-var" "redo-var" "vars" "fx-var" "fx-target" "presets" "text-var" "focus-var" "max-chars" "upper" "restrict" "bit" "mask" "slot" "slot-var" "slots" "slot-mask-var" "status-var" "score-var" "best-var" "namespace" "global" "autoload" "reset-empty"))
     (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "when" "latch" "hover-var" "press-var" "hit-target" "touch-pad" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
     (:primitive :type "hoverable"   :attrs ("target" "when" "var" "hover-var" "press-var" "from-attr" "val" "leave-val" "hover-tone" "tone"))
-    (:primitive :type "contextmenu" :attrs ("target" "when" "action" "set-var" "toggle-var" "step-var" "from-attr" "tone"))
+    (:primitive :type "contextmenu" :attrs ("target" "when" "action" "var" "bit" "mask" "set-var" "toggle-var" "step-var" "from-attr" "tone"))
     (:primitive :type "draggable"   :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("target" "when" "track-target" "min-x" "max-x" "min-y" "max-y" "step" "fine-step" "coarse-step" "invert" "relative" "seek" "tone" "tone-range" "touch-pad" "touch-snag" "drag-threshold" "cancel-rollback" "label" "unit" "announce"))
     (:primitive :type "rotatable"   :attrs ("target" "when" "cx" "cy" "var" "step" "fine-step" "coarse-step" "tone" "tone-range" "touch-pad" "touch-snag" "cancel-rollback" "label" "unit" "announce"))
     (:primitive :type "aimable"     :attrs ("target" "when" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform" "touch-pad" "label"))
     (:primitive :type "drop-zone"   :attrs ("target" "when" "zones" "snap" "snap-radius" "bring-to-front" "lock-on-drop" "match-attr" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "count-var" "miss-var" "miss-delta" "drop-tone" "miss-tone" "touch-pad" "drag-threshold" "cancel-rollback" "label" "announce"))
     (:primitive :type "trackball"   :attrs ("target" "when" "yaw-var" "pitch-var" "pitch-min" "pitch-max") :default-pitch-min -65 :default-pitch-max 65)
-    (:primitive :type "key"         :attrs ("code" "key" "when" "action" "fn" "arg" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var" "dx" "dy" "fx" "fy" "zoom" "zoom-var" "x-var" "y-var" "undo-var" "redo-var" "vars" "fx-var" "fx-target" "presets" "text-var" "focus-var" "max-chars" "upper" "restrict"))
+    (:primitive :type "key"         :attrs ("code" "key" "when" "action" "fn" "arg" "delta" "count" "var" "bit" "mask" "slot" "slot-var" "slots" "slot-mask-var" "status-var" "score-var" "best-var" "namespace" "global" "autoload" "reset-empty" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var" "dx" "dy" "fx" "fy" "zoom" "zoom-var" "x-var" "y-var" "undo-var" "redo-var" "vars" "fx-var" "fx-target" "presets" "text-var" "focus-var" "max-chars" "upper" "restrict"))
     (:primitive :type "sequence"    :attrs ("id" "when" "from-target" "to-target" "from-attr" "from-var" "to-var" "progress-var" "timeout-ms" "cancel-on-miss" "allow-same" "action" "set-var" "toggle-var" "step-var" "val" "val-expr" "delta" "tone" "speak" "label"))
     (:primitive :type "chord"       :attrs ("id" "when" "code" "key" "keys" "mod" "hold-target" "target" "from-attr" "armed-var" "chord-assist-ms" "action" "set-var" "toggle-var" "step-var" "val" "val-expr" "delta" "tone" "speak" "label")))
 
@@ -930,5 +930,29 @@
         (:clickable :target "{{saveTarget}}" :action "store-save" :slot "{{slot}}" :vars "{{vars}}" :score-var "{{scoreVar}}" :best-var "{{bestVar}}" :tone "523.25" :hold false)
         (:clickable :target "{{loadTarget}}" :action "store-load" :slot "{{slot}}" :vars "{{vars}}" :best-var "{{bestVar}}" :tone "440" :hold false)
         (:clickable :target "{{clearTarget}}" :action "store-clear" :slot "{{slot}}" :best-var "{{bestVar}}" :tone "330" :hold false)))
+
+    (:skill :id "save-slots" :slots "0,1,2" :slot-var "saveSlot" :slot-mask-var "savedSlotsMask" :status-var "saveStatus" :vars "score,level,flags" :score-var "score" :best-var "bestScore" :slot-target "[data-save-slot]" :slot-attr "data-save-slot" :save-target "#btn-save" :load-target "#btn-load" :clear-target "#btn-save-clear" :reset-empty true
+      (:vars
+        (:var :name "{{slotVar}}" :val 0 :min 0 :max 30)
+        (:var :name "{{slotMaskVar}}" :val 0 :min 0 :max 2147483647)
+        (:var :name "{{statusVar}}" :val 0 :min 0 :max 1)
+        (:var :name "{{bestVar}}" :val 0 :min 0 :max 999999))
+      (:gestures
+        (:clickable :target "{{slotTarget}}" :action "store-select" :from-attr "{{slotAttr}}" :slot-var "{{slotVar}}" :slots "{{slots}}" :slot-mask-var "{{slotMaskVar}}" :status-var "{{statusVar}}" :vars "{{vars}}" :best-var "{{bestVar}}" :reset-empty "{{resetEmpty}}" :tone "587.33" :hold false)
+        (:clickable :target "{{saveTarget}}" :action "store-save" :slot-var "{{slotVar}}" :slots "{{slots}}" :slot-mask-var "{{slotMaskVar}}" :status-var "{{statusVar}}" :vars "{{vars}}" :score-var "{{scoreVar}}" :best-var "{{bestVar}}" :tone "523.25" :hold false)
+        (:clickable :target "{{loadTarget}}" :action "store-load" :slot-var "{{slotVar}}" :slots "{{slots}}" :slot-mask-var "{{slotMaskVar}}" :status-var "{{statusVar}}" :vars "{{vars}}" :best-var "{{bestVar}}" :tone "440" :hold false)
+        (:clickable :target "{{clearTarget}}" :action "store-clear" :slot-var "{{slotVar}}" :slots "{{slots}}" :slot-mask-var "{{slotMaskVar}}" :status-var "{{statusVar}}" :best-var "{{bestVar}}" :tone "330" :hold false)))
+
+    (:skill :id "flag-bits" :var "flags" :count-var "flagCount" :toggle-target "[data-flag-bit]" :set-target "[data-flag-set]" :clear-target "[data-flag-clear]" :bit-attr "data-flag-bit" :reset-target "#btn-flags-reset"
+      (:vars
+        (:var :name "{{var}}" :val 0 :min -2147483648 :max 2147483647)
+        (:var :name "{{countVar}}" :val 0 :min 0 :max 32))
+      (:rules
+        (:rule :var "{{countVar}}" :expr "(bit-count {{var}})"))
+      (:gestures
+        (:clickable :target "{{toggleTarget}}" :action "bit-toggle" :var "{{var}}" :from-attr "{{bitAttr}}" :tone "587.33" :hold false)
+        (:clickable :target "{{setTarget}}" :action "bit-set" :var "{{var}}" :from-attr "{{bitAttr}}" :tone "659.25" :hold false)
+        (:clickable :target "{{clearTarget}}" :action "bit-clear" :var "{{var}}" :from-attr "{{bitAttr}}" :tone "392" :hold false)
+        (:clickable :target "{{resetTarget}}" :set-var "{{var}}" :val 0 :tone "330" :hold false)))
   )
 )
