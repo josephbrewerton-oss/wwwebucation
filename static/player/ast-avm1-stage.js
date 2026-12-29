@@ -1262,7 +1262,7 @@
               cm.setAttribute('result', prevRes);
               flEl.appendChild(cm);
             }
-          } else if ((f.t === 'cv' || f.t === 'dm' || f.t === 'tb') && S && typeof S.appendSurfaceFilterToSvgFilter === 'function') {
+          } else if ((f.t === 'cv' || f.t === 'dm' || f.t === 'tb' || f.t === 'bv' || f.t === 'gg' || f.t === 'gb') && S && typeof S.appendSurfaceFilterToSvgFilter === 'function') {
             const stepState = { i: stepIdx };
             prevRes = S.appendSurfaceFilterToSvgFilter(this.doc, flEl, f, prevRes, stepState, fmtNum);
             stepIdx = stepState.i;

@@ -198,6 +198,7 @@
         case 'scale9grid': return clip._scale9Grid
           ? { x: clip._scale9Grid.x, y: clip._scale9Grid.y, width: clip._scale9Grid.width, height: clip._scale9Grid.height }
           : null;
+        case 'transform': return this._getOrCreateClipTransform ? this._getOrCreateClipTransform(clip) : undefined;
         case '_focusrect': return true;
         case '_soundbuftime': return 5;
         default: return undefined;
@@ -207,18 +208,18 @@
     _setClipProp(clip, prop, val) {
       const pl = String(prop).toLowerCase();
       switch (pl) {
-        case '_x': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_x'); if (clip._x !== n || !clip._scriptModifiedTransform) { clip._x = n; clip._scriptModifiedTransform = true; if (clip._markTransformDirty) { clip._markTransformDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
-        case '_y': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_y'); if (clip._y !== n || !clip._scriptModifiedTransform) { clip._y = n; clip._scriptModifiedTransform = true; if (clip._markTransformDirty) { clip._markTransformDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
-        case '_xscale': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_xscale'); if (clip._xscale !== n || !clip._scriptModifiedTransform) { clip._xscale = n; clip._scriptModifiedTransform = true; if (clip._markTransformDirty) { clip._markTransformDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
-        case '_yscale': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_yscale'); if (clip._yscale !== n || !clip._scriptModifiedTransform) { clip._yscale = n; clip._scriptModifiedTransform = true; if (clip._markTransformDirty) { clip._markTransformDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
-        case '_rotation': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_rotation'); if (clip._rotation !== n || !clip._scriptModifiedTransform) { clip._rotation = n; clip._scriptModifiedTransform = true; if (clip._markTransformDirty) { clip._markTransformDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
+        case '_x': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_x'); if (clip._x !== n || !clip._scriptModifiedTransform || clip._customMatrix) { clip._customMatrix = null; clip._x = n; clip._scriptModifiedTransform = true; if (clip._markTransformDirty) { clip._markTransformDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
+        case '_y': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_y'); if (clip._y !== n || !clip._scriptModifiedTransform || clip._customMatrix) { clip._customMatrix = null; clip._y = n; clip._scriptModifiedTransform = true; if (clip._markTransformDirty) { clip._markTransformDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
+        case '_xscale': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_xscale'); if (clip._xscale !== n || !clip._scriptModifiedTransform || clip._customMatrix) { clip._customMatrix = null; clip._xscale = n; clip._scriptModifiedTransform = true; if (clip._markTransformDirty) { clip._markTransformDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
+        case '_yscale': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_yscale'); if (clip._yscale !== n || !clip._scriptModifiedTransform || clip._customMatrix) { clip._customMatrix = null; clip._yscale = n; clip._scriptModifiedTransform = true; if (clip._markTransformDirty) { clip._markTransformDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
+        case '_rotation': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_rotation'); if (clip._rotation !== n || !clip._scriptModifiedTransform || clip._customMatrix) { clip._customMatrix = null; clip._rotation = n; clip._scriptModifiedTransform = true; if (clip._markTransformDirty) { clip._markTransformDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
         case '_alpha': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_alpha'); if (clip._alpha !== n || !clip._scriptModifiedAlpha) { clip._alpha = n; clip._scriptModifiedAlpha = true; if (clip._markSvgDirty) clip._markSvgDirty(); else clip.commitSvg(); } return true; }
         case '_visible': { const b = this._toBool(val); clip._scriptModifiedVisible = true; if (clip._visible !== b) { clip._visible = b; if (clip._markSubtreeDirty) { clip._markSubtreeDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
         case 'blendmode': { const name = this._normalizeBlendModeName(val); clip._blendMode = name; clip._scriptModifiedBlendMode = true; if (clip.svgEl) this._applyBlendMode(clip.svgEl, name); return true; }
         case 'filters': {
           clip._filters = Array.isArray(val) ? val.slice() : [];
           clip._scriptModifiedFilters = true;
-          if (clip.svgEl) this._applyVisualFx(clip.svgEl, clip.svgEl._swfFxCx || null, clip._filters.length > 0 ? clip._filters : null);
+          if (clip.svgEl) this._applyVisualFx(clip.svgEl, clip._scriptColorTransform || clip.svgEl._swfFxCx || null, clip._filters.length > 0 ? clip._filters : null);
           return true;
         }
         case 'scale9grid': {
@@ -226,6 +227,14 @@
           clip._scale9Grid = nextS9;
           clip._s9Dirty = true;
           if (clip._markSvgDirty) clip._markSvgDirty(); else if (clip.commitSvg) clip.commitSvg();
+          return true;
+        }
+        case 'transform': {
+          if (val && typeof val === 'object' && this._getOrCreateClipTransform) {
+            const tr = this._getOrCreateClipTransform(clip);
+            if (val.colorTransform) tr.colorTransform = val.colorTransform;
+            if (val.matrix) tr.matrix = val.matrix;
+          }
           return true;
         }
         case '_quality': this.setQuality(val); return true;
@@ -287,6 +296,7 @@
         case 'nextFrame': return () => clip.nextFrame();
         case 'prevFrame': return () => clip.prevFrame();
         case 'attachMovie': return (lnk, nm, d, init) => clip.attachMovie(lnk, nm, d, init);
+        case 'attachBitmap': return (bmp, d, snap, smooth) => clip.attachBitmap(bmp, d, snap, smooth);
         case 'duplicateMovieClip': return (nm, d, init) => clip.duplicateMovieClip(nm, d, init);
         case 'createEmptyMovieClip': return (nm, d) => clip.createEmptyMovieClip(nm, d);
         case 'createTextField': return (nm, d, x, y, w, h) => clip.createTextField(nm, d, x, y, w, h);
@@ -403,6 +413,10 @@
           const special = this._getClipProp(obj, key);
           if (special !== undefined) return special;
         }
+        const kl0 = key.toLowerCase();
+        if (kl0 === 'filters' || kl0 === 'blendmode' || kl0 === 'scale9grid' || kl0 === 'transform') {
+          return this._getClipProp(obj, kl0);
+        }
         if (key === 'enabled') return obj.enabled;
         if (key === 'useHandCursor') return obj.useHandCursor;
         if (this._hasAnyAccessors) {
@@ -427,7 +441,7 @@
           const kl = key.toLowerCase();
           const mcMethods = [
             'play', 'stop', 'gotoAndPlay', 'gotoAndStop', 'nextFrame', 'prevFrame',
-            'attachMovie', 'duplicateMovieClip', 'createEmptyMovieClip', 'createTextField', 'removeMovieClip',
+            'attachMovie', 'attachBitmap', 'duplicateMovieClip', 'createEmptyMovieClip', 'createTextField', 'removeMovieClip',
             'unloadMovie', 'swapDepths', 'getNextHighestDepth', 'getInstanceAtDepth', 'getDepth', 'getSWFVersion', 'hitTest',
             'getBounds', 'localToGlobal', 'globalToLocal', 'startDrag', 'stopDrag',
             'getBytesLoaded', 'getBytesTotal', 'clear', 'lineStyle', 'beginFill', 'endFill',
@@ -560,6 +574,9 @@
           return;
         }
         if (key.startsWith('_') && this._setClipProp(obj, key, val)) return;
+        if ((kl === 'filters' || kl === 'blendmode' || kl === 'scale9grid' || kl === 'transform') && this._setClipProp(obj, kl, val)) {
+          return;
+        }
         if (kl === 'enabled') {
           obj.enabled = this._toBool(val);
           obj._syncPointerEvents();

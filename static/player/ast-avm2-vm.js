@@ -687,7 +687,7 @@
               fe.setAttribute('result', prevRes);
               flEl.appendChild(fe);
             }
-          } else if ((f.t === 'cv' || f.t === 'dm' || f.t === 'tb') && SWF_SHARED && typeof SWF_SHARED.appendSurfaceFilterToSvgFilter === 'function') {
+          } else if ((f.t === 'cv' || f.t === 'dm' || f.t === 'tb' || f.t === 'gg' || f.t === 'gb') && SWF_SHARED && typeof SWF_SHARED.appendSurfaceFilterToSvgFilter === 'function') {
             prevRes = SWF_SHARED.appendSurfaceFilterToSvgFilter(this._doc, flEl, f, prevRes, stepState, fmtN);
           }
         }
@@ -967,6 +967,24 @@
         if (rec.a !== undefined && rec.a < 1) {
           part.alpha = rec.a;
         }
+        if (Array.isArray(rec.cx) && rec.cx.length >= 8 && part.transform && AS3ColorTransform) {
+          part.transform.colorTransform = new AS3ColorTransform(
+            rec.cx[0] / 256,
+            rec.cx[1] / 256,
+            rec.cx[2] / 256,
+            rec.cx[3] / 256,
+            rec.cx[4],
+            rec.cx[5],
+            rec.cx[6],
+            rec.cx[7]
+          );
+        }
+        if (Array.isArray(rec.fl) && rec.fl.length > 0) {
+          part.filters = rec.fl;
+        }
+        if (rec.bm && rec.bm > 1) {
+          part.blendMode = rec.bm;
+        }
         container.addChild(part);
       }
       return container;
@@ -997,7 +1015,14 @@
         if (!btn.downState && downState) btn.downState = downState;
         if (!btn.hitTestState && hitTestState) btn.hitTestState = hitTestState;
       }
+      if (def.snd) btn._buttonSounds = def.snd;
       return btn;
+    }
+
+    _playButtonSound(btn, slot) {
+      const snd = btn && btn._buttonSounds && btn._buttonSounds[slot];
+      if (!snd || !snd.id || !this._soundEngine) return;
+      this._soundEngine.playTimelineEvent(snd);
     }
 
     _resolveTimelineFrameEntries(timelineDef, frame1Based) {
@@ -1623,6 +1648,7 @@
               this._pressedTarget = target;
               if (target instanceof AS3SimpleButton && target.enabled) {
                 target._state = 'down';
+                this._playButtonSound(target, 'down');
               }
               if (target instanceof AS3TextField && isInputTextField(target)) {
                 this.stage.focus = target;
@@ -1634,7 +1660,9 @@
               const pressed = this._pressedTarget;
               this._pressedTarget = null;
               if (pressed instanceof AS3SimpleButton) {
-                pressed._state = pressed === target ? 'over' : 'up';
+                const overPressed = pressed === target || (pressed.enabled && pressed.hitTestPoint(this._mouseX, this._mouseY));
+                pressed._state = overPressed ? 'over' : 'up';
+                if (overPressed) this._playButtonSound(pressed, 'up');
               }
               target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_UP, true, false, lx, ly, this._mouseX, this._mouseY));
               let clickTarget = target;
@@ -1643,12 +1671,17 @@
               }
               clickTarget.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.CLICK, true, false, lx, ly, this._mouseX, this._mouseY));
             } else if (ev.kind === 'pointer-move') {
-              if (this._hoverTarget && this._hoverTarget !== target && this._hoverTarget instanceof AS3SimpleButton) {
-                this._hoverTarget._state = 'up';
+              const prevHover = this._hoverTarget;
+              if (prevHover && prevHover !== target && prevHover instanceof AS3SimpleButton) {
+                prevHover._state = 'up';
+                if (this._pressedTarget !== prevHover) this._playButtonSound(prevHover, 'out');
               }
               this._hoverTarget = target;
               if (target instanceof AS3SimpleButton && target.enabled) {
                 target._state = this._pressedTarget === target ? 'down' : 'over';
+                if (prevHover !== target && this._pressedTarget !== target) {
+                  this._playButtonSound(target, 'over');
+                }
               }
               target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_MOVE, true, false, lx, ly, this._mouseX, this._mouseY));
             } else if (ev.kind === 'wheel') {

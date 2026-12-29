@@ -159,7 +159,10 @@
             Math.round(next.ab),
           ];
           tgt._scriptColorTransform = cx;
-          vm._applyVisualFx(tgt.svgEl, cx, tgt._activeFilters || null);
+          const activeFl = (Array.isArray(tgt._filters) && tgt._filters.length > 0)
+            ? tgt._filters
+            : (tgt.svgEl._swfFxFilters || null);
+          vm._applyVisualFx(tgt.svgEl, cx, activeFl);
         }
       };
       FlashColor.prototype.getTransform = function () { return { ...this._transform }; };
@@ -253,14 +256,59 @@
       };
       FlashSound.prototype.getPan = function () { return this._pan; };
 
-      // Flash SharedObject in-memory stub
-      const SharedObjectObj = {
-        _stores: Object.create(null),
-        getLocal(name) {
-          if (!this._stores[name]) {
-            this._stores[name] = { data: Object.create(null), flush() { return true; }, clear() { this.data = Object.create(null); } };
+      // Flash SharedObject — offline-only localStorage persistence with safe in-memory fallback (zero network egress)
+      const _soMemStores = Object.create(null);
+      const _sanitizeAvm1SoKey = (name, localPath) => {
+        const cleanName = String(name || 'default').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96);
+        const cleanPath = String(localPath || '/').replace(/[^a-zA-Z0-9._/-]/g, '_').slice(0, 64);
+        return `ast_avm1_so_${cleanPath}_${cleanName}`;
+      };
+      const _readSoStorage = (key) => {
+        try {
+          if (typeof global !== 'undefined' && global.localStorage) {
+            const raw = global.localStorage.getItem(key);
+            if (typeof raw === 'string' && raw.length > 0) {
+              const obj = JSON.parse(raw);
+              if (obj && typeof obj === 'object' && !Array.isArray(obj)) return obj;
+            }
           }
-          return this._stores[name];
+        } catch (_) {}
+        return null;
+      };
+      const SharedObjectObj = {
+        _stores: _soMemStores,
+        getLocal(name, localPath) {
+          const key = _sanitizeAvm1SoKey(name, localPath);
+          if (!_soMemStores[key]) {
+            const restored = _readSoStorage(key);
+            const initialData = Object.assign(Object.create(null), restored || {});
+            _soMemStores[key] = {
+              _storageKey: key,
+              data: initialData,
+              getSize() {
+                try { return JSON.stringify(this.data || {}).length; } catch (_) { return 0; }
+              },
+              flush() {
+                try {
+                  const serialized = JSON.stringify(this.data || {});
+                  if (serialized.length > 512 * 1024) return 'pending';
+                  if (typeof global !== 'undefined' && global.localStorage) {
+                    try { global.localStorage.setItem(key, serialized); } catch (_) {}
+                  }
+                  return true;
+                } catch (_) {
+                  return false;
+                }
+              },
+              clear() {
+                this.data = Object.create(null);
+                if (typeof global !== 'undefined' && global.localStorage) {
+                  try { global.localStorage.removeItem(key); } catch (_) {}
+                }
+              },
+            };
+          }
+          return _soMemStores[key];
         },
       };
 
@@ -816,6 +864,8 @@
           this.x = Number(x) || 0;
           this.y = Number(y) || 0;
           this.clone = () => new flashGeom.Point(this.x, this.y);
+          this.offset = (dx, dy) => { this.x += Number(dx) || 0; this.y += Number(dy) || 0; };
+          this.equals = (p) => Boolean(p && Number(p.x) === this.x && Number(p.y) === this.y);
           return this;
         },
         Rectangle: function Rectangle(x, y, width, height) {
@@ -824,6 +874,8 @@
           this.width = Number(width) || 0;
           this.height = Number(height) || 0;
           this.clone = () => new flashGeom.Rectangle(this.x, this.y, this.width, this.height);
+          this.isEmpty = () => this.width <= 0 || this.height <= 0;
+          this.contains = (px, py) => px >= this.x && px < this.x + this.width && py >= this.y && py < this.y + this.height;
           return this;
         },
         Matrix: function Matrix(a, b, c, d, tx, ty) {
@@ -833,6 +885,52 @@
           this.d = d === undefined ? 1 : Number(d);
           this.tx = tx === undefined ? 0 : Number(tx);
           this.ty = ty === undefined ? 0 : Number(ty);
+          this.identity = () => { this.a = 1; this.b = 0; this.c = 0; this.d = 1; this.tx = 0; this.ty = 0; };
+          this.clone = () => new flashGeom.Matrix(this.a, this.b, this.c, this.d, this.tx, this.ty);
+          this.translate = (dx, dy) => { this.tx += Number(dx) || 0; this.ty += Number(dy) || 0; };
+          this.scale = (sx, sy) => {
+            const fx = Number(sx) || 0;
+            const fy = Number(sy) || 0;
+            this.a *= fx; this.c *= fx; this.tx *= fx;
+            this.b *= fy; this.d *= fy; this.ty *= fy;
+          };
+          this.rotate = (rad) => {
+            const cos = Math.cos(Number(rad) || 0);
+            const sin = Math.sin(Number(rad) || 0);
+            const a0 = this.a, b0 = this.b, c0 = this.c, d0 = this.d, tx0 = this.tx, ty0 = this.ty;
+            this.a = a0 * cos - b0 * sin;
+            this.b = a0 * sin + b0 * cos;
+            this.c = c0 * cos - d0 * sin;
+            this.d = c0 * sin + d0 * cos;
+            this.tx = tx0 * cos - ty0 * sin;
+            this.ty = tx0 * sin + ty0 * cos;
+          };
+          this.concat = (m) => {
+            if (!m) return;
+            const a0 = this.a, b0 = this.b, c0 = this.c, d0 = this.d, tx0 = this.tx, ty0 = this.ty;
+            this.a = a0 * m.a + b0 * m.c;
+            this.b = a0 * m.b + b0 * m.d;
+            this.c = c0 * m.a + d0 * m.c;
+            this.d = c0 * m.b + d0 * m.d;
+            this.tx = tx0 * m.a + ty0 * m.c + m.tx;
+            this.ty = tx0 * m.b + ty0 * m.d + m.ty;
+          };
+          this.invert = () => {
+            const det = this.a * this.d - this.b * this.c;
+            if (!Number.isFinite(det) || Math.abs(det) < 1e-12) { this.identity(); return; }
+            const a0 = this.a, b0 = this.b, c0 = this.c, d0 = this.d, tx0 = this.tx, ty0 = this.ty;
+            this.a = d0 / det;
+            this.b = -b0 / det;
+            this.c = -c0 / det;
+            this.d = a0 / det;
+            this.tx = (c0 * ty0 - d0 * tx0) / det;
+            this.ty = (b0 * tx0 - a0 * ty0) / det;
+          };
+          this.transformPoint = (pt) => {
+            const px = pt ? (Number(pt.x) || 0) : 0;
+            const py = pt ? (Number(pt.y) || 0) : 0;
+            return new flashGeom.Point(this.a * px + this.c * py + this.tx, this.b * px + this.d * py + this.ty);
+          };
           return this;
         },
         ColorTransform: function ColorTransform(rm, gm, bm, am, ro, go, bo, ao) {
@@ -844,10 +942,447 @@
           this.greenOffset = Number(go) || 0;
           this.blueOffset = Number(bo) || 0;
           this.alphaOffset = Number(ao) || 0;
+          this.concat = (second) => {
+            if (!second) return;
+            this.redOffset += this.redMultiplier * (Number(second.redOffset) || 0);
+            this.greenOffset += this.greenMultiplier * (Number(second.greenOffset) || 0);
+            this.blueOffset += this.blueMultiplier * (Number(second.blueOffset) || 0);
+            this.alphaOffset += this.alphaMultiplier * (Number(second.alphaOffset) || 0);
+            this.redMultiplier *= second.redMultiplier === undefined ? 1 : Number(second.redMultiplier);
+            this.greenMultiplier *= second.greenMultiplier === undefined ? 1 : Number(second.greenMultiplier);
+            this.blueMultiplier *= second.blueMultiplier === undefined ? 1 : Number(second.blueMultiplier);
+            this.alphaMultiplier *= second.alphaMultiplier === undefined ? 1 : Number(second.alphaMultiplier);
+          };
+          Object.defineProperty(this, 'rgb', {
+            enumerable: true,
+            configurable: true,
+            get: () => ((((this.redOffset | 0) & 0xff) << 16) | (((this.greenOffset | 0) & 0xff) << 8) | ((this.blueOffset | 0) & 0xff)) >>> 0,
+            set: (v) => {
+              const u = (Number(v) || 0) >>> 0;
+              this.redMultiplier = 0; this.greenMultiplier = 0; this.blueMultiplier = 0;
+              this.redOffset = (u >>> 16) & 0xff;
+              this.greenOffset = (u >>> 8) & 0xff;
+              this.blueOffset = u & 0xff;
+            },
+          });
           return this;
         },
-        Transform: makeMissingApiCtor('flash.geom.Transform', 'api'),
+        Transform: function Transform(mc) {
+          const target = typeof mc === 'string'
+            ? (vm._resolveTargetPath(mc, vm.rootClip) || null)
+            : (mc || null);
+          this._target = target;
+          const readColorTransform = (clip) => {
+            const cx = clip && (clip._scriptColorTransform || (clip.svgEl && clip.svgEl._swfFxCx));
+            if (Array.isArray(cx) && cx.length >= 8) {
+              return new flashGeom.ColorTransform(
+                cx[0] / 256, cx[1] / 256, cx[2] / 256, cx[3] / 256,
+                cx[4], cx[5], cx[6], cx[7]
+              );
+            }
+            return new flashGeom.ColorTransform(1, 1, 1, 1, 0, 0, 0, 0);
+          };
+          Object.defineProperties(this, {
+            colorTransform: {
+              enumerable: true,
+              configurable: true,
+              get() { return readColorTransform(target); },
+              set(ct) {
+                if (!target || !ct || typeof ct !== 'object') return;
+                const rm = ct.redMultiplier === undefined ? 1 : Number(ct.redMultiplier);
+                const gm = ct.greenMultiplier === undefined ? 1 : Number(ct.greenMultiplier);
+                const bm = ct.blueMultiplier === undefined ? 1 : Number(ct.blueMultiplier);
+                const am = ct.alphaMultiplier === undefined ? 1 : Number(ct.alphaMultiplier);
+                const ro = Number(ct.redOffset) || 0;
+                const go = Number(ct.greenOffset) || 0;
+                const bo = Number(ct.blueOffset) || 0;
+                const ao = Number(ct.alphaOffset) || 0;
+                const cx = [
+                  Math.round(rm * 256), Math.round(gm * 256), Math.round(bm * 256), Math.round(am * 256),
+                  Math.round(ro), Math.round(go), Math.round(bo), Math.round(ao),
+                ];
+                target._scriptColorTransform = cx;
+                if (target.svgEl) {
+                  const activeFl = (Array.isArray(target._filters) && target._filters.length > 0)
+                    ? target._filters
+                    : (target.svgEl._swfFxFilters || null);
+                  vm._applyVisualFx(target.svgEl, cx, activeFl);
+                }
+              },
+            },
+            concatenatedColorTransform: {
+              enumerable: true,
+              configurable: true,
+              get() {
+                const chain = [];
+                let cur = target;
+                let guard = 0;
+                while (cur && guard++ < 32) {
+                  chain.push(cur);
+                  cur = cur._parent || null;
+                }
+                const acc = new flashGeom.ColorTransform(1, 1, 1, 1, 0, 0, 0, 0);
+                for (let i = chain.length - 1; i >= 0; i--) {
+                  acc.concat(readColorTransform(chain[i]));
+                }
+                return acc;
+              },
+            },
+            matrix: {
+              enumerable: true,
+              configurable: true,
+              get() {
+                const m = target && typeof target.getLocalMatrix === 'function' ? target.getLocalMatrix() : IDENTITY_MAT;
+                return new flashGeom.Matrix(m[0], m[1], m[2], m[3], m[4], m[5]);
+              },
+              set(m) {
+                if (!target || !m || typeof m !== 'object') return;
+                const arr = [
+                  m.a === undefined ? 1 : Number(m.a),
+                  m.b === undefined ? 0 : Number(m.b),
+                  m.c === undefined ? 0 : Number(m.c),
+                  m.d === undefined ? 1 : Number(m.d),
+                  m.tx === undefined ? 0 : Number(m.tx),
+                  m.ty === undefined ? 0 : Number(m.ty),
+                ];
+                target._customMatrix = arr;
+                target._scriptModifiedTransform = true;
+                const dec = decomposeMat(arr);
+                target._x = dec.x;
+                target._y = dec.y;
+                target._xscale = dec.xscale;
+                target._yscale = dec.yscale;
+                target._rotation = dec.rotation;
+                if (typeof target._markTransformDirty === 'function') {
+                  target._markTransformDirty();
+                  target._markSvgDirty();
+                } else if (typeof target.commitSvg === 'function') {
+                  target.commitSvg();
+                }
+              },
+            },
+            concatenatedMatrix: {
+              enumerable: true,
+              configurable: true,
+              get() {
+                const m = target && typeof target.getWorldMatrix === 'function' ? target.getWorldMatrix() : IDENTITY_MAT;
+                return new flashGeom.Matrix(m[0], m[1], m[2], m[3], m[4], m[5]);
+              },
+            },
+            pixelBounds: {
+              enumerable: true,
+              configurable: true,
+              get() {
+                if (target && typeof target.getWorldBBox === 'function') {
+                  const bb = target.getWorldBBox(true);
+                  return new flashGeom.Rectangle(bb.x, bb.y, bb.w, bb.h);
+                }
+                return new flashGeom.Rectangle(0, 0, 0, 0);
+              },
+            },
+          });
+          return this;
+        },
       };
+      vm._getOrCreateClipTransform = (clip) => {
+        if (!clip) return new flashGeom.Transform(null);
+        if (!clip._transformObj) clip._transformObj = new flashGeom.Transform(clip);
+        return clip._transformObj;
+      };
+
+      // Pure-SVG Flash 8 flash.display.BitmapData (zero <canvas>, shared pure-JS PNG encoder)
+      function AVM1BitmapData(width, height, transparent, fillColor, embeddedEntry) {
+        const hasEmbedded = Boolean(embeddedEntry && embeddedEntry.u);
+        const rawW = Number(width) || (hasEmbedded ? Number(embeddedEntry.w) : 1);
+        const rawH = Number(height) || (hasEmbedded ? Number(embeddedEntry.h) : 1);
+        this._isBitmapData = true;
+        this.width = Math.max(1, Math.min(4096, Math.floor(rawW))) | 0;
+        this.height = Math.max(1, Math.min(4096, Math.floor(rawH))) | 0;
+        this.transparent = transparent === undefined ? true : Boolean(transparent);
+        const rawFill = fillColor === undefined ? 0xffffffff : (Number(fillColor) >>> 0);
+        this._fillColor = this.transparent ? rawFill : ((rawFill | 0xff000000) >>> 0);
+        this._pixels = null;
+        this._dataUrl = hasEmbedded ? String(embeddedEntry.u) : null;
+        this._alphaMaskUrl = hasEmbedded && embeddedEntry.a ? String(embeddedEntry.a) : null;
+        this._dirty = !hasEmbedded;
+        this._rev = 1;
+        this._disposed = false;
+        this._owners = null;
+        Object.defineProperty(this, 'rectangle', {
+          enumerable: true,
+          configurable: true,
+          get: () => new flashGeom.Rectangle(0, 0, this.width, this.height),
+        });
+        return this;
+      }
+      AVM1BitmapData.prototype._attachOwner = function (clip) {
+        if (!clip) return;
+        if (!this._owners) this._owners = new Set();
+        this._owners.add(clip);
+      };
+      AVM1BitmapData.prototype._detachOwner = function (clip) {
+        if (this._owners) this._owners.delete(clip);
+      };
+      AVM1BitmapData.prototype._ensurePixels = function () {
+        if (this._disposed) return null;
+        if (!this._pixels) {
+          this._pixels = new Uint32Array(this.width * this.height);
+          this._pixels.fill(this._fillColor);
+        }
+        return this._pixels;
+      };
+      AVM1BitmapData.prototype._touch = function () {
+        this._dirty = true;
+        this._dataUrl = null;
+        this._rev++;
+        if (this._owners) {
+          this._owners.forEach((clip) => {
+            if (clip && !clip._removed && typeof clip._markSvgDirty === 'function') {
+              clip._markSvgDirty();
+            }
+          });
+        }
+      };
+      AVM1BitmapData.prototype.dispose = function () {
+        this._pixels = null;
+        this._dataUrl = null;
+        this._disposed = true;
+        this.width = 0;
+        this.height = 0;
+        this._rev++;
+        if (this._owners) {
+          this._owners.forEach((clip) => {
+            if (clip && !clip._removed && typeof clip._markSvgDirty === 'function') {
+              clip._markSvgDirty();
+            }
+          });
+          this._owners.clear();
+        }
+      };
+      AVM1BitmapData.prototype.getPixel32 = function (x, y) {
+        const ix = x | 0, iy = y | 0;
+        if (this._disposed || ix < 0 || iy < 0 || ix >= this.width || iy >= this.height) return 0;
+        if (!this._pixels) return this._fillColor >>> 0;
+        return this._pixels[iy * this.width + ix] >>> 0;
+      };
+      AVM1BitmapData.prototype.getPixel = function (x, y) {
+        return this.getPixel32(x, y) & 0x00ffffff;
+      };
+      AVM1BitmapData.prototype.setPixel32 = function (x, y, color) {
+        const ix = x | 0, iy = y | 0;
+        if (this._disposed || ix < 0 || iy < 0 || ix >= this.width || iy >= this.height) return;
+        const px = this._ensurePixels();
+        const raw = Number(color) >>> 0;
+        px[iy * this.width + ix] = this.transparent ? raw : ((raw | 0xff000000) >>> 0);
+        this._touch();
+      };
+      AVM1BitmapData.prototype.setPixel = function (x, y, color) {
+        const ix = x | 0, iy = y | 0;
+        if (this._disposed || ix < 0 || iy < 0 || ix >= this.width || iy >= this.height) return;
+        const px = this._ensurePixels();
+        const idx = iy * this.width + ix;
+        const alpha = this.transparent ? (px[idx] & 0xff000000) : 0xff000000;
+        px[idx] = (alpha | (Number(color) & 0x00ffffff)) >>> 0;
+        this._touch();
+      };
+      AVM1BitmapData.prototype.fillRect = function (rect, color) {
+        if (this._disposed || !rect) return;
+        const x0 = Math.max(0, Math.floor(Number(rect.x) || 0));
+        const y0 = Math.max(0, Math.floor(Number(rect.y) || 0));
+        const x1 = Math.min(this.width, Math.floor((Number(rect.x) || 0) + (Number(rect.width) || 0)));
+        const y1 = Math.min(this.height, Math.floor((Number(rect.y) || 0) + (Number(rect.height) || 0)));
+        if (x1 <= x0 || y1 <= y0) return;
+        const raw = Number(color) >>> 0;
+        const c = this.transparent ? raw : ((raw | 0xff000000) >>> 0);
+        if (!this._pixels && x0 === 0 && y0 === 0 && x1 === this.width && y1 === this.height) {
+          this._fillColor = c;
+          this._touch();
+          return;
+        }
+        const px = this._ensurePixels();
+        for (let y = y0; y < y1; y++) {
+          px.fill(c, y * this.width + x0, y * this.width + x1);
+        }
+        this._touch();
+      };
+      AVM1BitmapData.prototype.copyPixels = function (srcBmd, srcRect, destPt, alphaBmd, alphaPt, mergeAlpha) {
+        if (this._disposed || !srcBmd || !srcBmd._isBitmapData || srcBmd._disposed || !srcRect || !destPt) return;
+        const sx0 = Math.floor(Number(srcRect.x) || 0);
+        const sy0 = Math.floor(Number(srcRect.y) || 0);
+        const sw = Math.floor(Number(srcRect.width) || 0);
+        const sh = Math.floor(Number(srcRect.height) || 0);
+        const dx0 = Math.floor(Number(destPt.x) || 0);
+        const dy0 = Math.floor(Number(destPt.y) || 0);
+        if (sw <= 0 || sh <= 0) return;
+        const dst = this._ensurePixels();
+        const rawSrc = srcBmd._ensurePixels();
+        const src = srcBmd === this ? new Uint32Array(rawSrc) : rawSrc;
+        const hasMask = Boolean(alphaBmd && alphaBmd._isBitmapData && !alphaBmd._disposed);
+        const maskPx = hasMask ? (alphaBmd === this ? new Uint32Array(dst) : alphaBmd._ensurePixels()) : null;
+        const ax0 = hasMask && alphaPt ? Math.floor(Number(alphaPt.x) || 0) : 0;
+        const ay0 = hasMask && alphaPt ? Math.floor(Number(alphaPt.y) || 0) : 0;
+        const doMerge = Boolean(mergeAlpha);
+        for (let ry = 0; ry < sh; ry++) {
+          const sy = sy0 + ry;
+          const dy = dy0 + ry;
+          if (sy < 0 || sy >= srcBmd.height || dy < 0 || dy >= this.height) continue;
+          const sRow = sy * srcBmd.width;
+          const dRow = dy * this.width;
+          const ay = hasMask ? (ay0 + ry) : 0;
+          const aRow = hasMask ? ay * alphaBmd.width : 0;
+          for (let rx = 0; rx < sw; rx++) {
+            const sx = sx0 + rx;
+            const dx = dx0 + rx;
+            if (sx < 0 || sx >= srcBmd.width || dx < 0 || dx >= this.width) continue;
+            let sp = src[sRow + sx] >>> 0;
+            let sa = (sp >>> 24) & 0xff;
+            if (hasMask) {
+              const ax = ax0 + rx;
+              const ma = (ax >= 0 && ax < alphaBmd.width && ay >= 0 && ay < alphaBmd.height)
+                ? ((maskPx[aRow + ax] >>> 24) & 0xff)
+                : 0;
+              sa = ((sa * ma) / 255) | 0;
+              sp = ((sa << 24) | (sp & 0x00ffffff)) >>> 0;
+            }
+            if (doMerge && sa < 255) {
+              if (sa === 0) continue;
+              const dp = dst[dRow + dx] >>> 0;
+              const inv = 255 - sa;
+              const da = (dp >>> 24) & 0xff;
+              const sr = (sp >>> 16) & 0xff, sg = (sp >>> 8) & 0xff, sb = sp & 0xff;
+              const dr = (dp >>> 16) & 0xff, dg = (dp >>> 8) & 0xff, db = dp & 0xff;
+              const outA = Math.min(255, sa + (((da * inv) / 255) | 0));
+              const r = Math.min(255, (((sr * sa + dr * inv) / 255) | 0));
+              const g = Math.min(255, (((sg * sa + dg * inv) / 255) | 0));
+              const b = Math.min(255, (((sb * sa + db * inv) / 255) | 0));
+              dst[dRow + dx] = (((this.transparent ? outA : 255) << 24) | (r << 16) | (g << 8) | b) >>> 0;
+            } else {
+              dst[dRow + dx] = this.transparent ? sp : ((sp | 0xff000000) >>> 0);
+            }
+          }
+        }
+        this._touch();
+      };
+      AVM1BitmapData.prototype.colorTransform = function (rect, ct) {
+        if (this._disposed || !rect || !ct) return;
+        const x0 = Math.max(0, Math.floor(Number(rect.x) || 0));
+        const y0 = Math.max(0, Math.floor(Number(rect.y) || 0));
+        const x1 = Math.min(this.width, Math.floor((Number(rect.x) || 0) + (Number(rect.width) || 0)));
+        const y1 = Math.min(this.height, Math.floor((Number(rect.y) || 0) + (Number(rect.height) || 0)));
+        if (x1 <= x0 || y1 <= y0) return;
+        const rm = ct.redMultiplier === undefined ? 1 : Number(ct.redMultiplier);
+        const gm = ct.greenMultiplier === undefined ? 1 : Number(ct.greenMultiplier);
+        const bm = ct.blueMultiplier === undefined ? 1 : Number(ct.blueMultiplier);
+        const am = ct.alphaMultiplier === undefined ? 1 : Number(ct.alphaMultiplier);
+        const ro = Number(ct.redOffset) || 0;
+        const go = Number(ct.greenOffset) || 0;
+        const bo = Number(ct.blueOffset) || 0;
+        const ao = Number(ct.alphaOffset) || 0;
+        const clampB = (v) => (v <= 0 ? 0 : (v >= 255 ? 255 : (v | 0)));
+        const px = this._ensurePixels();
+        for (let y = y0; y < y1; y++) {
+          const row = y * this.width;
+          for (let x = x0; x < x1; x++) {
+            const c = px[row + x] >>> 0;
+            const a = this.transparent ? clampB(((c >>> 24) & 0xff) * am + ao) : 255;
+            const r = clampB(((c >>> 16) & 0xff) * rm + ro);
+            const g = clampB(((c >>> 8) & 0xff) * gm + go);
+            const b = clampB((c & 0xff) * bm + bo);
+            px[row + x] = ((a << 24) | (r << 16) | (g << 8) | b) >>> 0;
+          }
+        }
+        this._touch();
+      };
+      AVM1BitmapData.prototype.getColorBoundsRect = function (mask, color, findColor) {
+        if (this._disposed) return new flashGeom.Rectangle(0, 0, 0, 0);
+        const m = Number(mask) >>> 0;
+        const target = ((Number(color) >>> 0) & m) >>> 0;
+        const wantMatch = findColor === undefined ? true : Boolean(findColor);
+        let minX = this.width, minY = this.height, maxX = -1, maxY = -1;
+        for (let y = 0; y < this.height; y++) {
+          for (let x = 0; x < this.width; x++) {
+            const v = (this.getPixel32(x, y) & m) >>> 0;
+            if (wantMatch ? v === target : v !== target) {
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX) return new flashGeom.Rectangle(0, 0, 0, 0);
+        return new flashGeom.Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1);
+      };
+      AVM1BitmapData.prototype.hitTest = function (firstPt, firstAlpha, secondObj, secondPt, secondAlpha) {
+        if (this._disposed || !firstPt || !secondObj) return false;
+        const fx = Math.floor(Number(firstPt.x) || 0);
+        const fy = Math.floor(Number(firstPt.y) || 0);
+        const a1 = Number(firstAlpha) >>> 0;
+        if (secondObj._isBitmapData && !secondObj._disposed) {
+          const sx = secondPt ? Math.floor(Number(secondPt.x) || 0) : 0;
+          const sy = secondPt ? Math.floor(Number(secondPt.y) || 0) : 0;
+          const a2 = secondAlpha === undefined ? 1 : (Number(secondAlpha) >>> 0);
+          const x0 = Math.max(fx, sx);
+          const y0 = Math.max(fy, sy);
+          const x1 = Math.min(fx + this.width, sx + secondObj.width);
+          const y1 = Math.min(fy + this.height, sy + secondObj.height);
+          for (let wy = y0; wy < y1; wy++) {
+            for (let wx = x0; wx < x1; wx++) {
+              if (((this.getPixel32(wx - fx, wy - fy) >>> 24) & 0xff) >= a1 &&
+                  ((secondObj.getPixel32(wx - sx, wy - sy) >>> 24) & 0xff) >= a2) {
+                return true;
+              }
+            }
+          }
+          return false;
+        }
+        if (typeof secondObj.width === 'number' && typeof secondObj.height === 'number') {
+          const x0 = Math.max(0, Math.floor(secondObj.x || 0) - fx);
+          const y0 = Math.max(0, Math.floor(secondObj.y || 0) - fy);
+          const x1 = Math.min(this.width, Math.ceil((secondObj.x || 0) + secondObj.width) - fx);
+          const y1 = Math.min(this.height, Math.ceil((secondObj.y || 0) + secondObj.height) - fy);
+          for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) {
+              if (((this.getPixel32(x, y) >>> 24) & 0xff) >= a1) return true;
+            }
+          }
+          return false;
+        }
+        const px = Math.floor(Number(secondObj.x) || 0) - fx;
+        const py = Math.floor(Number(secondObj.y) || 0) - fy;
+        if (px < 0 || py < 0 || px >= this.width || py >= this.height) return false;
+        return ((this.getPixel32(px, py) >>> 24) & 0xff) >= a1;
+      };
+      AVM1BitmapData.prototype.clone = function () {
+        const copy = new AVM1BitmapData(this.width, this.height, this.transparent, this._fillColor);
+        if (this._pixels) {
+          copy._pixels = new Uint32Array(this._pixels);
+          copy._dirty = true;
+        } else if (this._dataUrl) {
+          copy._dataUrl = this._dataUrl;
+          copy._alphaMaskUrl = this._alphaMaskUrl;
+          copy._dirty = false;
+        }
+        return copy;
+      };
+      AVM1BitmapData.prototype.toDataUrl = function () {
+        if (this._disposed || this.width <= 0 || this.height <= 0) return '';
+        if (!this._dirty && this._dataUrl) return this._dataUrl;
+        if (S && typeof S.encodeRgbaToPngDataUrl === 'function') {
+          this._dataUrl = S.encodeRgbaToPngDataUrl(this.width, this.height, this._pixels, this._fillColor);
+          this._dirty = false;
+          return this._dataUrl;
+        }
+        return '';
+      };
+      AVM1BitmapData.loadBitmap = function (linkageId) {
+        const charId = vm._lookupExport(String(linkageId || ''));
+        if (charId === undefined) return null;
+        const bmEntry = vm.program && vm.program.bm && vm.program.bm[charId];
+        if (!bmEntry || !bmEntry.u) return null;
+        return new AVM1BitmapData(bmEntry.w || 1, bmEntry.h || 1, true, 0xffffffff, bmEntry);
+      };
+
       const flashFilters = {
         BitmapFilter: function BitmapFilter() { return this; },
         BlurFilter: function BlurFilter(blurX, blurY, quality) {
@@ -913,12 +1448,64 @@
           this.alpha = alpha === undefined ? 0 : Number(alpha);
           return this;
         },
-        BevelFilter: makeMissingApiCtor('flash.filters.BevelFilter', 'api'),
-        GradientGlowFilter: makeMissingApiCtor('flash.filters.GradientGlowFilter', 'api'),
-        GradientBevelFilter: makeMissingApiCtor('flash.filters.GradientBevelFilter', 'api'),
+        BevelFilter: function BevelFilter(distance, angle, highlightColor, highlightAlpha, shadowColor, shadowAlpha, blurX, blurY, strength, quality, type, knockout) {
+          this.t = 'bv';
+          this.distance = this.d = distance === undefined ? 4 : Number(distance);
+          this.angle = this.ang = angle === undefined ? 45 : Number(angle);
+          this.highlightColor = highlightColor === undefined ? 0xffffff : Number(highlightColor);
+          this.highlightAlpha = highlightAlpha === undefined ? 1 : Number(highlightAlpha);
+          this.shadowColor = shadowColor === undefined ? 0x000000 : Number(shadowColor);
+          this.shadowAlpha = shadowAlpha === undefined ? 1 : Number(shadowAlpha);
+          this.hc = rgbHex(this.highlightColor);
+          this.sc = rgbHex(this.shadowColor);
+          this.blurX = this.bx = blurX === undefined ? 4 : Number(blurX);
+          this.blurY = this.by = blurY === undefined ? 4 : Number(blurY);
+          this.strength = strength === undefined ? 1 : Number(strength);
+          this.quality = quality === undefined ? 1 : Number(quality);
+          this.type = type || 'inner';
+          this.knockout = Boolean(knockout);
+          return this;
+        },
+        GradientGlowFilter: function GradientGlowFilter(distance, angle, colors, alphas, ratios, blurX, blurY, strength, quality, type, knockout) {
+          this.t = 'gg';
+          this.distance = this.d = distance === undefined ? 4 : Number(distance);
+          this.angle = this.ang = angle === undefined ? 45 : Number(angle);
+          this.colors = Array.isArray(colors) ? colors.slice() : [0x38bdf8];
+          this.alphas = Array.isArray(alphas) ? alphas.slice() : [1];
+          this.ratios = Array.isArray(ratios) ? ratios.slice() : [255];
+          const primaryCol = this.colors.length > 0 ? this.colors[this.colors.length - 1] : 0x38bdf8;
+          this.c = rgbHex(primaryCol);
+          this.alpha = this.alphas.length > 0 ? Number(this.alphas[this.alphas.length - 1]) : 1;
+          this.blurX = this.bx = blurX === undefined ? 4 : Number(blurX);
+          this.blurY = this.by = blurY === undefined ? 4 : Number(blurY);
+          this.strength = strength === undefined ? 1 : Number(strength);
+          this.quality = quality === undefined ? 1 : Number(quality);
+          this.type = type || 'inner';
+          this.knockout = Boolean(knockout);
+          return this;
+        },
+        GradientBevelFilter: function GradientBevelFilter(distance, angle, colors, alphas, ratios, blurX, blurY, strength, quality, type, knockout) {
+          this.t = 'gb';
+          this.distance = this.d = distance === undefined ? 4 : Number(distance);
+          this.angle = this.ang = angle === undefined ? 45 : Number(angle);
+          this.colors = Array.isArray(colors) ? colors.slice() : [0x000000, 0xffffff];
+          this.alphas = Array.isArray(alphas) ? alphas.slice() : [1, 1];
+          this.ratios = Array.isArray(ratios) ? ratios.slice() : [0, 255];
+          this.hc = rgbHex(this.colors[this.colors.length - 1] ?? 0xffffff);
+          this.sc = rgbHex(this.colors[0] ?? 0x000000);
+          this.highlightAlpha = this.alphas[this.alphas.length - 1] ?? 1;
+          this.shadowAlpha = this.alphas[0] ?? 1;
+          this.blurX = this.bx = blurX === undefined ? 4 : Number(blurX);
+          this.blurY = this.by = blurY === undefined ? 4 : Number(blurY);
+          this.strength = strength === undefined ? 1 : Number(strength);
+          this.quality = quality === undefined ? 1 : Number(quality);
+          this.type = type || 'inner';
+          this.knockout = Boolean(knockout);
+          return this;
+        },
       };
       g.flash = {
-        display: makeFlashPkgStub('flash.display', ['BitmapData'], 'api'),
+        display: { BitmapData: AVM1BitmapData },
         geom: flashGeom,
         filters: flashFilters,
         net: makeFlashPkgStub('flash.net', ['FileReference', 'FileReferenceList'], 'api'),

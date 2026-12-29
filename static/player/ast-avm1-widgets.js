@@ -611,6 +611,12 @@
         if (rec.a !== undefined && rec.a < 1) {
           wrap.setAttribute('opacity', fmtNum(rec.a));
         }
+        if ((rec.cx || rec.fl) && typeof vm._applyVisualFx === 'function') {
+          vm._applyVisualFx(wrap, rec.cx || null, rec.fl || null);
+        }
+        if (rec.bm && rec.bm > 1 && typeof vm._applyBlendMode === 'function') {
+          vm._applyBlendMode(wrap, rec.bm);
+        }
         const inner = vm._instantiateStaticCharSvg(rec.c);
         if (inner) wrap.appendChild(inner);
         return wrap;
@@ -682,6 +688,7 @@
           if (typeof fn === 'function') this._vm._invokeValue(fn, this, []);
         } else {
           this._setState('over');
+          this._playButtonSound('over');
           this._fireCondition(BTN_IDLE_TO_OVER_UP);
           const fn = this._getEventHandler('onRollOver');
           if (typeof fn === 'function') this._vm._invokeValue(fn, this, []);
@@ -698,6 +705,7 @@
           const fn = this._getEventHandler('onDragOut');
           if (typeof fn === 'function') this._vm._invokeValue(fn, this, []);
         } else {
+          this._playButtonSound('out');
           this._fireCondition(BTN_OVER_UP_TO_IDLE);
           const fn = this._getEventHandler('onRollOut');
           if (typeof fn === 'function') this._vm._invokeValue(fn, this, []);
@@ -716,6 +724,7 @@
         this._isMouseOver = true;
         this._vm._pressedInteractive = this;
         this._setState('down');
+        this._playButtonSound('down');
         this._fireCondition(BTN_OVER_UP_TO_OVER_DOWN | BTN_IDLE_TO_OVER_DOWN);
         const fn = this._getEventHandler('onPress');
         if (typeof fn === 'function') this._vm._invokeValue(fn, this, []);
@@ -735,6 +744,7 @@
         this._vm._beginEventBudget();
         this._setState('over');
         if (wasPressed) {
+          this._playButtonSound('up');
           this._fireCondition(BTN_OVER_DOWN_TO_OVER_UP);
           const fn = this._getEventHandler('onRelease');
           if (typeof fn === 'function') this._vm._invokeValue(fn, this, []);
@@ -746,6 +756,7 @@
         const prevFrame = this._vm.rootClip ? this._vm.rootClip._currentframe : 1;
         const prevPlaying = this._vm.rootClip ? this._vm.rootClip._playing : false;
         this._setState(this._isMouseOver ? 'over' : 'up');
+        this._playButtonSound('up');
         this._fireCondition(BTN_OVER_DOWN_TO_OVER_UP);
         const fn = this._getEventHandler('onRelease');
         if (typeof fn === 'function') this._vm._invokeValue(fn, this, []);
@@ -852,6 +863,24 @@
       this._upGroup.setAttribute('display', showUp ? 'inline' : 'none');
       if (this._hasOver) this._overGroup.setAttribute('display', showOver ? 'inline' : 'none');
       if (this._hasDown) this._downGroup.setAttribute('display', showDown ? 'inline' : 'none');
+    }
+
+    _playButtonSound(slot) {
+      const snd = this.def && this.def.snd && this.def.snd[slot];
+      if (!snd || !snd.id || !this._vm) return;
+      if (snd.stop && typeof this._vm._stopSwfSound === 'function') {
+        this._vm._stopSwfSound(snd.id);
+        return;
+      }
+      if (typeof this._vm._playSwfSound === 'function') {
+        this._vm._playSwfSound(snd.id, {
+          loops: snd.loops || 1,
+          noMultiple: Boolean(snd.noMult),
+          inPt: snd.inPt,
+          outPt: snd.outPt,
+          env: snd.env,
+        });
+      }
     }
 
     _fireCondition(mask) {

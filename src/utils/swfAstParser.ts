@@ -16,6 +16,7 @@
  */
 
 import {
+  parseDefineButtonSoundTag,
   parseDefineSoundTag,
   parseStartSoundTag,
   parseStartSound2Tag,
@@ -172,6 +173,8 @@ export async function transpileSwfToAst(
     const morphShapes: SwfMorphShape[] = [];
     const sprites = new Map<number, SwfSpriteDefinition>();
     const buttons = new Map<number, SwfButtonDefinition>();
+    const pendingButtonSounds = new Map<number, NonNullable<SwfButtonDefinition['sounds']>>();
+    const pendingButtonCxforms = new Map<number, SwfColorTransform>();
     const editTexts = new Map<number, SwfEditTextDef>();
     const vectorFonts = new Map<number, SwfVectorFontDef>();
     let staticTextCount = 0;
@@ -478,7 +481,52 @@ export async function transpileSwfToAst(
         // DefineButton (Tag 7) / DefineButton2 (Tag 34)
         try {
           const btnDef = parseDefineButton(reader, nextTagOffset, tagType === 34, currentFrame, effectiveFileLength);
+          const pendingSnd = pendingButtonSounds.get(btnDef.buttonId);
+          if (pendingSnd) {
+            btnDef.sounds = pendingSnd;
+            pendingButtonSounds.delete(btnDef.buttonId);
+          }
+          const pendingCx = pendingButtonCxforms.get(btnDef.buttonId);
+          if (pendingCx) {
+            for (const rec of btnDef.records) {
+              if (!rec.cxform) rec.cxform = pendingCx;
+            }
+            pendingButtonCxforms.delete(btnDef.buttonId);
+          }
           buttons.set(btnDef.buttonId, btnDef);
+        } catch {
+          bucketErrors.assets++;
+        }
+      } else if (tagType === 17) {
+        // DefineButtonSound (Tag 17): Up/Over/Down/Release button transition audio
+        try {
+          const parsedBtnSnd = parseDefineButtonSoundTag(payload, reader.offset, nextTagOffset);
+          if (parsedBtnSnd) {
+            const targetBtn = buttons.get(parsedBtnSnd.buttonId);
+            if (targetBtn) {
+              targetBtn.sounds = parsedBtnSnd.sounds;
+            } else {
+              pendingButtonSounds.set(parsedBtnSnd.buttonId, parsedBtnSnd.sounds);
+            }
+          }
+        } catch {
+          bucketErrors.assets++;
+        }
+      } else if (tagType === 23) {
+        // DefineButtonCxform (Tag 23): ColorTransform for DefineButton (Tag 7)
+        try {
+          if (reader.offset + 2 <= nextTagOffset) {
+            const btnId = reader.readUI16();
+            const cx = reader.readCXForm(false);
+            const targetBtn = buttons.get(btnId);
+            if (targetBtn) {
+              for (const rec of targetBtn.records) {
+                if (!rec.cxform) rec.cxform = cx;
+              }
+            } else {
+              pendingButtonCxforms.set(btnId, cx);
+            }
+          }
         } catch {
           bucketErrors.assets++;
         }

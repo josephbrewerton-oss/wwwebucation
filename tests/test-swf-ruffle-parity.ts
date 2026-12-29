@@ -317,7 +317,7 @@ function createAvm1Sandbox() {
   };
   const sandbox: any = {
     console, Math, Date, Number, String, Boolean, Array, Object, Map, Set, RegExp, JSON,
-    Uint8Array, Float32Array, Int16Array, DataView, ArrayBuffer, TextDecoder, parseInt, parseFloat, isNaN, isFinite,
+    Uint8Array, Int8Array, Uint16Array, Int16Array, Uint32Array, Int32Array, Float32Array, Float64Array, DataView, ArrayBuffer, TextDecoder, TextEncoder, parseInt, parseFloat, isNaN, isFinite,
     atob: (s: string) => Buffer.from(s, 'base64').toString('binary'),
     btoa: (s: string) => Buffer.from(s, 'binary').toString('base64'),
     performance: { now: () => Date.now() },
@@ -326,7 +326,7 @@ function createAvm1Sandbox() {
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
   loadAvm1RuntimeIntoSandbox(sandbox);
-  return { ASTAVM1Runtime: sandbox.ASTAVM1Runtime, mockDoc };
+  return { ASTAVM1Runtime: sandbox.ASTAVM1Runtime, mockDoc, sb: sandbox };
 }
 
 function extractSwfVmB64(astSource: string): string {
@@ -1873,16 +1873,16 @@ async function testSwfRuntimeFailureWatchdog() {
 
   // 1b. Blank + external-dependent + unsupported Flash API AVM1 SWF -> verdict: 'cannot-play' + missingApis populated
   avm1Posted.length = 0;
-  // Frame 1 DoAction: new LocalConnection(); new flash.display.BitmapData(10, 10); getURL("http://example.invalid/shell.swf", "_self"); stop();
+  // Frame 1 DoAction: new LocalConnection(); new flash.net.FileReference(); getURL("http://example.invalid/shell.swf", "_self"); stop();
   const blockedUrlAction = [
     ...actionPush([{ t: 'int', v: 0 }, { t: 'str', v: 'LocalConnection' }]),
     0x40, 0x17, // ActionNewObject LocalConnection + Pop
-    ...actionPush([{ t: 'int', v: 10 }, { t: 'int', v: 10 }, { t: 'int', v: 2 }, { t: 'str', v: 'flash' }]),
+    ...actionPush([{ t: 'int', v: 0 }, { t: 'str', v: 'flash' }]),
     0x1c, // ActionGetVariable flash
-    ...actionPush([{ t: 'str', v: 'display' }]),
-    0x4e, // ActionGetMember display
-    ...actionPush([{ t: 'str', v: 'BitmapData' }]),
-    0x53, 0x17, // ActionNewMethod BitmapData + Pop
+    ...actionPush([{ t: 'str', v: 'net' }]),
+    0x4e, // ActionGetMember net
+    ...actionPush([{ t: 'str', v: 'FileReference' }]),
+    0x53, 0x17, // ActionNewMethod FileReference + Pop
     ...actionPush([{ t: 'str', v: '_self' }, { t: 'str', v: 'http://example.invalid/shell.swf' }, { t: 'int', v: 2 }, { t: 'str', v: 'getURL' }]),
     0x3d, 0x17, // ActionCallFunction getURL + Pop
     0x07, 0x00,
@@ -1903,7 +1903,7 @@ async function testSwfRuntimeFailureWatchdog() {
   assert.equal(bad1Msg.report.visibleNodes, 0, 'Blank AVM1 SWF must report visibleNodes === 0');
   assert.ok(bad1Msg.report.externalCalls.some((c: string) => c.includes('getURL')), 'Broken AVM1 SWF must record blocked getURL call');
   assert.ok(bad1Msg.report.missingApis.includes('LocalConnection'), `AVM1 watchdog must record LocalConnection in missingApis, got ${JSON.stringify(bad1Msg.report.missingApis)}`);
-  assert.ok(bad1Msg.report.missingApis.includes('flash.display.BitmapData'), `AVM1 watchdog must record flash.display.BitmapData in missingApis, got ${JSON.stringify(bad1Msg.report.missingApis)}`);
+  assert.ok(bad1Msg.report.missingApis.includes('flash.net.FileReference'), `AVM1 watchdog must record flash.net.FileReference in missingApis, got ${JSON.stringify(bad1Msg.report.missingApis)}`);
   assert.ok(bad1Msg.report.reasons.length >= 1, 'Broken AVM1 SWF must include human-readable reasons');
   rtBad1.destroy();
 
@@ -4054,6 +4054,312 @@ async function testSwfSkillStealingAndNativeGestureTakeover() {
   console.log('✓ Test 19 passed: SWF Skill-Stealing & Native Gesture Takeover (actor-phase-rig, morph-mask-reveal, arcade-wave-loop, & zero-VM arrow-mover takeover)');
 }
 
+// ============================================================================
+// TEST 20: Phase 3 — Tag 90 DefineBitsJPEG4 + Alpha Masking, Tag 17 DefineButtonSound
+//          + Tag 23 DefineButtonCxform, and AVM1 Flash 8 APIs (BitmapData + attachBitmap,
+//          Transform, Bevel/GradientGlow/GradientBevel Filters, Persistent SharedObject)
+// ============================================================================
+async function testSwfPhase3MediaButtonsAndFlash8Apis() {
+  // 1) Synthetic JPEG with real SOF0 header (4x4) + zlib BitmapAlphaData -> Tag 90 (JPEG4) & Tag 35 (JPEG3)
+  const fakeJpeg4x4 = new Uint8Array([
+    0xff, 0xd8, // SOI
+    0xff, 0xc0, 0x00, 0x0b, // SOF0, len=11
+    0x08, // 8-bit precision
+    0x00, 0x04, // height = 4
+    0x00, 0x04, // width = 4
+    0x01, 0x01, 0x11, 0x00, // 1 component
+    0xff, 0xd9, // EOI
+  ]);
+  const alphaBytes = new Uint8Array(16);
+  for (let i = 0; i < 8; i++) alphaBytes[i] = 255;
+  for (let i = 8; i < 16; i++) alphaBytes[i] = 0;
+  const zlibAlpha = zlib.deflateSync(Buffer.from(alphaBytes));
+
+  // Tag 90: CharacterID(UI16=40) + AlphaDataOffset(UI32=jpegLen) + DeblockParam(UI16=0x0100) + JPEG + zlibAlpha
+  const jpeg4Tag = makeTag(90, [
+    ...u16le(40),
+    ...u32le(fakeJpeg4x4.length),
+    ...u16le(0x0100),
+    ...Array.from(fakeJpeg4x4),
+    ...Array.from(zlibAlpha),
+  ]);
+  // Tag 35: CharacterID(UI16=41) + AlphaDataOffset(UI32=jpegLen) + JPEG + zlibAlpha
+  const jpeg3Tag = makeTag(35, [
+    ...u16le(41),
+    ...u32le(fakeJpeg4x4.length),
+    ...Array.from(fakeJpeg4x4),
+    ...Array.from(zlibAlpha),
+  ]);
+
+  // Tag 14 DefineSound (charId=30 & 31: uncompressed 8-bit mono 5512Hz PCM, 8 samples)
+  const pcm30 = makeTag(14, [...u16le(30), 0x30, ...u32le(8), 128, 160, 192, 160, 128, 96, 64, 96]);
+  const pcm31 = makeTag(14, [...u16le(31), 0x30, ...u32le(8), 128, 200, 220, 180, 128, 80, 40, 80]);
+
+  // Tag 7 DefineButton (charId=10) referencing shape 5 (placed at Up/Over/Down/Hit)
+  const shape5 = makeTag(2, [
+    ...u16le(5),
+    0x00, // minimal bounds byte
+    0x00, // 0 fill styles
+    0x00, // 0 line styles
+    0x00, // 0 fill/line bits
+    0x00, // end shape
+  ]);
+  const btn7 = makeTag(7, [
+    ...u16le(10),
+    0x0f, // Up|Over|Down|Hit
+    ...u16le(5),
+    ...u16le(1), // depth 1
+    ...encodeIdentityMatrix(0, 0),
+    0x00, // end records
+    0x00, // end actions
+  ]);
+  // Tag 23 DefineButtonCxform (buttonId=10, CXFORM RGB: hasAdd=1, hasMult=1, nbits=9 -> redMult=128, greenMult=256, blueMult=256, redAdd=64, greenAdd=0, blueAdd=0)
+  // Bit-pack: 1 (hasAdd), 1 (hasMult), 1001 (nbits=9), then 6 x 9-bit signed ints:
+  // 128 = 010000000, 256 = 011111111 (255), 255 = 011111111, 64 = 001000000, 0 = 000000000, 0 = 000000000
+  const packBits = (pairs: Array<[number, number]>): number[] => {
+    const out: number[] = [];
+    let cur = 0, used = 0;
+    for (const [val, bits] of pairs) {
+      for (let b = bits - 1; b >= 0; b--) {
+        cur = (cur << 1) | ((val >>> b) & 1);
+        used++;
+        if (used === 8) { out.push(cur); cur = 0; used = 0; }
+      }
+    }
+    if (used > 0) out.push(cur << (8 - used));
+    return out;
+  };
+  const cxBytes = packBits([
+    [1, 1], [1, 1], [9, 4],
+    [128, 9], [255, 9], [255, 9],
+    [64, 9], [0, 9], [0, 9],
+  ]);
+  const btnCxTag = makeTag(23, [...u16le(10), ...cxBytes]);
+
+  // Tag 17 DefineButtonSound (buttonId=10: out=0, over=30 (flags=0), down=31 (flags=0), up=0)
+  const btnSndTag = makeTag(17, [
+    ...u16le(10),
+    ...u16le(0),  // out: none
+    ...u16le(30), 0x00, // over: soundId=30, SoundInfo flags=0
+    ...u16le(31), 0x00, // down: soundId=31, SoundInfo flags=0
+    ...u16le(0),  // up: none
+  ]);
+
+  // Tag 56 ExportAssets: "HeroBmp" -> 40
+  const expTag = makeTag(56, [...u16le(1), ...u16le(40), ...cstr('HeroBmp')]);
+
+  // Place button 10 at depth 1 + simple DoAction stop() so AVM1 VM is emitted
+  const placeBtn = makeTag(26, [0x02, ...u16le(1), ...u16le(10)]);
+  const doStop = makeTag(12, [0x07, 0x00]);
+
+  const phase3Swf = buildSwf([
+    jpeg4Tag,
+    jpeg3Tag,
+    pcm30,
+    pcm31,
+    shape5,
+    btn7,
+    btnCxTag,
+    btnSndTag,
+    expTag,
+    placeBtn,
+    doStop,
+    makeTag(1, []),
+  ], { width: 320, height: 240, fps: 30, version: 10 });
+
+  const parsed = await transpileSwfToAst(
+    phase3Swf.buffer.slice(phase3Swf.byteOffset, phase3Swf.byteOffset + phase3Swf.byteLength),
+    'phase3-media-buttons.swf',
+    { preferNativeIntentLift: false }
+  );
+  assert.equal(parsed.success, true, `Phase 3 SWF transpile failed: ${parsed.error}`);
+  const vmMatch = parsed.astSource.match(/:swf-vm\s+"([^"]+)"/);
+  assert.ok(vmMatch, 'Phase 3 test SWF must emit (:swf-vm "...")');
+  const rawData = vmMatch![1];
+  const vmProg = rawData.startsWith('gz:')
+    ? JSON.parse(zlib.gunzipSync(Buffer.from(rawData.slice(3), 'base64')).toString('utf8'))
+    : JSON.parse(Buffer.from(rawData, 'base64').toString('utf8'));
+
+  // Verify Tag 90 JPEG4 & Tag 35 JPEG3 extraction + exact 4x4 SOF0 dims + alpha mask PNG URI
+  assert.ok(vmProg.bm && vmProg.bm[40], 'Tag 90 DefineBitsJPEG4 (charId=40) must decode into vmProg.bm');
+  assert.equal(vmProg.bm[40].w, 4, 'Tag 90 JPEG4 width must be read from JPEG SOF0 header');
+  assert.equal(vmProg.bm[40].h, 4, 'Tag 90 JPEG4 height must be read from JPEG SOF0 header');
+  assert.ok(vmProg.bm[40].u.startsWith('data:image/jpeg;base64,'), 'Tag 90 JPEG4 must carry JPEG data URI');
+  assert.ok(vmProg.bm[40].a && vmProg.bm[40].a.startsWith('data:image/png;base64,'), 'Tag 90 JPEG4 must encode zlib BitmapAlphaData as PNG mask URI');
+  assert.ok(vmProg.bm[41] && vmProg.bm[41].w === 4 && vmProg.bm[41].h === 4 && vmProg.bm[41].a?.startsWith('data:image/png;base64,'), 'Tag 35 JPEG3 must also produce 4x4 alpha mask PNG URI');
+
+  // Verify Tag 17 DefineButtonSound & Tag 23 DefineButtonCxform emission
+  assert.ok(vmProg.bt && vmProg.bt[10], 'DefineButton (charId=10) must be serialized in vmProg.bt');
+  assert.equal(vmProg.bt[10].snd?.over?.id, 30, 'Tag 17 DefineButtonSound over transition must reference soundId 30');
+  assert.equal(vmProg.bt[10].snd?.down?.id, 31, 'Tag 17 DefineButtonSound down transition must reference soundId 31');
+  assert.ok(Array.isArray(vmProg.bt[10].r?.[0]?.cx) && vmProg.bt[10].r[0].cx.length === 8, 'Tag 23 DefineButtonCxform must attach 8-element cx array onto button records');
+  assert.equal(vmProg.bt[10].r[0].cx[0], 128, 'DefineButtonCxform redMult must equal 128');
+  assert.equal(vmProg.bt[10].r[0].cx[4], 64, 'DefineButtonCxform redAdd must equal 64');
+
+  // 2) Mount in AVM1 with bitmap pattern referencing charId=40 -> verify luminance <mask> + button audio + cxform filter
+  vmProg.bp = [{ id: 'swf-pat-jpeg4', b: 40, m: [1, 0, 0, 1, 0, 0] }];
+  const mockStore = new Map<string, string>();
+  const mockLocalStorage = {
+    getItem: (k: string) => (mockStore.has(k) ? mockStore.get(k)! : null),
+    setItem: (k: string, v: string) => { mockStore.set(k, String(v)); },
+    removeItem: (k: string) => { mockStore.delete(k); },
+  };
+  const avm1Sb = createAvm1Sandbox();
+  avm1Sb.sb.localStorage = mockLocalStorage;
+  const stageA1 = new MockSvgNode('svg');
+  const rtA1 = new avm1Sb.ASTAVM1Runtime(Buffer.from(JSON.stringify(vmProg)).toString('base64'), { engine: { vars: {} } });
+  rtA1.mount(stageA1, stageA1);
+
+  // Check luminance <mask> in <defs> and mask="url(#...)" on <pattern><image>
+  const a1Defs = rtA1.defsEl.children || [];
+  const a1Mask = a1Defs.find((el: any) => el.tagName === 'mask' && el.getAttribute('id') === 'swf-pat-jpeg4-amask');
+  const a1Pat = a1Defs.find((el: any) => el.tagName === 'pattern' && el.getAttribute('id') === 'swf-pat-jpeg4');
+  assert.ok(a1Mask && a1Mask.getAttribute('mask-type') === 'luminance', 'AVM1 must emit luminance <mask> for JPEG4 alpha channel');
+  assert.ok(a1Pat && a1Pat.children[0]?.getAttribute('mask') === 'url(#swf-pat-jpeg4-amask)', 'AVM1 bitmap <pattern><image> must reference its luminance <mask>');
+
+  // Trigger AVM1 button hover ('over' -> sound 30) and press ('down' -> sound 31)
+  const a1BtnSlot = rtA1.rootClip._childrenByDepth.get(1);
+  assert.ok(a1BtnSlot && a1BtnSlot.obj && a1BtnSlot.obj._isButton, 'AVM1 button must mount at depth 1');
+  const a1Btn = a1BtnSlot.obj;
+  assert.ok(
+    a1Btn._upGroup.children[0]?.getAttribute('filter')?.startsWith('url(#avm1-fx-'),
+    'AVM1 button record must render Tag 23 DefineButtonCxform as SVG filter'
+  );
+  a1Btn._onEnter();
+  a1Btn._onDown({});
+  const a1PlayedIds = rtA1._soundLog.filter((e: any) => e.op === 'start').map((e: any) => e.id);
+  assert.ok(a1PlayedIds.includes(30), `AVM1 DefineButtonSound over must play sound 30, log=${JSON.stringify(rtA1._soundLog)}`);
+  assert.ok(a1PlayedIds.includes(31), `AVM1 DefineButtonSound down must play sound 31, log=${JSON.stringify(rtA1._soundLog)}`);
+
+  // 3) Exercise AVM1 Flash 8 APIs: BitmapData + attachBitmap, Transform, Bevel/GradientGlow/GradientBevel filters, Persistent SharedObject
+  const g = rtA1._global;
+  const hero = rtA1.rootClip.createEmptyMovieClip('hero', 5);
+
+  // 3a. BitmapData pixel ops + loadBitmap + attachBitmap live pure-SVG <image>
+  const bmd = new g.flash.display.BitmapData(4, 4, true, 0xff112233);
+  assert.equal(bmd.getPixel32(0, 0), 0xff112233);
+  bmd.setPixel32(1, 2, 0x80ff00aa);
+  assert.equal(bmd.getPixel32(1, 2), 0x80ff00aa);
+  assert.equal(bmd.getPixel(1, 2), 0xff00aa);
+  bmd.fillRect(new g.flash.geom.Rectangle(2, 2, 2, 2), 0xff00ff00);
+  assert.equal(bmd.getPixel32(3, 3), 0xff00ff00);
+  const bmdCopy = new g.flash.display.BitmapData(4, 4, true, 0x00000000);
+  bmdCopy.copyPixels(bmd, new g.flash.geom.Rectangle(0, 0, 4, 4), new g.flash.geom.Point(0, 0));
+  assert.equal(bmdCopy.getPixel32(3, 3), 0xff00ff00);
+  const loadedBmp = g.flash.display.BitmapData.loadBitmap('HeroBmp');
+  assert.ok(loadedBmp && loadedBmp.width === 4 && loadedBmp.height === 4 && loadedBmp._alphaMaskUrl?.startsWith('data:image/png;base64,'), 'BitmapData.loadBitmap must resolve ExportAssets JPEG4 with alpha mask');
+
+  rtA1._getMember(hero, 'attachBitmap')(bmd, 1, 'auto', false);
+  const bmpImgEl = hero.svgEl.children.find((el: any) => el.tagName === 'image' && el.getAttribute('data-avm1-bitmap') === '1');
+  assert.ok(bmpImgEl && bmpImgEl.getAttribute('href')?.startsWith('data:image/png;base64,'), 'MovieClip.attachBitmap must attach pure-SVG <image> with PNG data URI');
+  const firstHref = bmpImgEl.getAttribute('href');
+  bmd.setPixel32(0, 0, 0xffff0000);
+  hero.commitSvg();
+  assert.notEqual(bmpImgEl.getAttribute('href'), firstHref, 'Mutating BitmapData must auto-refresh attached SVG <image> href');
+
+  // 3b. flash.geom.Transform via hero.transform (colorTransform + skewed matrix + pixelBounds)
+  const tr = rtA1._getMember(hero, 'transform');
+  assert.ok(tr, 'hero.transform must return a live flash.geom.Transform');
+  tr.colorTransform = new g.flash.geom.ColorTransform(0.5, 1, 1, 1, 40, 0, 0, 0);
+  assert.equal(tr.colorTransform.redOffset, 40);
+  assert.ok(Math.abs(tr.colorTransform.redMultiplier - 0.5) < 0.01);
+  assert.ok(hero.svgEl.getAttribute('filter')?.startsWith('url(#avm1-fx-'), 'Transform.colorTransform must apply SVG <feColorMatrix> filter');
+  tr.matrix = new g.flash.geom.Matrix(1, 0.25, 0, 1, 50, 75);
+  hero.commitSvg();
+  assert.equal(hero.svgEl.getAttribute('transform'), 'matrix(1 0.25 0 1 50 75)', 'Transform.matrix must preserve 2D affine skew on SVG element');
+  assert.equal(hero._x, 50);
+  assert.equal(hero._y, 75);
+  assert.ok(tr.pixelBounds && tr.pixelBounds.width > 0, 'Transform.pixelBounds must return non-empty Rectangle for attached bitmap');
+
+  // 3c. BevelFilter, GradientGlowFilter, GradientBevelFilter -> pure-SVG <feDropShadow> (0 missing APIs!)
+  const bv = new g.flash.filters.BevelFilter(4, 45, 0xffffff, 0.9, 0x000000, 0.9, 4, 4);
+  const gg = new g.flash.filters.GradientGlowFilter(2, 45, [0x000000, 0x38bdf8], [0, 1], [0, 255], 6, 6);
+  const gb = new g.flash.filters.GradientBevelFilter(3, 45, [0x111111, 0xffeeaa], [0.8, 0.9], [0, 255], 4, 4);
+  rtA1._setMember(hero, 'filters', [bv, gg, gb]);
+  const fxFilterId = (hero.svgEl.getAttribute('filter') || '').replace(/^url\(#|\)$/g, '');
+  const fxFilterNode = (rtA1.defsEl.children || []).find((el: any) => el.getAttribute('id') === fxFilterId);
+  assert.ok(fxFilterNode, 'Bevel/GradientGlow/GradientBevel must materialize SVG <filter> in <defs>');
+  const dsCount = (fxFilterNode.children || []).filter((c: any) => c.tagName === 'feDropShadow').length;
+  assert.ok(dsCount >= 5, `Expected >=5 <feDropShadow> primitives for Bevel(2)+GradientGlow(1)+GradientBevel(2), got ${dsCount}`);
+  assert.equal(rtA1._rtMissingApis.size, 0, `Phase 3 Flash 8 APIs must record ZERO missing APIs, got: ${Array.from(rtA1._rtMissingApis).join(', ')}`);
+
+  // 3d. Persistent SharedObject across separate AVM1 VM sessions
+  const so1 = g.SharedObject.getLocal('phase3Save');
+  so1.data.level = 7;
+  so1.data.hero = 'Aurelia';
+  assert.equal(so1.flush(), true, 'AVM1 SharedObject.flush() must return true');
+  assert.ok(so1.getSize() > 10, 'AVM1 SharedObject.getSize() must report serialized byte size');
+  rtA1.destroy();
+
+  const avm1Sb2 = createAvm1Sandbox();
+  avm1Sb2.sb.localStorage = mockLocalStorage;
+  const rtA1b = new avm1Sb2.ASTAVM1Runtime(Buffer.from(JSON.stringify(vmProg)).toString('base64'), { engine: { vars: {} } });
+  const so2 = rtA1b._global.SharedObject.getLocal('phase3Save');
+  assert.equal(so2.data.level, 7, 'AVM1 SharedObject must persist & restore data across sessions via localStorage');
+  assert.equal(so2.data.hero, 'Aurelia');
+  so2.clear();
+  assert.equal(mockStore.size, 0, 'AVM1 SharedObject.clear() must remove persisted key from localStorage');
+  rtA1b.destroy();
+
+  // 4) AVM2 parity check: JPEG4 alpha luminance <mask> + DefineButtonSound playback on AS3SimpleButton
+  const mockDocA2 = {
+    createElementNS: (_ns: string, tag: string) => new MockSvgNode(tag),
+    createElement: (tag: string) => new MockSvgNode(tag),
+  };
+  const sbA2: any = {
+    console, Math, Date, Number, String, Boolean, Array, Object, Map, Set, RegExp, JSON,
+    Uint8Array, Int8Array, Uint16Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array,
+    DataView, ArrayBuffer, TextDecoder, TextEncoder, parseInt, parseFloat, isNaN, isFinite,
+    atob: (s: string) => Buffer.from(s, 'base64').toString('binary'),
+    btoa: (s: string) => Buffer.from(s, 'binary').toString('base64'),
+    performance: { now: () => Date.now() },
+    document: mockDocA2,
+    module: { exports: {} },
+  };
+  sbA2.globalThis = sbA2;
+  sbA2.window = sbA2;
+  loadAvm2RuntimeIntoSandbox(sbA2);
+  const { ASTAVM2Runtime } = sbA2.module.exports;
+
+  const avm2Phase3Prog = {
+    v: 1, swfVer: 10, fps: 30, w: 320, h: 240, bg: '#000000', fc: 1,
+    l: [], abc: [], sc: {},
+    bm: vmProg.bm,
+    bp: vmProg.bp,
+    sn: vmProg.sn,
+    sh: vmProg.sh,
+    bt: vmProg.bt,
+    sp: {}, et: {},
+    fr: [[{ d: 1, c: 10 }]],
+  };
+  const stageA2 = new MockSvgNode('svg');
+  const rtA2 = new ASTAVM2Runtime(avm2Phase3Prog, { engine: { vars: {} }, doc: mockDocA2 });
+  rtA2.mount(stageA2, stageA2);
+
+  const a2Defs = rtA2._defsEl.children || [];
+  const a2Mask = a2Defs.find((el: any) => el.tagName === 'mask' && el.getAttribute('id') === 'swf-pat-jpeg4-amask');
+  const a2Pat = a2Defs.find((el: any) => el.tagName === 'pattern' && el.getAttribute('id') === 'swf-pat-jpeg4');
+  assert.ok(a2Mask && a2Mask.getAttribute('mask-type') === 'luminance', 'AVM2 must emit luminance <mask> for JPEG4 alpha channel');
+  assert.ok(a2Pat && a2Pat.children[0]?.getAttribute('mask') === 'url(#swf-pat-jpeg4-amask)', 'AVM2 bitmap <pattern><image> must reference its luminance <mask>');
+
+  const a2Btn = rtA2.rootDoc._timelineByDepth.get(1)?.child;
+  assert.ok(a2Btn && a2Btn._buttonSounds?.over?.id === 30, 'AVM2 AS3SimpleButton must attach DefineButtonSound descriptors');
+  const a2SoundCalls: number[] = [];
+  const origPlayEvt = rtA2._soundEngine.playTimelineEvent.bind(rtA2._soundEngine);
+  rtA2._soundEngine.playTimelineEvent = (ev: any) => {
+    if (ev && ev.id) a2SoundCalls.push(ev.id);
+    return origPlayEvt(ev);
+  };
+  a2Btn._state = 'over';
+  rtA2._playButtonSound(a2Btn, 'over');
+  a2Btn._state = 'down';
+  rtA2._playButtonSound(a2Btn, 'down');
+  assert.deepEqual(a2SoundCalls, [30, 31], 'AVM2 AS3SimpleButton must trigger over (30) and down (31) DefineButtonSound audio');
+  rtA2.destroy();
+
+  console.log('✓ Test 20 passed: Phase 3 — Tag 90 JPEG4 Alpha Masking, Tag 17 DefineButtonSound, Tag 23 DefineButtonCxform, & AVM1 BitmapData/Transform/Filters/SharedObject');
+}
+
 (async () => {
   await testSwfSoundEngine();
   await testPureSvgVisualFx();
@@ -4074,6 +4380,7 @@ async function testSwfSkillStealingAndNativeGestureTakeover() {
   await testAvm1TextFieldBoundsAndJpegTablesDefineBits();
   await testSwfPlacementReplacementAndMorphMaskInterpolation();
   await testSwfSkillStealingAndNativeGestureTakeover();
+  await testSwfPhase3MediaButtonsAndFlash8Apis();
   console.log('ALL RUFFLE-PARITY SWF ENGINE TESTS PASSED!');
   process.exit(0);
 })();

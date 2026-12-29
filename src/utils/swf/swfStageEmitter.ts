@@ -2425,12 +2425,33 @@ export async function emitSwfStageAndAst(
       });
       const vmButtons: Record<number, any> = {};
       buttons.forEach((btn, bid) => {
-        vmButtons[bid] = {
+        const bObj: any = {
           r: btn.records.map((rec) => {
             const o: any = { s: rec.states, c: rec.characterId, d: rec.depth };
             const cm = compactMat(rec.matrix);
             if (cm) o.m = cm;
-            if (rec.cxform && Math.abs(rec.cxform.alpha - 1) > 0.001) o.a = Number(formatNum(rec.cxform.alpha));
+            if (rec.cxform) {
+              if (Math.abs(rec.cxform.alpha - 1) > 0.001) o.a = Number(formatNum(rec.cxform.alpha));
+              const hasRgbTransform =
+                rec.cxform.rMult !== 256 ||
+                rec.cxform.gMult !== 256 ||
+                rec.cxform.bMult !== 256 ||
+                rec.cxform.rAdd !== 0 ||
+                rec.cxform.gAdd !== 0 ||
+                rec.cxform.bAdd !== 0;
+              if (hasRgbTransform) {
+                o.cx = [
+                  rec.cxform.rMult,
+                  rec.cxform.gMult,
+                  rec.cxform.bMult,
+                  rec.cxform.aMult,
+                  rec.cxform.rAdd,
+                  rec.cxform.gAdd,
+                  rec.cxform.bAdd,
+                  rec.cxform.aAdd,
+                ];
+              }
+            }
             if (rec.filters && rec.filters.length > 0) o.fl = rec.filters;
             if (rec.blendMode && rec.blendMode > 1) o.bm = rec.blendMode;
             return o;
@@ -2439,6 +2460,10 @@ export async function emitSwfStageAndAst(
             .filter((a) => a.actionRecord && a.actionRecord.rawBytecodeB64)
             .map((a) => ({ f: a.conditionFlags, k: a.keyCode || 0, bi: internBytecode(a.actionRecord.rawBytecodeB64!) })),
         };
+        if (btn.sounds && Object.keys(btn.sounds).length > 0) {
+          bObj.snd = btn.sounds;
+        }
+        vmButtons[bid] = bObj;
       });
       const vmSprites: Record<number, any> = {};
       sprites.forEach((sp, sid) => {
@@ -2495,8 +2520,12 @@ export async function emitSwfStageAndAst(
       }
       if (startSounds.length > 0) vmProgram.sf = startSounds;
       if (bitmaps.size > 0) {
-        const vmBitmaps: Record<number, { w?: number; h?: number; u: string }> = {};
-        bitmaps.forEach((b, id) => { vmBitmaps[id] = { w: b.w, h: b.h, u: b.uri }; });
+        const vmBitmaps: Record<number, { w?: number; h?: number; u: string; a?: string }> = {};
+        bitmaps.forEach((b, id) => {
+          const entry: { w?: number; h?: number; u: string; a?: string } = { w: b.w, h: b.h, u: b.uri };
+          if (b.alphaUri) entry.a = b.alphaUri;
+          vmBitmaps[id] = entry;
+        });
         vmProgram.bm = vmBitmaps;
       }
       if (binaryDatas.size > 0) {
@@ -2792,10 +2821,6 @@ ${keyframesAst}
 
     if (binaryDataTagCount > 0 && binaryDatas.size < binaryDataTagCount) {
       suspectReasons.push(`Tag 87 DefineBinaryData (${binaryDataTagCount - binaryDatas.size} oversized payload(s) truncated)`);
-    }
-    const partialMediaTags = skippedTagIds.filter((id) => id === 90);
-    if (partialMediaTags.length > 0) {
-      suspectReasons.push(`partially unsupported media/font tag(s): ${partialMediaTags.join(', ')}`);
     }
     if (totalBucketErrors > 0) {
       suspectReasons.push(`${totalBucketErrors} tag decode error(s) recovered safely`);

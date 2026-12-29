@@ -1288,7 +1288,7 @@
             fe.setAttribute('result', prevRes);
             flEl.appendChild(fe);
           }
-        } else if ((f.t === 'cv' || f.t === 'dm' || f.t === 'tb') && typeof options.appendSurfaceFilter === 'function') {
+        } else if ((f.t === 'cv' || f.t === 'dm' || f.t === 'tb' || f.t === 'gg' || f.t === 'gb') && typeof options.appendSurfaceFilter === 'function') {
           prevRes = options.appendSurfaceFilter(doc, flEl, f, prevRes, stepState, _fmtFxN);
         }
       }

@@ -338,6 +338,9 @@
     }
 
     getLocalMatrix() {
+      if (this._customMatrix) {
+        return this._customMatrix;
+      }
       if (this._scriptModifiedTransform) {
         if (
           !this._lmValid ||
@@ -774,6 +777,25 @@
       } else {
         this._s9Dirty = false;
       }
+      if (this._hasAttachedBitmaps && this._childrenByDepth && this._childrenByDepth.size > 0) {
+        this._childrenByDepth.forEach((slot) => {
+          if (!slot || !slot.bitmapData || !slot.svgEl) return;
+          const bmd = slot.bitmapData;
+          if (bmd._rev !== slot.bitmapRev) {
+            slot.bitmapRev = bmd._rev;
+            if (bmd._disposed || bmd.width <= 0 || bmd.height <= 0) {
+              slot.svgEl.setAttribute('display', 'none');
+            } else {
+              const url = bmd.toDataUrl();
+              if (url) slot.svgEl.setAttribute('href', url);
+              slot.svgEl.setAttribute('width', String(bmd.width));
+              slot.svgEl.setAttribute('height', String(bmd.height));
+              if (typeof slot.svgEl.removeAttribute === 'function') slot.svgEl.removeAttribute('display');
+              slot.bbox = [0, 0, bmd.width, bmd.height];
+            }
+          }
+        });
+      }
       const alphaClamped = this._alpha <= 0 ? 0 : (this._alpha >= 100 ? 1 : this._alpha / 100);
       if (alphaClamped !== this._lastAlphaNum) {
         this._lastAlphaNum = alphaClamped;
@@ -1001,8 +1023,8 @@
               this._vm._updateMorphPathEl(slot.morphPathEl, slot.charId, nextRatio);
             }
           }
-          // Apply RGB ColorTransform & Flash 8+ SVG filters (unless script Color override is active)
-          if (slot.svgEl && !(slot.obj && slot.obj._scriptColorTransform)) {
+          // Apply RGB ColorTransform & Flash 8+ SVG filters (unless script Color/filters override is active)
+          if (slot.svgEl && !(slot.obj && (slot.obj._scriptColorTransform || slot.obj._scriptModifiedFilters))) {
             this._vm._applyVisualFx(slot.svgEl, e.cx || null, e.fl || null);
           }
           // Apply PlaceObject3 blendMode (unless overridden by script)
@@ -1195,6 +1217,9 @@
       this._vm._treeVersion++;
       if (slot.maskEl && slot.maskEl.parentNode) {
         slot.maskEl.parentNode.removeChild(slot.maskEl);
+      }
+      if (slot.bitmapData && typeof slot.bitmapData._detachOwner === 'function') {
+        slot.bitmapData._detachOwner(this);
       }
       if (slot.obj) {
         if (slot.obj._isMovieClip) slot.obj.destroy();
@@ -1501,6 +1526,74 @@
         this._reorderSvgChildren();
       }
       return mc;
+    }
+
+    attachBitmap(bmp, depth, pixelSnapping, smoothing) {
+      if (!bmp || !bmp._isBitmapData || bmp._disposed) return;
+      const d = Math.floor(Number(depth) || 0) + AS_DEPTH_OFFSET;
+      if (!this._childrenByDepth.has(d)) {
+        if (this._childrenByDepth.size >= MAX_CHILDREN_PER_CLIP) return;
+      }
+      this._removeSlotAtDepth(d);
+      const isAscending = this._maxDomDepth !== null && d > this._maxDomDepth;
+      const wasEmpty = this._childrenByDepth.size === 0;
+      const imgEl = createSvgEl(this._vm.doc, 'image');
+      imgEl.setAttribute('data-avm1-bitmap', '1');
+      imgEl.setAttribute('x', '0');
+      imgEl.setAttribute('y', '0');
+      imgEl.setAttribute('width', String(bmp.width));
+      imgEl.setAttribute('height', String(bmp.height));
+      imgEl.setAttribute('preserveAspectRatio', 'none');
+      if (!smoothing) imgEl.setAttribute('image-rendering', 'pixelated');
+      const url = bmp.toDataUrl();
+      if (url) imgEl.setAttribute('href', url);
+      if (bmp._alphaMaskUrl && this._vm.defsEl) {
+        const maskId = `avm1-bmd-amask-${++this._vm._maskCounter}`;
+        const maskEl = createSvgEl(this._vm.doc, 'mask');
+        maskEl.setAttribute('id', maskId);
+        maskEl.setAttribute('data-swf-vm-def', '1');
+        maskEl.setAttribute('maskUnits', 'userSpaceOnUse');
+        maskEl.setAttribute('mask-type', 'luminance');
+        maskEl.setAttribute('x', '0');
+        maskEl.setAttribute('y', '0');
+        maskEl.setAttribute('width', String(bmp.width));
+        maskEl.setAttribute('height', String(bmp.height));
+        const mImg = createSvgEl(this._vm.doc, 'image');
+        mImg.setAttribute('href', bmp._alphaMaskUrl);
+        mImg.setAttribute('width', String(bmp.width));
+        mImg.setAttribute('height', String(bmp.height));
+        mImg.setAttribute('preserveAspectRatio', 'none');
+        maskEl.appendChild(mImg);
+        this._vm.defsEl.appendChild(maskEl);
+        imgEl.setAttribute('mask', `url(#${maskId})`);
+      }
+      const slot = {
+        depth: d,
+        charId: 0,
+        isDynamic: true,
+        obj: null,
+        bitmapData: bmp,
+        bitmapRev: bmp._rev,
+        svgEl: imgEl,
+        svgOuter: imgEl,
+        matrix: null,
+        bbox: [0, 0, bmp.width, bmp.height],
+        maskId: null,
+      };
+      this._hasAttachedBitmaps = true;
+      if (typeof bmp._attachOwner === 'function') bmp._attachOwner(this);
+      this._childrenByDepth.set(d, slot);
+      this._childrenDirty = true;
+      this._markSubtreeDirty();
+      this._markStepActive();
+      this._vm._treeVersion++;
+      const hostEl = this._dynamicLayerEl || this.svgEl;
+      hostEl.appendChild(imgEl);
+      if (isAscending || wasEmpty) {
+        this._maxDomDepth = d;
+      } else {
+        this._reorderSvgChildren();
+      }
     }
 
     removeMovieClip() {

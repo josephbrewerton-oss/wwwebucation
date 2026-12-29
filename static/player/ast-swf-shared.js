@@ -1587,7 +1587,237 @@
       return dRes;
     }
 
+    const toFilterColor = (c, fallback) => {
+      if (typeof c === 'string' && c.length > 0) return c;
+      if (typeof c === 'number' && Number.isFinite(c)) {
+        return '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0');
+      }
+      return fallback;
+    };
+
+    if (f.t === 'bv' || f.t === 'gb') {
+      const rad = ((Number(f.angle ?? f.ang) || 45) * Math.PI) / 180;
+      const dist = Number(f.distance ?? f.d) || 4;
+      const bx = Number(f.blurX ?? f.bx) || 4;
+      const by = Number(f.blurY ?? f.by) || 4;
+      const cols = Array.isArray(f.colors) && f.colors.length > 0 ? f.colors : null;
+      const alphas = Array.isArray(f.alphas) && f.alphas.length > 0 ? f.alphas : null;
+      const hiCol = toFilterColor(
+        f.hc ?? f.highlightColor ?? (cols ? cols[cols.length - 1] : undefined),
+        '#ffffff'
+      );
+      const shCol = toFilterColor(
+        f.sc ?? f.shadowColor ?? (cols ? cols[0] : undefined),
+        '#000000'
+      );
+      const hiAlpha = f.highlightAlpha !== undefined
+        ? Number(f.highlightAlpha)
+        : (alphas ? Number(alphas[alphas.length - 1]) : 0.8);
+      const shAlpha = f.shadowAlpha !== undefined
+        ? Number(f.shadowAlpha)
+        : (alphas ? Number(alphas[0]) : 0.8);
+      const dx = Math.cos(rad) * dist;
+      const dy = Math.sin(rad) * dist;
+      const std = fmt(Math.max(0.5, (bx + by) / 4));
+
+      const feHi = doc.createElementNS(SVG_NS, 'feDropShadow');
+      feHi.setAttribute('in', prevRes);
+      feHi.setAttribute('dx', fmt(-dx));
+      feHi.setAttribute('dy', fmt(-dy));
+      feHi.setAttribute('stdDeviation', std);
+      feHi.setAttribute('flood-color', hiCol);
+      feHi.setAttribute('flood-opacity', fmt(Number.isFinite(hiAlpha) ? hiAlpha : 0.8));
+      const hiRes = nextRes();
+      feHi.setAttribute('result', hiRes);
+      flEl.appendChild(feHi);
+
+      const feSh = doc.createElementNS(SVG_NS, 'feDropShadow');
+      feSh.setAttribute('in', hiRes);
+      feSh.setAttribute('dx', fmt(dx));
+      feSh.setAttribute('dy', fmt(dy));
+      feSh.setAttribute('stdDeviation', std);
+      feSh.setAttribute('flood-color', shCol);
+      feSh.setAttribute('flood-opacity', fmt(Number.isFinite(shAlpha) ? shAlpha : 0.8));
+      const shRes = nextRes();
+      feSh.setAttribute('result', shRes);
+      flEl.appendChild(feSh);
+      return shRes;
+    }
+
+    if (f.t === 'gg') {
+      const rad = ((Number(f.angle ?? f.ang) || 45) * Math.PI) / 180;
+      const dist = Number(f.distance ?? f.d) || 0;
+      const bx = Number(f.blurX ?? f.bx) || 6;
+      const by = Number(f.blurY ?? f.by) || 6;
+      const cols = Array.isArray(f.colors) && f.colors.length > 0 ? f.colors : null;
+      const alphas = Array.isArray(f.alphas) && f.alphas.length > 0 ? f.alphas : null;
+      const glowCol = toFilterColor(
+        f.c ?? f.color ?? (cols ? cols[cols.length - 1] : undefined),
+        '#38bdf8'
+      );
+      const glowAlpha = f.alpha !== undefined
+        ? Number(f.alpha)
+        : (alphas ? Number(alphas[alphas.length - 1]) : 0.9);
+      const fe = doc.createElementNS(SVG_NS, 'feDropShadow');
+      fe.setAttribute('in', prevRes);
+      fe.setAttribute('dx', fmt(Math.cos(rad) * dist));
+      fe.setAttribute('dy', fmt(Math.sin(rad) * dist));
+      fe.setAttribute('stdDeviation', fmt(Math.max(0.5, (bx + by) / 4)));
+      fe.setAttribute('flood-color', glowCol);
+      fe.setAttribute('flood-opacity', fmt(Number.isFinite(glowAlpha) ? glowAlpha : 0.9));
+      const gRes = nextRes();
+      fe.setAttribute('result', gRes);
+      flEl.appendChild(fe);
+      return gRes;
+    }
+
     return prevRes;
+  }
+
+  let _pngCrcTable = null;
+  function _pngCrc32(buf, start, len) {
+    if (!_pngCrcTable) {
+      _pngCrcTable = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        _pngCrcTable[n] = c >>> 0;
+      }
+    }
+    let crc = 0xffffffff;
+    const end = start + len;
+    for (let i = start; i < end; i++) {
+      crc = _pngCrcTable[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  /**
+   * Pure-JS zero-dependency RGBA PNG encoder (zero <canvas>, works in browser & Node).
+   * Accepts an optional 0xAARRGGBB Uint32Array pixel buffer or a solid 0xAARRGGBB color.
+   */
+  function encodeRgbaToPngDataUrl(width, height, argbPixels, solidArgb) {
+    const w = Math.max(1, width | 0);
+    const h = Math.max(1, height | 0);
+    const rowBytes = 1 + w * 4;
+    const rawLen = rowBytes * h;
+    const maxBlock = 65535;
+    const numBlocks = Math.max(1, Math.ceil(rawLen / maxBlock));
+    const zlibLen = 2 + rawLen + numBlocks * 5 + 4;
+    const totalLen = 8 + 25 + 12 + zlibLen + 12;
+    const out = new Uint8Array(totalLen);
+    const dv = new DataView(out.buffer);
+    let p = 0;
+    out.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], p);
+    p += 8;
+
+    const writeChunk = (typeStr, payloadLen, fillFn) => {
+      dv.setUint32(p, payloadLen, false);
+      p += 4;
+      const typeStart = p;
+      out[p++] = typeStr.charCodeAt(0);
+      out[p++] = typeStr.charCodeAt(1);
+      out[p++] = typeStr.charCodeAt(2);
+      out[p++] = typeStr.charCodeAt(3);
+      fillFn(p);
+      p += payloadLen;
+      dv.setUint32(p, _pngCrc32(out, typeStart, 4 + payloadLen), false);
+      p += 4;
+    };
+
+    writeChunk('IHDR', 13, (off) => {
+      dv.setUint32(off, w, false);
+      dv.setUint32(off + 4, h, false);
+      out[off + 8] = 8;
+      out[off + 9] = 6;
+      out[off + 10] = 0;
+      out[off + 11] = 0;
+      out[off + 12] = 0;
+    });
+
+    writeChunk('IDAT', zlibLen, (off) => {
+      let q = off;
+      out[q++] = 0x78;
+      out[q++] = 0x01;
+      let s1 = 1;
+      let s2 = 0;
+      const sr = (solidArgb >>> 16) & 0xff;
+      const sg = (solidArgb >>> 8) & 0xff;
+      const sb = solidArgb & 0xff;
+      const sa = (solidArgb >>> 24) & 0xff;
+
+      let rawCursor = 0;
+      let y = 0;
+      let x = -1;
+      while (rawCursor < rawLen) {
+        const chunkLen = Math.min(maxBlock, rawLen - rawCursor);
+        const isLast = rawCursor + chunkLen >= rawLen ? 1 : 0;
+        out[q++] = isLast;
+        out[q++] = chunkLen & 0xff;
+        out[q++] = (chunkLen >>> 8) & 0xff;
+        const nlen = (~chunkLen) & 0xffff;
+        out[q++] = nlen & 0xff;
+        out[q++] = (nlen >>> 8) & 0xff;
+
+        let written = 0;
+        while (written < chunkLen) {
+          if (x < 0) {
+            out[q++] = 0;
+            s2 = (s2 + s1) % 65521;
+            x = 0;
+            written++;
+          } else {
+            const avail = chunkLen - written;
+            const pxLeft = w - x;
+            const pxThis = Math.min(pxLeft, avail >> 2);
+            if (pxThis > 0) {
+              const rowBase = y * w + x;
+              for (let k = 0; k < pxThis; k++) {
+                let r, g, b, a;
+                if (argbPixels) {
+                  const c = argbPixels[rowBase + k] >>> 0;
+                  a = (c >>> 24) & 0xff;
+                  r = (c >>> 16) & 0xff;
+                  g = (c >>> 8) & 0xff;
+                  b = c & 0xff;
+                } else {
+                  r = sr; g = sg; b = sb; a = sa;
+                }
+                out[q++] = r; s1 += r; s2 += s1;
+                out[q++] = g; s1 += g; s2 += s1;
+                out[q++] = b; s1 += b; s2 += s1;
+                out[q++] = a; s1 += a; s2 += s1;
+                if ((k & 511) === 511) { s1 %= 65521; s2 %= 65521; }
+              }
+              s1 %= 65521;
+              s2 %= 65521;
+              x += pxThis;
+              written += pxThis * 4;
+              if (x >= w) { x = -1; y++; }
+            } else {
+              const c = argbPixels ? (argbPixels[y * w + x] >>> 0) : (solidArgb >>> 0);
+              const bytes4 = [(c >>> 16) & 0xff, (c >>> 8) & 0xff, c & 0xff, (c >>> 24) & 0xff];
+              const offsetInRow = (rawCursor + written) % rowBytes;
+              const compIdx = (offsetInRow - 1) & 3;
+              const bv = bytes4[compIdx];
+              out[q++] = bv;
+              s1 = (s1 + bv) % 65521;
+              s2 = (s2 + s1) % 65521;
+              written++;
+              if (compIdx === 3) {
+                x++;
+                if (x >= w) { x = -1; y++; }
+              }
+            }
+          }
+        }
+        rawCursor += chunkLen;
+      }
+      dv.setUint32(q, (((s2 % 65521) << 16) | (s1 % 65521)) >>> 0, false);
+    });
+
+    writeChunk('IEND', 0, () => {});
+    return `data:image/png;base64,${bytesToBase64(out)}`;
   }
 
   const shared = {
@@ -1603,6 +1833,8 @@
     decodeSwfVmProgramSync,
     decodeSwfVmProgramAsync,
     bytesToBase64,
+    pngCrc32: _pngCrc32,
+    encodeRgbaToPngDataUrl,
     ADPCM_STEP_TABLE,
     decodeSwfAdpcm,
     parseMpegAudioFrameHeader,
