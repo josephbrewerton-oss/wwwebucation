@@ -57,10 +57,11 @@ export function extractCartridgeHumanText(target: CartridgeSafetyTarget): string
 
   // Extract human-authored AST string fields (:title, :en, :prompt, :explanation, :rule, :label)
   if (typeof target.astSource === 'string' && target.astSource.length > 0 && totalChars < MAX_SCAN_CHARS) {
-    // Strip (:swf-vm "...") and (:pico8-vm "...") base64 payloads before scanning so we never scan binary blobs
+    // Strip (:swf-vm "..."), (:pico8-vm "..."), and (:bbc-vm "...") base64 payloads before scanning so we never scan binary blobs
     const astHead = target.astSource
       .replace(/\(:swf-vm\s+"[^"]*"\)/gi, '')
-      .replace(/\(:pico8-vm\s+"[^"]*"\)/gi, '');
+      .replace(/\(:pico8-vm\s+"[^"]*"\)/gi, '')
+      .replace(/\(:bbc-vm\s+"[^"]*"\)/gi, '');
     const fieldRe = /:(?:title|en|es|fr|de|pl|pt|prompt|explanation|rule|label|caption|question|feedback)\s+"((?:[^"\\]|\\.)*)"/gi;
     let match: RegExpExecArray | null;
     while ((match = fieldRe.exec(astHead)) !== null && totalChars < MAX_SCAN_CHARS) {

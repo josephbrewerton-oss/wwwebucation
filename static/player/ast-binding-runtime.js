@@ -117,7 +117,13 @@
       }
       return;
     }
-    if (this._avm1VmPending || this._pico8VmPending) {
+    if (this._bbcVm && this._bbcVm._mounted) {
+      if (isTickStep && this.isPlaying) {
+        this._bbcVm.step(dt * (this.speed || 1.0));
+      }
+      return;
+    }
+    if (this._avm1VmPending || this._pico8VmPending || this._bbcVmPending) {
       return;
     }
 

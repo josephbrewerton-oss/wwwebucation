@@ -183,11 +183,16 @@
         try { this._pico8Vm.destroy(); } catch (_) {}
         this._pico8Vm = null;
       }
+      if (this._bbcVm) {
+        try { this._bbcVm.destroy(); } catch (_) {}
+        this._bbcVm = null;
+      }
       if (this.arcade && typeof this.arcade.destroy === 'function') {
         try { this.arcade.destroy(); } catch (_) {}
       }
       this._avm1VmPending = false;
       this._pico8VmPending = false;
+      this._bbcVmPending = false;
       const mountGen = (this._mountGeneration = (this._mountGeneration || 0) + 1);
       this._mountedContainer = container || null;
       this._mountedSceneId = this.activePresetId || scene.id;
@@ -1663,6 +1668,64 @@
         }
       }
 
+      // Lazy-mount clean-room Pure-SVG BBC Micro / BASIC II VM when the scene carries (:bbc-vm "...")
+      const bbcVm = scene.bbcVm || scene.bbcVmPayload || null;
+      if (bbcVm && container) {
+        const stageSvgEl = this.getStageSvg();
+        const docRef = typeof document !== 'undefined' ? document : null;
+        const bootBbcVm = (RuntimeCtor) => {
+          if (this._mountGeneration !== mountGen || this._mountedContainer !== container) return;
+          this._bbcVmPending = false;
+          if (!RuntimeCtor) return;
+          if (this._bbcVm) {
+            try { this._bbcVm.destroy(); } catch (_) {}
+            this._bbcVm = null;
+          }
+          try {
+            const vm = new RuntimeCtor(bbcVm, {
+              engine: this,
+              doc: docRef,
+              stageSvg: stageSvgEl,
+              container
+            });
+            vm.mount(container, stageSvgEl);
+            this._bbcVm = vm;
+            const bbcGestures = this.gestures || (typeof window !== 'undefined' ? window.__astGestures : null);
+            if (bbcGestures && typeof bbcGestures._syncCartridgeControls === 'function') {
+              bbcGestures._syncCartridgeControls();
+            }
+            if (!this.isPlaying && typeof this.play === 'function') {
+              this.play();
+            }
+            this.emit('bbcmounted', { id: scene.id, mode: vm.modeNum });
+            if (typeof this.notifyParent === 'function') {
+              this.notifyParent({
+                type: 'MEDIA_INPUT_STATE',
+                active: true,
+                preset: scene.id,
+                runtime: 'bbc'
+              });
+            }
+          } catch (bbcErr) {
+            console.warn('[AST Engine] BBC Micro VM boot error:', bbcErr);
+          }
+        };
+
+        const existingBbcCtor = global.ASTBbcRuntime || (typeof window !== 'undefined' ? window.ASTBbcRuntime : null);
+        if (existingBbcCtor) {
+          bootBbcVm(existingBbcCtor);
+        } else {
+          const lazy = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+          if (lazy && typeof lazy.ensureBbcVm === 'function') {
+            this._bbcVmPending = true;
+            lazy.ensureBbcVm().then(bootBbcVm).catch((loadErr) => {
+              if (this._mountGeneration === mountGen) this._bbcVmPending = false;
+              console.warn('[AST Engine] Failed lazy-loading ast-bbc-vm.js:', loadErr);
+            });
+          }
+        }
+      }
+
       if (this.profiler) {
         this.profiler.mount(this.getStageSvg());
       }
@@ -1675,7 +1738,7 @@
           activeGestures.enhanceSceneInteractivity();
         }
       }
-      if (!swfVm && !pico8Vm && typeof this.notifyParent === 'function') {
+      if (!swfVm && !pico8Vm && !bbcVm && typeof this.notifyParent === 'function') {
         const gestureCache = (activeGestures && typeof activeGestures._getSceneGestureCache === 'function')
           ? activeGestures._getSceneGestureCache(scene)
           : null;

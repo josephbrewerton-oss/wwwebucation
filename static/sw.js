@@ -129,7 +129,9 @@ const PRECACHE_ASSETS = [
   './player/site-gestures.js',
   './player/player-gestures.ast',
   './player/ast-pico8-lua.js',
-  './player/ast-pico8-vm.js'
+  './player/ast-pico8-vm.js',
+  './player/ast-bbc-basic.js',
+  './player/ast-bbc-vm.js'
 ];
 
 // Auto-populated at build time by vite.config.ts (swBuildDigestPlugin) with hashed curriculum-ks[1-4] chunks

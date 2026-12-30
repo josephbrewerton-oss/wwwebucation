@@ -1495,6 +1495,9 @@
       if (this._pico8Vm && typeof this._pico8Vm.reset === 'function' && !this._isMounting && (this._isResetting || this._pico8Vm._tickCount > 0)) {
         this._pico8Vm.reset();
       }
+      if (this._bbcVm && typeof this._bbcVm.reset === 'function' && !this._isMounting && (this._isResetting || this._bbcVm._tickCount > 0)) {
+        this._bbcVm.reset();
+      }
       if (this.arcade && !this._isMounting) {
         if (this._isResetting && typeof this.arcade.reset === 'function') {
           this.arcade.reset();
@@ -2192,10 +2195,14 @@
     if (this.lastTimestamp !== null) {
       const rawDeltaSec = (currentTimestamp - this.lastTimestamp) / 1000.0;
 
-      // Fast-path: when a mounted/pending pure-SVG SWF or PICO-8 runtime owns the stage,
+      // Fast-path: when a mounted/pending pure-SVG SWF, PICO-8, or BBC Micro runtime owns the stage,
       // bypass native AST physics, emitters, stateMachines, keyframe/speech, and binding evaluation.
-      const activeSwfVm = (this._avm1Vm && this._avm1Vm._mounted) ? this._avm1Vm : ((this._pico8Vm && this._pico8Vm._mounted) ? this._pico8Vm : null);
-      const isHostedVmPending = Boolean(this._avm1VmPending || this._pico8VmPending);
+      const activeSwfVm = (this._avm1Vm && this._avm1Vm._mounted)
+        ? this._avm1Vm
+        : ((this._pico8Vm && this._pico8Vm._mounted)
+          ? this._pico8Vm
+          : ((this._bbcVm && this._bbcVm._mounted) ? this._bbcVm : null));
+      const isHostedVmPending = Boolean(this._avm1VmPending || this._pico8VmPending || this._bbcVmPending);
       if (activeSwfVm || isHostedVmPending) {
         if (this.targetFps > 0 && this.targetFps < 60) {
           const minIntervalSec = (1.0 / this.targetFps) * 0.94;

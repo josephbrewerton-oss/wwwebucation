@@ -184,6 +184,22 @@
       }
     }
 
+    // Extract & strip optional embedded BBC Micro Pure-SVG VM payload (:bbc-vm "<base64-json>") linearly
+    let bbcVmPayload = null;
+    const bbcVmMarker = '(:bbc-vm "';
+    const bbcVmIdx = astContent.indexOf(bbcVmMarker);
+    if (bbcVmIdx !== -1) {
+      const valStart = bbcVmIdx + bbcVmMarker.length;
+      const valEnd = astContent.indexOf('"', valStart);
+      if (valEnd > valStart) {
+        bbcVmPayload = astContent.slice(valStart, valEnd);
+        const closeParen = astContent.indexOf(')', valEnd + 1);
+        if (closeParen !== -1) {
+          astContent = astContent.slice(0, bbcVmIdx) + astContent.slice(closeParen + 1);
+        }
+      }
+    }
+
     // Extract & strip declarative sandboxed inline script blocks (:script "...") or (:script :id "..." :max-steps N :code "...")
     // BEFORE macro/regex scans so JS syntax (for, {}, ;, :keys) never collides with S-expression scanners.
     const scripts = [];
@@ -1656,6 +1672,7 @@
       controls,
       ...(swfVmPayload ? { swfVm: swfVmPayload, swfVmPayload } : {}),
       ...(pico8VmPayload ? { pico8Vm: pico8VmPayload, pico8VmPayload } : {}),
+      ...(bbcVmPayload ? { bbcVm: bbcVmPayload, bbcVmPayload } : {}),
       ...(assessment ? { assessment } : {}),
       interactive: checkpoints.length > 0 ? { checkpoints, hotspots: [] } : null
     };

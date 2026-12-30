@@ -40,7 +40,7 @@ function wrapSafeguardedSaver(saveCartridge: SaveCartridgeCallback): SaveCartrid
   };
 }
 
-export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.p8,.p8.png,.png,.json,.mp4,.m4v,.mov,.webm,.mp3,.wav,.ogg,.m4a';
+export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.p8,.p8.png,.png,.epub,.ssd,.dsd,.bas,.bbc,.json,.mp4,.m4v,.mov,.webm,.mp3,.wav,.ogg,.m4a';
 
 /** Maximum single-file import size (25 MB) to protect low-RAM classroom Chromebooks/tablets */
 export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
@@ -59,7 +59,9 @@ export type DetectedCartridgeFormat =
   | 'film-video'
   | 'swf-film-duo'
   | 'audio-lifted'
-  | 'pico8';
+  | 'pico8'
+  | 'epub'
+  | 'bbc-basic';
 
 export interface UnifiedCartridgeImportResult {
   cartridge: CartridgeDefinition;
@@ -569,8 +571,150 @@ export async function importSingleCartridgeFileDetailed(
     };
   }
 
+  // 2b-ii. EPUB2 / EPUB3 E-Book (.epub -> Native Pure-SVG + Zero-JS AST Storybook with BSL, TTS & 3-slot bookmarks)
+  const isZipMagic =
+    headerBytes.length >= 4 &&
+    headerBytes[0] === 0x50 &&
+    headerBytes[1] === 0x4b &&
+    (headerBytes[2] === 0x03 || headerBytes[2] === 0x05);
+  if (fileName.endsWith('.epub') && isZipMagic) {
+    const [buf, parserMod, builderMod] = await Promise.all([
+      file.arrayBuffer(),
+      import('../utils/epub/epubParser'),
+      import('../utils/epub/epubAstBuilder'),
+    ]);
+    const epub = await parserMod.parseEpubArchive(buf, file.name);
+    const stem = file.name.replace(/\.epub$/i, '');
+    const cleanId = sanitizeId(stem, 'epub');
+    const built = builderMod.buildEpubCartridgeAst(epub, cleanId);
+
+    const cart: CartridgeDefinition = {
+      id: built.id,
+      title: built.title,
+      stage: 'INTERACTIVE BOOK · EPUB',
+      category: 'Imported Books',
+      type: 'Slide',
+      desc: `EPUB interactive book by ${built.author} (${built.pageCount} pages, ${built.chapterCount} chapters) compiled into native Lumina pure-SVG + zero-JS AST with BSL signing, TTS read-aloud, smartboard ink & 3-slot bookmarks.`,
+      icon: '📖',
+      source: 'imported',
+      svgMarkup: built.svgMarkup,
+      astSource: built.astSource,
+      author: built.author,
+      version: 'EPUB-AST v1',
+      invariants: [
+        '100% Native Zero-JS Storybook AST',
+        'BSL Signing, TTS & Smartboard Ink Ready',
+        '3-Slot Offline Bookmark Persistence',
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveCartridge(cart);
+    return {
+      cartridge: cart,
+      detectedFormat: 'epub',
+      formatLabel: 'EPUB Interactive Book (.epub)',
+      summary: `📖 Compiled EPUB "${cart.title}" by ${built.author} (${built.pageCount} pages across ${built.chapterCount} chapters) into a native zero-JS Lumina book in Local Vault.`,
+    };
+  }
+
+  // 2b-iii. BBC Micro Acorn DFS Disc Image (.ssd / .dsd) or Binary Tokenised BBC BASIC (.bbc)
+  const isBbcDiscExt = fileName.endsWith('.ssd') || fileName.endsWith('.dsd');
+  const isTokenisedBasicHeader =
+    (fileName.endsWith('.bbc') || fileName.endsWith('.bas')) &&
+    headerBytes.length >= 4 &&
+    headerBytes[0] === 0x0d &&
+    headerBytes[1] !== 0xff &&
+    headerBytes[3] >= 4;
+
+  if (isBbcDiscExt || isTokenisedBasicHeader) {
+    const [buf, decoderMod, builderMod] = await Promise.all([
+      file.arrayBuffer(),
+      import('../utils/bbc/bbcDiscDecoder'),
+      import('../utils/bbc/bbcAstBuilder'),
+    ]);
+    const prog = isBbcDiscExt
+      ? decoderMod.decodeBbcDfsDisc(buf, file.name)
+      : decoderMod.parseBbcBasicFile(new Uint8Array(buf), file.name);
+    const stem = file.name.replace(/\.(?:ssd|dsd|bbc|bas)$/i, '');
+    const cleanId = sanitizeId(stem, 'bbc');
+    const built = builderMod.buildBbcCartridgeAst(prog, cleanId);
+
+    const cart: CartridgeDefinition = {
+      id: built.id,
+      title: built.title,
+      stage: 'BBC MICRO · BASIC II',
+      category: 'Imported BBC Micro',
+      type: 'Sim',
+      desc: `BBC Micro (${prog.format.toUpperCase()}) program "${prog.entryFile}" (${built.lineCount} BASIC lines, ${prog.discFiles.length || 1} file(s)) running offline in Lumina's clean-room zero-ROM Pure-SVG VDU + SN76489 runtime.`,
+      icon: '🖥️',
+      source: 'imported',
+      svgMarkup: built.svgMarkup,
+      astSource: built.astSource,
+      author: built.author,
+      version: 'BBC BASIC II',
+      invariants: [
+        'Clean-Room Zero-ROM BBC BASIC II VM',
+        'Pure W3C SVG Vector + Mode 7 Teletext VDU',
+        '100% Offline Local Vault',
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveCartridge(cart);
+    return {
+      cartridge: cart,
+      detectedFormat: 'bbc-basic',
+      formatLabel: isBbcDiscExt
+        ? `BBC Micro DFS Disc (.${fileName.endsWith('.dsd') ? 'dsd' : 'ssd'})`
+        : 'BBC BASIC II Program (.bbc)',
+      summary: `🖥️ Decoded BBC Micro ${isBbcDiscExt ? 'DFS disc' : 'program'} "${cart.title}" (${prog.entryFile}, ${built.lineCount} lines) into Lumina's zero-ROM Pure-SVG runtime.`,
+    };
+  }
+
   // Text-based formats
   const text = await file.text();
+
+  // 2b-iv. Plain-text BBC BASIC II Source (.bas / .bbc)
+  if (fileName.endsWith('.bas') || fileName.endsWith('.bbc')) {
+    const [decoderMod, builderMod] = await Promise.all([
+      import('../utils/bbc/bbcDiscDecoder'),
+      import('../utils/bbc/bbcAstBuilder'),
+    ]);
+    const prog = decoderMod.parseBbcBasicFile(text, file.name);
+    const stem = file.name.replace(/\.(?:bas|bbc)$/i, '');
+    const cleanId = sanitizeId(stem, 'bbc');
+    const built = builderMod.buildBbcCartridgeAst(prog, cleanId);
+
+    const cart: CartridgeDefinition = {
+      id: built.id,
+      title: built.title,
+      stage: 'BBC MICRO · BASIC II',
+      category: 'Imported BBC Micro',
+      type: 'Sim',
+      desc: `BBC BASIC II program (${built.lineCount} lines) running offline in Lumina's clean-room zero-ROM Pure-SVG VDU + SN76489 runtime (0 <canvas>, 0 external assets).`,
+      icon: '🖥️',
+      source: 'imported',
+      svgMarkup: built.svgMarkup,
+      astSource: built.astSource,
+      author: built.author,
+      version: 'BBC BASIC II',
+      invariants: [
+        'Clean-Room Zero-ROM BBC BASIC II VM',
+        'Pure W3C SVG Vector + Mode 7 Teletext VDU',
+        '100% Offline Local Vault',
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveCartridge(cart);
+    return {
+      cartridge: cart,
+      detectedFormat: 'bbc-basic',
+      formatLabel: 'BBC BASIC II Source (.bas)',
+      summary: `🖥️ Imported BBC BASIC II source "${cart.title}" (${built.lineCount} lines) into Lumina's zero-ROM Pure-SVG runtime.`,
+    };
+  }
 
   // 2c. Plain-text PICO-8 Cartridge (.p8)
   if (fileName.endsWith('.p8') || text.slice(0, 128).toLowerCase().includes('pico-8 cartridge')) {
@@ -825,7 +969,7 @@ export async function importSingleCartridgeFileDetailed(
   }
 
   throw new Error(
-    `Unsupported file format: "${file.name}". Drop or choose .astb, .ast, .ast.svg, .svg, Flash .swf, PICO-8 .p8/.p8.png, or Cartridge .json.`
+    `Unsupported file format: "${file.name}". Drop or choose .astb, .ast, .ast.svg, .svg, EPUB .epub, BBC Micro .ssd/.dsd/.bas, Flash .swf, PICO-8 .p8/.p8.png, or Cartridge .json.`
   );
 }
 

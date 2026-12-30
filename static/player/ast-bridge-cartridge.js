@@ -469,7 +469,7 @@
     if (gestures && typeof gestures.dispatchExternalMediaInput === 'function') {
       if (gestures.dispatchExternalMediaInput(channel, payload)) return;
     }
-    const vm = engine._swfVm || engine._avm1Vm || engine._pico8Vm;
+    const vm = engine._swfVm || engine._avm1Vm || engine._pico8Vm || engine._bbcVm;
     if (vm && typeof vm.handleForwardedKeyEvent === 'function') {
       vm.handleForwardedKeyEvent(kind, payload);
       return;
@@ -505,7 +505,7 @@
     if (gestures && typeof gestures.dispatchExternalMediaInput === 'function') {
       if (gestures.dispatchExternalMediaInput('release-all', {})) return;
     }
-    const vm = engine._swfVm || engine._avm1Vm || engine._pico8Vm;
+    const vm = engine._swfVm || engine._avm1Vm || engine._pico8Vm || engine._bbcVm;
     if (vm && typeof vm.releaseAllInputs === 'function') {
       vm.releaseAllInputs();
     }

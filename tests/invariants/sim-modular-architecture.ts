@@ -86,6 +86,8 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'ast-avm2-vm.js',
       'ast-pico8-lua.js',
       'ast-pico8-vm.js',
+      'ast-bbc-basic.js',
+      'ast-bbc-vm.js',
     ]);
 
     assert.ok(playerHtml.includes('player/ast-lazy-loader.js'), 'static/player.html must load player/ast-lazy-loader.js');
@@ -177,7 +179,8 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       typeof ll.ensureEventBus === 'function' &&
       typeof ll.ensureAvm1Vm === 'function' &&
       typeof ll.ensureAvm2Vm === 'function' &&
-      typeof ll.ensurePico8Vm === 'function',
+      typeof ll.ensurePico8Vm === 'function' &&
+      typeof ll.ensureBbcVm === 'function',
       'ast-lazy-loader.js must export all ASTLazyLoader bundle helpers'
     );
     assert.strictEqual(
