@@ -9,30 +9,18 @@
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  // Official PICO-8 16-color palette
-  const PICO8_PALETTE = Object.freeze([
-    '#000000', '#1d2b53', '#7e2553', '#008751',
-    '#ab5236', '#5f574f', '#c2c3c7', '#fff1e8',
-    '#ff004d', '#ffa300', '#ffec27', '#00e436',
-    '#29adff', '#83769c', '#ff77a8', '#ffccaa'
-  ]);
+  const PICO8_PALETTE = Object.freeze(
+    '000000,1d2b53,7e2553,008751,ab5236,5f574f,c2c3c7,fff1e8,ff004d,ffa300,ffec27,00e436,29adff,83769c,ff77a8,ffccaa,291814,111d35,422136,125359,742f29,49333b,a28879,f3ef7d,be1250,ff6c24,a8e72e,00b543,065ab5,754665,ff6e59,ff9d81'
+      .split(',').map((h) => '#' + h)
+  );
+  const mapScreenCol = (v) => { const n = Number(v) | 0; return (n & 0x80) ? (16 + (n & 15)) : (n & 15); };
 
-  // Compact 3x5 uppercase/digit/symbol bitmap font (each char = 5 rows of 3-bit masks -> 15 bits)
-  const FONT_3X5 = Object.freeze({
-    ' ': 0x0000, '!': 0x2490 + 0x0002, '"': 0x5a00, '#': 0x5fbe, '$': 0x2f4f, '%': 0x5295,
-    '&': 0x2556, "'": 0x2400, '(': 0x1491, ')': 0x4494, '*': 0x0550, '+': 0x04e4,
-    ',': 0x0009, '-': 0x00e0, '.': 0x0002, '/': 0x1294,
-    '0': 0x7b6f, '1': 0x2627, '2': 0x73e7, '3': 0x73cf, '4': 0x5be9,
-    '5': 0x79cf, '6': 0x79ef, '7': 0x7292, '8': 0x7bef, '9': 0x7bcf,
-    ':': 0x0410, ';': 0x0412, '<': 0x1489, '=': 0x0e0e, '>': 0x448c, '?': 0x72c2,
-    '@': 0x7b87,
-    'A': 0x2bef, 'B': 0x6bee, 'C': 0x7927, 'D': 0x6b6e, 'E': 0x79e7, 'F': 0x79e4,
-    'G': 0x796f, 'H': 0x5bed, 'I': 0x7497, 'J': 0x126e, 'K': 0x5bad, 'L': 0x4927,
-    'M': 0x5fed, 'N': 0x7b6d, 'O': 0x7b6f, 'P': 0x7be4, 'Q': 0x7b79, 'R': 0x7bed,
-    'S': 0x79cf, 'T': 0x7492, 'U': 0x5b6f, 'V': 0x5b6a, 'W': 0x5b7f, 'X': 0x5aad,
-    'Y': 0x5aa4, 'Z': 0x72a7,
-    '[': 0x6926, '\\': 0x4491, ']': 0x3243, '^': 0x2a00, '_': 0x0007
-  });
+  const FONT_3X5 = Object.create(null);
+  {
+    const ks = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_';
+    const hx = '000024925a005fbe2f4f52952556240014914494055004e4000900e0000212947b6f262773e773cf5be979cf79ef72927bef7bcf0410041214890e0e448c72c27b872bef6bee79276b6e79e779e4796f5bed7497126e5bad49275fed7b6d7b6f7be47b797bed79cf74925b6f5b6a5b7f5aad5aa472a76926449132432a000007';
+    for (let i = 0; i < ks.length; i++) FONT_3X5[ks[i]] = parseInt(hx.slice(i * 4, i * 4 + 4), 16);
+  }
 
   const FONT_P8_GLYPHS = Object.freeze({
     0x83: 0x0427dc4, 0x87: 0x0affdc4, 0x89: 0x0effffe, 0x8b: 0x0467d84,
@@ -46,37 +34,29 @@
     keyx: 5, keyv: 5, keym: 5, shiftleft: 5, shiftright: 5, x: 5, v: 5, m: 5, shift: 5
   });
 
-  function decodeBase64ToBytes(b64, targetLen) {
-    const out = new Uint8Array(targetLen);
-    if (!b64 || typeof b64 !== 'string') return out;
-    let raw;
+  function _b64Raw(b64) {
+    if (!b64 || typeof b64 !== 'string') return new Uint8Array(0);
     if (typeof atob === 'function') {
-      const bin = atob(b64);
-      raw = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
-    } else if (typeof Buffer !== 'undefined') {
-      const buf = Buffer.from(b64, 'base64');
-      raw = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
-    } else {
+      const bin = atob(b64), out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
       return out;
     }
+    if (typeof Buffer !== 'undefined') {
+      const buf = Buffer.from(b64, 'base64');
+      return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+    }
+    return new Uint8Array(0);
+  }
+  function decodeBase64ToBytes(b64, targetLen) {
+    const out = new Uint8Array(targetLen), raw = _b64Raw(b64);
     out.set(raw.subarray(0, Math.min(raw.length, targetLen)));
     return out;
   }
-
   function decodeBase64Json(payload) {
     if (payload && typeof payload === 'object') return payload;
     if (typeof payload !== 'string') return {};
-    let str = '';
-    if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
-      str = Buffer.from(payload, 'base64').toString('utf8');
-    } else if (typeof atob === 'function') {
-      const bin = atob(payload);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      str = new TextDecoder('utf-8').decode(bytes);
-    }
-    return JSON.parse(str);
+    const bytes = _b64Raw(payload);
+    return JSON.parse(typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8').decode(bytes) : Buffer.from(bytes).toString('utf8'));
   }
 
   class ASTPico8Runtime {
@@ -88,69 +68,31 @@
       this.container = options.container || null;
 
       this._mounted = false;
-      this._tickCount = 0;
-      this._elapsedMs = 0;
-      this._accumSec = 0;
       this._targetFps = 30;
       this._sinkId = 'pico8-vm';
       this._pointerCleanups = [];
-
-      // Framebuffer (128x128 4-bit color indices 0..15) + RAM banks
       this.fb = new Uint8Array(128 * 128);
       this.gfx = new Uint8Array(0x2000);
       this.map = new Uint8Array(0x2000);
       this.gff = new Uint8Array(0x100);
       this.sfx = new Uint8Array(0x1100);
       this.music = new Uint8Array(0x100);
-      this.userRam = new Uint8Array(0x1b00); // 0x4300..0x5DFF general RAM
-      this.cartData = new Float64Array(64);
+      this.rom = new Uint8Array(0x4300);
+      this.userRam = new Uint8Array(0x1b00);
+      this.cartBytes = new Uint8Array(256);
       this._cartDataKey = null;
-
-      // Draw state
       this.drawPal = new Uint8Array(16);
       this.screenPal = new Uint8Array(16);
       this.transp = new Uint8Array(16);
-      this.penColor = 7;
-      this.fillPattern = 0;
-      this.fillPatternTrans = false;
-      this.cursorX = 0;
-      this.cursorY = 0;
-      this.camX = 0;
-      this.camY = 0;
-      this.clipX0 = 0;
-      this.clipY0 = 0;
-      this.clipX1 = 128;
-      this.clipY1 = 128;
-      this.bgColor = 0;
-
-      // Button state (6 PICO-8 buttons: 0=L, 1=R, 2=U, 3=D, 4=O, 5=X)
-      this.btnMask = 0;
-      this._keyBtnMask = 0;
-      this._ptrBtnMask = 0;
-      this._btnLatchMask = 0;
-      this._activeBtnMask = 0;
-      this.btnPrevMask = 0;
       this.btnHoldFrames = new Int32Array(6);
       this._padEls = [];
-
-      // SVG DOM nodes (1 bg rect + 16 reusable color paths)
-      this.rootGroup = null;
-      this.bgRect = null;
+      this.rootGroup = this.bgRect = this.luaVm = this._lastError = null;
       this.colorPaths = [];
-      this.luaVm = null;
-      this._hasUpdate60 = false;
-      this._hasUpdate = false;
-      this._hasDraw = false;
-      this._lastError = null;
       this._sfxLog = [];
       this._musicLog = [];
       this._musicPat = -1;
-      this._musicLoopStart = 0;
-      this._musicTicksLeft = 0;
-      this._musicChannelMask = 0;
+      this._musicLoopStart = this._musicTicksLeft = this._musicChannelMask = 0;
       this._activeOscs = new Set();
-      this._pendingRunRestart = false;
-
       this._resetStateBanks();
     }
 
@@ -162,36 +104,20 @@
       this.gff.set(decodeBase64ToBytes(this.program.gff, 0x100));
       this.sfx.set(decodeBase64ToBytes(this.program.sfx, 0x1100));
       this.music.set(decodeBase64ToBytes(this.program.music, 0x100));
+      this.rom.set(this.gfx, 0);
+      this.rom.set(this.map.subarray(0, 0x1000), 0x2000);
+      this.rom.set(this.gff, 0x3000);
+      this.rom.set(this.music, 0x3100);
+      this.rom.set(this.sfx, 0x3200);
       this.userRam.fill(0);
-
-      for (let i = 0; i < 16; i++) {
-        this.drawPal[i] = i;
-        this.screenPal[i] = i;
-        this.transp[i] = i === 0 ? 1 : 0;
-      }
+      for (let i = 0; i < 16; i++) { this.drawPal[i] = this.screenPal[i] = i; this.transp[i] = i === 0 ? 1 : 0; }
       this.penColor = 7;
-      this.fillPattern = 0;
-      this.fillPatternTrans = false;
-      this.cursorX = 0;
-      this.cursorY = 0;
-      this.camX = 0;
-      this.camY = 0;
-      this.clipX0 = 0;
-      this.clipY0 = 0;
-      this.clipX1 = 128;
-      this.clipY1 = 128;
-      this.bgColor = 0;
-      this.btnMask = 0;
-      this._keyBtnMask = 0;
-      this._ptrBtnMask = 0;
-      this._btnLatchMask = 0;
-      this._activeBtnMask = 0;
-      this.btnPrevMask = 0;
+      this.fillPattern = this.cursorX = this.cursorY = this.camX = this.camY = this.clipX0 = this.clipY0 = this.bgColor = 0;
+      this.clipX1 = this.clipY1 = 128;
+      this.fillPatternTrans = this._pendingRunRestart = false;
+      this.btnMask = this._keyBtnMask = this._ptrBtnMask = this._btnLatchMask = this._activeBtnMask = this.btnPrevMask = 0;
       this.btnHoldFrames.fill(0);
-      this._tickCount = 0;
-      this._elapsedMs = 0;
-      this._accumSec = 0;
-      this._pendingRunRestart = false;
+      this._tickCount = this._elapsedMs = this._accumSec = 0;
     }
 
     _buildApiGlobals() {
@@ -204,488 +130,296 @@
         return rt.drawPal[rt.penColor];
       };
 
-      // Graphics primitives
-      g.cls = (c = 0) => {
-        const col = (Number(c) | 0) & 15;
-        rt.bgColor = col;
-        rt.fb.fill(col);
-        rt.cursorX = 0;
-        rt.cursorY = 0;
-      };
-      g.color = (c = 6) => {
-        const prev = rt.penColor;
-        rt.penColor = (Number(c) | 0) & 15;
-        return prev;
-      };
-      g.cursor = (x = 0, y = 0, c) => {
-        rt.cursorX = flr(x);
-        rt.cursorY = flr(y);
-        if (c !== undefined && c !== null) rt.penColor = (Number(c) | 0) & 15;
-      };
-      g.camera = (x = 0, y = 0) => {
-        rt.camX = flr(x);
-        rt.camY = flr(y);
-      };
+      g.cls = (c = 0) => { const col = (Number(c) | 0) & 15; rt.bgColor = col; rt.fb.fill(col); rt.cursorX = rt.cursorY = 0; };
+      g.color = (c = 6) => { const p = rt.penColor; rt.penColor = (Number(c) | 0) & 15; return p; };
+      g.cursor = (x = 0, y = 0, c) => { rt.cursorX = flr(x); rt.cursorY = flr(y); if (c !== undefined && c !== null) rt.penColor = (Number(c) | 0) & 15; };
+      g.camera = (x = 0, y = 0) => { rt.camX = flr(x); rt.camY = flr(y); };
       g.clip = (x, y, w, h) => {
-        if (x === undefined || x === null) {
-          rt.clipX0 = 0; rt.clipY0 = 0; rt.clipX1 = 128; rt.clipY1 = 128;
-          return;
-        }
-        const cx = flr(x), cy = flr(y), cw = flr(w), ch = flr(h);
-        rt.clipX0 = Math.max(0, Math.min(128, cx));
-        rt.clipY0 = Math.max(0, Math.min(128, cy));
-        rt.clipX1 = Math.max(rt.clipX0, Math.min(128, cx + cw));
-        rt.clipY1 = Math.max(rt.clipY0, Math.min(128, cy + ch));
+        if (x === undefined || x === null) { rt.clipX0 = rt.clipY0 = 0; rt.clipX1 = rt.clipY1 = 128; return; }
+        const cx = flr(x), cy = flr(y);
+        rt.clipX0 = Math.max(0, Math.min(128, cx)); rt.clipY0 = Math.max(0, Math.min(128, cy));
+        rt.clipX1 = Math.max(rt.clipX0, Math.min(128, cx + flr(w))); rt.clipY1 = Math.max(rt.clipY0, Math.min(128, cy + flr(h)));
       };
       g.pal = (c0, c1, p = 0) => {
-        if (c0 === undefined || c0 === null) {
-          for (let i = 0; i < 16; i++) { rt.drawPal[i] = i; rt.screenPal[i] = i; }
-          return;
-        }
+        if (c0 === undefined || c0 === null) { for (let i = 0; i < 16; i++) rt.drawPal[i] = rt.screenPal[i] = i; return; }
         if (typeof c0 === 'object') {
-          const target = Number(c1) === 1 ? rt.screenPal : rt.drawPal;
-          for (const k of Object.keys(c0)) {
-            const idx = Number(k);
-            if (Number.isFinite(idx)) target[(idx | 0) & 15] = (Number(c0[k]) | 0) & 15;
-          }
+          const isS = Number(c1) === 1, tgt = isS ? rt.screenPal : rt.drawPal;
+          for (const k of Object.keys(c0)) { const i = Number(k); if (Number.isFinite(i)) tgt[(i | 0) & 15] = isS ? mapScreenCol(c0[k]) : ((Number(c0[k]) | 0) & 15); }
           return;
         }
-        const a = (Number(c0) | 0) & 15, b = (Number(c1) | 0) & 15;
-        if (Number(p) === 1) rt.screenPal[a] = b;
-        else rt.drawPal[a] = b;
+        const a = (Number(c0) | 0) & 15;
+        if (Number(p) === 1) rt.screenPal[a] = mapScreenCol(c1); else rt.drawPal[a] = (Number(c1) | 0) & 15;
       };
-      g.fillp = (p = 0) => {
-        const raw = Math.floor((Number(p) || 0) * 65536) | 0;
-        rt.fillPattern = (raw >>> 16) & 0xffff;
-        rt.fillPatternTrans = Boolean((raw & 0x8000) !== 0);
-      };
+      g.fillp = (p = 0) => { const raw = Math.floor((Number(p) || 0) * 65536) | 0; rt.fillPattern = (raw >>> 16) & 0xffff; rt.fillPatternTrans = Boolean(raw & 0x8000); };
       g.palt = (c, t) => {
-        if (c === undefined || c === null) {
-          for (let i = 0; i < 16; i++) rt.transp[i] = i === 0 ? 1 : 0;
-          return;
-        }
-        if (t === undefined || t === null) {
-          const bits = Number(c) | 0;
-          for (let i = 0; i < 16; i++) rt.transp[i] = (bits >> (15 - i)) & 1;
-          return;
-        }
+        if (c === undefined || c === null) { for (let i = 0; i < 16; i++) rt.transp[i] = i === 0 ? 1 : 0; return; }
+        if (t === undefined || t === null) { const b = Number(c) | 0; for (let i = 0; i < 16; i++) rt.transp[i] = (b >> (15 - i)) & 1; return; }
         rt.transp[(Number(c) | 0) & 15] = t ? 1 : 0;
       };
-
       g.pset = (x, y, c) => rt._plot(flr(x) - rt.camX, flr(y) - rt.camY, useCol(c));
-      g.pget = (x, y) => {
-        const sx = flr(x) - rt.camX, sy = flr(y) - rt.camY;
-        return (sx < 0 || sx >= 128 || sy < 0 || sy >= 128) ? 0 : rt.fb[(sy << 7) | sx];
-      };
-      g.line = (x0, y0, x1, y1, c) => {
-        const mapped = useCol(c);
+      g.pget = (x, y) => { const sx = flr(x) - rt.camX, sy = flr(y) - rt.camY; return (sx < 0 || sx >= 128 || sy < 0 || sy >= 128) ? 0 : rt.fb[(sy << 7) | sx]; };
+      const walkLine = (x0, y0, x1, y1, fn) => {
         let ax = flr(x0) - rt.camX, ay = flr(y0) - rt.camY;
         const bx = flr(x1) - rt.camX, by = flr(y1) - rt.camY;
-        if (ay === by) {
-          rt._hline(ax <= bx ? ax : bx, ax <= bx ? bx : ax, ay, mapped);
-          return;
-        }
-        const dx = Math.abs(bx - ax), dy = -Math.abs(by - ay);
-        const sx = ax < bx ? 1 : -1, sy = ay < by ? 1 : -1;
-        let err = dx + dy, guard = 512;
-        while (guard-- > 0) {
-          rt._plot(ax, ay, mapped);
+        const dx = Math.abs(bx - ax), dy = -Math.abs(by - ay), sx = ax < bx ? 1 : -1, sy = ay < by ? 1 : -1;
+        for (let err = dx + dy, n = 512; n-- > 0;) {
+          fn(ax, ay);
           if (ax === bx && ay === by) break;
           const e2 = 2 * err;
           if (e2 >= dy) { err += dy; ax += sx; }
           if (e2 <= dx) { err += dx; ay += sy; }
         }
       };
-      g.rect = (x0, y0, x1, y1, c) => {
-        const mapped = useCol(c);
-        let ax = flr(x0) - rt.camX, ay = flr(y0) - rt.camY;
-        let bx = flr(x1) - rt.camX, by = flr(y1) - rt.camY;
+      g.line = (x0, y0, x1, y1, c) => {
+        const m = useCol(c), ay = flr(y0) - rt.camY, by = flr(y1) - rt.camY;
+        if (ay === by) { const ax = flr(x0) - rt.camX, bx = flr(x1) - rt.camX; rt._hline(ax <= bx ? ax : bx, ax <= bx ? bx : ax, ay, m); return; }
+        walkLine(x0, y0, x1, y1, (x, y) => rt._plot(x, y, m));
+      };
+      g.tline = (x0, y0, x1, y1, mx = 0, my = 0, mdx = 0.125, mdy = 0, layers = 0) => {
+        let u = Number(mx) || 0, v = Number(my) || 0;
+        const du = mdx == null ? 0.125 : Number(mdx) || 0, dv = Number(mdy) || 0, mask = Number(layers) | 0;
+        walkLine(x0, y0, x1, y1, (px, py) => {
+          const fu = Math.floor(u), fv = Math.floor(v), tile = rt.map[((fv & 63) << 7) | (fu & 127)];
+          if (tile && (!mask || (rt.gff[tile] & mask) === mask)) {
+            const sx = ((tile & 15) << 3) + (Math.floor((u - fu) * 8) & 7), sy = ((tile >> 4) << 3) + (Math.floor((v - fv) * 8) & 7);
+            const b = rt.gfx[(sy << 6) | (sx >> 1)], col = (sx & 1) ? ((b >> 4) & 15) : (b & 15);
+            if (!rt.transp[col]) rt._plot(px, py, rt.drawPal[col]);
+          }
+          u += du; v += dv;
+        });
+      };
+      const drawRect = (x0, y0, x1, y1, c, fill) => {
+        const m = useCol(c);
+        let ax = flr(x0) - rt.camX, ay = flr(y0) - rt.camY, bx = flr(x1) - rt.camX, by = flr(y1) - rt.camY;
         if (ax > bx) { const t = ax; ax = bx; bx = t; }
         if (ay > by) { const t = ay; ay = by; by = t; }
-        rt._hline(ax, bx, ay, mapped);
-        rt._hline(ax, bx, by, mapped);
-        for (let y = ay + 1; y < by; y++) { rt._plot(ax, y, mapped); rt._plot(bx, y, mapped); }
+        if (fill) { for (let y = Math.max(rt.clipY0, ay), ye = Math.min(rt.clipY1 - 1, by); y <= ye; y++) rt._hline(ax, bx, y, m); return; }
+        rt._hline(ax, bx, ay, m); rt._hline(ax, bx, by, m);
+        for (let y = ay + 1; y < by; y++) { rt._plot(ax, y, m); rt._plot(bx, y, m); }
       };
-      g.rectfill = (x0, y0, x1, y1, c) => {
-        const mapped = useCol(c);
-        let ax = flr(x0) - rt.camX, ay = flr(y0) - rt.camY;
-        let bx = flr(x1) - rt.camX, by = flr(y1) - rt.camY;
-        if (ax > bx) { const t = ax; ax = bx; bx = t; }
-        if (ay > by) { const t = ay; ay = by; by = t; }
-        const yEnd = Math.min(rt.clipY1 - 1, by);
-        for (let y = Math.max(rt.clipY0, ay); y <= yEnd; y++) rt._hline(ax, bx, y, mapped);
-      };
-      g.circ = (cx, cy, r = 4, c) => {
-        const mapped = useCol(c);
-        const x0 = flr(cx) - rt.camX, y0 = flr(cy) - rt.camY, rad = flr(r);
+      g.rect = (x0, y0, x1, y1, c) => drawRect(x0, y0, x1, y1, c, false);
+      g.rectfill = (x0, y0, x1, y1, c) => drawRect(x0, y0, x1, y1, c, true);
+      const drawCirc = (cx, cy, r, c, fill) => {
+        const m = useCol(c), x0 = flr(cx) - rt.camX, y0 = flr(cy) - rt.camY, rad = flr(r);
         if (rad < 0) return;
-        let x = rad, y = 0, err = 1 - x;
-        while (x >= y) {
-          rt._plot(x0 + x, y0 + y, mapped); rt._plot(x0 + y, y0 + x, mapped);
-          rt._plot(x0 - y, y0 + x, mapped); rt._plot(x0 - x, y0 + y, mapped);
-          rt._plot(x0 - x, y0 - y, mapped); rt._plot(x0 - y, y0 - x, mapped);
-          rt._plot(x0 + y, y0 - x, mapped); rt._plot(x0 + x, y0 - y, mapped);
-          y++;
-          if (err < 0) err += 2 * y + 1;
-          else { x--; err += 2 * (y - x + 1); }
+        for (let x = rad, y = 0, err = 1 - x; x >= y;) {
+          if (fill) {
+            rt._hline(x0 - x, x0 + x, y0 + y, m); rt._hline(x0 - x, x0 + x, y0 - y, m);
+            rt._hline(x0 - y, x0 + y, y0 + x, m); rt._hline(x0 - y, x0 + y, y0 - x, m);
+          } else {
+            rt._plot(x0 + x, y0 + y, m); rt._plot(x0 + y, y0 + x, m); rt._plot(x0 - y, y0 + x, m); rt._plot(x0 - x, y0 + y, m);
+            rt._plot(x0 - x, y0 - y, m); rt._plot(x0 - y, y0 - x, m); rt._plot(x0 + y, y0 - x, m); rt._plot(x0 + x, y0 - y, m);
+          }
+          y++; err += err < 0 ? (2 * y + 1) : (2 * (y - --x + 1));
         }
       };
-      g.circfill = (cx, cy, r = 4, c) => {
-        const mapped = useCol(c);
-        const x0 = flr(cx) - rt.camX, y0 = flr(cy) - rt.camY, rad = flr(r);
-        if (rad < 0) return;
-        let x = rad, y = 0, err = 1 - x;
-        while (x >= y) {
-          rt._hline(x0 - x, x0 + x, y0 + y, mapped);
-          rt._hline(x0 - x, x0 + x, y0 - y, mapped);
-          rt._hline(x0 - y, x0 + y, y0 + x, mapped);
-          rt._hline(x0 - y, x0 + y, y0 - x, mapped);
-          y++;
-          if (err < 0) err += 2 * y + 1;
-          else { x--; err += 2 * (y - x + 1); }
-        }
-      };
-      g.oval = (x0, y0, x1, y1, c) => {
-        g.circ((Number(x0) + Number(x1)) * 0.5, (Number(y0) + Number(y1)) * 0.5, Math.max(Math.abs(Number(x1) - Number(x0)), Math.abs(Number(y1) - Number(y0))) * 0.5, c);
-      };
+      g.circ = (cx, cy, r = 4, c) => drawCirc(cx, cy, r, c, false);
+      g.circfill = (cx, cy, r = 4, c) => drawCirc(cx, cy, r, c, true);
+      g.oval = (x0, y0, x1, y1, c) => g.circ((Number(x0) + Number(x1)) * 0.5, (Number(y0) + Number(y1)) * 0.5, Math.max(Math.abs(Number(x1) - Number(x0)), Math.abs(Number(y1) - Number(y0))) * 0.5, c);
       g.ovalfill = (x0, y0, x1, y1, c) => {
-        const mapped = useCol(c);
-        const ax = flr(Math.min(Number(x0), Number(x1))) - rt.camX;
-        const bx = flr(Math.max(Number(x0), Number(x1))) - rt.camX;
-        const ay = flr(Math.min(Number(y0), Number(y1))) - rt.camY;
-        const by = flr(Math.max(Number(y0), Number(y1))) - rt.camY;
-        const rx = Math.max(0.5, (bx - ax) * 0.5), ry = Math.max(0.5, (by - ay) * 0.5);
-        const cx = (ax + bx) * 0.5, cy = (ay + by) * 0.5;
+        const m = useCol(c), ax = flr(Math.min(x0, x1)) - rt.camX, bx = flr(Math.max(x0, x1)) - rt.camX, ay = flr(Math.min(y0, y1)) - rt.camY, by = flr(Math.max(y0, y1)) - rt.camY;
+        const rx = Math.max(0.5, (bx - ax) * 0.5), ry = Math.max(0.5, (by - ay) * 0.5), cx = (ax + bx) * 0.5, cy = (ay + by) * 0.5;
         for (let y = Math.max(rt.clipY0, ay); y <= Math.min(rt.clipY1 - 1, by); y++) {
-          const dy = (y - cy) / ry, span = 1 - dy * dy;
-          if (span < 0) continue;
-          const dx = Math.floor(rx * Math.sqrt(span));
-          rt._hline(Math.ceil(cx - dx), Math.floor(cx + dx), y, mapped);
+          const dy = (y - cy) / ry, sp = 1 - dy * dy;
+          if (sp >= 0) { const dx = Math.floor(rx * Math.sqrt(sp)); rt._hline(Math.ceil(cx - dx), Math.floor(cx + dx), y, m); }
         }
       };
-
-      // Sprite sheet & tilemap
-      g.sget = (x, y) => {
-        const sx = flr(x), sy = flr(y);
-        if (sx < 0 || sx >= 128 || sy < 0 || sy >= 128) return 0;
-        const byte = rt.gfx[sy * 64 + (sx >> 1)];
-        return (sx & 1) ? ((byte >> 4) & 15) : (byte & 15);
-      };
+      g.sget = (x, y) => { const sx = flr(x), sy = flr(y); if (sx < 0 || sx >= 128 || sy < 0 || sy >= 128) return 0; const b = rt.gfx[(sy << 6) | (sx >> 1)]; return (sx & 1) ? ((b >> 4) & 15) : (b & 15); };
       g.sset = (x, y, c) => {
         const sx = flr(x), sy = flr(y);
         if (sx < 0 || sx >= 128 || sy < 0 || sy >= 128) return;
-        const col = (c !== undefined && c !== null ? Number(c) : rt.penColor) & 15;
-        const off = sy * 64 + (sx >> 1);
-        rt.gfx[off] = (sx & 1) ? ((rt.gfx[off] & 0x0f) | (col << 4)) : ((rt.gfx[off] & 0xf0) | col);
+        const col = (c != null ? Number(c) : rt.penColor) & 15, o = (sy << 6) | (sx >> 1);
+        rt.gfx[o] = (sx & 1) ? ((rt.gfx[o] & 0x0f) | (col << 4)) : ((rt.gfx[o] & 0xf0) | col);
       };
-      g.fget = (n, f) => {
-        const flags = rt.gff[flr(n) & 255];
-        return (f === undefined || f === null) ? flags : Boolean((flags >> (Number(f) & 7)) & 1);
-      };
-      g.fset = (n, f, v) => {
-        const idx = flr(n) & 255;
-        if (v === undefined || v === null) rt.gff[idx] = Number(f) & 255;
-        else { const bit = 1 << (Number(f) & 7); rt.gff[idx] = v ? (rt.gff[idx] | bit) : (rt.gff[idx] & ~bit); }
-      };
-      g.mget = (cx, cy) => {
-        const x = flr(cx), y = flr(cy);
-        return (x < 0 || x >= 128 || y < 0 || y >= 64) ? 0 : rt.map[y * 128 + x];
-      };
-      g.mset = (cx, cy, v) => {
-        const x = flr(cx), y = flr(cy);
-        if (x >= 0 && x < 128 && y >= 0 && y < 64) rt.map[y * 128 + x] = Number(v) & 255;
-      };
-      g.spr = (n, x = 0, y = 0, w = 1, h = 1, flipX = false, flipY = false) => {
-        const idx = flr(n);
-        if (idx < 0 || idx > 255) return;
-        const sx0 = (idx & 15) * 8, sy0 = (idx >> 4) * 8;
-        const pw = Math.floor((Number(w) || 1) * 8), ph = Math.floor((Number(h) || 1) * 8);
-        const dx0 = flr(x) - rt.camX, dy0 = flr(y) - rt.camY;
-        for (let py = 0; py < ph; py++) {
-          const sy = sy0 + (flipY ? (ph - 1 - py) : py);
-          const dy = dy0 + py;
-          if (sy < 0 || sy >= 128 || dy < rt.clipY0 || dy >= rt.clipY1) continue;
-          for (let px = 0; px < pw; px++) {
-            const sx = sx0 + (flipX ? (pw - 1 - px) : px);
-            if (sx < 0 || sx >= 128) continue;
-            const b = rt.gfx[sy * 64 + (sx >> 1)];
-            const col = (sx & 1) ? ((b >> 4) & 15) : (b & 15);
-            if (!rt.transp[col]) rt._plot(dx0 + px, dy, rt.drawPal[col]);
-          }
-        }
-      };
-      g.sspr = (sx, sy, sw, sh, dx, dy, dw, dh, flipX = false, flipY = false) => {
-        const srcX = flr(sx), srcY = flr(sy), srcW = flr(sw), srcH = flr(sh);
-        const dstW = dw !== undefined && dw !== null ? flr(dw) : srcW;
-        const dstH = dh !== undefined && dh !== null ? flr(dh) : srcH;
-        if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) return;
-        const dx0 = flr(dx) - rt.camX, dy0 = flr(dy) - rt.camY;
-        for (let py = 0; py < dstH; py++) {
-          const uY = srcY + Math.floor(((flipY ? (dstH - 1 - py) : py) * srcH) / dstH);
-          const outY = dy0 + py;
-          if (uY < 0 || uY >= 128 || outY < rt.clipY0 || outY >= rt.clipY1) continue;
-          for (let px = 0; px < dstW; px++) {
-            const uX = srcX + Math.floor(((flipX ? (dstW - 1 - px) : px) * srcW) / dstW);
+      g.fget = (n, f) => { const fl = rt.gff[flr(n) & 255]; return f == null ? fl : Boolean((fl >> (Number(f) & 7)) & 1); };
+      g.fset = (n, f, v) => { const i = flr(n) & 255; if (v == null) rt.gff[i] = Number(f) & 255; else { const b = 1 << (Number(f) & 7); rt.gff[i] = v ? (rt.gff[i] | b) : (rt.gff[i] & ~b); } };
+      g.mget = (cx, cy) => { const x = flr(cx), y = flr(cy); return (x < 0 || x >= 128 || y < 0 || y >= 64) ? 0 : rt.map[(y << 7) | x]; };
+      g.mset = (cx, cy, v) => { const x = flr(cx), y = flr(cy); if (x >= 0 && x < 128 && y >= 0 && y < 64) rt.map[(y << 7) | x] = Number(v) & 255; };
+      g.sspr = (sx, sy, sw, sh, dx, dy, dw, dh, fx = false, fy = false) => {
+        const sX = flr(sx), sY = flr(sy), sW = flr(sw), sH = flr(sh), dW = dw != null ? flr(dw) : sW, dH = dh != null ? flr(dh) : sH;
+        if (sW <= 0 || sH <= 0 || dW <= 0 || dH <= 0) return;
+        const dx0 = flr(dx) - rt.camX, dy0 = flr(dy) - rt.camY, same = dW === sW && dH === sH;
+        for (let py = 0; py < dH; py++) {
+          const ry = fy ? (dH - 1 - py) : py, uY = sY + (same ? ry : Math.floor((ry * sH) / dH)), oY = dy0 + py;
+          if (uY < 0 || uY >= 128 || oY < rt.clipY0 || oY >= rt.clipY1) continue;
+          for (let px = 0; px < dW; px++) {
+            const rx = fx ? (dW - 1 - px) : px, uX = sX + (same ? rx : Math.floor((rx * sW) / dW));
             if (uX < 0 || uX >= 128) continue;
-            const b = rt.gfx[uY * 64 + (uX >> 1)];
-            const col = (uX & 1) ? ((b >> 4) & 15) : (b & 15);
-            if (!rt.transp[col]) rt._plot(dx0 + px, outY, rt.drawPal[col]);
+            const b = rt.gfx[(uY << 6) | (uX >> 1)], col = (uX & 1) ? ((b >> 4) & 15) : (b & 15);
+            if (!rt.transp[col]) rt._plot(dx0 + px, oY, rt.drawPal[col]);
           }
         }
       };
-      g.map = (celX = 0, celY = 0, sx = 0, sy = 0, celW = 128, celH = 64, layer = 0) => {
-        const cx0 = flr(celX), cy0 = flr(celY), px0 = flr(sx), py0 = flr(sy);
-        const w = flr(celW) || 128, h = flr(celH) || 64, mask = Number(layer) | 0;
+      g.spr = (n, x = 0, y = 0, w = 1, h = 1, fx = false, fy = false) => {
+        const i = flr(n); if (i < 0 || i > 255) return;
+        const pw = Math.floor((Number(w) || 1) * 8), ph = Math.floor((Number(h) || 1) * 8);
+        g.sspr((i & 15) * 8, (i >> 4) * 8, pw, ph, x, y, pw, ph, fx, fy);
+      };
+      g.map = (cx = 0, cy = 0, sx = 0, sy = 0, cw = 128, ch = 64, layer = 0) => {
+        const cx0 = flr(cx), cy0 = flr(cy), px0 = flr(sx), py0 = flr(sy), w = flr(cw) || 128, h = flr(ch) || 64, mask = Number(layer) | 0;
         for (let ty = 0; ty < h; ty++) {
-          const my = cy0 + ty;
-          if (my < 0 || my >= 64) continue;
+          const my = cy0 + ty; if (my < 0 || my >= 64) continue;
           for (let tx = 0; tx < w; tx++) {
-            const mx = cx0 + tx;
-            if (mx < 0 || mx >= 128) continue;
-            const tile = rt.map[my * 128 + mx];
-            if (tile === 0 || (mask && (rt.gff[tile] & mask) !== mask)) continue;
-            g.spr(tile, px0 + tx * 8, py0 + ty * 8, 1, 1, false, false);
+            const mx = cx0 + tx; if (mx < 0 || mx >= 128) continue;
+            const t = rt.map[(my << 7) | mx];
+            if (t && (!mask || (rt.gff[t] & mask) === mask)) g.spr(t, px0 + tx * 8, py0 + ty * 8);
           }
         }
       };
-
-      // Built-in 4x6 crisp pixel font print()
       g.print = (str, x, y, c) => {
         const text = String(str ?? '');
-        let px = x !== undefined && x !== null ? Math.floor(Number(x) || 0) : rt.cursorX;
-        let py = y !== undefined && y !== null ? Math.floor(Number(y) || 0) : rt.cursorY;
-        const col = c !== undefined && c !== null ? ((Number(c) | 0) & 15) : rt.penColor;
-        rt.penColor = col;
-        const mapped = rt.drawPal[col];
-        const startX = px;
+        let px = x != null ? flr(x) : rt.cursorX, py = y != null ? flr(y) : rt.cursorY;
+        const col = c != null ? ((Number(c) | 0) & 15) : rt.penColor, m = rt.drawPal[rt.penColor = col], x0 = px;
         for (let i = 0; i < text.length; i++) {
           const ch = text[i];
-          if (ch === '\n') {
-            px = startX;
-            py += 6;
-            continue;
+          if (ch === '\n') { px = x0; py += 6; continue; }
+          const p8 = FONT_P8_GLYPHS[ch.charCodeAt(0)];
+          if (p8 !== undefined) {
+            for (let r = 0; r < 5; r++) for (let b = (p8 >> ((4 - r) * 5)) & 31, k = 0; k < 5; k++) if (b & (16 >> k)) rt._plot(px + k - rt.camX, py + r - rt.camY, m);
+            px += 6; continue;
           }
-          const code = ch.charCodeAt(0);
-          const p8Glyph = FONT_P8_GLYPHS[code];
-          if (p8Glyph !== undefined) {
-            for (let row = 0; row < 5; row++) {
-              const bits = (p8Glyph >> ((4 - row) * 5)) & 31;
-              for (let colBit = 0; colBit < 5; colBit++) {
-                if (bits & (16 >> colBit)) rt._plot(px + colBit - rt.camX, py + row - rt.camY, mapped);
-              }
-            }
-            px += 6;
-            continue;
-          }
-          const glyph = FONT_3X5[ch.toUpperCase()] ?? 0;
-          for (let row = 0; row < 5; row++) {
-            const bits = (glyph >> ((4 - row) * 3)) & 7;
-            if (bits & 4) rt._plot(px - rt.camX, py + row - rt.camY, mapped);
-            if (bits & 2) rt._plot(px + 1 - rt.camX, py + row - rt.camY, mapped);
-            if (bits & 1) rt._plot(px + 2 - rt.camX, py + row - rt.camY, mapped);
+          const gl = FONT_3X5[ch.toUpperCase()] ?? 0;
+          for (let r = 0; r < 5; r++) {
+            const b = (gl >> ((4 - r) * 3)) & 7;
+            if (b & 4) rt._plot(px - rt.camX, py + r - rt.camY, m);
+            if (b & 2) rt._plot(px + 1 - rt.camX, py + r - rt.camY, m);
+            if (b & 1) rt._plot(px + 2 - rt.camX, py + r - rt.camY, m);
           }
           px += 4;
         }
-        rt.cursorX = startX;
-        rt.cursorY = py + 6;
+        rt.cursorX = x0; rt.cursorY = py + 6;
         return px;
       };
-
-      // Input: btn / btnp
       g.btn = (i, p = 0) => {
         if (Number(p) > 0) return i === undefined ? 0 : false;
-        const mask = rt._activeBtnMask | rt.btnMask;
-        if (i === undefined || i === null) return mask;
-        const idx = Number(i) | 0;
-        if (idx < 0 || idx > 5) return false;
-        return Boolean((mask >> idx) & 1);
+        const m = rt._activeBtnMask | rt.btnMask;
+        if (i == null) return m;
+        const k = Number(i) | 0;
+        return k >= 0 && k <= 5 ? Boolean((m >> k) & 1) : false;
       };
       g.btnp = (i, p = 0) => {
         if (Number(p) > 0) return i === undefined ? 0 : false;
-        const isPressed = (idx) => {
-          const f = rt.btnHoldFrames[idx];
-          return f === 1 || (f >= 15 && (f - 15) % 4 === 0);
-        };
-        if (i === undefined || i === null) {
-          let m = 0;
-          for (let k = 0; k < 6; k++) if (isPressed(k)) m |= (1 << k);
-          return m;
-        }
-        const idx = Number(i) | 0;
-        return idx >= 0 && idx <= 5 ? isPressed(idx) : false;
+        const hit = (k) => { const f = rt.btnHoldFrames[k]; return f === 1 || (f >= 15 && (f - 15) % 4 === 0); };
+        if (i == null) { let m = 0; for (let k = 0; k < 6; k++) if (hit(k)) m |= (1 << k); return m; }
+        const k = Number(i) | 0;
+        return k >= 0 && k <= 5 ? hit(k) : false;
       };
-
-      // Audio: sfx / music (4-channel PICO-8 pattern sequencer + Web Audio synth)
-      g.sfx = (n, channel = -1, offset = 0, length = 32) => {
+      g.sfx = (n, _ch = -1, off = 0, len = 32) => {
         const idx = Math.floor(Number(n) ?? -1);
         rt._sfxLog.push(idx);
-        if (idx === -1) {
-          rt._stopAllAudio();
-          return;
-        }
-        if (idx >= 0 && idx < 64) {
-          rt._playPico8Sfx(idx, Math.max(0, Math.floor(Number(offset) || 0)), Math.max(1, Math.floor(Number(length) || 32)));
-        }
+        if (idx === -1) rt._stopAllAudio();
+        else if (idx >= 0 && idx < 64) rt._playPico8Sfx(idx, Math.max(0, flr(off)), Math.max(1, flr(len) || 32));
       };
-      g.music = (n = -1, fadeLen = 0, channelMask = 0) => {
+      g.music = (n = -1, _fade = 0, chMask = 0) => {
         const idx = Math.floor(Number(n) ?? -1);
         rt._musicLog.push(idx);
-        if (idx < 0 || idx >= 64) {
-          rt._musicPat = -1;
-          rt._musicTicksLeft = 0;
-          rt._stopAllAudio();
-          return;
-        }
-        rt._musicPat = idx;
-        rt._musicLoopStart = idx;
-        rt._musicChannelMask = Number(channelMask) | 0;
+        if (idx < 0 || idx >= 64) { rt._musicPat = -1; rt._musicTicksLeft = 0; rt._stopAllAudio(); return; }
+        rt._musicPat = rt._musicLoopStart = idx;
+        rt._musicChannelMask = Number(chMask) | 0;
         rt._triggerMusicPattern(idx);
       };
-
-      // Timing, Memory & System helpers
-      g.time = () => rt._elapsedMs / 1000;
-      g.t = g.time;
+      g.time = g.t = () => rt._elapsedMs / 1000;
       g.flip = () => rt.flushSvg();
       g.run = () => { rt._pendingRunRestart = true; };
       g.stat = (n) => {
         const id = Number(n) | 0;
         if (id === 7 || id === 8) return rt._targetFps;
         if (id === 32 || id === 33) return 64;
-        if (id === 54) return rt._musicPat;
-        if (id >= 46 && id <= 49) return rt._musicPat >= 0 ? (rt.music[rt._musicPat * 4 + (id - 46)] & 0x3f) : -1;
+        if (id === 24 || id === 54) return rt._musicPat;
+        if ((id >= 16 && id <= 19) || (id >= 46 && id <= 49)) return rt._musicPat >= 0 ? (rt.music[rt._musicPat * 4 + (id >= 46 ? id - 46 : id - 16)] & 0x3f) : -1;
+        if ((id >= 20 && id <= 23) || (id >= 50 && id <= 53)) return rt._musicPat >= 0 ? 0 : -1;
         return 0;
       };
-      const readByte = (a) => {
-        if (a >= 0 && a < 0x2000) return rt.gfx[a];
-        if (a >= 0x2000 && a < 0x3000) return rt.map[a - 0x2000];
-        if (a >= 0x3000 && a < 0x3100) return rt.gff[a - 0x3000];
-        if (a >= 0x3100 && a < 0x3200) return rt.music[a - 0x3100];
-        if (a >= 0x3200 && a < 0x4300) return rt.sfx[a - 0x3200];
-        if (a >= 0x4300 && a < 0x5e00) return rt.userRam[a - 0x4300];
-        if (a >= 0x6000 && a < 0x8000) {
-          const p = (a - 0x6000) << 1;
-          return (rt.fb[p] & 15) | ((rt.fb[p + 1] & 15) << 4);
-        }
+      const rb = (a) => {
+        if (a < 0) return 0;
+        if (a < 0x2000) return rt.gfx[a];
+        if (a < 0x3000) return rt.map[a - 0x2000];
+        if (a < 0x3100) return rt.gff[a - 0x3000];
+        if (a < 0x3200) return rt.music[a - 0x3100];
+        if (a < 0x4300) return rt.sfx[a - 0x3200];
+        if (a < 0x5e00) return rt.userRam[a - 0x4300];
+        if (a < 0x5f00) return rt.cartBytes[a - 0x5e00];
+        if (a < 0x5f10) return rt.drawPal[a - 0x5f00] | (rt.transp[a - 0x5f00] ? 0x10 : 0);
+        if (a < 0x5f20) { const s = rt.screenPal[a - 0x5f10]; return s >= 16 ? (0x80 | (s - 16)) : s; }
+        if (a === 0x5f25) return rt.penColor;
+        if (a >= 0x6000 && a < 0x8000) { const p = (a - 0x6000) << 1; return (rt.fb[p] & 15) | ((rt.fb[p + 1] & 15) << 4); }
         return 0;
       };
-      const writeByte = (a, v) => {
+      const wb = (a, v) => {
+        if (a < 0) return;
         const b = v & 0xff;
-        if (a >= 0 && a < 0x2000) {
-          rt.gfx[a] = b;
-          if (a >= 0x1000) rt.map[a] = b; // shared gfx/map lower half
-        } else if (a >= 0x2000 && a < 0x3000) rt.map[a - 0x2000] = b;
-        else if (a >= 0x3000 && a < 0x3100) rt.gff[a - 0x3000] = b;
-        else if (a >= 0x3100 && a < 0x3200) rt.music[a - 0x3100] = b;
-        else if (a >= 0x3200 && a < 0x4300) rt.sfx[a - 0x3200] = b;
-        else if (a >= 0x4300 && a < 0x5e00) rt.userRam[a - 0x4300] = b;
-        else if (a >= 0x6000 && a < 0x8000) {
-          const p = (a - 0x6000) << 1;
-          rt.fb[p] = b & 15;
-          rt.fb[p + 1] = (b >> 4) & 15;
-        }
+        if (a < 0x2000) { rt.gfx[a] = b; if (a >= 0x1000) rt.map[a] = b; }
+        else if (a < 0x3000) rt.map[a - 0x2000] = b;
+        else if (a < 0x3100) rt.gff[a - 0x3000] = b;
+        else if (a < 0x3200) rt.music[a - 0x3100] = b;
+        else if (a < 0x4300) rt.sfx[a - 0x3200] = b;
+        else if (a < 0x5e00) rt.userRam[a - 0x4300] = b;
+        else if (a < 0x5f00) rt.cartBytes[a - 0x5e00] = b;
+        else if (a < 0x5f10) { rt.drawPal[a - 0x5f00] = b & 15; rt.transp[a - 0x5f00] = (b & 0x10) ? 1 : 0; }
+        else if (a < 0x5f20) rt.screenPal[a - 0x5f10] = mapScreenCol(b);
+        else if (a === 0x5f25) rt.penColor = b & 15;
+        else if (a >= 0x6000 && a < 0x8000) { const p = (a - 0x6000) << 1; rt.fb[p] = b & 15; rt.fb[p + 1] = (b >> 4) & 15; }
       };
-      g.peek = (addr) => readByte(Number(addr) | 0);
-      g.poke = (addr, val) => writeByte(Number(addr) | 0, Number(val) | 0);
-      g.peek2 = (addr) => {
-        const a = Number(addr) | 0;
-        return readByte(a) | (readByte(a + 1) << 8);
-      };
-      g.poke2 = (addr, val) => {
-        const a = Number(addr) | 0, v = Number(val) | 0;
-        writeByte(a, v); writeByte(a + 1, v >> 8);
-      };
-      g.peek4 = (addr) => {
-        const a = Number(addr) | 0;
-        const w = readByte(a) | (readByte(a + 1) << 8) | (readByte(a + 2) << 16) | (readByte(a + 3) << 24);
-        return w / 65536;
-      };
-      g.poke4 = (addr, val) => {
-        const a = Number(addr) | 0, w = Math.floor((Number(val) || 0) * 65536) | 0;
-        writeByte(a, w); writeByte(a + 1, w >> 8); writeByte(a + 2, w >> 16); writeByte(a + 3, w >> 24);
-      };
+      g.reset = () => { g.pal(); g.palt(); g.clip(); g.camera(); g.color(6); g.fillp(0); };
+      g.peek = (a) => rb(Number(a) | 0);
+      g.poke = (a, v) => wb(Number(a) | 0, Number(v) | 0);
+      g.peek2 = (a) => { const k = Number(a) | 0; return ((rb(k) | (rb(k + 1) << 8)) << 16) >> 16; };
+      g.poke2 = (a, v) => { const k = Number(a) | 0, n = Number(v) | 0; wb(k, n); wb(k + 1, n >> 8); };
+      g.peek4 = (a) => { const k = Number(a) | 0; return (rb(k) | (rb(k + 1) << 8) | (rb(k + 2) << 16) | (rb(k + 3) << 24)) / 65536; };
+      g.poke4 = (a, v) => { const k = Number(a) | 0, w = Math.floor((Number(v) || 0) * 65536) | 0; wb(k, w); wb(k + 1, w >> 8); wb(k + 2, w >> 16); wb(k + 3, w >> 24); };
       g.memcpy = (dst, src, len) => {
-        const d = Number(dst) | 0, s = Number(src) | 0, n = Math.min(0x8000, Math.max(0, Number(len) | 0));
-        const tmp = new Uint8Array(n);
-        for (let i = 0; i < n; i++) tmp[i] = readByte(s + i);
-        for (let i = 0; i < n; i++) writeByte(d + i, tmp[i]);
+        const d = Number(dst) | 0, s = Number(src) | 0, n = Math.min(0x8000, Math.max(0, Number(len) | 0)), tmp = new Uint8Array(n);
+        for (let i = 0; i < n; i++) tmp[i] = rb(s + i);
+        for (let i = 0; i < n; i++) wb(d + i, tmp[i]);
       };
       g.memset = (dst, val, len) => {
-        const d = Number(dst) | 0, v = Number(val) & 0xff, n = Math.min(0x8000, Math.max(0, Number(len) | 0));
-        for (let i = 0; i < n; i++) writeByte(d + i, v);
+        for (let d = Number(dst) | 0, v = Number(val) & 0xff, n = Math.min(0x8000, Math.max(0, Number(len) | 0)), i = 0; i < n; i++) wb(d + i, v);
       };
       g.reload = (dst = 0, src = 0, len = 0x4300) => {
-        if (dst === 0 && src === 0 && len >= 0x4300) {
-          rt.gfx.set(decodeBase64ToBytes(rt.program.gfx, 0x2000));
-          rt.map.set(decodeBase64ToBytes(rt.program.map, 0x2000));
-          rt.gff.set(decodeBase64ToBytes(rt.program.gff, 0x100));
+        for (let d = Number(dst) | 0, s = Number(src) | 0, n = Math.min(0x4300, Math.max(0, Number(len) | 0)), i = 0; i < n; i++) {
+          if (s + i >= 0 && s + i < 0x4300) wb(d + i, rt.rom[s + i]);
         }
       };
-      g.printh = () => {};
-      g.menuitem = () => {};
+      g.printh = g.menuitem = () => {};
       g.cartdata = (id) => {
         rt._cartDataKey = 'ast_p8_cd_' + String(id || 'default').replace(/[^a-zA-Z0-9_-]/g, '_');
         try {
-          if (typeof global.localStorage !== 'undefined') {
-            const raw = global.localStorage.getItem(rt._cartDataKey);
-            if (raw) {
-              const arr = JSON.parse(raw);
-              if (Array.isArray(arr)) for (let i = 0; i < 64 && i < arr.length; i++) rt.cartData[i] = Number(arr[i]) || 0;
-            }
-          }
+          const arr = JSON.parse(global.localStorage && global.localStorage.getItem(rt._cartDataKey) || 'null');
+          if (Array.isArray(arr)) for (let i = 0; i < 64 && i < arr.length; i++) g.poke4(0x5e00 + (i << 2), Number(arr[i]) || 0);
         } catch (_) {}
       };
-      g.dget = (i) => {
-        const idx = Number(i) | 0;
-        return idx >= 0 && idx < 64 ? rt.cartData[idx] : 0;
-      };
+      g.dget = (i) => { const k = Number(i) | 0; return k >= 0 && k < 64 ? g.peek4(0x5e00 + (k << 2)) : 0; };
       g.dset = (i, v) => {
-        const idx = Number(i) | 0;
-        if (idx < 0 || idx >= 64) return;
-        rt.cartData[idx] = Number(v) || 0;
-        if (rt._cartDataKey) {
-          try {
-            if (typeof global.localStorage !== 'undefined') {
-              global.localStorage.setItem(rt._cartDataKey, JSON.stringify(Array.from(rt.cartData)));
-            }
-          } catch (_) {}
-        }
+        const k = Number(i) | 0;
+        if (k < 0 || k >= 64) return;
+        g.poke4(0x5e00 + (k << 2), Number(v) || 0);
+        if (rt._cartDataKey) try {
+          const out = []; for (let j = 0; j < 64; j++) out.push(g.peek4(0x5e00 + (j << 2)));
+          global.localStorage && global.localStorage.setItem(rt._cartDataKey, JSON.stringify(out));
+        } catch (_) {}
       };
-
       return g;
     }
 
     _plot(x, y, col) {
       if (x < this.clipX0 || x >= this.clipX1 || y < this.clipY0 || y >= this.clipY1) return;
-      if (this.fillPattern) {
-        const bit = 15 - (((y & 3) << 2) | (x & 3));
-        if ((this.fillPattern >> bit) & 1) {
-          if (this.fillPatternTrans) return;
-          this.fb[(y << 7) | x] = (col >> 4) & 15;
-          return;
-        }
+      if (this.fillPattern && ((this.fillPattern >> (15 - (((y & 3) << 2) | (x & 3)))) & 1)) {
+        if (!this.fillPatternTrans) this.fb[(y << 7) | x] = (col >> 4) & 15;
+        return;
       }
       this.fb[(y << 7) | x] = col & 15;
     }
 
     _hline(x0, x1, y, col) {
       if (y < this.clipY0 || y >= this.clipY1) return;
-      const sx = x0 > this.clipX0 ? x0 : this.clipX0;
-      const ex = x1 < this.clipX1 - 1 ? x1 : this.clipX1 - 1;
+      const sx = x0 > this.clipX0 ? x0 : this.clipX0, ex = x1 < this.clipX1 - 1 ? x1 : this.clipX1 - 1;
       if (sx > ex) return;
       const row = y << 7;
-      if (!this.fillPattern) {
-        this.fb.fill(col & 15, row + sx, row + ex + 1);
-        return;
-      }
-      const c1 = col & 15;
-      const c2 = (col >> 4) & 15;
-      const yRow = (y & 3) << 2;
+      if (!this.fillPattern) { this.fb.fill(col & 15, row + sx, row + ex + 1); return; }
+      const c1 = col & 15, c2 = (col >> 4) & 15, yRow = (y & 3) << 2;
       for (let x = sx; x <= ex; x++) {
-        if ((this.fillPattern >> (15 - (yRow | (x & 3)))) & 1) {
-          if (!this.fillPatternTrans) this.fb[row + x] = c2;
-        } else {
-          this.fb[row + x] = c1;
-        }
+        if ((this.fillPattern >> (15 - (yRow | (x & 3)))) & 1) { if (!this.fillPatternTrans) this.fb[row + x] = c2; }
+        else this.fb[row + x] = c1;
       }
     }
 
@@ -699,22 +433,19 @@
       if (patIdx < 0 || patIdx >= 64) { this._musicPat = -1; return; }
       const base = patIdx * 4;
       if (this.music[base] & 0x80) this._musicLoopStart = patIdx;
-      let slowestSpeed = 0;
+      let slow = 0;
       for (let c = 0; c < 4; c++) {
-        const chByte = this.music[base + c];
-        if ((chByte & 0x40) !== 0) continue;
-        const sfxIdx = chByte & 0x3f;
-        const spd = Math.max(1, this.sfx[sfxIdx * 68 + 65] || 16);
-        if (spd > slowestSpeed) slowestSpeed = spd;
+        const ch = this.music[base + c];
+        if (ch & 0x40) continue;
+        const sfxIdx = ch & 0x3f, spd = Math.max(1, this.sfx[sfxIdx * 68 + 65] || 16);
+        if (spd > slow) slow = spd;
         this._playPico8Sfx(sfxIdx, 0, 32, 0.055);
       }
-      const patSec = ((slowestSpeed || 16) * 32) / 128.0;
-      this._musicTicksLeft = Math.max(1, Math.round(patSec * this._targetFps));
+      this._musicTicksLeft = Math.max(1, Math.round((((slow || 16) * 32) / 128) * this._targetFps));
     }
 
     _stepMusicSequencer() {
-      if (this._musicPat < 0) return;
-      if (--this._musicTicksLeft > 0) return;
+      if (this._musicPat < 0 || --this._musicTicksLeft > 0) return;
       const base = this._musicPat * 4;
       if (this.music[base + 2] & 0x80) { this._musicPat = -1; return; }
       const next = (this.music[base + 1] & 0x80) ? this._musicLoopStart : (this._musicPat + 1);
@@ -726,37 +457,23 @@
     _playPico8Sfx(sfxIdx, noteOffset, noteCount, gainScale = 0.085) {
       try {
         if (this.engine && this.engine.muted) return;
-        const synth = this.engine && this.engine.audioSynth;
-        const ctx = (synth && synth.ctx) || (typeof window !== 'undefined' && window.__astSharedAudioCtx) || null;
+        const ctx = (this.engine && this.engine.audioSynth && this.engine.audioSynth.ctx) || (typeof window !== 'undefined' && window.__astSharedAudioCtx) || null;
         if (!ctx || ctx.state === 'closed') return;
-        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-          ctx.resume().catch(() => {});
-        }
-        const base = sfxIdx * 68;
-        const speed = Math.max(1, this.sfx[base + 65] || 16);
-        const noteDur = speed / 128.0;
-        const startTime = ctx.currentTime + 0.005;
-        const waveTypes = ['triangle', 'sawtooth', 'sawtooth', 'square', 'square', 'sine', 'sawtooth', 'triangle'];
-        const maxNotes = Math.min(32 - noteOffset, noteCount, 32);
-        for (let i = 0; i < maxNotes; i++) {
-          const n = noteOffset + i;
-          const word = this.sfx[base + n * 2] | (this.sfx[base + n * 2 + 1] << 8);
-          const vol = (word >> 9) & 0x07;
-          if (vol === 0) continue;
-          const freq = 65.40639 * Math.pow(2, (word & 0x3f) / 12);
-          const t0 = startTime + i * noteDur;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = waveTypes[(word >> 6) & 0x07] || 'square';
-          osc.frequency.setValueAtTime(freq, t0);
-          gain.gain.setValueAtTime((vol / 7) * gainScale, t0);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + Math.max(0.03, noteDur * 0.92));
-          osc.connect(gain);
-          gain.connect(ctx.destination);
+        if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(() => {});
+        const base = sfxIdx * 68, dur = Math.max(1, this.sfx[base + 65] || 16) / 128, tBase = ctx.currentTime + 0.005;
+        const waves = ['triangle', 'sawtooth', 'sawtooth', 'square', 'square', 'sine', 'sawtooth', 'triangle'];
+        for (let i = 0, max = Math.min(32 - noteOffset, noteCount, 32); i < max; i++) {
+          const n = noteOffset + i, w = this.sfx[base + n * 2] | (this.sfx[base + n * 2 + 1] << 8), vol = (w >> 9) & 7;
+          if (!vol) continue;
+          const t0 = tBase + i * dur, osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = waves[(w >> 6) & 7] || 'square';
+          osc.frequency.setValueAtTime(65.40639 * Math.pow(2, (w & 0x3f) / 12), t0);
+          g.gain.setValueAtTime((vol / 7) * gainScale, t0);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + Math.max(0.03, dur * 0.92));
+          osc.connect(g); g.connect(ctx.destination);
           this._activeOscs.add(osc);
           osc.onended = () => this._activeOscs.delete(osc);
-          osc.start(t0);
-          osc.stop(t0 + Math.max(0.035, noteDur));
+          osc.start(t0); osc.stop(t0 + Math.max(0.035, dur));
         }
       } catch (_) {}
     }
@@ -769,107 +486,73 @@
     }
 
     _wakeEnginePlayback() {
-      if (this.engine && !this.engine.isPlaying && typeof this.engine.play === 'function') {
-        try { this.engine.play(); } catch (_) {}
-      }
+      if (this.engine && !this.engine.isPlaying && typeof this.engine.play === 'function') try { this.engine.play(); } catch (_) {}
     }
 
     _syncButtonVisuals() {
       const mask = this.btnMask | this._btnLatchMask;
-      for (let i = 0; i < this._padEls.length; i++) {
-        const p = this._padEls[i];
-        if (p.el && typeof p.el.setAttribute === 'function') {
-          p.el.setAttribute('opacity', (mask & p.mask) === p.mask ? '0.68' : '1');
-        }
-      }
+      for (const p of this._padEls) if (p.el && p.el.setAttribute) p.el.setAttribute('opacity', (mask & p.mask) === p.mask ? '0.68' : '1');
     }
 
-    _handleMediaInput(packet) {
-      if (!packet) return false;
-      const ch = packet.channel;
+    _handleMediaInput(pkt) {
+      if (!pkt) return false;
+      const ch = pkt.channel;
       if (ch === 'key-down' || ch === 'key-up') {
-        const bit = this._mapKeyToButtonBit(packet.code, packet.key);
+        const bit = this._mapKeyToButtonBit(pkt.code, pkt.key);
         if (bit < 0) return false;
         const flag = 1 << bit;
-        if (ch === 'key-down') {
-          this._keyBtnMask |= flag;
-          this._btnLatchMask |= flag;
-          this._wakeEnginePlayback();
-        } else {
-          this._keyBtnMask &= ~flag;
-        }
+        if (ch === 'key-down') { this._keyBtnMask |= flag; this._btnLatchMask |= flag; this._wakeEnginePlayback(); }
+        else this._keyBtnMask &= ~flag;
         this.btnMask = this._keyBtnMask | this._ptrBtnMask;
         this._syncButtonVisuals();
         return { consumed: true, exclusive: true };
       }
-      if (ch === 'release-all') {
-        this.releaseAllInputs();
-        return true;
-      }
+      if (ch === 'release-all') { this.releaseAllInputs(); return true; }
       return false;
     }
 
-    handleForwardedKeyEvent(kind, payload) {
-      return this._handleMediaInput({
-        channel: kind === 'keyup' ? 'key-up' : 'key-down',
-        code: payload && payload.code ? payload.code : '',
-        key: payload && payload.key ? payload.key : ''
-      });
+    handleForwardedKeyEvent(kind, p) {
+      return this._handleMediaInput({ channel: kind === 'keyup' ? 'key-up' : 'key-down', code: p && p.code || '', key: p && p.key || '' });
     }
 
     releaseAllInputs() {
-      this._keyBtnMask = 0;
-      this._ptrBtnMask = 0;
-      this._btnLatchMask = 0;
-      this.btnMask = 0;
+      this._keyBtnMask = this._ptrBtnMask = this._btnLatchMask = this.btnMask = 0;
       this._syncButtonVisuals();
+    }
+
+    _getGestures() {
+      return (this.engine && this.engine.gestures) || (typeof window !== 'undefined' ? window.__astGestures : null);
     }
 
     _bindOnStageTouchButtons() {
       this._padEls = [];
-      if (!this.stageSvg || typeof this.stageSvg.querySelectorAll !== 'function') return;
-      const nodes = this.stageSvg.querySelectorAll('[data-p8-btn], [data-p8-chord]');
-      if (!nodes || !nodes.length) return;
-      for (let i = 0; i < nodes.length; i++) {
-        const el = nodes[i];
+      if (!this.stageSvg || !this.stageSvg.querySelectorAll) return;
+      const upEvs = ['pointerup', 'pointerleave', 'pointercancel'];
+      for (const el of this.stageSvg.querySelectorAll('[data-p8-btn], [data-p8-chord]')) {
         const raw = el.getAttribute('data-p8-chord') || el.getAttribute('data-p8-btn');
         if (!raw) continue;
         let mask = 0;
-        for (const s of String(raw).split(',')) {
-          const b = parseInt(s.trim(), 10);
-          if (b >= 0 && b <= 5) mask |= (1 << b);
-        }
+        for (const s of String(raw).split(',')) { const b = parseInt(s.trim(), 10); if (b >= 0 && b <= 5) mask |= (1 << b); }
         if (!mask) continue;
         this._padEls.push({ el, mask });
         const onDown = (ev) => {
           if (ev && ev.preventDefault) ev.preventDefault();
           if (ev && ev.stopPropagation) ev.stopPropagation();
-          this._ptrBtnMask |= mask;
-          this._btnLatchMask |= mask;
+          this._ptrBtnMask |= mask; this._btnLatchMask |= mask;
           this.btnMask = this._keyBtnMask | this._ptrBtnMask;
-          this._syncButtonVisuals();
-          this._wakeEnginePlayback();
-          if (this.stageSvg && typeof this.stageSvg.focus === 'function') {
-            try { this.stageSvg.focus({ preventScroll: true }); } catch (_) {}
-          }
+          this._syncButtonVisuals(); this._wakeEnginePlayback();
+          if (this.stageSvg && this.stageSvg.focus) try { this.stageSvg.focus({ preventScroll: true }); } catch (_) {}
         };
         const onUp = () => {
-          if ((this._ptrBtnMask & mask) === 0) return;
+          if (!(this._ptrBtnMask & mask)) return;
           this._ptrBtnMask &= ~mask;
           this.btnMask = this._keyBtnMask | this._ptrBtnMask;
           this._syncButtonVisuals();
         };
-        if (typeof el.addEventListener === 'function') {
+        if (el.addEventListener) {
           el.addEventListener('pointerdown', onDown);
-          el.addEventListener('pointerup', onUp);
-          el.addEventListener('pointerleave', onUp);
-          el.addEventListener('pointercancel', onUp);
-          this._pointerCleanups.push(() => {
-            el.removeEventListener('pointerdown', onDown);
-            el.removeEventListener('pointerup', onUp);
-            el.removeEventListener('pointerleave', onUp);
-            el.removeEventListener('pointercancel', onUp);
-          });
+          for (const e of upEvs) el.addEventListener(e, onUp);
+          this._pointerCleanups.push(() => { el.removeEventListener('pointerdown', onDown); for (const e of upEvs) el.removeEventListener(e, onUp); });
         }
       }
     }
@@ -877,50 +560,27 @@
     mount(container, stageSvg) {
       if (container) this.container = container;
       if (stageSvg) this.stageSvg = stageSvg;
-
       const doc = this.doc || (typeof document !== 'undefined' ? document : null);
-      if (!doc) throw new Error('[AST PICO-8] Document unavailable for pure-SVG mount.');
-
-      let root = this.stageSvg && typeof this.stageSvg.querySelector === 'function'
-        ? this.stageSvg.querySelector('#pico8-root')
-        : null;
-      this.bgRect = this.stageSvg && typeof this.stageSvg.querySelector === 'function'
-        ? this.stageSvg.querySelector('#pico8-bg-rect')
-        : null;
-
+      if (!doc) throw new Error('[AST PICO-8] Document unavailable');
+      let root = this.stageSvg && this.stageSvg.querySelector ? this.stageSvg.querySelector('#pico8-root') : null;
+      this.bgRect = this.stageSvg && this.stageSvg.querySelector ? this.stageSvg.querySelector('#pico8-bg-rect') : null;
       if (!root) {
         root = doc.createElementNS(SVG_NS, 'g');
         root.setAttribute('id', 'pico8-root');
         root.setAttribute('shape-rendering', 'crispEdges');
-        if (this.container && typeof this.container.appendChild === 'function') {
-          this.container.appendChild(root);
-        }
+        if (this.container && this.container.appendChild) this.container.appendChild(root);
       }
       while (root.firstChild) root.removeChild(root.firstChild);
       this.rootGroup = root;
-
-      // Pre-allocate <= 16 persistent SVG <path> elements (1 per PICO-8 palette index)
       this.colorPaths = new Array(16);
       for (let c = 0; c < 16; c++) {
         const p = doc.createElementNS(SVG_NS, 'path');
-        p.setAttribute('fill', PICO8_PALETTE[c]);
-        p.setAttribute('d', '');
-        root.appendChild(p);
-        this.colorPaths[c] = p;
+        p.setAttribute('fill', PICO8_PALETTE[c]); p.setAttribute('d', '');
+        root.appendChild(p); this.colorPaths[c] = p;
       }
-
-      // Register cleanly as a decoupled media input sink on site-gestures.js (0 duplicate window listeners)
-      const gestures = (this.engine && this.engine.gestures) || (typeof window !== 'undefined' ? window.__astGestures : null);
-      if (gestures && typeof gestures.registerMediaInputSink === 'function') {
-        gestures.registerMediaInputSink(this._sinkId, {
-          exclusiveKeyboard: true,
-          exclusivePointer: false,
-          onInput: (pkt) => this._handleMediaInput(pkt)
-        });
-      }
+      const g = this._getGestures();
+      if (g && g.registerMediaInputSink) g.registerMediaInputSink(this._sinkId, { exclusiveKeyboard: true, exclusivePointer: false, onInput: (pkt) => this._handleMediaInput(pkt) });
       this._bindOnStageTouchButtons();
-
-      // Compile & run PICO-8 Lua code inside our CSP-safe interpreter
       this._bootLua();
       this._mounted = true;
       this.flushSvg();
@@ -928,29 +588,19 @@
 
     _bootLua() {
       const luaMod = global.__AST_PICO8_LUA__ || (typeof window !== 'undefined' ? window.__AST_PICO8_LUA__ : null);
-      if (!luaMod || typeof luaMod.Pico8LuaVM !== 'function') {
-        throw new Error('[AST PICO-8] Missing ast-pico8-lua.js peer module.');
-      }
+      if (!luaMod || typeof luaMod.Pico8LuaVM !== 'function') throw new Error('[AST PICO-8] Missing ast-pico8-lua.js');
       const api = this._buildApiGlobals();
-      this.luaVm = new luaMod.Pico8LuaVM(api, { maxStepsPerRun: 120000 });
+      this.luaVm = new luaMod.Pico8LuaVM(api, { maxStepsPerRun: 1000000 });
       this._lastError = null;
       try {
         this.luaVm.load(this.program.lua || '');
-        this._hasUpdate60 = typeof this.luaVm.globals._update60 === 'function';
-        this._hasUpdate = typeof this.luaVm.globals._update === 'function';
-        this._hasDraw = typeof this.luaVm.globals._draw === 'function';
-        this._targetFps = this._hasUpdate60 ? 60 : 30;
+        const gl = this.luaVm.globals;
+        if (typeof gl._init === 'function') this.luaVm.callGlobal('_init');
+        this._targetFps = typeof gl._update60 === 'function' ? 60 : 30;
         if (this.engine && this.engine.vars) this.engine.vars.p8_fps = this._targetFps;
-
-        if (typeof this.luaVm.globals._init === 'function') {
-          this.luaVm.callGlobal('_init');
-        }
-        if (this._hasDraw) {
-          this.luaVm.callGlobal('_draw');
-        }
+        if (typeof gl._draw === 'function') this.luaVm.callGlobal('_draw');
       } catch (err) {
         this._lastError = err && err.message ? err.message : String(err);
-        // Render concise diagnostic banner inside the 128x128 pure-SVG framebuffer
         api.cls(1);
         api.print('PICO-8 RUNTIME NOTICE', 4, 8, 10);
         api.print(this._lastError.slice(0, 30), 4, 22, 7);
@@ -960,113 +610,74 @@
 
     step(deltaSec) {
       if (!this._mounted || !this.luaVm) return;
-      const dt = Number.isFinite(deltaSec) && deltaSec > 0 ? Math.min(deltaSec, 0.1) : (1 / this._targetFps);
-      this._accumSec += dt;
       const frameStep = 1 / this._targetFps;
-      let stepsRun = 0;
-      const maxCatchup = 2;
-
-      while (this._accumSec >= frameStep * 0.92 && stepsRun < maxCatchup) {
-        this._accumSec -= frameStep;
-        if (this._accumSec < 0) this._accumSec = 0;
+      this._accumSec += Number.isFinite(deltaSec) && deltaSec > 0 ? Math.min(deltaSec, 0.1) : frameStep;
+      for (let n = 0; this._accumSec >= frameStep * 0.92 && n < 2; n++) {
+        this._accumSec = Math.max(0, this._accumSec - frameStep);
         this._stepSingleFrame();
-        stepsRun++;
       }
     }
 
     _stepSingleFrame() {
-      // Sample live holds + latched sub-frame taps so quick taps/clicks never drop between 30fps ticks
-      const sampledMask = this.btnMask | this._btnLatchMask;
+      const sampled = this.btnMask | this._btnLatchMask;
       this._btnLatchMask = 0;
-      this._activeBtnMask = sampledMask;
-      for (let b = 0; b < 6; b++) {
-        if ((sampledMask >> b) & 1) this.btnHoldFrames[b]++;
-        else this.btnHoldFrames[b] = 0;
-      }
-      this.btnPrevMask = sampledMask;
-
+      this._activeBtnMask = this.btnPrevMask = sampled;
+      for (let b = 0; b < 6; b++) this.btnHoldFrames[b] = ((sampled >> b) & 1) ? this.btnHoldFrames[b] + 1 : 0;
       this._tickCount++;
       this._elapsedMs += 1000 / this._targetFps;
       this._stepMusicSequencer();
-
       try {
-        if (this._hasUpdate60) this.luaVm.callGlobal('_update60');
-        else if (this._hasUpdate) this.luaVm.callGlobal('_update');
-
-        if (this._pendingRunRestart) {
-          this.reset();
-          return;
-        }
-        if (this._hasDraw) this.luaVm.callGlobal('_draw');
+        const gl = this.luaVm.globals;
+        if (typeof gl._update60 === 'function') { this._targetFps = 60; this.luaVm.callGlobal('_update60'); }
+        else if (typeof gl._update === 'function') { this._targetFps = 30; this.luaVm.callGlobal('_update'); }
+        if (this._pendingRunRestart) { this.reset(); return; }
+        if (typeof gl._draw === 'function') this.luaVm.callGlobal('_draw');
       } catch (err) {
         this._lastError = err && err.message ? err.message : String(err);
       }
-
-      if (this.engine && this.engine.vars) {
-        this.engine.vars.p8_frame = this._tickCount;
-      }
+      if (this.engine && this.engine.vars) this.engine.vars.p8_frame = this._tickCount;
       this.flushSvg();
     }
 
     flushSvg() {
       if (!this.colorPaths || this.colorPaths.length !== 16) return;
-      const fb = this.fb;
-      const sPal = this.screenPal;
-      const bgIdx = sPal[this.bgColor & 15];
-      if (this.bgRect) this.bgRect.setAttribute('fill', PICO8_PALETTE[bgIdx]);
-
-      const buckets = [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []];
+      const fb = this.fb, sPal = this.screenPal, bgPalIdx = sPal[this.bgColor & 15];
+      const bgFill = PICO8_PALETTE[bgPalIdx] || '#000000';
+      if (this.bgRect && this.bgRect._lastFill !== bgFill) { this.bgRect._lastFill = bgFill; this.bgRect.setAttribute('fill', bgFill); }
+      const buckets = Array.from({ length: 16 }, () => []);
       for (let y = 0; y < 128; y++) {
         const rowOff = y << 7;
-        let x = 0;
-        while (x < 128) {
-          const col = sPal[fb[rowOff + x] & 15];
+        for (let x = 0; x < 128;) {
+          const col = fb[rowOff + x] & 15;
           let xEnd = x + 1;
-          while (xEnd < 128 && sPal[fb[rowOff + xEnd] & 15] === col) xEnd++;
-          if (col !== bgIdx) {
-            const w = xEnd - x;
-            buckets[col].push(`M${x} ${y}h${w}v1h-${w}z`);
-          }
+          while (xEnd < 128 && (fb[rowOff + xEnd] & 15) === col) xEnd++;
+          if (sPal[col] !== bgPalIdx) buckets[col].push(`M${x} ${y}h${xEnd - x}v1h-${xEnd - x}z`);
           x = xEnd;
         }
       }
-
       for (let c = 0; c < 16; c++) {
         const node = this.colorPaths[c];
         if (!node) continue;
-        const d = buckets[c].length ? buckets[c].join('') : '';
-        if (node._lastD !== d) {
-          node._lastD = d;
-          node.setAttribute('d', d);
-        }
+        const fill = PICO8_PALETTE[sPal[c]] || '#000000';
+        if (node._lastFill !== fill) { node._lastFill = fill; node.setAttribute('fill', fill); }
+        const d = buckets[c].join('');
+        if (node._lastD !== d) { node._lastD = d; node.setAttribute('d', d); }
       }
     }
 
     reset() {
       this._resetStateBanks();
-      if (this._mounted) {
-        this._bootLua();
-        this.flushSvg();
-      }
+      if (this._mounted) { this._bootLua(); this.flushSvg(); }
     }
 
     destroy() {
-      this._mounted = false;
-      this._musicPat = -1;
-      this._stopAllAudio();
-      const gestures = (this.engine && this.engine.gestures) || (typeof window !== 'undefined' ? window.__astGestures : null);
-      if (gestures && typeof gestures.unregisterMediaInputSink === 'function') {
-        gestures.unregisterMediaInputSink(this._sinkId);
-      }
-      for (let i = 0; i < this._pointerCleanups.length; i++) {
-        try { this._pointerCleanups[i](); } catch (_) {}
-      }
+      this._mounted = false; this._musicPat = -1; this._stopAllAudio();
+      const g = this._getGestures();
+      if (g && g.unregisterMediaInputSink) g.unregisterMediaInputSink(this._sinkId);
+      for (const fn of this._pointerCleanups) try { fn(); } catch (_) {}
       this._pointerCleanups = [];
-      if (this.rootGroup) {
-        while (this.rootGroup.firstChild) this.rootGroup.removeChild(this.rootGroup.firstChild);
-      }
-      this.colorPaths = [];
-      this.luaVm = null;
+      if (this.rootGroup) while (this.rootGroup.firstChild) this.rootGroup.removeChild(this.rootGroup.firstChild);
+      this.colorPaths = []; this.luaVm = null;
     }
   }
 

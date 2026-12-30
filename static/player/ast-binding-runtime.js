@@ -662,6 +662,11 @@
       }
     }
 
+    // O(1) dirty-checked zero-geometry palette sync (0 DOM writes when palette var is unchanged)
+    if (this._paletteConfig && typeof this.applyPalette === 'function') {
+      this.applyPalette(false);
+    }
+
     if (this.scene && typeof this.scene.update === 'function' && this._cachedElements) {
       this.scene.update(t, this._cachedElements, this, dt);
     }
@@ -680,10 +685,13 @@
         key: b.key ? String(b.key) : '',
         flashKey: b.flashKey ?? b.keyCode ?? null,
         varName: b.var ? String(b.var) : '',
+        pressVar: b.pressVar ? String(b.pressVar) : '',
         action: b.action ? String(b.action) : '',
         label: b.label ? String(b.label) : '',
         val: b.val !== undefined ? b.val : 1,
-        releaseVal: b.releaseVal !== undefined ? b.releaseVal : 0
+        releaseVal: b.releaseVal !== undefined ? b.releaseVal : 0,
+        stateBinding: b.stateBinding !== false,
+        latch: b.latch === true
       };
       list.push(entry);
       if (entry.code) {
@@ -699,13 +707,25 @@
           byKey.get(low).push(entry);
         }
       }
-      if (entry.varName && this.vars && !(entry.varName in this.vars)) {
+      if (entry.stateBinding && entry.varName && this.vars && !(entry.varName in this.vars)) {
         this.vars[entry.varName] = entry.releaseVal;
+      }
+      if (entry.pressVar && this.vars && !(entry.pressVar in this.vars)) {
+        this.vars[entry.pressVar] = 0;
       }
     }
     this._keyBindingsList = list;
     this._keyBindingsByCode = byCode;
     this._keyBindingsByKey = byKey;
+    this._kbDownSet = this._kbDownSet || new Set();
+    this._kbDownSet.clear();
+    this._kbTickSeen = this._kbTickSeen || new Set();
+    this._kbTickSeen.clear();
+    this._kbPendingRelease = this._kbPendingRelease || new Set();
+    this._kbPendingRelease.clear();
+    this._kbEdgeActive = this._kbEdgeActive || new Set();
+    this._kbEdgeActive.clear();
+    this._kbScratchMatched = this._kbScratchMatched || new Set();
     return list;
   }
 
@@ -715,7 +735,8 @@
 
   setKeyBindingState(code, key, isDown) {
     if (!this._keyBindingsList || this._keyBindingsList.length === 0 || !this.vars) return false;
-    const matched = new Set();
+    const matched = this._kbScratchMatched || (this._kbScratchMatched = new Set());
+    matched.clear();
     if (code && this._keyBindingsByCode && this._keyBindingsByCode.has(code)) {
       const arr = this._keyBindingsByCode.get(code);
       for (let i = 0; i < arr.length; i++) matched.add(arr[i]);
@@ -732,30 +753,432 @@
       }
     }
     if (matched.size === 0) return false;
+
+    const downSet = this._kbDownSet || (this._kbDownSet = new Set());
+    const tickSeen = this._kbTickSeen || (this._kbTickSeen = new Set());
+    const pendingRel = this._kbPendingRelease || (this._kbPendingRelease = new Set());
+    const edgeActive = this._kbEdgeActive || (this._kbEdgeActive = new Set());
+
     let changed = false;
     matched.forEach(entry => {
-      if (!entry.varName) return;
-      const nextVal = isDown ? entry.val : entry.releaseVal;
-      if (this.vars[entry.varName] !== nextVal) {
-        this.vars[entry.varName] = nextVal;
-        changed = true;
+      if (isDown) {
+        const wasPhysDown = downSet.has(entry);
+        downSet.add(entry);
+        pendingRel.delete(entry);
+        if (!wasPhysDown) {
+          tickSeen.delete(entry);
+          if (entry.pressVar) {
+            if (this.vars[entry.pressVar] !== 1) changed = true;
+            this.vars[entry.pressVar] = 1;
+            edgeActive.add(entry);
+          }
+        }
+        if (entry.stateBinding && entry.varName) {
+          if (this.vars[entry.varName] !== entry.val) {
+            this.vars[entry.varName] = entry.val;
+            changed = true;
+          }
+        }
+      } else {
+        downSet.delete(entry);
+        if (!entry.stateBinding || !entry.varName) return;
+        // Sub-frame hold latching (when :latch true is enabled on binding):
+        // keeps hold var active through the next simulation tick so rapid taps never drop.
+        if (entry.latch && this.isPlaying && !tickSeen.has(entry)) {
+          pendingRel.add(entry);
+          return;
+        }
+        // If another physically-held binding targets the same varName (e.g. shared axis SOCD),
+        // immediately restore its value; otherwise reset to releaseVal.
+        let fallbackOther = null;
+        downSet.forEach(other => {
+          if (other !== entry && other.stateBinding && other.varName === entry.varName) {
+            fallbackOther = other;
+          }
+        });
+        const nextVal = fallbackOther ? fallbackOther.val : entry.releaseVal;
+        if (this.vars[entry.varName] !== nextVal) {
+          this.vars[entry.varName] = nextVal;
+          changed = true;
+        }
       }
     });
     return changed;
   }
 
+  flushKeyBindingsTick() {
+    if (!this._keyBindingsList || this._keyBindingsList.length === 0 || !this.vars) return false;
+    const downSet = this._kbDownSet;
+    const tickSeen = this._kbTickSeen || (this._kbTickSeen = new Set());
+    const pendingRel = this._kbPendingRelease;
+    const edgeActive = this._kbEdgeActive;
+    let changed = false;
+
+    if (downSet && downSet.size > 0) {
+      downSet.forEach(entry => { tickSeen.add(entry); });
+    }
+    if (pendingRel && pendingRel.size > 0) {
+      pendingRel.forEach(entry => {
+        tickSeen.add(entry);
+        if (!entry.stateBinding || !entry.varName) return;
+        let heldByOther = false;
+        if (downSet && downSet.size > 0) {
+          downSet.forEach(other => {
+            if (other.stateBinding && other.varName === entry.varName) heldByOther = true;
+          });
+        }
+        if (!heldByOther && this.vars[entry.varName] !== entry.releaseVal) {
+          this.vars[entry.varName] = entry.releaseVal;
+          changed = true;
+        }
+      });
+      pendingRel.clear();
+    }
+    if (edgeActive && edgeActive.size > 0) {
+      edgeActive.forEach(entry => {
+        if (entry.pressVar && this.vars[entry.pressVar] !== 0) {
+          this.vars[entry.pressVar] = 0;
+          changed = true;
+        }
+      });
+      edgeActive.clear();
+    }
+    return changed;
+  }
+
+  isKeyBindingLatched(varName) {
+    if (!varName || !this._kbPendingRelease || this._kbPendingRelease.size === 0) return false;
+    let latched = false;
+    this._kbPendingRelease.forEach(entry => {
+      if (entry && entry.varName === varName) latched = true;
+    });
+    return latched;
+  }
+
   clearKeyBindingsState() {
+    if (this._kbDownSet) this._kbDownSet.clear();
+    if (this._kbTickSeen) this._kbTickSeen.clear();
+    if (this._kbPendingRelease) this._kbPendingRelease.clear();
+    if (this._kbEdgeActive) this._kbEdgeActive.clear();
     if (!this._keyBindingsList || this._keyBindingsList.length === 0 || !this.vars) return false;
     let changed = false;
     for (let i = 0; i < this._keyBindingsList.length; i++) {
       const entry = this._keyBindingsList[i];
-      if (!entry.varName) continue;
-      if (this.vars[entry.varName] !== entry.releaseVal) {
+      if (entry.stateBinding && entry.varName && this.vars[entry.varName] !== entry.releaseVal) {
         this.vars[entry.varName] = entry.releaseVal;
+        changed = true;
+      }
+      if (entry.pressVar && this.vars[entry.pressVar] !== 0) {
+        this.vars[entry.pressVar] = 0;
         changed = true;
       }
     }
     return changed;
+  }
+
+  // Zero-Geometry Declarative :palette Runtime (cached DOM nodes, O(1) dirty check, 0 forced reflows)
+  initPalettes(scene) {
+    const cfg = (scene && scene.palettes && typeof scene.palettes === 'object' && scene.palettes.swatches)
+      ? scene.palettes
+      : null;
+    this._paletteConfig = cfg;
+    this._paletteNodes = [];
+    this._lastAppliedPalette = null;
+    if (!cfg) return false;
+
+    const varName = cfg.var || 'palette';
+    const defName = cfg.default || (Array.isArray(cfg.order) && cfg.order[0]) || Object.keys(cfg.swatches)[0] || '';
+    if (this.vars && (this.vars[varName] === undefined || this.vars[varName] === null || this.vars[varName] === '')) {
+      this.vars[varName] = defName;
+    }
+
+    const root = (typeof this.getStageSvg === 'function' ? this.getStageSvg() : null) || this.container;
+    if (root && typeof root.querySelectorAll === 'function') {
+      const els = root.querySelectorAll('[data-pal],[data-pal-stroke],[data-pal-stop]');
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i];
+        this._paletteNodes.push({
+          el,
+          fillKey: el.getAttribute('data-pal'),
+          strokeKey: el.getAttribute('data-pal-stroke'),
+          stopKey: el.getAttribute('data-pal-stop'),
+          lastFill: '',
+          lastStroke: '',
+          lastStop: ''
+        });
+      }
+    }
+    this.applyPalette(true);
+    return true;
+  }
+
+  _resolvePaletteName(nameOrIndex) {
+    const cfg = this._paletteConfig;
+    if (!cfg || !cfg.swatches) return null;
+    const order = Array.isArray(cfg.order) && cfg.order.length > 0 ? cfg.order : Object.keys(cfg.swatches);
+    if (order.length === 0) return null;
+    if (typeof nameOrIndex === 'number' && Number.isFinite(nameOrIndex)) {
+      const idx = ((Math.trunc(nameOrIndex) % order.length) + order.length) % order.length;
+      return order[idx];
+    }
+    const str = String(nameOrIndex ?? '').trim();
+    if (str && cfg.swatches[str]) return str;
+    if (/^-?\d+$/.test(str)) {
+      const n = parseInt(str, 10);
+      const idx = ((n % order.length) + order.length) % order.length;
+      return order[idx];
+    }
+    return cfg.default && cfg.swatches[cfg.default] ? cfg.default : order[0];
+  }
+
+  applyPalette(force = false) {
+    const cfg = this._paletteConfig;
+    if (!cfg || !cfg.swatches) return false;
+    const varName = cfg.var || 'palette';
+    const rawVal = this.vars ? this.vars[varName] : cfg.default;
+    const name = ASTBindingRuntimeMethods.prototype._resolvePaletteName.call(this, rawVal);
+    if (!name) return false;
+    if (!force && this._lastAppliedPalette === name) return false;
+    const swatch = cfg.swatches[name];
+    if (!swatch) return false;
+    this._lastAppliedPalette = name;
+
+    const colors = Array.isArray(swatch.colors) ? swatch.colors : null;
+    const mapObj = swatch.map && typeof swatch.map === 'object' ? swatch.map : null;
+    const pick = (key) => {
+      if (key === null || key === undefined || key === '') return null;
+      if (mapObj && Object.prototype.hasOwnProperty.call(mapObj, key)) return mapObj[key];
+      if (colors) {
+        const idx = Number(key);
+        if (Number.isInteger(idx) && idx >= 0 && idx < colors.length) return colors[idx];
+      }
+      return null;
+    };
+
+    const nodes = this._paletteNodes;
+    if (nodes && nodes.length > 0) {
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (n.fillKey !== null && n.fillKey !== undefined) {
+          const c = pick(n.fillKey);
+          if (c && c !== n.lastFill) {
+            n.el.setAttribute('fill', c);
+            n.lastFill = c;
+          }
+        }
+        if (n.strokeKey !== null && n.strokeKey !== undefined) {
+          const c = pick(n.strokeKey);
+          if (c && c !== n.lastStroke) {
+            n.el.setAttribute('stroke', c);
+            n.lastStroke = c;
+          }
+        }
+        if (n.stopKey !== null && n.stopKey !== undefined) {
+          const c = pick(n.stopKey);
+          if (c && c !== n.lastStop) {
+            n.el.setAttribute('stop-color', c);
+            n.lastStop = c;
+          }
+        }
+      }
+    }
+    if (typeof this.emit === 'function') {
+      this.emit('palettechange', { name, varName });
+    }
+    return true;
+  }
+
+  setPalette(nameOrIndex) {
+    const cfg = this._paletteConfig;
+    if (!cfg) return false;
+    const resolved = ASTBindingRuntimeMethods.prototype._resolvePaletteName.call(this, nameOrIndex);
+    if (!resolved) return false;
+    const varName = cfg.var || 'palette';
+    if (this.vars) this.vars[varName] = resolved;
+    return this.applyPalette(false);
+  }
+
+  cyclePalette(delta = 1) {
+    const cfg = this._paletteConfig;
+    if (!cfg || !cfg.swatches) return false;
+    const order = Array.isArray(cfg.order) && cfg.order.length > 0 ? cfg.order : Object.keys(cfg.swatches);
+    if (order.length === 0) return false;
+    const cur = this._lastAppliedPalette || ASTBindingRuntimeMethods.prototype._resolvePaletteName.call(this, this.vars ? this.vars[cfg.var || 'palette'] : cfg.default);
+    const curIdx = Math.max(0, order.indexOf(cur));
+    const step = Number.isFinite(Number(delta)) && Number(delta) !== 0 ? Math.trunc(Number(delta)) : 1;
+    const nextIdx = ((curIdx + step) % order.length + order.length) % order.length;
+    return this.setPalette(order[nextIdx]);
+  }
+
+  // Zero-GC Declarative :coroutine Scheduler
+  initCoroutines(scene) {
+    const defs = (scene && Array.isArray(scene.coroutines)) ? scene.coroutines : [];
+    const list = [];
+    const byId = new Map();
+    for (let i = 0; i < defs.length; i++) {
+      const d = defs[i];
+      if (!d || !d.id || !Array.isArray(d.steps) || d.steps.length === 0) continue;
+      const slot = {
+        id: String(d.id),
+        def: d,
+        running: Boolean(d.autostart),
+        stepIdx: 0,
+        entered: false,
+        waitRemaining: 0
+      };
+      list.push(slot);
+      byId.set(slot.id, slot);
+    }
+    this._coroutineSlots = list;
+    this._coroutineById = byId;
+    return list.length;
+  }
+
+  resetCoroutines() {
+    const list = this._coroutineSlots;
+    if (!list || list.length === 0) return;
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
+      s.running = Boolean(s.def.autostart);
+      s.stepIdx = 0;
+      s.entered = false;
+      s.waitRemaining = 0;
+    }
+  }
+
+  startCoroutine(id) {
+    if (!this._coroutineById || !id) return false;
+    const slot = this._coroutineById.get(String(id));
+    if (!slot) return false;
+    slot.running = true;
+    slot.stepIdx = 0;
+    slot.entered = false;
+    slot.waitRemaining = 0;
+    return true;
+  }
+
+  stopCoroutine(id) {
+    if (!this._coroutineById) return false;
+    if (!id || id === '*') {
+      const list = this._coroutineSlots || [];
+      for (let i = 0; i < list.length; i++) list[i].running = false;
+      return list.length > 0;
+    }
+    const slot = this._coroutineById.get(String(id));
+    if (!slot) return false;
+    slot.running = false;
+    return true;
+  }
+
+  hasActiveCoroutines() {
+    const list = this._coroutineSlots;
+    if (!list || list.length === 0) return false;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].running) return true;
+    }
+    return false;
+  }
+
+  stepCoroutines(dt) {
+    const list = this._coroutineSlots;
+    if (!list || list.length === 0 || !this.vars) return false;
+    const safeDt = (typeof dt === 'number' && Number.isFinite(dt) && dt > 0) ? dt : 0;
+    let mutated = false;
+
+    for (let i = 0; i < list.length; i++) {
+      const slot = list[i];
+      if (!slot.running) continue;
+      const steps = slot.def.steps;
+      let dtLeft = safeDt;
+      let guard = 0;
+      let loopConsumedTime = false;
+
+      while (slot.running && guard++ < 32) {
+        if (slot.stepIdx >= steps.length) {
+          if (slot.def.loop) {
+            slot.stepIdx = 0;
+            slot.entered = false;
+            slot.waitRemaining = 0;
+            // Prevent infinite spin within a single tick for zero-wait loops
+            if (!loopConsumedTime) break;
+            loopConsumedTime = false;
+          } else {
+            slot.running = false;
+            break;
+          }
+        }
+        const st = steps[slot.stepIdx];
+        if (!slot.entered) {
+          slot.entered = true;
+          slot.waitRemaining = (typeof st.wait === 'number' && st.wait > 0) ? st.wait : 0;
+          if (Array.isArray(st.set)) {
+            for (let j = 0; j < st.set.length; j++) {
+              const pair = st.set[j];
+              if (pair && pair[0] && pair[0] !== '__proto__' && pair[0] !== 'constructor' && pair[0] !== 'prototype') {
+                this.vars[pair[0]] = pair[1];
+                mutated = true;
+              }
+            }
+          }
+          if (Array.isArray(st.add)) {
+            for (let j = 0; j < st.add.length; j++) {
+              const pair = st.add[j];
+              if (pair && pair[0] && pair[0] !== '__proto__' && pair[0] !== 'constructor' && pair[0] !== 'prototype') {
+                const cur = Number(this.vars[pair[0]] || 0);
+                this.vars[pair[0]] = (Number.isFinite(cur) ? cur : 0) + Number(pair[1] || 0);
+                mutated = true;
+              }
+            }
+          }
+          if (st.palette && typeof this.setPalette === 'function') {
+            if (this.setPalette(st.palette)) mutated = true;
+          }
+          if (st.tone && typeof this.playTone === 'function') {
+            try { this.playTone(st.tone, 0.14); } catch (_) {}
+          }
+          if (st.speak && typeof this.speak === 'function') {
+            try { this.speak(st.speak); } catch (_) {}
+          }
+          if (st.start && st.start !== slot.id) {
+            this.startCoroutine(st.start);
+          }
+          if (st.stop) {
+            this.stopCoroutine(st.stop);
+            if (st.stop === slot.id) break;
+          }
+        }
+
+        // Check wait-var gate first (if declared)
+        if (Array.isArray(st.waitVar) && st.waitVar.length >= 2) {
+          const [wvName, wvTarget, wvOp = '=='] = st.waitVar;
+          const actual = this.vars[wvName];
+          let met = false;
+          if (wvOp === '==' || wvOp === '=') met = actual == wvTarget;
+          else if (wvOp === '!=') met = actual != wvTarget;
+          else if (wvOp === '>=') met = Number(actual) >= Number(wvTarget);
+          else if (wvOp === '<=') met = Number(actual) <= Number(wvTarget);
+          else if (wvOp === '>') met = Number(actual) > Number(wvTarget);
+          else if (wvOp === '<') met = Number(actual) < Number(wvTarget);
+          if (!met) break;
+        }
+
+        // Advance time wait gate
+        if (slot.waitRemaining > 0) {
+          if (dtLeft < slot.waitRemaining) {
+            slot.waitRemaining -= dtLeft;
+            dtLeft = 0;
+            break;
+          }
+          dtLeft -= slot.waitRemaining;
+          slot.waitRemaining = 0;
+          loopConsumedTime = true;
+        }
+
+        slot.stepIdx++;
+        slot.entered = false;
+      }
+    }
+    return mutated;
   }
 
   renderCurrentVector(container) {

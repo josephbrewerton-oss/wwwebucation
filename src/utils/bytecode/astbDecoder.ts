@@ -87,6 +87,7 @@ function applySceneExt(scene: BytecodeCompiledScene, extKey: string, parsed: any
     scene.uiControls = parsed;
   } else if (extKey === 'gestures' && Array.isArray(parsed)) scene.gestures = parsed;
   else if (extKey === 'bindInputs' && Array.isArray(parsed)) scene.bindInputs = parsed;
+  else if (extKey === 'keyBindings' && Array.isArray(parsed)) scene.keyBindings = parsed;
   else if (extKey === 'physics') scene.physics = parsed;
   else if (extKey === 'emitters' && Array.isArray(parsed)) scene.emitters = parsed;
   else if (extKey === 'stateMachines' && Array.isArray(parsed)) scene.stateMachines = parsed;
@@ -113,6 +114,8 @@ function applySceneExt(scene: BytecodeCompiledScene, extKey: string, parsed: any
   else if (extKey === 'motions' && Array.isArray(parsed)) scene.motions = parsed;
   else if (extKey === 'trackers' && Array.isArray(parsed)) scene.trackers = parsed;
   else if (extKey === 'rasterLayers' && Array.isArray(parsed)) scene.rasterLayers = parsed;
+  else if (extKey === 'palettes' && parsed && typeof parsed === 'object') scene.palettes = parsed;
+  else if (extKey === 'coroutines' && Array.isArray(parsed)) scene.coroutines = parsed;
   else if (extKey === 'assessment' && parsed && typeof parsed === 'object') scene.assessment = parsed;
   else if (extKey === 'checkpointMeta' && Array.isArray(parsed)) {
     for (let i = 0; i < parsed.length; i++) {

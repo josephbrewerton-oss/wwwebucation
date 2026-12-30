@@ -518,6 +518,19 @@ export interface BytecodeCompiledScene {
   motions?: AstMotionPrimitiveSpec[];
   trackers?: Array<any>;
   rasterLayers?: Array<any>;
+  keyBindings?: Array<any>;
+  palettes?: {
+    var: string;
+    default: string;
+    order: string[];
+    swatches: Record<string, { colors?: string[]; map?: Record<string, string> }>;
+  } | null;
+  coroutines?: Array<{
+    id: string;
+    autostart?: boolean;
+    loop?: boolean;
+    steps: Array<Record<string, any>>;
+  }>;
   controls?: Record<string, any> | null;
   skills?: Array<any>;
   definedSkills?: string | Array<any>;

@@ -841,6 +841,10 @@
           'reset-vars',
           'reset-camera',
           'reset',
+          'set-palette',
+          'cycle-palette',
+          'start-coroutine',
+          'stop-coroutine',
           ...Array.from(ASTDirectGestureSubsystem._customActions.keys()),
           ...Array.from(this._customActions.keys())
         ])),

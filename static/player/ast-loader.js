@@ -851,6 +851,12 @@
                 if (textParsed.rasterLayers && textParsed.rasterLayers.length > 0 && (!parsedAst.rasterLayers || parsedAst.rasterLayers.length === 0)) {
                   parsedAst.rasterLayers = textParsed.rasterLayers;
                 }
+                if (textParsed.palettes && !parsedAst.palettes) {
+                  parsedAst.palettes = textParsed.palettes;
+                }
+                if (textParsed.coroutines && textParsed.coroutines.length > 0 && (!parsedAst.coroutines || parsedAst.coroutines.length === 0)) {
+                  parsedAst.coroutines = textParsed.coroutines;
+                }
               }
             }
           } catch (err) {
@@ -942,7 +948,9 @@
           shapes: (parsedAst && parsedAst.shapes) || registryScene.shapes || [],
           motions: (parsedAst && parsedAst.motions) || registryScene.motions || [],
           trackers: (parsedAst && parsedAst.trackers) || registryScene.trackers || [],
-          rasterLayers: (parsedAst && parsedAst.rasterLayers) || registryScene.rasterLayers || []
+          rasterLayers: (parsedAst && parsedAst.rasterLayers) || registryScene.rasterLayers || [],
+          palettes: (parsedAst && parsedAst.palettes) || registryScene.palettes || null,
+          coroutines: (parsedAst && parsedAst.coroutines) || registryScene.coroutines || []
         };
 
         this.sceneCache[presetId] = scene;
@@ -1392,6 +1400,8 @@
       scripts: sceneData.scripts || (parsedAst && parsedAst.scripts) || [],
       shapes: sceneData.shapes || (parsedAst && parsedAst.shapes) || [],
       motions: sceneData.motions || (parsedAst && parsedAst.motions) || [],
+      palettes: sceneData.palettes || (parsedAst && parsedAst.palettes) || null,
+      coroutines: sceneData.coroutines || (parsedAst && parsedAst.coroutines) || [],
       svgText: svgText,
       astSource: astText || '',
       astbBase64: sceneData.astbBase64 || '',

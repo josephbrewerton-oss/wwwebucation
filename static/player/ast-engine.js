@@ -1515,6 +1515,15 @@
       ) {
         this.scriptVm.reset();
       }
+      if (typeof this.clearKeyBindingsState === 'function') {
+        this.clearKeyBindingsState();
+      }
+      if (typeof this.resetCoroutines === 'function' && !this._isMounting) {
+        this.resetCoroutines();
+      }
+      if (typeof this.applyPalette === 'function' && !this._isMounting) {
+        this.applyPalette(true);
+      }
       this.updateComputedVars();
       this.applyBindings(this.progress);
       this.emit('varchange', { name: '*', vars: { ...this.vars } });
@@ -2115,6 +2124,9 @@
         this.mountSceneAsset(scene, this.container);
       } else {
         this.resetVars();
+        if (typeof this.initKeyBindings === 'function') this.initKeyBindings(scene);
+        if (typeof this.initPalettes === 'function') this.initPalettes(scene);
+        if (typeof this.initCoroutines === 'function') this.initCoroutines(scene);
       }
       this.updateComputedVars(); // Pre-paint computed state evaluation before initial frame pass
       try {
@@ -2181,7 +2193,19 @@
   initKeyBindings(scene) { const _br = _getASTBindingRuntime(); return _br && typeof _br.initKeyBindings === 'function' ? _br.initKeyBindings.call(this, scene) : []; }
   getKeyBindings() { const _br = _getASTBindingRuntime(); return _br && typeof _br.getKeyBindings === 'function' ? _br.getKeyBindings.call(this) : []; }
   setKeyBindingState(code, key, isDown) { const _br = _getASTBindingRuntime(); return _br && typeof _br.setKeyBindingState === 'function' ? _br.setKeyBindingState.call(this, code, key, isDown) : false; }
+  flushKeyBindingsTick() { const _br = _getASTBindingRuntime(); return _br && typeof _br.flushKeyBindingsTick === 'function' ? _br.flushKeyBindingsTick.call(this) : false; }
+  isKeyBindingLatched(varName) { const _br = _getASTBindingRuntime(); return _br && typeof _br.isKeyBindingLatched === 'function' ? _br.isKeyBindingLatched.call(this, varName) : false; }
   clearKeyBindingsState() { const _br = _getASTBindingRuntime(); return _br && typeof _br.clearKeyBindingsState === 'function' ? _br.clearKeyBindingsState.call(this) : false; }
+  initPalettes(scene) { const _br = _getASTBindingRuntime(); return _br && typeof _br.initPalettes === 'function' ? _br.initPalettes.call(this, scene) : false; }
+  applyPalette(force = false) { const _br = _getASTBindingRuntime(); return _br && typeof _br.applyPalette === 'function' ? _br.applyPalette.call(this, force) : false; }
+  setPalette(nameOrIndex) { const _br = _getASTBindingRuntime(); return _br && typeof _br.setPalette === 'function' ? _br.setPalette.call(this, nameOrIndex) : false; }
+  cyclePalette(delta = 1) { const _br = _getASTBindingRuntime(); return _br && typeof _br.cyclePalette === 'function' ? _br.cyclePalette.call(this, delta) : false; }
+  initCoroutines(scene) { const _br = _getASTBindingRuntime(); return _br && typeof _br.initCoroutines === 'function' ? _br.initCoroutines.call(this, scene) : 0; }
+  resetCoroutines() { const _br = _getASTBindingRuntime(); if (_br && typeof _br.resetCoroutines === 'function') _br.resetCoroutines.call(this); }
+  startCoroutine(id) { const _br = _getASTBindingRuntime(); return _br && typeof _br.startCoroutine === 'function' ? _br.startCoroutine.call(this, id) : false; }
+  stopCoroutine(id) { const _br = _getASTBindingRuntime(); return _br && typeof _br.stopCoroutine === 'function' ? _br.stopCoroutine.call(this, id) : false; }
+  hasActiveCoroutines() { const _br = _getASTBindingRuntime(); return _br && typeof _br.hasActiveCoroutines === 'function' ? _br.hasActiveCoroutines.call(this) : false; }
+  stepCoroutines(dt) { const _br = _getASTBindingRuntime(); return _br && typeof _br.stepCoroutines === 'function' ? _br.stepCoroutines.call(this, dt) : false; }
   renderCurrentVector(container) { const _br = _getASTBindingRuntime(); return _br && typeof _br.renderCurrentVector === 'function' ? _br.renderCurrentVector.call(this, container) : ''; }
 
   tick(currentTimestamp) {
@@ -2333,6 +2357,12 @@
         }
       }
 
+      if (this.isPlaying && typeof this.hasActiveCoroutines === 'function' && this.hasActiveCoroutines()) {
+        if (this.stepCoroutines(deltaSec * (this.speed || 1.0))) {
+          if (typeof this.updateComputedVars === 'function') this.updateComputedVars(this.progress || 0);
+        }
+      }
+
       if (this.isPlaying && this.rasterLayer && typeof this.rasterLayer.hasActive === 'function' && this.rasterLayer.hasActive()) {
         this.rasterLayer.render(deltaSec * (this.speed || 1.0));
       }
@@ -2470,6 +2500,10 @@
           this._warnedTickErr = true;
           console.warn('[AST Engine] Frame tick exception recovered:', tickErr);
         }
+      }
+
+      if (typeof this.flushKeyBindingsTick === 'function') {
+        this.flushKeyBindingsTick();
       }
 
       // 3. Record raw AST/SVG compute duration (excludes compositor idle time)

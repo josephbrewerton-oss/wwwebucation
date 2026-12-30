@@ -1498,6 +1498,32 @@
       if (typeof this.engine.resetCamera === 'function') this.engine.resetCamera();
       return true;
     },
+    'set-palette': function (g, matchedEl, attrVal) {
+      if (typeof this.engine.setPalette !== 'function') return false;
+      const targetPal = g.palette !== undefined ? g.palette : (g.val !== undefined ? g.val : attrVal);
+      if (targetPal === undefined || targetPal === null || targetPal === '') return false;
+      return Boolean(this.engine.setPalette(targetPal));
+    },
+    'cycle-palette': function (g) {
+      if (typeof this.engine.cyclePalette !== 'function') return false;
+      const delta = g.delta !== undefined ? Number(g.delta) : (g.step !== undefined ? Number(g.step) : 1);
+      return Boolean(this.engine.cyclePalette(Number.isFinite(delta) && delta !== 0 ? delta : 1));
+    },
+    'start-coroutine': function (g, matchedEl, attrVal) {
+      if (typeof this.engine.startCoroutine !== 'function') return false;
+      const coroId = g.coroutine || (typeof g.val === 'string' ? g.val : '') || (typeof attrVal === 'string' ? attrVal : '');
+      if (!coroId) return false;
+      const started = Boolean(this.engine.startCoroutine(coroId));
+      if (started && typeof this.engine.stepCoroutines === 'function') {
+        this.engine.stepCoroutines(0);
+      }
+      return started;
+    },
+    'stop-coroutine': function (g, matchedEl, attrVal) {
+      if (typeof this.engine.stopCoroutine !== 'function') return false;
+      const coroId = g.coroutine || (typeof g.val === 'string' ? g.val : '') || (typeof attrVal === 'string' ? attrVal : '') || '*';
+      return Boolean(this.engine.stopCoroutine(coroId));
+    },
     'reset-drop-zones': function (g) {
       const svg = this.stageSvg;
       if (!svg || typeof svg.querySelectorAll !== 'function') return false;
@@ -2042,6 +2068,9 @@
     if (!entry.gestures.delete(holdId)) return false;
     if (entry.gestures.size === 0) {
       this._activeHoldVars.delete(g.holdVar);
+      if (!forceRelease && this.engine && typeof this.engine.isKeyBindingLatched === 'function' && this.engine.isKeyBindingLatched(g.holdVar)) {
+        return false;
+      }
       this._writeEngineVar(g.holdVar, entry.releaseVal);
       return true;
     }

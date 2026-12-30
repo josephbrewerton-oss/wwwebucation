@@ -620,6 +620,8 @@
             ...(gridId ? { grid: gridId } : {}),
             ...(clipId ? { clip: clipId } : {}),
             ...(timelineId ? { timeline: timelineId } : {}),
+            ...(gText.includes(':palette') ? { palette: extractQuoted(gText, 'palette') || undefined } : {}),
+            ...(gText.includes(':coroutine') ? { coroutine: extractQuoted(gText, 'coroutine') || undefined } : {}),
             ...(frameLabel ? { frameLabel } : {}),
             ...(actPlay !== undefined ? { play: actPlay } : {}),
             ...(actLoop !== undefined ? { loop: actLoop } : {}),
@@ -695,11 +697,14 @@
         const kcRaw = fkRaw !== undefined ? fkRaw : extractSlotValue(entry, 'key-code');
         const flashKey = typeof kcRaw === 'number' ? kcRaw : undefined;
         const kbVar = extractQuoted(entry, 'var') || extractQuoted(entry, 'hold-var') || extractQuoted(entry, 'set-var') || null;
+        const kbPressVar = extractQuoted(entry, 'press-var') || extractQuoted(entry, 'edge-var') || null;
         const kbAction = extractQuoted(entry, 'action') || null;
         const kbLabel = extractQuoted(entry, 'label') || null;
         const kbVal = extractSlotValue(entry, 'val');
         const kbReleaseVal = extractSlotValue(entry, 'release-val');
-        const sig = `${kbCode || ''}|${kbKey || ''}|${kbVar || ''}|${flashKey ?? ''}`;
+        const kbLatchRaw = extractSlotValue(entry, 'latch');
+        const kbLatch = kbLatchRaw === true;
+        const sig = `${kbCode || ''}|${kbKey || ''}|${kbVar || ''}|${kbPressVar || ''}|${flashKey ?? ''}`;
         if (seenKeyBindings.has(sig)) return;
         seenKeyBindings.add(sig);
         const bindingObj = {
@@ -707,10 +712,14 @@
           key: kbKey || null,
           ...(flashKey !== undefined ? { flashKey, keyCode: flashKey } : {}),
           var: kbVar,
+          ...(kbPressVar ? { pressVar: kbPressVar } : {}),
+          ...(kbLatch ? { latch: true } : {}),
           action: kbAction,
           label: kbLabel,
           val: kbVal !== undefined ? kbVal : 1,
-          releaseVal: kbReleaseVal !== undefined ? kbReleaseVal : 0
+          releaseVal: kbReleaseVal !== undefined ? kbReleaseVal : 0,
+          stateBinding: Boolean(kbVar),
+          explicit: true
         };
         keyBindings.push(bindingObj);
 
@@ -727,6 +736,8 @@
               key: kbKey || null,
               holdVar: kbVar || null,
               var: kbVar || null,
+              ...(kbPressVar ? { pressVar: kbPressVar } : {}),
+              ...(kbLatch ? { latch: true } : {}),
               action: kbAction,
               val: bindingObj.val,
               releaseVal: bindingObj.releaseVal,
@@ -743,18 +754,23 @@
     gestures.forEach(g => {
       if (!g || g.type !== 'key') return;
       const gVar = g.holdVar || g.var || g.setVar || g.stepVar || g.toggleVar || null;
-      const sig = `${g.code || ''}|${g.key || ''}|${gVar || ''}|${g.flashKey ?? ''}`;
+      const gPressVar = g.pressVar || null;
+      const sig = `${g.code || ''}|${g.key || ''}|${gVar || ''}|${gPressVar || ''}|${g.flashKey ?? ''}`;
       if (seenKeyBindings.has(sig)) return;
       seenKeyBindings.add(sig);
+      const isStateHold = Boolean(g.holdVar || (g.var && !g.toggleVar && !g.stepVar && !g.setVar));
       keyBindings.push({
         code: g.code || null,
         key: g.key || null,
         ...(g.flashKey !== undefined ? { flashKey: g.flashKey, keyCode: g.flashKey } : {}),
         var: gVar,
+        ...(gPressVar ? { pressVar: gPressVar } : {}),
+        ...(g.latch === true ? { latch: true } : {}),
         action: g.action || null,
         label: g.label || null,
         val: g.val !== undefined ? g.val : 1,
-        releaseVal: g.releaseVal !== undefined ? g.releaseVal : 0
+        releaseVal: g.releaseVal !== undefined ? g.releaseVal : 0,
+        stateBinding: isStateHold
       });
     });
 

@@ -1193,6 +1193,12 @@
           this.addStateMachine(smConfig);
         });
       }
+      if (!hasSwfVm && typeof this.initPalettes === 'function') {
+        this.initPalettes(scene);
+      }
+      if (!hasSwfVm && typeof this.initCoroutines === 'function') {
+        this.initCoroutines(scene);
+      }
 
       // Pre-classify scene execution mode once per mount (eliminates per-frame Object.keys allocation in tick)
       const swfVm = (scene && (scene._swfProgram || scene.swfVm || scene.swfVmPayload)) || null;
@@ -1816,6 +1822,8 @@
       this.scene.motions = Array.isArray(parsed.motions) ? parsed.motions : [];
       this.scene.trackers = Array.isArray(parsed.trackers) ? parsed.trackers : [];
       this.scene.rasterLayers = Array.isArray(parsed.rasterLayers) ? parsed.rasterLayers : [];
+      this.scene.palettes = (parsed.palettes && typeof parsed.palettes === 'object') ? parsed.palettes : null;
+      this.scene.coroutines = Array.isArray(parsed.coroutines) ? parsed.coroutines : [];
       if (parsed.controls) this.scene.controls = parsed.controls;
       this.scene.swfVm = parsed.swfVm || parsed.swfVmPayload || null;
       this.scene.swfVmPayload = this.scene.swfVm;

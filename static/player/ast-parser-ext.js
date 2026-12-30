@@ -15,6 +15,8 @@
       extractSlot,
       extractQuoted,
       extractSexprBlocks,
+      extractKeywordBlocks,
+      extractChildForms,
       extractSlotValue
     } = helpers;
 
@@ -1278,6 +1280,239 @@
       rasterLayers.push(entry);
     });
 
+    // Declarative Zero-Geometry Color Palettes (:palette ... / :palettes ...)
+    // Supports:
+    //   (:palette :var "theme" :default "day"
+    //     (:swatch "day" :colors ("#0f172a" "#38bdf8" "#f8fafc"))
+    //     (:swatch "night" :map (("bg" "#020617") ("accent" "#818cf8"))))
+    // and standalone named blocks:
+    //   (:palette "day" :var "theme" :colors ("#0f172a" "#38bdf8"))
+    const paletteSwatches = {};
+    const paletteOrder = [];
+    let paletteVar = 'palette';
+    let paletteDefault = null;
+
+    if (astContent.includes(':palette') || astContent.includes(':PALETTE')) {
+      const parseColorList = (block, kw) => {
+        const m = block.match(new RegExp(`:${kw}\\s*\\(([^)]*)\\)`, 'i'));
+        if (!m) return [];
+        const out = [];
+        const re = /"([^"]+)"|([^\s"()]+)/g;
+        let tok;
+        while ((tok = re.exec(m[1])) !== null) {
+          const c = (tok[1] !== undefined ? tok[1] : tok[2]).trim();
+          if (c) out.push(c);
+        }
+        return out;
+      };
+
+      const parseColorMap = (block) => {
+        const mapBlocks = extractKeywordBlocks(block, ':map');
+        const out = {};
+        if (mapBlocks.length === 0) return out;
+        const pairs = extractChildForms(mapBlocks[0]);
+        for (let i = 0; i < pairs.length; i++) {
+          const pm = pairs[i].match(/^\(\s*(?:"([^"]+)"|([^\s"()]+))\s+(?:"([^"]+)"|([^\s"()]+))\s*\)$/);
+          if (pm) {
+            const k = pm[1] !== undefined ? pm[1] : pm[2];
+            const v = pm[3] !== undefined ? pm[3] : pm[4];
+            if (k && v && k !== '__proto__' && k !== 'constructor' && k !== 'prototype') {
+              out[k] = v;
+            }
+          }
+        }
+        return out;
+      };
+
+      const registerSwatch = (name, colors, mapObj) => {
+        if (!name || name === '__proto__' || name === 'constructor' || name === 'prototype') return;
+        const hasColors = Array.isArray(colors) && colors.length > 0;
+        const hasMap = mapObj && Object.keys(mapObj).length > 0;
+        if (!hasColors && !hasMap) return;
+        if (!paletteSwatches[name]) paletteOrder.push(name);
+        paletteSwatches[name] = {
+          ...(hasColors ? { colors } : {}),
+          ...(hasMap ? { map: mapObj } : {})
+        };
+      };
+
+      const paletteBlocks = [
+        ...extractSexprBlocks(astContent, ':palette'),
+        ...extractSexprBlocks(astContent, ':palettes')
+      ];
+      paletteBlocks.forEach((pb) => {
+        const vName = extractQuoted(pb, 'var') || extractSlot.call(null, pb, /:var\s+([^\s\)]+)/i);
+        if (vName) paletteVar = vName;
+        const defName = extractQuoted(pb, 'default') || extractSlot.call(null, pb, /:default\s+([^\s\)]+)/i);
+        if (defName) paletteDefault = defName;
+
+        const swatchBlocks = extractSexprBlocks(pb, ':swatch');
+        if (swatchBlocks.length > 0) {
+          swatchBlocks.forEach((sb, sIdx) => {
+            const posM = sb.match(/^\(\s*:swatch\s+"([^"]+)"/i);
+            const sName = (posM ? posM[1] : (extractQuoted(sb, 'name') || extractQuoted(sb, 'id') || `p${sIdx}`));
+            const colors = parseColorList(sb, 'colors');
+            const mapObj = parseColorMap(sb);
+            registerSwatch(sName, colors, mapObj);
+          });
+        } else {
+          const posM = pb.match(/^\(\s*:palettes?\s+"([^"]+)"/i);
+          const directName = posM ? posM[1] : (extractQuoted(pb, 'name') || extractQuoted(pb, 'id') || null);
+          const directColors = parseColorList(pb, 'colors');
+          const directMap = parseColorMap(pb);
+          if (directName && (directColors.length > 0 || Object.keys(directMap).length > 0)) {
+            registerSwatch(directName, directColors, directMap);
+          } else {
+            // Shorthand child forms: (:day "#000" "#fff") or ("day" "#000" "#fff")
+            const children = extractChildForms(pb);
+            for (let ci = 0; ci < children.length; ci++) {
+              const ch = children[ci];
+              const cm = ch.match(/^\(\s*(?:"([^"]+)"|:([a-zA-Z0-9_-]+))\s+([\s\S]+)\)$/);
+              if (!cm) continue;
+              const cName = cm[1] || cm[2];
+              if (!cName || cName === 'colors' || cName === 'map' || cName === 'swatch') continue;
+              const cols = [];
+              const re = /"([^"]+)"/g;
+              let tok;
+              while ((tok = re.exec(cm[3])) !== null) {
+                if (tok[1]) cols.push(tok[1]);
+              }
+              if (cols.length > 0) registerSwatch(cName, cols, null);
+            }
+          }
+        }
+      });
+    }
+
+    const palettes = paletteOrder.length > 0
+      ? {
+          var: paletteVar,
+          default: paletteDefault && paletteSwatches[paletteDefault] ? paletteDefault : paletteOrder[0],
+          order: paletteOrder,
+          swatches: paletteSwatches
+        }
+      : null;
+
+    // Declarative Step-by-Step Coroutines (:coroutine "id" :autostart true :loop false (:step ...))
+    const coroutines = [];
+    if (astContent.includes(':coroutine') || astContent.includes(':COROUTINE')) {
+      const parseValAtom = (raw) => {
+        if (raw === undefined || raw === null) return 0;
+        const t = String(raw).trim();
+        if (t === 'true') return true;
+        if (t === 'false') return false;
+        if (/^-?\d+(?:\.\d+)?$/.test(t)) return Number(t);
+        return t.replace(/^"|"$/g, '');
+      };
+
+      const parsePairList = (stepBlock, kw) => {
+        const pairs = [];
+        const kwBlocks = extractKeywordBlocks(stepBlock, ':' + kw);
+        if (kwBlocks.length > 0) {
+          kwBlocks.forEach((kb) => {
+            const singleM = kb.match(/^\(\s*"([^"]+)"\s+("([^"]*)"|[^\s\)]+)\s*\)$/);
+            if (singleM) {
+              pairs.push([singleM[1], singleM[3] !== undefined ? singleM[3] : parseValAtom(singleM[2])]);
+              return;
+            }
+            const inner = extractChildForms(kb);
+            inner.forEach((form) => {
+              const fm = form.match(/^\(\s*(?:"([^"]+)"|([^\s"()]+))\s+("([^"]*)"|[^\s\)]+)\s*\)$/);
+              if (fm) {
+                const k = fm[1] !== undefined ? fm[1] : fm[2];
+                const v = fm[4] !== undefined ? fm[4] : parseValAtom(fm[3]);
+                if (k && k !== '__proto__' && k !== 'constructor' && k !== 'prototype') {
+                  pairs.push([k, v]);
+                }
+              }
+            });
+          });
+        }
+        return pairs;
+      };
+
+      const coroBlocks = extractSexprBlocks(astContent, ':coroutine');
+      coroBlocks.forEach((cb, cIdx) => {
+        const posM = cb.match(/^\(\s*:coroutine\s+"([^"]+)"/i);
+        const id = (posM ? posM[1] : (extractQuoted(cb, 'id') || extractQuoted(cb, 'name') || `coro_${cIdx}`));
+        const autoM = cb.match(/:autostart\s+(true|false)\b/i);
+        const loopM = cb.match(/:loop\s+(true|false)\b/i);
+        const stepBlocks = extractSexprBlocks(cb, ':step');
+        const steps = [];
+        stepBlocks.forEach((sb) => {
+          const st = {};
+          const setPairs = parsePairList(sb, 'set');
+          const setVar = extractQuoted(sb, 'set-var');
+          if (setVar) {
+            const sv = extractSlotValue(sb, 'val');
+            setPairs.push([setVar, sv !== undefined ? sv : 1]);
+          }
+          if (setPairs.length > 0) st.set = setPairs;
+
+          const addPairs = parsePairList(sb, 'add');
+          const addVar = extractQuoted(sb, 'add-var');
+          if (addVar) {
+            const av = extractSlotValue(sb, 'delta');
+            addPairs.push([addVar, typeof av === 'number' ? av : 1]);
+          }
+          if (addPairs.length > 0) st.add = addPairs;
+
+          const palName = extractQuoted(sb, 'palette');
+          if (palName) st.palette = palName;
+
+          const speakTxt = extractQuoted(sb, 'speak');
+          if (speakTxt) st.speak = speakTxt;
+
+          const startId = extractQuoted(sb, 'start');
+          if (startId) st.start = startId;
+
+          const stopId = extractQuoted(sb, 'stop');
+          if (stopId) st.stop = stopId;
+
+          const toneM = sb.match(/:tone\s+(\d+(?:\.\d+)?)\b/i);
+          if (toneM) {
+            const freq = Number(toneM[1]);
+            if (Number.isFinite(freq) && freq > 0) st.tone = freq;
+          }
+
+          const waitM = sb.match(/:wait\s+(\d+(?:\.\d+)?)\b/i);
+          if (waitM) {
+            const w = Number(waitM[1]);
+            if (Number.isFinite(w) && w > 0) st.wait = w;
+          }
+
+          const waitVarBlocks = extractKeywordBlocks(sb, ':wait-var');
+          if (waitVarBlocks.length > 0) {
+            const wvText = waitVarBlocks[0];
+            const wv3 = wvText.match(/^\(\s*(?:"([^"]+)"|([^\s"()]+))\s+(?:"([^"]+)"|([=!<>]+))\s+("([^"]*)"|[^\s\)]+)\s*\)$/);
+            const wv2 = !wv3 ? wvText.match(/^\(\s*(?:"([^"]+)"|([^\s"()]+))\s+("([^"]*)"|[^\s\)]+)\s*\)$/) : null;
+            if (wv3) {
+              const k = wv3[1] !== undefined ? wv3[1] : wv3[2];
+              const op = wv3[3] !== undefined ? wv3[3] : wv3[4];
+              const v = wv3[6] !== undefined ? wv3[6] : parseValAtom(wv3[5]);
+              st.waitVar = [k, v, op];
+            } else if (wv2) {
+              const k = wv2[1] !== undefined ? wv2[1] : wv2[2];
+              const v = wv2[4] !== undefined ? wv2[4] : parseValAtom(wv2[3]);
+              st.waitVar = [k, v, '=='];
+            }
+          }
+
+          if (Object.keys(st).length > 0) {
+            steps.push(st);
+          }
+        });
+
+        if (steps.length > 0) {
+          coroutines.push({
+            id,
+            autostart: autoM ? autoM[1].toLowerCase() === 'true' : false,
+            loop: loopM ? loopM[1].toLowerCase() === 'true' : false,
+            steps
+          });
+        }
+      });
+    }
 
     return {
       staticElements,
@@ -1301,7 +1536,9 @@
       shapes,
       motions,
       trackers,
-      rasterLayers
+      rasterLayers,
+      palettes,
+      coroutines
     };
   }
 

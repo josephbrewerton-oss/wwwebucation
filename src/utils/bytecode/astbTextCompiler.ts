@@ -141,6 +141,11 @@ export function parsedSceneToBytecodeScene(
   const motions = Array.isArray(parsed?.motions) ? parsed.motions : [];
   const trackers = Array.isArray(parsed?.trackers) ? parsed.trackers : [];
   const rasterLayers = Array.isArray(parsed?.rasterLayers) ? parsed.rasterLayers : [];
+  const rawKeyBindings = Array.isArray(parsed?.keyBindings) ? parsed.keyBindings : [];
+  const hasExplicitKeyBindings = rawKeyBindings.some((k: any) => k && (k.explicit || k.pressVar || k.latch || k.flashKey !== undefined));
+  const keyBindings = hasExplicitKeyBindings ? rawKeyBindings : [];
+  const palettes = parsed?.palettes && typeof parsed.palettes === 'object' ? parsed.palettes : null;
+  const coroutines = Array.isArray(parsed?.coroutines) ? parsed.coroutines : [];
   const rawScripts = Array.isArray(parsed?.scripts) ? parsed.scripts : [];
   const scripts = rawScripts.map((s: any) => {
     const code = String(s?.code || '');
@@ -185,6 +190,9 @@ export function parsedSceneToBytecodeScene(
         motions.length > 0 ||
         trackers.length > 0 ||
         rasterLayers.length > 0 ||
+        hasExplicitKeyBindings ||
+        palettes ||
+        coroutines.length > 0 ||
         parsed?.controls ||
         parsed?.cameraStops ||
         parsed?.quests ||
@@ -221,6 +229,7 @@ export function parsedSceneToBytecodeScene(
     inputs: Array.isArray(parsed?.inputs) ? parsed.inputs : [],
     uiControls: Array.isArray(parsed?.uiControls) ? parsed.uiControls : [],
     bindInputs: Array.isArray(parsed?.bindInputs) ? parsed.bindInputs : [],
+    ...(keyBindings.length > 0 ? { keyBindings } : {}),
     physics: parsed?.physics || null,
     emitters,
     stateMachines,
@@ -240,6 +249,8 @@ export function parsedSceneToBytecodeScene(
     motions,
     ...(trackers.length > 0 ? { trackers } : {}),
     ...(rasterLayers.length > 0 ? { rasterLayers } : {}),
+    ...(palettes ? { palettes } : {}),
+    ...(coroutines.length > 0 ? { coroutines } : {}),
     cameraStops: Array.isArray(parsed?.cameraStops) ? parsed.cameraStops : null,
     quests: parsed?.quests || null,
     bootSound: parsed?.bootSound || null,

@@ -1608,7 +1608,9 @@
       shapes,
       motions,
       trackers,
-      rasterLayers
+      rasterLayers,
+      palettes,
+      coroutines
     } = (_extMod && typeof _extMod.parseExtendedBlocks === 'function')
       ? _extMod.parseExtendedBlocks(astContent, _parserHelpers)
       : {
@@ -1616,7 +1618,8 @@
           scopes: [], ledgers: [], controls: {}, cameraStops: [], quests: [],
           skills: [], entityPools: [], collisions: [], grids: [], clipTimelines: [],
           crosswords: [], matchBoards: [], circuitLabs: [], brickBuilders: [],
-          shapes: [], motions: [], trackers: [], rasterLayers: []
+          shapes: [], motions: [], trackers: [], rasterLayers: [],
+          palettes: null, coroutines: []
         };
 
     const has3D = Boolean((camBlocks && camBlocks.length > 0) || bindings.some(b => b.type && b.type.startsWith('3d-')));
@@ -1659,6 +1662,8 @@
       ...(motions.length > 0 ? { motions } : {}),
       ...(trackers.length > 0 ? { trackers } : {}),
       ...(rasterLayers.length > 0 ? { rasterLayers } : {}),
+      ...(palettes ? { palettes } : {}),
+      ...(coroutines.length > 0 ? { coroutines } : {}),
       vars,
       inputs,
       uiControls,

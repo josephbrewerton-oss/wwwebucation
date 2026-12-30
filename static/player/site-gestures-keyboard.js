@@ -662,6 +662,10 @@
       }
     }
 
+    if (this.engine && typeof this.engine.setKeyBindingState === 'function') {
+      this.engine.setKeyBindingState(e.code, e.key, false);
+    }
+
     const scene = this.engine && this.engine.scene;
     if (scene) {
       const matchingKeys = _collectMatchingKeys(this, this._getSceneGestureCache(scene), e, this._keyMatchedScratch || (this._keyMatchedScratch = []));
@@ -684,10 +688,6 @@
           this.engine.applyBindings(this.engine.progress || 0, 0, false);
         }
       }
-    }
-
-    if (this.engine && typeof this.engine.setKeyBindingState === 'function') {
-      this.engine.setKeyBindingState(e.code, e.key, false);
     }
 
     if (typeof this.routeMediaInputEvent === 'function') {
