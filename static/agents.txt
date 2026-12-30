@@ -129,12 +129,16 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   Zero-dependency upload-time ZIP + OPF/XHTML compiler (src/utils/epub/) that converts standard
 #   .epub books directly into native zero-JS pure-SVG storybook-reader + save-slots AST
 #   cartridges with BSL signing, TTS read-aloud, smartboard ink, and 3-slot offline bookmarks.
-# - Clean-Room Zero-ROM BBC Micro / BBC BASIC II Runtime (.ssd/.dsd/.bas/.bbc, ~18.5 KB gz,
-#   0 KB initial boot): Client-side Acorn DFS disc extractor & BASIC II detokeniser
+# - Clean-Room Zero-ROM BBC Micro / Multi-Dialect BASIC & Lazy 6502 Model B Runtime
+#   (.ssd/.dsd/.bas/.bbc + optional local .rom, ~23.3 KB gz + lazy 7.4 KB gz, 0 KB initial boot):
+#   Client-side Acorn DFS disc/6502 binary extractor & dialect-detecting detokeniser
 #   (src/utils/bbc/) paired with strictly lazy ASTLazyLoader.ensureBbcVm() peers
-#   (ast-bbc-basic.js + ast-bbc-vm.js): cooperative CSP-safe BBC BASIC II VM, pure-SVG MODE 0-7
-#   vector + Teletext VDU (zero <canvas>, zero copyrighted ROMs), SN76489 Web Audio synth,
-#   multi-file disc CHAIN support, and decoupled site-gestures.js INKEY(-n)/ASCII input routing.
+#   (ast-bbc-basic.js + ast-bbc-vm.js): cooperative CSP-safe BBC BASIC II + Classic/GW-BASIC
+#   VM (VDU 23 UDG pure-SVG glyphs, VDU 4/5/26/28, ON...PROC, 64 KB RAM DIM/?/!/$, virtual
+#   DFS files, OSCLI, SN76489 Web Audio, decoupled site-gestures.js INKEY(-n)/ASCII sink); plus
+#   strictly lazy ASTLazyLoader.ensureBbc6502() (ast-bbc-6502.js, 7.4 KB gz) providing a
+#   151-opcode NMOS 6502 CPU, BBC Model B SHEILA peripherals, Zero-ROM MOS HLE traps, Pure-SVG
+#   Screen RAM RLE flush (<= 8 paths, zero <canvas>), and optional local-only BYO-ROM (.rom) support.
 # - Procedural Web Audio Synth & Browser-Native Audio Intent Lifter (ast-audio-synth.js +
 #   src/utils/audioIntentLifter.ts, Strictly Lazy): Executes ~100-250 B declarative "patch:..."
 #   SFX and "melody:..." note sequences (with :note-var real-time musical notation follow-along,
