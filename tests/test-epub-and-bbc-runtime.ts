@@ -252,6 +252,49 @@ async function run() {
     assert.equal(parsed.keyframes.length, built.pageCount);
   });
 
+  await test('EPUB parser decodes entities in a single pass and excludes script/style/nav/malformed markup safely', async () => {
+    const adversarialCh = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Ignored Head</title><style>body{display:none}</style ></head>
+<body>
+  <h1>Security &amp;amp; Safety</h1>
+  <nav><p>Navigation Noise</p></nav>
+  <script type="text/javascript">var x = 1 < 2; alert("xss");</script >
+  <style>p { color: red; }</style >
+  <!-- hidden comment text -->
+  <scr<script></script>ipt>alert("nested")</script >
+  <p>Literal entity &amp;lt;b&amp;gt;stays escaped&amp;lt;/b&amp;gt; and 5 &lt; 10.</p>
+  <div><p>Inside wrapper div.</p></div>
+</body></html>`;
+    const zipBytes = encodeStoredZipArchive([
+      { name: 'mimetype', content: 'application/epub+zip' },
+      {
+        name: 'META-INF/container.xml',
+        content: `<container><rootfiles><rootfile full-path="content.opf"/></rootfiles></container>`,
+      },
+      {
+        name: 'content.opf',
+        content: `<package><metadata><dc:title>Entity &amp;amp; Markup Test</dc:title></metadata><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`,
+      },
+      { name: 'c1.xhtml', content: adversarialCh },
+    ]);
+
+    const epub = await parseEpubArchive(zipBytes, 'safe.epub');
+    assert.equal(epub.title, 'Entity &amp; Markup Test', 'Must not double-unescape &amp;amp; in title');
+    assert.equal(epub.pages[0].chapterTitle, 'Security &amp; Safety', 'Must not double-unescape heading');
+    const fullText = epub.pages.map((p) => p.spokenText).join(' ');
+    assert.ok(fullText.includes('Literal entity &lt;b&gt;stays escaped&lt;/b&gt; and 5 < 10.'), 'Single-pass entity decoding failed');
+    assert.ok(fullText.includes('Inside wrapper div.'), 'Nested block inside div should be preserved');
+    assert.ok(!fullText.includes('alert('), 'Script body must be excluded');
+    assert.ok(!fullText.includes('color: red'), 'Style body must be excluded');
+    assert.ok(!fullText.includes('Navigation Noise'), 'Nav subtree must be excluded');
+    assert.ok(!fullText.includes('hidden comment'), 'Comments must be excluded');
+    assert.ok(!fullText.includes('Ignored Head'), 'Head subtree must be excluded');
+
+    const built = buildEpubCartridgeAst(epub, 'epub-safe-test');
+    assert.ok(!/<script/i.test(built.svgMarkup), 'Compiled SVG must not contain <script>');
+    assert.ok(built.svgMarkup.includes('&amp;lt;b&amp;gt;'), 'SVG output must XML-escape decoded literal entities');
+  });
+
   await test('Acorn BBC BASIC II tokeniser/detokeniser & DFS .ssd disc round-trip with !BOOT CHAIN', () => {
     const demoBasic = [
       '10 MODE 1',

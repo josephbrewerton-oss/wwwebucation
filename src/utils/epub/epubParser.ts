@@ -225,41 +225,209 @@ function resolveRelativePath(baseFile: string, relHref: string): string {
   return out.join('/');
 }
 
+const NAMED_XML_ENTITIES: Readonly<Record<string, string>> = {
+  nbsp: ' ',
+  mdash: '—',
+  ndash: '–',
+  lsquo: "'",
+  rsquo: "'",
+  ldquo: '"',
+  rdquo: '"',
+  hellip: '...',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
 function decodeXmlEntities(str: string): string {
-  return str
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&mdash;/gi, '—')
-    .replace(/&ndash;/gi, '–')
-    .replace(/&lsquo;/gi, "'")
-    .replace(/&rsquo;/gi, "'")
-    .replace(/&ldquo;/gi, '"')
-    .replace(/&rdquo;/gi, '"')
-    .replace(/&hellip;/gi, '...')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&apos;/gi, "'")
-    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => {
-      const cp = parseInt(hex, 16);
-      return Number.isFinite(cp) && cp > 0 ? String.fromCodePoint(cp) : '';
-    })
-    .replace(/&#(\d+);/g, (_m, dec) => {
-      const cp = parseInt(dec, 10);
-      return Number.isFinite(cp) && cp > 0 ? String.fromCodePoint(cp) : '';
-    });
+  return str.replace(
+    /&(?:#x([0-9a-fA-F]+)|#(\d+)|([a-zA-Z]+));/g,
+    (match, hex?: string, dec?: string, name?: string) => {
+      if (hex) {
+        const cp = parseInt(hex, 16);
+        return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+      }
+      if (dec) {
+        const cp = parseInt(dec, 10);
+        return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+      }
+      if (name) {
+        const lower = name.toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(NAMED_XML_ENTITIES, lower)) {
+          return NAMED_XML_ENTITIES[lower];
+        }
+      }
+      return match;
+    }
+  );
 }
 
-function stripTagsToCleanText(raw: string): string {
-  return decodeXmlEntities(raw.replace(/<[^>]+>/g, ' '))
-    .replace(/\s+/g, ' ')
-    .trim();
+type XhtmlToken =
+  | { type: 'open'; name: string; selfClosing: boolean }
+  | { type: 'close'; name: string }
+  | { type: 'text'; value: string };
+
+const RAW_SKIP_TAGS = new Set(['script', 'style']);
+const EXCLUDED_SUBTREE_TAGS = new Set(['script', 'style', 'nav', 'head', 'noscript', 'template']);
+const BLOCK_TEXT_TAGS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'blockquote', 'div']);
+const DIV_CHILD_BLOCK_TAGS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div', 'blockquote', 'ul', 'ol']);
+
+function isTagNameChar(code: number): boolean {
+  return (
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    (code >= 48 && code <= 57) ||
+    code === 45 ||
+    code === 95 ||
+    code === 58
+  );
 }
 
-function extractXmlTagText(xml: string, tagPattern: string): string {
-  const re = new RegExp(`<(?:[a-z0-9_-]+:)?${tagPattern}\\b[^>]*>([\\s\\S]*?)<\\/(?:[a-z0-9_-]+:)?${tagPattern}>`, 'i');
-  const m = xml.match(re);
-  return m ? stripTagsToCleanText(m[1]) : '';
+function localTagName(name: string): string {
+  const colon = name.indexOf(':');
+  return colon === -1 ? name : name.slice(colon + 1);
+}
+
+function findRawCloseTagEnd(source: string, fromIdx: number, tagName: string): number {
+  const lowerSrc = source.toLowerCase();
+  const needle = '</' + tagName;
+  let pos = fromIdx;
+  while (pos < source.length) {
+    const idx = lowerSrc.indexOf(needle, pos);
+    if (idx === -1) return source.length;
+    const afterName = idx + needle.length;
+    if (afterName < source.length) {
+      const ch = source.charCodeAt(afterName);
+      const validBoundary = ch === 62 || ch === 47 || ch <= 32;
+      if (!validBoundary) {
+        pos = afterName;
+        continue;
+      }
+    }
+    const gt = source.indexOf('>', afterName);
+    return gt === -1 ? source.length : gt + 1;
+  }
+  return source.length;
+}
+
+function tokenizeXhtml(source: string): XhtmlToken[] {
+  const tokens: XhtmlToken[] = [];
+  const len = source.length;
+  let i = 0;
+
+  while (i < len) {
+    const lt = source.indexOf('<', i);
+    if (lt === -1) {
+      if (i < len) tokens.push({ type: 'text', value: source.slice(i) });
+      break;
+    }
+    if (lt > i) {
+      tokens.push({ type: 'text', value: source.slice(i, lt) });
+    }
+
+    if (source.startsWith('<!--', lt)) {
+      const endComment = source.indexOf('-->', lt + 4);
+      i = endComment === -1 ? len : endComment + 3;
+      continue;
+    }
+
+    if (source.startsWith('<![CDATA[', lt)) {
+      const endCdata = source.indexOf(']]>', lt + 9);
+      if (endCdata === -1) {
+        tokens.push({ type: 'text', value: source.slice(lt + 9) });
+        break;
+      }
+      tokens.push({ type: 'text', value: source.slice(lt + 9, endCdata) });
+      i = endCdata + 3;
+      continue;
+    }
+
+    if (source.startsWith('<?', lt)) {
+      const endPi = source.indexOf('?>', lt + 2);
+      i = endPi === -1 ? len : endPi + 2;
+      continue;
+    }
+
+    if (source.startsWith('<!', lt)) {
+      const endDecl = source.indexOf('>', lt + 2);
+      i = endDecl === -1 ? len : endDecl + 1;
+      continue;
+    }
+
+    let cursor = lt + 1;
+    const isClose = cursor < len && source.charCodeAt(cursor) === 47;
+    if (isClose) cursor++;
+
+    while (cursor < len && source.charCodeAt(cursor) <= 32) cursor++;
+
+    const nameStart = cursor;
+    while (cursor < len && isTagNameChar(source.charCodeAt(cursor))) cursor++;
+    if (cursor === nameStart) {
+      tokens.push({ type: 'text', value: '<' });
+      i = lt + 1;
+      continue;
+    }
+
+    const rawName = source.slice(nameStart, cursor).toLowerCase();
+    let quote = 0;
+    let lastNonSpace = 0;
+    while (cursor < len) {
+      const code = source.charCodeAt(cursor);
+      if (quote !== 0) {
+        if (code === quote) quote = 0;
+      } else if (code === 34 || code === 39) {
+        quote = code;
+      } else if (code === 62) {
+        break;
+      } else if (code > 32) {
+        lastNonSpace = code;
+      }
+      cursor++;
+    }
+
+    if (cursor >= len) break;
+
+    const selfClosing = !isClose && lastNonSpace === 47;
+    i = cursor + 1;
+
+    if (isClose) {
+      tokens.push({ type: 'close', name: rawName });
+    } else {
+      tokens.push({ type: 'open', name: rawName, selfClosing });
+      if (!selfClosing && RAW_SKIP_TAGS.has(rawName)) {
+        i = findRawCloseTagEnd(source, i, rawName);
+        tokens.push({ type: 'close', name: rawName });
+      }
+    }
+  }
+
+  return tokens;
+}
+
+function extractXmlTagText(xml: string, targetLocalName: string): string {
+  const target = targetLocalName.toLowerCase();
+  const tokens = tokenizeXhtml(xml);
+  let depth = 0;
+  const parts: string[] = [];
+  for (const tok of tokens) {
+    if (tok.type === 'open') {
+      if (localTagName(tok.name) === target && !tok.selfClosing) {
+        depth++;
+      } else if (depth > 0 && tok.name === 'br') {
+        parts.push(' ');
+      }
+    } else if (tok.type === 'close') {
+      if (depth > 0 && localTagName(tok.name) === target) {
+        depth--;
+        if (depth === 0) break;
+      }
+    } else if (depth > 0) {
+      parts.push(tok.value);
+    }
+  }
+  return decodeXmlEntities(parts.join('')).replace(/\s+/g, ' ').trim();
 }
 
 function extractAttr(tag: string, attrName: string): string {
@@ -269,37 +437,118 @@ function extractAttr(tag: string, attrName: string): string {
 }
 
 function extractChapterContent(xhtml: string, fallbackHeading: string): { heading: string; paragraphs: string[] } {
-  const bodyMatch = xhtml.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
-  let body = bodyMatch ? bodyMatch[1] : xhtml;
-  body = body
-    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
-    .replace(/<style\b[\s\S]*?<\/style>/gi, '')
-    .replace(/<nav\b[\s\S]*?<\/nav>/gi, '')
-    .replace(/<!--[\s\S]*?-->/g, '');
+  const tokens = tokenizeXhtml(xhtml);
+  const hasBody = tokens.some((t) => t.type === 'open' && t.name === 'body');
 
-  const hMatch = body.match(/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/i);
-  const heading = (hMatch ? stripTagsToCleanText(hMatch[1]) : '') || fallbackHeading;
-
+  let inBody = !hasBody;
+  let excludedDepth = 0;
+  let heading = '';
   const paragraphs: string[] = [];
-  const blockRe = /<(p|h[1-6]|li|blockquote|div)\b[^>]*>([\s\S]*?)<\/\1>/gi;
-  let bm: RegExpExecArray | null;
-  while ((bm = blockRe.exec(body)) !== null) {
-    const tag = bm[1].toLowerCase();
-    const inner = bm[2];
-    if (tag === 'div' && /<(p|h[1-6]|div|blockquote|ul|ol)\b/i.test(inner)) continue;
-    const clean = stripTagsToCleanText(inner);
-    if (!clean) continue;
-    if (paragraphs.length === 0 && clean.toLowerCase() === heading.toLowerCase()) continue;
+  const fallbackParts: string[] = [];
+
+  interface BlockFrame {
+    tag: string;
+    parts: string[];
+    hasChildBlock: boolean;
+  }
+  const blockStack: BlockFrame[] = [];
+
+  const finalizeFrame = (frame: BlockFrame) => {
+    const clean = decodeXmlEntities(frame.parts.join('')).replace(/\s+/g, ' ').trim();
+    if (!clean) return;
+    if (!heading && (frame.tag === 'h1' || frame.tag === 'h2' || frame.tag === 'h3')) {
+      heading = clean;
+    }
+    if (frame.tag === 'div' && frame.hasChildBlock) return;
+    if (paragraphs.length === 0 && heading && clean.toLowerCase() === heading.toLowerCase()) return;
     paragraphs.push(clean);
+  };
+
+  for (const tok of tokens) {
+    if (tok.type === 'open') {
+      if (hasBody && tok.name === 'body') {
+        inBody = true;
+        continue;
+      }
+      if (!inBody) continue;
+
+      if (EXCLUDED_SUBTREE_TAGS.has(tok.name)) {
+        if (!tok.selfClosing) excludedDepth++;
+        continue;
+      }
+      if (excludedDepth > 0) continue;
+
+      if (tok.name === 'br') {
+        if (blockStack.length > 0) blockStack[blockStack.length - 1].parts.push(' ');
+        fallbackParts.push(' ');
+        continue;
+      }
+
+      if (DIV_CHILD_BLOCK_TAGS.has(tok.name)) {
+        for (let k = blockStack.length - 1; k >= 0; k--) {
+          if (blockStack[k].tag === 'div') {
+            blockStack[k].hasChildBlock = true;
+          }
+        }
+      }
+
+      if (BLOCK_TEXT_TAGS.has(tok.name) && !tok.selfClosing) {
+        blockStack.push({ tag: tok.name, parts: [], hasChildBlock: false });
+        fallbackParts.push(' ');
+      }
+    } else if (tok.type === 'close') {
+      if (hasBody && tok.name === 'body') {
+        while (blockStack.length > 0) {
+          finalizeFrame(blockStack.pop()!);
+        }
+        inBody = false;
+        continue;
+      }
+      if (!inBody) continue;
+
+      if (EXCLUDED_SUBTREE_TAGS.has(tok.name)) {
+        if (excludedDepth > 0) excludedDepth--;
+        continue;
+      }
+      if (excludedDepth > 0) continue;
+
+      if (BLOCK_TEXT_TAGS.has(tok.name)) {
+        let matchIdx = -1;
+        for (let k = blockStack.length - 1; k >= 0; k--) {
+          if (blockStack[k].tag === tok.name) {
+            matchIdx = k;
+            break;
+          }
+        }
+        if (matchIdx !== -1) {
+          while (blockStack.length > matchIdx) {
+            finalizeFrame(blockStack.pop()!);
+          }
+          fallbackParts.push(' ');
+        }
+      }
+    } else {
+      if (!inBody || excludedDepth > 0) continue;
+      if (blockStack.length > 0) {
+        blockStack[blockStack.length - 1].parts.push(tok.value);
+      }
+      fallbackParts.push(tok.value);
+    }
   }
 
+  while (blockStack.length > 0) {
+    finalizeFrame(blockStack.pop()!);
+  }
+
+  const finalHeading = heading || fallbackHeading;
   if (paragraphs.length === 0) {
-    const fallback = stripTagsToCleanText(body);
-    if (fallback && fallback.toLowerCase() !== heading.toLowerCase()) {
+    const fallback = decodeXmlEntities(fallbackParts.join('')).replace(/\s+/g, ' ').trim();
+    if (fallback && fallback.toLowerCase() !== finalHeading.toLowerCase()) {
       paragraphs.push(fallback);
     }
   }
-  return { heading: heading.slice(0, 56), paragraphs };
+
+  return { heading: finalHeading.slice(0, 56), paragraphs };
 }
 
 function wrapTextLines(text: string, maxChars: number): string[] {
