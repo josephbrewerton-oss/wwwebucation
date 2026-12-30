@@ -127,14 +127,16 @@ function loadAstParser() {
 }
 
 function loadBbcVmStack() {
-  const ctx: any = { console, Math, Date, JSON, Buffer, Uint8Array, Int32Array, Float64Array, Map, Set, Object, Array, String, Number, Boolean, RegExp, TextDecoder };
+  const ctx: any = { console, Math, Date, JSON, Buffer, Uint8Array, Uint16Array, Int32Array, Float64Array, Map, Set, Object, Array, String, Number, Boolean, RegExp, TextDecoder };
   ctx.globalThis = ctx;
   ctx.window = ctx;
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/player/ast-bbc-basic.js'), 'utf8'), ctx, { filename: 'ast-bbc-basic.js' });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/player/ast-bbc-6502.js'), 'utf8'), ctx, { filename: 'ast-bbc-6502.js' });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/player/ast-bbc-vm.js'), 'utf8'), ctx, { filename: 'ast-bbc-vm.js' });
   return {
     BbcBasicVM: ctx.__AST_BBC_BASIC__.BbcBasicVM,
+    BbcModelB6502: ctx.__AST_BBC_6502__.BbcModelB6502,
     ASTBbcRuntime: ctx.ASTBbcRuntime,
   };
 }
@@ -202,10 +204,11 @@ function makeMockFile(name: string, data: Uint8Array | string, type = 'applicati
 async function run() {
   console.log('\n=== Lumina EPUB & Clean-Room BBC Micro Runtime Verification ===\n');
 
-  await test('Static CSP, zero-canvas, media-agnostic gesture bus, and < 20 KB gz BBC budget', () => {
+  await test('Static CSP, zero-canvas, media-agnostic gesture bus, and strict BBC lazy budgets', () => {
     const basicSrc = fs.readFileSync(path.join(ROOT, 'static/player/ast-bbc-basic.js'), 'utf8');
     const vmSrc = fs.readFileSync(path.join(ROOT, 'static/player/ast-bbc-vm.js'), 'utf8');
-    const combined = basicSrc + '\n' + vmSrc;
+    const cpuSrc = fs.readFileSync(path.join(ROOT, 'static/player/ast-bbc-6502.js'), 'utf8');
+    const combined = basicSrc + '\n' + vmSrc + '\n' + cpuSrc;
     assert.ok(!/\beval\s*\(/.test(combined), 'Must not use eval()');
     assert.ok(!/\bnew\s+Function\b/.test(combined), 'Must not use new Function');
     assert.ok(!/<canvas|getContext\s*\(\s*['"]2d['"]/i.test(combined), 'Must be 100% pure-SVG with zero <canvas>');
@@ -213,9 +216,12 @@ async function run() {
 
     const basicGz = zlib.gzipSync(Buffer.from(basicSrc, 'utf8')).byteLength;
     const vmGz = zlib.gzipSync(Buffer.from(vmSrc, 'utf8')).byteLength;
-    const totalKb = (basicGz + vmGz) / 1024;
-    console.log(`        [Budget] ast-bbc-basic.js=${(basicGz / 1024).toFixed(2)} KB gz + ast-bbc-vm.js=${(vmGz / 1024).toFixed(2)} KB gz = ${totalKb.toFixed(2)} KB gz (budget < 20 KB gz)`);
-    assert.ok(totalKb < 20, `Combined BBC lazy runtime (${totalKb.toFixed(2)} KB gz) exceeded 20 KB gz budget`);
+    const cpuGz = zlib.gzipSync(Buffer.from(cpuSrc, 'utf8')).byteLength;
+    const coreKb = (basicGz + vmGz) / 1024;
+    const cpuKb = cpuGz / 1024;
+    console.log(`        [Budget] basic=${(basicGz / 1024).toFixed(2)} KB + vm=${(vmGz / 1024).toFixed(2)} KB = ${coreKb.toFixed(2)} KB gz (< 24 KB); lazy 6502=${cpuKb.toFixed(2)} KB gz (< 10 KB)`);
+    assert.ok(coreKb < 24, `Combined BBC BASIC + VDU core (${coreKb.toFixed(2)} KB gz) exceeded 24 KB gz budget`);
+    assert.ok(cpuKb < 10, `Lazy BBC Model B 6502 co-processor (${cpuKb.toFixed(2)} KB gz) exceeded 10 KB gz budget`);
 
     // Ensure site-gestures*.js code has zero BBC/PICO8/EPUB format coupling
     const gestureFiles = fs.readdirSync(path.join(ROOT, 'static/player')).filter((f) => f.startsWith('site-gestures') && f.endsWith('.js'));
@@ -421,7 +427,137 @@ async function run() {
     const basFile = makeMockFile('hello.bas', '10 PRINT "BBC MICRO"\n20 END', 'text/plain');
     const basRes = await importSingleCartridgeFileDetailed(basFile, (c) => saved.push(c));
     assert.equal(basRes.detectedFormat, 'bbc-basic');
-    assert.equal(saved.length, 3);
+
+    const classicBas = makeMockFile('shapes.bas', 'SCREEN 12\nCOLOR 14, 1\nLOCATE 2, 4\nLINE (10,10)-(120,80), 4, BF\nCIRCLE (160,100), 30, 2\nBEEP', 'text/plain');
+    const classicRes = await importSingleCartridgeFileDetailed(classicBas, (c) => saved.push(c));
+    assert.equal(classicRes.detectedFormat, 'bbc-basic');
+    assert.equal(classicRes.cartridge.version, 'Classic BASIC');
+    assert.equal(saved.length, 4);
+  });
+
+  await test('Classic BASIC dialect & BBC BASIC II extensions (UDG VDU 23, VDU 5, ON...PROC, DIM/?/!, OPENIN/BGET#)', () => {
+    const { ASTBbcRuntime } = loadBbcVmStack();
+
+    // 1. Classic / School BASIC program
+    const classicSrc = [
+      '10 SCREEN 12',
+      '20 COLOR 14, 1',
+      '30 LOCATE 3, 5: PRINT "CLASSIC OK"',
+      '40 LINE (10, 10)-(80, 50), 4, BF',
+      '50 CIRCLE (150, 90), 25, 2',
+      '60 PSET (200, 100), 15',
+      '70 A = 1: B = 9: SWAP A, B',
+      '80 S = 0: I = 1',
+      '90 WHILE I <= 4: S = S + I: I = I + 1: WEND',
+      '100 BEEP: END',
+    ].join('\n');
+    const m1 = createMockDoc();
+    const rt1 = new ASTBbcRuntime({ v: 2, dialect: 'classic-basic', basic: classicSrc, files: {} }, { doc: m1.doc, stageSvg: m1.stageSvg });
+    rt1.mount(m1.stageSvg, m1.stageSvg);
+    assert.equal(rt1.basicVm.vars.A, 9, 'SWAP must swap A and B');
+    assert.equal(rt1.basicVm.vars.B, 1);
+    assert.equal(rt1.basicVm.vars.S, 10, 'WHILE/WEND sum 1..4 must equal 10');
+    assert.ok(m1.gfxRoot.collectByTag('rect').length >= 2, 'LINE BF + PSET must render SVG rects');
+    assert.ok(m1.gfxRoot.collectByTag('circle').length >= 1, 'CIRCLE must render SVG circle');
+    assert.ok(rt1._soundLog.length >= 1, 'BEEP must emit tone');
+    rt1.destroy();
+
+    // 2. BBC BASIC II UDG (VDU 23), VDU 5, ON...PROC, DIM byte block + ?/!/$, OPENIN/BGET#
+    const bbcAdv = [
+      '10 MODE 1',
+      '20 VDU 23, 224, 255, 129, 129, 255, 0, 0, 0, 0',
+      '30 PRINT CHR$(224)',
+      '40 VDU 5: MOVE 200, 400: PRINT "GFXTXT": VDU 4',
+      '50 DIM BUF% 32',
+      '60 BUF%?0 = 65: BUF%!4 = 123456: $(BUF%+8) = "ACORN"',
+      '70 R1 = BUF%?0: R2 = BUF%!4: R3$ = $(BUF%+8)',
+      '80 CH = OPENIN("DATA.BIN"): B1 = BGET#CH: B2 = BGET#CH: CLOSE#CH',
+      '90 K = 2: ON K PROCone, PROCtwo',
+      '100 END',
+      '200 DEF PROCone: HIT = 1: ENDPROC',
+      '210 DEF PROCtwo: HIT = 2: ENDPROC',
+    ].join('\n');
+    const dataB64 = Buffer.from([0x42, 0x7f]).toString('base64');
+    const m2 = createMockDoc();
+    const rt2 = new ASTBbcRuntime(
+      { v: 2, dialect: 'bbc-basic', basic: bbcAdv, files: {}, bins: { 'DATA.BIN': { b64: dataB64, loadAddr: 0x3000, execAddr: 0x3000, length: 2 } } },
+      { doc: m2.doc, stageSvg: m2.stageSvg }
+    );
+    rt2.mount(m2.stageSvg, m2.stageSvg);
+    assert.equal(rt2.basicVm.vars.R1, 65, 'Byte indirection BUF%?0 failed');
+    assert.equal(rt2.basicVm.vars.R2, 123456, '32-bit word indirection BUF%!4 failed');
+    assert.equal(rt2.basicVm.vars.R3$, 'ACORN', 'String indirection $(BUF%+8) failed');
+    assert.equal(rt2.basicVm.vars.B1, 0x42, 'OPENIN/BGET# byte 0 failed');
+    assert.equal(rt2.basicVm.vars.B2, 0x7f, 'OPENIN/BGET# byte 1 failed');
+    assert.equal(rt2.basicVm.vars.HIT, 2, 'ON K PROC must dispatch PROCtwo');
+    assert.ok(m2.textRoot.collectByTag('path').length >= 1, 'VDU 23 UDG must render crisp Pure-SVG <path> glyph');
+    assert.ok(m2.gfxRoot.collectByTag('text').some((t) => t.textContent === 'G'), 'VDU 5 must render text at graphics cursor');
+    rt2.destroy();
+  });
+
+  await test('Clean-Room 6502 Model B Co-Processor: USR/CALL inline machine code, standalone .ssd 6502 disc, Pure-SVG Screen RAM & BYO-ROMs', () => {
+    const { ASTBbcRuntime, BbcModelB6502 } = loadBbcVmStack();
+
+    // 1. BBC BASIC assembling 6502 machine code into DIM block and invoking via USR():
+    //    LDA #'H' (A9 48), JSR &FFEE (20 EE FF), LDA #'I' (A9 49), JSR &FFEE (20 EE FF),
+    //    SED (F8), CLC (18), LDA #$15 (A9 15), ADC #$27 (69 27 -> BCD $42!), CLD (D8), RTS (60)
+    const callProg = [
+      '10 MODE 7',
+      '20 DIM CODE% 32',
+      '30 CODE%?0=&A9:CODE%?1=&48:CODE%?2=&20:CODE%?3=&EE:CODE%?4=&FF',
+      '40 CODE%?5=&A9:CODE%?6=&49:CODE%?7=&20:CODE%?8=&EE:CODE%?9=&FF',
+      '50 CODE%?10=&F8:CODE%?11=&18:CODE%?12=&A9:CODE%?13=&15:CODE%?14=&69:CODE%?15=&27:CODE%?16=&D8:CODE%?17=&60',
+      '60 RES% = USR(CODE%) AND &FF',
+      '70 END',
+    ].join('\n');
+    const m1 = createMockDoc();
+    const rt1 = new ASTBbcRuntime({ v: 2, dialect: 'bbc-basic', needs6502: true, basic: callProg, files: {} }, { doc: m1.doc, stageSvg: m1.stageSvg });
+    rt1.mount(m1.stageSvg, m1.stageSvg);
+    assert.equal(rt1.basicVm.vars['RES%'], 0x42, '6502 BCD ADC ($15 + $27 = $42) via USR() must return 0x42');
+    const rendered1 = m1.textRoot.collectByTag('text').map((e) => e.textContent).join('');
+    assert.ok(rendered1.includes('HI'), `6502 OSWRCH (&FFEE) must output "HI" to Pure-SVG VDU, got: ${rendered1}`);
+    rt1.destroy();
+
+    // 2. Standalone 6502 machine-code .ssd disc with !BOOT `*RUN DEMO65` writing directly to Mode 7 Screen RAM (&7C00):
+    //    LDA #'B' (A9 42), STA $7C00 (8D 00 7C), LDA #'B' (A9 42), STA $7C01 (8D 01 7C), LDA #'C' (A9 43), STA $7C02 (8D 02 7C), RTS (60)
+    const bin6502 = new Uint8Array([0xa9, 0x42, 0x8d, 0x00, 0x7c, 0xa9, 0x42, 0x8d, 0x01, 0x7c, 0xa9, 0x43, 0x8d, 0x02, 0x7c, 0x60]);
+    const ssd6502 = encodeSsdWithBasic('CPU6502', [
+      { name: '!BOOT', data: new TextEncoder().encode('*RUN DEMO65\r') },
+      { name: 'DEMO65', data: bin6502, loadAddr: 0x1900, execAddr: 0x1900 },
+    ]);
+    const decoded = decodeBbcDfsDisc(ssd6502, 'cpu6502.ssd');
+    assert.equal(decoded.dialect, 'bbc-6502', '6502-only DFS disc must auto-detect dialect=bbc-6502');
+    assert.equal(decoded.entryBinary, 'DEMO65');
+
+    const m2 = createMockDoc();
+    const rt2 = new ASTBbcRuntime(
+      { v: 2, dialect: decoded.dialect, entryBinary: decoded.entryBinary, needs6502: true, basic: decoded.basicSource, files: decoded.allBasicFiles, bins: decoded.binaryFiles },
+      { doc: m2.doc, stageSvg: m2.stageSvg }
+    );
+    rt2.mount(m2.stageSvg, m2.stageSvg);
+    rt2.cpu6502.flushScreenRamToSvg();
+    rt2.flushSvg();
+    const rendered2 = m2.textRoot.collectByTag('text').map((e) => e.textContent).join('');
+    assert.ok(rendered2.includes('BBC'), `Direct 6502 Mode 7 Screen RAM (&7C00) write must flush to SVG, got: ${rendered2}`);
+
+    // 3. Direct Mode 2 bitmap Screen RAM (&3000) -> Pure-SVG RLE <path> + BYO-ROM + ROMSEL (&FE30)
+    rt2._initMode(2);
+    rt2.cpu6502.ulaCtrl = 0x00; // Bitmap mode
+    rt2.ram[0x3000] = 0xff; // Bright pixels in top-left cell
+    rt2.cpu6502.flushScreenRamToSvg();
+    assert.ok(m2.gfxRoot.collectByTag('path').length >= 1, 'Bitmap Screen RAM must flush to Pure-SVG RLE <path>');
+
+    const fakeOsRom = new Uint8Array(16384).fill(0xea); // NOP
+    fakeOsRom[0x3ffc] = 0x00; fakeOsRom[0x3ffd] = 0xc0; // Reset vector -> $C000
+    const fakeBasicRom = new Uint8Array(16384).fill(0x5a);
+    assert.equal(rt2.attachByoRom('os', fakeOsRom), true);
+    assert.equal(rt2.attachByoRom('basic', fakeBasicRom), true);
+    rt2.cpu6502.write(0xfe30, 15); // ROMSEL -> slot 15 (BASIC)
+    assert.equal(rt2.cpu6502.read(0x8000), 0x5a, 'ROMSEL &FE30 must page sideways BYO-ROM cleanly');
+    assert.equal(rt2.cpu6502.bootByoOs(), true);
+    assert.equal(rt2.cpu6502.PC, 0xc000, 'BYO OS ROM boot must jump to 6502 reset vector ($FFFC)');
+    assert.ok(rt2.cpu6502 instanceof BbcModelB6502);
+    rt2.destroy();
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);

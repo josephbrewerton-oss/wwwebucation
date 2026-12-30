@@ -177,7 +177,7 @@
         i += 2;
         continue;
       }
-      if ('+-*/^=<>(),;~'.indexOf(ch) !== -1) {
+      if ('+-*/^=<>(),;~?!$#'.indexOf(ch) !== -1) {
         tokens.push({ t: ch === '(' || ch === ')' || ch === ',' || ch === ';' ? ch : 'op', v: ch });
         i++;
         continue;
@@ -208,6 +208,7 @@
       this.arrays = Object.create(null);
       this.forStack = [];
       this.repeatStack = [];
+      this.whileStack = [];
       this.gosubStack = [];
       this.procStack = [];
       this.inlineQueue = [];
@@ -465,8 +466,18 @@
         if (t.v === '-') { this._next(p); return -(Number(this._parseUnary(p)) || 0); }
         if (t.v === '+') { this._next(p); return Number(this._parseUnary(p)) || 0; }
         if (t.v === 'NOT') { this._next(p); return ~(Number(this._parseUnary(p)) | 0); }
+        if (t.v === '?') { this._next(p); const a = Number(this._parseUnary(p)) | 0; return this.host.readByte ? this.host.readByte(a) : 0; }
+        if (t.v === '!') { this._next(p); const a = Number(this._parseUnary(p)) | 0; return this.host.readWord ? this.host.readWord(a) : 0; }
+        if (t.v === '$') { this._next(p); const a = Number(this._parseUnary(p)) | 0; return this.host.readStr ? this.host.readStr(a) : ''; }
       }
-      return this._parsePrimary(p);
+      let val = this._parsePrimary(p);
+      while (this._peek(p) && this._peek(p).t === 'op' && (this._peek(p).v === '?' || this._peek(p).v === '!')) {
+        const op = this._next(p).v;
+        const off = Number(this._parsePrimary(p)) | 0;
+        const addr = ((Number(val) | 0) + off) & 0xffff;
+        val = op === '?' ? (this.host.readByte ? this.host.readByte(addr) : 0) : (this.host.readWord ? this.host.readWord(addr) : 0);
+      }
+      return val;
     }
 
     _parseArgList(p) {
@@ -503,6 +514,21 @@
         if (u === 'COUNT') return this.host.getCount ? this.host.getCount() : 0;
         if (u === 'GET') return this.host.readKeyChar ? this.host.readKeyChar() : 0;
         if (u === 'GET$') return String.fromCharCode(this.host.readKeyChar ? this.host.readKeyChar() : 0);
+        if (u === 'PAGE') return 0x1900;
+        if (u === 'LOMEM') return 0x2000;
+        if (u === 'HIMEM') return 0x7c00;
+        if (u === 'TOP') return 0x1d00;
+        if (u === 'INKEY$' && (!this._peek(p) || this._peek(p).t !== '(')) {
+          const code = this.host.inkey ? this.host.inkey(0) : -1;
+          return code >= 0 ? String.fromCharCode(code) : '';
+        }
+        if (u === 'BGET' || u === 'EOF' || u === 'EXT') {
+          if (this._peek(p) && this._peek(p).t === 'op' && this._peek(p).v === '#') this._next(p);
+          const ch = Math.floor(Number(this._parseUnary(p)) || 0);
+          if (u === 'BGET') return this.host.bget ? this.host.bget(ch) : 0;
+          if (u === 'EOF') return this.host.eof && this.host.eof(ch) ? -1 : 0;
+          return this.host.ext ? this.host.ext(ch) : 0;
+        }
         if (u === 'RND' && (!this._peek(p) || this._peek(p).t !== '(')) {
           return (Math.random() * 0x7fffffff) | 0;
         }
@@ -541,7 +567,7 @@
         'ABS', 'SGN', 'INT', 'SQR', 'SIN', 'COS', 'TAN', 'ASN', 'ACS', 'ATN',
         'RAD', 'DEG', 'LN', 'LOG', 'EXP', 'RND', 'LEN', 'ASC', 'CHR$', 'STR$',
         'VAL', 'LEFT$', 'RIGHT$', 'MID$', 'INSTR', 'STRING$', 'INKEY', 'INKEY$',
-        'POINT', 'ADVAL', 'EVAL'
+        'POINT', 'ADVAL', 'EVAL', 'USR', 'OPENIN', 'OPENOUT', 'OPENUP'
       ].includes(u);
     }
 
@@ -602,6 +628,10 @@
         case 'POINT': return this.host.point ? this.host.point(n0, n1) : 0;
         case 'ADVAL': return 0;
         case 'EVAL': return this.evalExpr(s0);
+        case 'USR': return this.host.call6502 ? this.host.call6502(n0 & 0xffff, this._getVar('A%') | 0, this._getVar('X%') | 0, this._getVar('Y%') | 0) : 0;
+        case 'OPENIN': return this.host.openFile ? this.host.openFile(s0, 'r') : 0;
+        case 'OPENOUT': return this.host.openFile ? this.host.openFile(s0, 'w') : 0;
+        case 'OPENUP': return this.host.openFile ? this.host.openFile(s0, 'rw') : 0;
         default: return 0;
       }
     }
@@ -689,6 +719,11 @@
         this.waiting = null;
         return true;
       }
+      if (w.type === 'sleep') {
+        if (Date.now() < w.until) return false;
+        this.waiting = null;
+        return true;
+      }
       return true;
     }
 
@@ -743,7 +778,11 @@
 
     _execStatement(stmt) {
       const s = stmt.trim();
-      if (!s || /^REM\b/i.test(s) || /^DATA\b/i.test(s) || s.startsWith('*')) return;
+      if (!s || /^REM\b/i.test(s) || /^DATA\b/i.test(s)) return;
+      if (s.startsWith('*')) {
+        if (this.host.oscli) this.host.oscli(s.slice(1).trim());
+        return;
+      }
 
       // Return from DEF FN: "=expr"
       if (s.startsWith('=')) {
@@ -888,17 +927,22 @@
         }
         return;
       }
-      if ((m = /^ON\s+(.+?)\s+(GOTO|GOSUB)\s+(.+)$/i.exec(s))) {
+      if ((m = /^ON\s+(.+?)\s+(GOTO|GOSUB|PROC)\s*(.+)$/i.exec(s))) {
         const idx = Math.floor(Number(this.evalExpr(m[1])) || 0);
-        const isGosub = m[2].toUpperCase() === 'GOSUB';
+        const kind = m[2].toUpperCase();
         let rest = m[3];
         let elseClause = '';
         const ei = findTopLevelKeyword(rest, 'ELSE');
         if (ei >= 0) { elseClause = rest.slice(ei + 4).trim(); rest = rest.slice(0, ei).trim(); }
         const targets = splitTopLevelCommas(rest);
         if (idx >= 1 && idx <= targets.length) {
-          if (isGosub) this.gosubStack.push({ line: this.pcLine, stmt: this.pcStmt, queue: this.inlineQueue.slice() });
-          this._jumpToLine(this.evalExpr(targets[idx - 1]));
+          if (kind === 'PROC') {
+            const t = targets[idx - 1].trim();
+            this._execStatement(/^PROC/i.test(t) ? t : ('PROC' + t));
+          } else {
+            if (kind === 'GOSUB') this.gosubStack.push({ line: this.pcLine, stmt: this.pcStmt, queue: this.inlineQueue.slice() });
+            this._jumpToLine(this.evalExpr(targets[idx - 1]));
+          }
         } else if (elseClause) {
           this.inlineQueue = splitStatements(elseClause).concat(this.inlineQueue);
         }
@@ -989,17 +1033,58 @@
         return;
       }
 
-      // DIM
+      // WHILE / WEND (Classic/QBasic)
+      if ((m = /^WHILE\s+(.+)$/i.exec(s))) {
+        const condExpr = m[1].trim();
+        if (Number(this.evalExpr(condExpr)) !== 0) {
+          this.whileStack.push({ condExpr, loopLine: this.pcLine, loopStmt: this.pcStmt, loopQueue: this.inlineQueue.slice() });
+        } else {
+          // Skip forward to matching WEND
+          let depth = 1;
+          while (this.pcLine < this.lines.length && depth > 0) {
+            const ln = this.lines[this.pcLine];
+            while (this.pcStmt < ln.stmts.length && depth > 0) {
+              const cur = ln.stmts[this.pcStmt++].trim();
+              if (/^WHILE\b/i.test(cur)) depth++;
+              else if (/^WEND\b/i.test(cur)) depth--;
+            }
+            if (depth > 0) { this.pcLine++; this.pcStmt = 0; }
+            else if (this.pcStmt >= ln.stmts.length) { this.pcLine++; this.pcStmt = 0; }
+          }
+        }
+        return;
+      }
+      if (/^WEND\b/i.test(s)) {
+        const wf = this.whileStack[this.whileStack.length - 1];
+        if (!wf) return;
+        if (Number(this.evalExpr(wf.condExpr)) !== 0) {
+          this.pcLine = wf.loopLine;
+          this.pcStmt = wf.loopStmt;
+          this.inlineQueue = wf.loopQueue.slice();
+        } else {
+          this.whileStack.pop();
+        }
+        return;
+      }
+
+      // DIM (arrays OR BBC BASIC byte-block allocation `DIM buf% 64`)
       if ((m = /^DIM\s+(.+)$/i.exec(s))) {
         const decls = splitTopLevelCommas(m[1]);
         for (let i = 0; i < decls.length; i++) {
           const dm = /^([A-Za-z][A-Za-z0-9_$%]*)\s*\((.+)\)$/.exec(decls[i]);
-          if (!dm) continue;
-          const name = dm[1].toUpperCase();
-          const dimExprs = splitTopLevelCommas(dm[2]);
-          const dims = dimExprs.map((e) => Math.max(1, Math.min(4096, Math.floor(Number(this.evalExpr(e)) || 0) + 1)));
-          const total = Math.min(65536, dims.reduce((a, b) => a * b, 1));
-          this.arrays[name] = { dims, data: new Array(total).fill(this._defaultVarVal(name)) };
+          if (dm) {
+            const name = dm[1].toUpperCase();
+            const dimExprs = splitTopLevelCommas(dm[2]);
+            const dims = dimExprs.map((e) => Math.max(1, Math.min(4096, Math.floor(Number(this.evalExpr(e)) || 0) + 1)));
+            const total = Math.min(65536, dims.reduce((a, b) => a * b, 1));
+            this.arrays[name] = { dims, data: new Array(total).fill(this._defaultVarVal(name)) };
+          } else {
+            const bm = /^([A-Za-z][A-Za-z0-9_%]*)\s+(.+)$/.exec(decls[i]);
+            if (bm && this.host.allocRam) {
+              const sz = Math.max(1, Math.min(16384, (Math.floor(Number(this.evalExpr(bm[2])) || 0) + 1)));
+              this._setVar(bm[1], this.host.allocRam(sz));
+            }
+          }
         }
         return;
       }
@@ -1043,7 +1128,82 @@
       if (/^CLS\b/i.test(s)) { if (this.host.cls) this.host.cls(); return; }
       if (/^CLG\b/i.test(s)) { if (this.host.clg) this.host.clg(); return; }
       if ((m = /^COLOU?R\s+(.+)$/i.exec(s))) {
-        if (this.host.colour) this.host.colour(Math.floor(Number(this.evalExpr(m[1])) || 0));
+        const args = splitTopLevelCommas(m[1]).map((a) => Math.floor(Number(this.evalExpr(a)) || 0));
+        if (args.length >= 2 && this.host.classicColor) this.host.classicColor(args[0], args[1]);
+        else if (/^COLOR\b/i.test(s) && this.host.classicColor) this.host.classicColor(args[0]);
+        else if (this.host.colour) this.host.colour(args[0] || 0);
+        return;
+      }
+      if ((m = /^LOCATE\s+(.+)$/i.exec(s))) {
+        const args = splitTopLevelCommas(m[1]).map((a) => Math.floor(Number(this.evalExpr(a)) || 1));
+        if (this.host.tabXY) this.host.tabXY(Math.max(0, (args[1] || 1) - 1), Math.max(0, (args[0] || 1) - 1));
+        return;
+      }
+      if ((m = /^SCREEN\s+(.+)$/i.exec(s))) {
+        const sm = Math.floor(Number(this.evalExpr(m[1])) || 0);
+        if (this.host.mode) this.host.mode(sm === 0 ? 7 : (sm === 2 || sm === 12 ? 1 : 2));
+        return;
+      }
+      if ((m = /^LINE\s*\(([^)]+)\)\s*-\s*\(([^)]+)\)(.*)$/i.exec(s))) {
+        const p1 = splitTopLevelCommas(m[1]).map((a) => Number(this.evalExpr(a)) || 0);
+        const p2 = splitTopLevelCommas(m[2]).map((a) => Number(this.evalExpr(a)) || 0);
+        const tail = m[3].trim().replace(/^,/, '');
+        const extra = tail ? splitTopLevelCommas(tail) : [];
+        const col = extra[0] ? Math.floor(Number(this.evalExpr(extra[0])) || 7) : null;
+        const style = (extra[1] || '').trim().toUpperCase();
+        if (this.host.classicLine) this.host.classicLine(p1[0] || 0, p1[1] || 0, p2[0] || 0, p2[1] || 0, col, style);
+        return;
+      }
+      if ((m = /^CIRCLE\s*\(([^)]+)\)\s*,\s*(.+)$/i.exec(s))) {
+        const c = splitTopLevelCommas(m[1]).map((a) => Number(this.evalExpr(a)) || 0);
+        const extra = splitTopLevelCommas(m[2]);
+        const r = Number(this.evalExpr(extra[0])) || 10;
+        const col = extra[1] ? Math.floor(Number(this.evalExpr(extra[1])) || 7) : null;
+        if (this.host.classicCircle) this.host.classicCircle(c[0] || 0, c[1] || 0, r, col);
+        return;
+      }
+      if ((m = /^PSET\s*\(([^)]+)\)(.*)$/i.exec(s))) {
+        const p = splitTopLevelCommas(m[1]).map((a) => Number(this.evalExpr(a)) || 0);
+        const tail = m[2].trim().replace(/^,/, '');
+        const col = tail ? Math.floor(Number(this.evalExpr(tail)) || 7) : null;
+        if (this.host.classicPset) this.host.classicPset(p[0] || 0, p[1] || 0, col);
+        return;
+      }
+      if (/^BEEP\b/i.test(s)) { if (this.host.sound) this.host.sound(1, -12, 100, 4); return; }
+      if ((m = /^SWAP\s+(.+)$/i.exec(s))) {
+        const pair = splitTopLevelCommas(m[1]);
+        if (pair.length >= 2) {
+          const a = this.evalExpr(pair[0]), b = this.evalExpr(pair[1]);
+          this._assignTarget(pair[0], b);
+          this._assignTarget(pair[1], a);
+        }
+        return;
+      }
+      if (/^RANDOMIZE\b/i.test(s)) { this.lastRnd = Math.random(); return; }
+      if (/^SLEEP\b/i.test(s)) {
+        const arg = s.slice(5).trim();
+        const sec = arg ? Math.max(0.05, Math.min(5, Number(this.evalExpr(arg)) || 0.25)) : 0.25;
+        this.waiting = { type: 'sleep', until: Date.now() + sec * 1000 };
+        return;
+      }
+      if ((m = /^OSCLI\s+(.+)$/i.exec(s))) {
+        if (this.host.oscli) this.host.oscli(String(this.evalExpr(m[1]) || '').trim());
+        return;
+      }
+      if ((m = /^CALL\s+(.+)$/i.exec(s))) {
+        const addr = Math.floor(Number(this.evalExpr(m[1])) || 0) & 0xffff;
+        if (this.host.call6502) this.host.call6502(addr, this._getVar('A%') | 0, this._getVar('X%') | 0, this._getVar('Y%') | 0);
+        return;
+      }
+      if ((m = /^BPUT\s*#\s*(.+)$/i.exec(s))) {
+        const parts = splitTopLevelCommas(m[1]);
+        if (parts.length >= 2 && this.host.bput) {
+          this.host.bput(Math.floor(Number(this.evalExpr(parts[0])) || 0), Math.floor(Number(this.evalExpr(parts[1])) || 0) & 0xff);
+        }
+        return;
+      }
+      if ((m = /^CLOSE\s*#\s*(.+)$/i.exec(s))) {
+        if (this.host.closeFile) this.host.closeFile(Math.floor(Number(this.evalExpr(m[1])) || 0));
         return;
       }
       if ((m = /^GCOL\s+(.+)$/i.exec(s))) {
@@ -1090,6 +1250,7 @@
         this.arrays = Object.create(null);
         this.forStack = [];
         this.repeatStack = [];
+        this.whileStack = [];
         this.gosubStack = [];
         this.procStack = [];
         this.inlineQueue = [];
@@ -1150,12 +1311,32 @@
     }
 
     _assignTarget(lhs, val) {
-      const m = /^([A-Za-z][A-Za-z0-9_$%]*)\s*\((.+)\)$/.exec(lhs.trim());
+      const t = lhs.trim();
+      if (t.startsWith('?') && this.host.writeByte) {
+        this.host.writeByte(Number(this.evalExpr(t.slice(1))) | 0, Number(val) | 0);
+        return;
+      }
+      if (t.startsWith('!') && this.host.writeWord) {
+        this.host.writeWord(Number(this.evalExpr(t.slice(1))) | 0, Number(val) | 0);
+        return;
+      }
+      if (t.startsWith('$') && this.host.writeStr) {
+        this.host.writeStr(Number(this.evalExpr(t.slice(1))) | 0, String(val ?? ''));
+        return;
+      }
+      const indM = /^(.+?)([?!])([^?!]+)$/.exec(t);
+      if (indM && (this.host.writeByte || this.host.writeWord)) {
+        const addr = ((Number(this.evalExpr(indM[1])) | 0) + (Number(this.evalExpr(indM[3])) | 0)) & 0xffff;
+        if (indM[2] === '?' && this.host.writeByte) this.host.writeByte(addr, Number(val) | 0);
+        else if (indM[2] === '!' && this.host.writeWord) this.host.writeWord(addr, Number(val) | 0);
+        return;
+      }
+      const m = /^([A-Za-z][A-Za-z0-9_$%]*)\s*\((.+)\)$/.exec(t);
       if (m) {
         const idxs = splitTopLevelCommas(m[2]).map((e) => Number(this.evalExpr(e)) || 0);
         this._setArrayEl(m[1], idxs, val);
       } else {
-        this._setVar(lhs.trim(), val);
+        this._setVar(t, val);
       }
     }
 

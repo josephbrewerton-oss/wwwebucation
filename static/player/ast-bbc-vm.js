@@ -122,6 +122,15 @@
       this.rowGroups = [];
       this.gfxNodeCount = 0;
       this._gfxShapes = []; // lightweight hit records for POINT(x,y)
+      this._udgs = Object.create(null); // VDU 23 user-defined 8x8 glyphs
+      this._vdu5 = false; // VDU 5 writes text at graphics cursor
+      this._win = { l: 0, b: 24, r: 39, t: 0 };
+      this.ram = new Uint8Array(65536);
+      this._ramAllocPtr = 0x2000;
+      this._fileHandles = new Map();
+      this._nextHandle = 1;
+      this.cpu6502 = null;
+      this._cpuMode = false;
       this._tickCount = 0;
       this.basicVm = null;
       this._lastError = null;
@@ -153,6 +162,8 @@
       this.gy = 0;
       this.prevGx = 0;
       this.prevGy = 0;
+      this._vdu5 = false;
+      this._win = { l: 0, b: this.rows - 1, r: this.cols - 1, t: 0 };
       this._resetGrid();
       this._clearGfx();
       this._rebuildRowNodes();
@@ -229,7 +240,27 @@
         return;
       }
 
-      if (this.curRow >= this.rows) this._scrollUp();
+      if (this._vdu5 && code >= 32 && this.doc && this.gfxRoot) {
+        const sx = this._toSvgX(this.gx), sy = this._toSvgY(this.gy);
+        const col = this._resolveColour(this.gfxFg);
+        const udg = this._udgs[code];
+        if (udg) {
+          this._appendGfxNode(this._buildUdgPath(udg, sx, sy, 16, 16, col));
+        } else if (code < 127) {
+          const t = this.doc.createElementNS(SVG_NS, 'text');
+          t.setAttribute('x', sx.toFixed(1));
+          t.setAttribute('y', (sy + 14).toFixed(1));
+          t.setAttribute('fill', col);
+          t.setAttribute('font-size', '14');
+          t.setAttribute('font-family', "ui-monospace, 'Courier New', monospace");
+          t.textContent = String.fromCharCode(code);
+          this._appendGfxNode(t);
+        }
+        this.gx += 32;
+        return;
+      }
+
+      if (this.curRow > this._win.b) this._scrollUp();
       const cell = this.grid[this.curRow][this.curCol];
       cell.raw = code;
       cell.fg = this.textFg;
@@ -238,11 +269,31 @@
       this.dirtyRows.add(this.curRow);
       this.printCount++;
       this.curCol++;
-      if (this.curCol >= this.cols) {
-        this.curCol = 0;
+      if (this.curCol > this._win.r) {
+        this.curCol = this._win.l;
         this.curRow++;
-        if (this.curRow >= this.rows) this._scrollUp();
+        if (this.curRow > this._win.b) this._scrollUp();
       }
+    }
+
+    _buildUdgPath(bytes, x, y, w, h, fill) {
+      const pw = w / 8, ph = h / 8;
+      let d = '';
+      for (let row = 0; row < 8; row++) {
+        const bits = bytes[row] & 0xff;
+        if (!bits) continue;
+        let col = 0;
+        while (col < 8) {
+          if ((bits & (0x80 >> col)) === 0) { col++; continue; }
+          const start = col;
+          while (col < 8 && (bits & (0x80 >> col)) !== 0) col++;
+          d += `M${(x + start * pw).toFixed(1)} ${(y + row * ph).toFixed(1)}h${((col - start) * pw).toFixed(1)}v${ph.toFixed(1)}h-${((col - start) * pw).toFixed(1)}z`;
+        }
+      }
+      const p = this.doc.createElementNS(SVG_NS, 'path');
+      p.setAttribute('d', d || 'M0 0');
+      p.setAttribute('fill', fill);
+      return p;
     }
 
     _vdu(byte) {
@@ -259,10 +310,13 @@
         this._vduNeed = VDU_QUEUE_LEN[b];
         return;
       }
+      if (b === 4) { this._vdu5 = false; return; }
+      if (b === 5) { this._vdu5 = true; return; }
       if (b === 7) { this._sound(1, -12, 100, 3); return; }
       if (b === 12) { this._resetGrid(); return; }
       if (b === 16) { this._clearGfx(); return; }
-      if (b === 30) { this.curCol = 0; this.curRow = 0; return; }
+      if (b === 26) { this._win = { l: 0, b: this.rows - 1, r: this.cols - 1, t: 0 }; this.origX = 0; this.origY = 0; return; }
+      if (b === 30) { this.curCol = this._win.l; this.curRow = this._win.t; return; }
       if (b >= 8 && b <= 13) { this._putChar(b); return; }
       if (b >= 32) { this._putChar(b); }
     }
@@ -299,7 +353,20 @@
           break;
         }
         case 22: this._initMode(a[0]); break;
+        case 23:
+          if (a[0] >= 32 && a[0] <= 255) this._udgs[a[0]] = a.slice(1, 9);
+          break;
         case 25: this._plot(a[0], s16(a[1], a[2]), s16(a[3], a[4])); break;
+        case 28:
+          this._win = {
+            l: Math.max(0, Math.min(this.cols - 1, a[0] | 0)),
+            b: Math.max(0, Math.min(this.rows - 1, a[1] | 0)),
+            r: Math.max(0, Math.min(this.cols - 1, a[2] | 0)),
+            t: Math.max(0, Math.min(this.rows - 1, a[3] | 0)),
+          };
+          this.curCol = this._win.l;
+          this.curRow = this._win.t;
+          break;
         case 29: this.origX = s16(a[0], a[1]); this.origY = s16(a[2], a[3]); break;
         case 31:
           this.curCol = Math.max(0, Math.min(this.cols - 1, a[0] | 0));
@@ -447,6 +514,149 @@
       this._activeOscs.clear();
     }
 
+    _classicColorToBbc(c) {
+      // Map CGA/QBasic 0..15 palette to nearest BBC 8-colour index
+      const map = [0, 4, 2, 6, 1, 5, 3, 7, 0, 4, 2, 6, 1, 5, 3, 7];
+      return map[(c | 0) & 15] ?? 7;
+    }
+
+    _classicToBbcXY(x, y) {
+      // Map classic top-left 320x200 / 640x400 coords into BBC 1280x1024 bottom-left coords
+      return [x * 2, Math.max(0, 1024 - y * 2.56)];
+    }
+
+    _decodeBinB64(b64) {
+      if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+        return new Uint8Array(Buffer.from(b64, 'base64'));
+      }
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    _findBinaryEntry(name) {
+      const bins = this.program && this.program.bins;
+      if (!bins || typeof bins !== 'object') return null;
+      const clean = String(name || '').replace(/^\$\./, '').replace(/^["']|["']$/g, '').trim().toUpperCase();
+      const keys = Object.keys(bins);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (k.replace(/^\$\./, '').toUpperCase() === clean) return { key: k, entry: bins[k] };
+      }
+      return null;
+    }
+
+    _openVirtualFile(name, mode) {
+      const clean = String(name || '').replace(/^\$\./, '').trim();
+      let bytes = null;
+      const binHit = this._findBinaryEntry(clean);
+      if (binHit) {
+        bytes = Array.from(this._decodeBinB64(binHit.entry.b64));
+      } else if (this.program && this.program.files) {
+        const keys = Object.keys(this.program.files);
+        for (let i = 0; i < keys.length; i++) {
+          if (keys[i].replace(/^\$\./, '').toUpperCase() === clean.toUpperCase()) {
+            const s = String(this.program.files[keys[i]]);
+            bytes = Array.from(s, (ch) => ch.charCodeAt(0) & 0xff);
+            break;
+          }
+        }
+      }
+      if (!bytes) {
+        if (mode === 'r') return 0;
+        bytes = [];
+      }
+      const h = this._nextHandle++;
+      this._fileHandles.set(h, { name: clean, data: bytes, pos: 0, mode });
+      return h;
+    }
+
+    _ensure6502Sync() {
+      if (this.cpu6502) return this.cpu6502;
+      const mod = global.__AST_BBC_6502__ || (typeof window !== 'undefined' ? window.__AST_BBC_6502__ : null);
+      if (mod && typeof mod.BbcModelB6502 === 'function') {
+        this.cpu6502 = new mod.BbcModelB6502(this);
+        this._attachStoredByoRoms();
+        return this.cpu6502;
+      }
+      return null;
+    }
+
+    _attachStoredByoRoms() {
+      if (!this.cpu6502 || typeof localStorage === 'undefined') return;
+      try {
+        const raw = localStorage.getItem('lumina_bbc_byo_roms');
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.os) this.cpu6502.loadRom('os', this._decodeBinB64(parsed.os));
+          if (parsed.basic) this.cpu6502.loadRom('basic', this._decodeBinB64(parsed.basic));
+          if (parsed.dfs) this.cpu6502.loadRom('dfs', this._decodeBinB64(parsed.dfs));
+        }
+      } catch (_) {}
+    }
+
+    attachByoRom(kind, bytes) {
+      const cpu = this._ensure6502Sync();
+      if (!cpu) return false;
+      const ok = cpu.loadRom(kind, bytes);
+      if (ok && this.stageSvg) {
+        const lbl = this.stageSvg.querySelector && this.stageSvg.querySelector('#bbc-status-label');
+        if (lbl) lbl.textContent = `MODEL B · BYO-ROM (${kind.toUpperCase()})`;
+      }
+      return ok;
+    }
+
+    _oscli(cmdStr) {
+      const cmd = String(cmdStr || '').trim();
+      if (!cmd) return;
+      const parts = cmd.split(/\s+/);
+      const verb = parts[0].toUpperCase();
+      if (verb === 'FX' || verb === 'OPT') {
+        const num = parseInt(parts[1], 10) || 0;
+        if (num === 21) this._keyQueue = [];
+        return;
+      }
+      if (verb === 'CAT' || verb === '.') {
+        const names = [
+          ...Object.keys((this.program && this.program.files) || {}),
+          ...Object.keys((this.program && this.program.bins) || {})
+        ];
+        const line = names.join('  ') + '\n';
+        for (let i = 0; i < line.length; i++) this._putChar(line.charCodeAt(i));
+        return;
+      }
+      if (verb === 'LOAD' && parts[1]) {
+        const hit = this._findBinaryEntry(parts[1]);
+        if (hit) {
+          const data = this._decodeBinB64(hit.entry.b64);
+          const addr = parts[2] ? parseInt(parts[2].replace(/^&/, '0x'), 16) : hit.entry.loadAddr;
+          this.ram.set(data.subarray(0, Math.min(data.length, 0x8000 - (addr & 0x7fff))), addr & 0x7fff);
+        }
+        return;
+      }
+      if (verb === 'RUN' || verb.startsWith('/')) {
+        const target = verb === 'RUN' ? parts[1] : verb.slice(1);
+        const hit = this._findBinaryEntry(target);
+        if (hit) this._runBinaryEntry(hit.entry);
+      }
+    }
+
+    _runBinaryEntry(entry) {
+      const data = this._decodeBinB64(entry.b64);
+      const load = entry.loadAddr & 0x7fff;
+      const exec = entry.execAddr & 0xffff;
+      this.ram.set(data.subarray(0, Math.min(data.length, 0x8000 - load)), load);
+      const cpu = this._ensure6502Sync();
+      if (cpu) {
+        this._cpuMode = true;
+        cpu.startAt(exec);
+        cpu.stepBudget(25000);
+        if (cpu.halted) this._cpuMode = false;
+      }
+    }
+
     _buildHostBridge() {
       const rt = this;
       return {
@@ -454,12 +664,80 @@
         cls: () => rt._resetGrid(),
         clg: () => rt._clearGfx(),
         colour: (c) => { if (c < 128) rt.textFg = c; else rt.textBg = c - 128; },
+        classicColor: (fg, bg) => {
+          if (fg !== undefined && fg !== null) rt.textFg = rt._classicColorToBbc(fg);
+          if (bg !== undefined && bg !== null) rt.textBg = rt._classicColorToBbc(bg);
+        },
+        classicLine: (x1, y1, x2, y2, col, style) => {
+          if (col !== null && col !== undefined) rt.gfxFg = rt._classicColorToBbc(col);
+          const [bx1, by1] = rt._classicToBbcXY(x1, y1);
+          const [bx2, by2] = rt._classicToBbcXY(x2, y2);
+          if (style === 'BF') {
+            rt._plot(4, bx1, by1); rt._plot(101, bx2, by2);
+          } else if (style === 'B') {
+            rt._plot(4, bx1, by1); rt._plot(5, bx2, by1); rt._plot(5, bx2, by2); rt._plot(5, bx1, by2); rt._plot(5, bx1, by1);
+          } else {
+            rt._plot(4, bx1, by1); rt._plot(5, bx2, by2);
+          }
+        },
+        classicCircle: (x, y, r, col) => {
+          if (col !== null && col !== undefined) rt.gfxFg = rt._classicColorToBbc(col);
+          const [bx, by] = rt._classicToBbcXY(x, y);
+          rt._plot(4, bx, by); rt._plot(149, bx + r * 2, by);
+        },
+        classicPset: (x, y, col) => {
+          if (col !== null && col !== undefined) rt.gfxFg = rt._classicColorToBbc(col);
+          const [bx, by] = rt._classicToBbcXY(x, y);
+          rt._plot(69, bx, by);
+        },
         gcol: (m, c) => { rt.gfxMode = m & 7; if (c < 128) rt.gfxFg = c; else rt.gfxBg = c - 128; },
         plot: (k, x, y) => rt._plot(k, x, y),
         vdu: (b) => rt._vdu(b),
         point: (x, y) => rt._point(x, y),
         sound: (ch, amp, pitch, dur) => rt._sound(ch, amp, pitch, dur),
         envelope: (args) => { if (args && args.length) rt._envelopes[args[0] | 0] = args; },
+        allocRam: (sz) => {
+          const base = rt._ramAllocPtr;
+          if (base + sz < 0x7c00) rt._ramAllocPtr += sz;
+          return base;
+        },
+        readByte: (a) => rt.ram[a & 0xffff],
+        writeByte: (a, v) => { rt.ram[a & 0xffff] = v & 0xff; },
+        readWord: (a) => {
+          const i = a & 0xffff;
+          return (rt.ram[i] | (rt.ram[(i + 1) & 0xffff] << 8) | (rt.ram[(i + 2) & 0xffff] << 16) | (rt.ram[(i + 3) & 0xffff] << 24)) | 0;
+        },
+        writeWord: (a, v) => {
+          const i = a & 0xffff;
+          rt.ram[i] = v & 0xff; rt.ram[(i + 1) & 0xffff] = (v >> 8) & 0xff;
+          rt.ram[(i + 2) & 0xffff] = (v >> 16) & 0xff; rt.ram[(i + 3) & 0xffff] = (v >> 24) & 0xff;
+        },
+        readStr: (a) => {
+          let s = '', p = a & 0xffff;
+          for (let n = 0; n < 255; n++) {
+            const b = rt.ram[(p + n) & 0xffff];
+            if (b === 13 || b === 0) break;
+            s += String.fromCharCode(b);
+          }
+          return s;
+        },
+        writeStr: (a, s) => {
+          const p = a & 0xffff;
+          const str = String(s || '').slice(0, 254);
+          for (let n = 0; n < str.length; n++) rt.ram[(p + n) & 0xffff] = str.charCodeAt(n) & 0xff;
+          rt.ram[(p + str.length) & 0xffff] = 13;
+        },
+        openFile: (n, m) => rt._openVirtualFile(n, m),
+        bget: (h) => { const f = rt._fileHandles.get(h); return f && f.pos < f.data.length ? f.data[f.pos++] : 0; },
+        bput: (h, b) => { const f = rt._fileHandles.get(h); if (f) { f.data[f.pos++] = b & 0xff; } },
+        eof: (h) => { const f = rt._fileHandles.get(h); return !f || f.pos >= f.data.length; },
+        ext: (h) => { const f = rt._fileHandles.get(h); return f ? f.data.length : 0; },
+        closeFile: (h) => { if (h === 0) rt._fileHandles.clear(); else rt._fileHandles.delete(h); },
+        oscli: (c) => rt._oscli(c),
+        call6502: (addr, a, x, y) => {
+          const cpu = rt._ensure6502Sync();
+          return cpu ? cpu.callSubroutine(addr, a, x, y, 25000) : 0;
+        },
         printText: (text) => {
           const s = String(text ?? '');
           for (let i = 0; i < s.length; i++) rt._putChar(s.charCodeAt(i));
@@ -569,6 +847,20 @@
           }
           const cellFg = isTeletext ? curFg : this._resolveColour(cell.fg);
           const cellBg = isTeletext ? curBg : this._resolveColour(cell.bg);
+          if (!isTeletext && this._udgs[cell.raw]) {
+            flushRun(c);
+            const ux = c * cellW, uy = r * cellH;
+            if (cellBg !== '#000000' && cellBg !== this._resolveColour(this.gfxBg)) {
+              const bgR = this.doc.createElementNS(SVG_NS, 'rect');
+              bgR.setAttribute('x', ux.toFixed(1)); bgR.setAttribute('y', uy.toFixed(1));
+              bgR.setAttribute('width', cellW.toFixed(1)); bgR.setAttribute('height', cellH.toFixed(1));
+              bgR.setAttribute('fill', cellBg);
+              g.appendChild(bgR);
+            }
+            g.appendChild(this._buildUdgPath(this._udgs[cell.raw], ux, uy, cellW, cellH, cellFg));
+            runStartCol = c + 1;
+            continue;
+          }
           if (runText.length === 0) {
             runStartCol = c;
             runFg = cellFg;
@@ -767,25 +1059,55 @@
       this._inputBuffer = '';
       this._completedInputLines = [];
       this._tickCount = 0;
+      this._ramAllocPtr = 0x2000;
+      this.ram.fill(0);
+      this._fileHandles.clear();
+      this._udgs = Object.create(null);
+      this._cpuMode = false;
       this._initMode(7);
 
-      this.basicVm = new mod.BbcBasicVM(this._buildHostBridge(), { maxStepsPerTick: 3500 });
-      this._lastError = null;
-      try {
-        this.basicVm.load(this.program.basic || '');
-        // Run initial boot slice so static MODE/PLOT/PRINT demos appear immediately on frame 0
-        this.basicVm.runStepBudget(3500);
-      } catch (err) {
-        this._lastError = err && err.message ? err.message : String(err);
-        const msg = 'BASIC ERROR: ' + this._lastError;
-        for (let i = 0; i < msg.length; i++) this._putChar(msg.charCodeAt(i));
+      const startVm = () => {
+        if (this.program && this.program.entryBinary && this.program.bins && this.program.bins[this.program.entryBinary]) {
+          this._runBinaryEntry(this.program.bins[this.program.entryBinary]);
+          this.flushSvg();
+          return;
+        }
+        this.basicVm = new mod.BbcBasicVM(this._buildHostBridge(), { maxStepsPerTick: 3500 });
+        this._lastError = null;
+        try {
+          this.basicVm.load(this.program.basic || '');
+          this.basicVm.runStepBudget(3500);
+        } catch (err) {
+          this._lastError = err && err.message ? err.message : String(err);
+          const msg = 'BASIC ERROR: ' + this._lastError;
+          for (let i = 0; i < msg.length; i++) this._putChar(msg.charCodeAt(i));
+        }
+      };
+
+      const needs6502 = Boolean(this.program && (this.program.needs6502 || this.program.entryBinary));
+      const lazy = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+      if (needs6502 && !this._ensure6502Sync() && lazy && typeof lazy.ensureBbc6502 === 'function') {
+        lazy.ensureBbc6502().then(() => {
+          if (this._mounted) {
+            this._ensure6502Sync();
+            startVm();
+            this.flushSvg();
+          }
+        }).catch(() => startVm());
+        return;
       }
+      startVm();
     }
 
     step() {
-      if (!this._mounted || !this.basicVm) return;
+      if (!this._mounted) return;
       this._tickCount++;
-      if (this.basicVm.running && !this.basicVm.halted) {
+      if (this._cpuMode && this.cpu6502 && !this.cpu6502.halted) {
+        this.cpu6502.stepBudget(32000);
+        if (this.cpu6502.screenDirty && typeof this.cpu6502.flushScreenRamToSvg === 'function') {
+          this.cpu6502.flushScreenRamToSvg();
+        }
+      } else if (this.basicVm && this.basicVm.running && !this.basicVm.halted) {
         try {
           this.basicVm.runStepBudget(3500);
         } catch (err) {
@@ -796,7 +1118,7 @@
       }
       if (this.engine && this.engine.vars) {
         this.engine.vars.bbc_ticks = this._tickCount;
-        this.engine.vars.bbc_line = this.basicVm.getCurrentLineNumber();
+        this.engine.vars.bbc_line = this.basicVm ? this.basicVm.getCurrentLineNumber() : (this.cpu6502 ? this.cpu6502.PC : 0);
       }
       this.flushSvg();
     }

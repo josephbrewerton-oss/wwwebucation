@@ -24,16 +24,68 @@ export interface BbcDiscFileEntry {
   data: Uint8Array;
 }
 
+export type BbcProgramDialect = 'bbc-basic' | 'classic-basic' | 'bbc-6502';
+
+export interface BbcBinaryFilePayload {
+  b64: string;
+  loadAddr: number;
+  execAddr: number;
+  length: number;
+}
+
 export interface BbcBasicProgramData {
   format: 'bas' | 'ssd' | 'dsd' | 'bbc-tokenised';
+  dialect: BbcProgramDialect;
   title: string;
   author: string;
   discTitle: string;
   entryFile: string;
+  entryBinary?: string;
+  needs6502?: boolean;
   basicSource: string;
   lineCount: number;
-  discFiles: Array<{ name: string; length: number; isBasic: boolean }>;
+  discFiles: Array<{ name: string; length: number; isBasic: boolean; loadAddr?: number; execAddr?: number }>;
   allBasicFiles: Record<string, string>;
+  binaryFiles: Record<string, BbcBinaryFilePayload>;
+}
+
+function encodeBytesToBase64(bytes: Uint8Array): string {
+  if (typeof btoa === 'function') {
+    const chunkSize = 0x8000;
+    const parts: string[] = [];
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      parts.push(String.fromCharCode(...bytes.subarray(i, Math.min(i + chunkSize, bytes.length))));
+    }
+    return btoa(parts.join(''));
+  }
+  return Buffer.from(bytes).toString('base64');
+}
+
+/**
+ * Auto-detects whether a plain-text .bas file is BBC BASIC II or Classic/GW-BASIC/QBasic.
+ */
+export function detectBasicDialect(source: string): 'bbc-basic' | 'classic-basic' {
+  const upper = source.toUpperCase();
+  let bbcScore = 0;
+  let classicScore = 0;
+  if (/\b(?:MODE|VDU|GCOL|CLG|OSCLI|ENVELOPE|ENDPROC|REPEAT|UNTIL|COLOUR)\b/.test(upper)) bbcScore += 3;
+  if (/\bDEF\s+(?:PROC|FN)|PROC[A-Z]/.test(upper)) bbcScore += 3;
+  if (/\b(?:MOVE|DRAW|PLOT)\s+[-0-9A-Z(]/.test(upper)) bbcScore += 2;
+  if (/\bINKEY\s*\(\s*-/.test(upper) || /\bTAB\s*\(\s*[^,)]+,/.test(upper)) bbcScore += 2;
+
+  if (/\b(?:LOCATE|SCREEN|WEND|PSET|BEEP|RANDOMIZE|SWAP)\b/.test(upper)) classicScore += 3;
+  if (/\bCOLOR\s+\d/.test(upper)) classicScore += 2;
+  if (/\bLINE\s*\([^)]+\)\s*-\s*\([^)]+\)/.test(upper)) classicScore += 3;
+  if (/\bCIRCLE\s*\([^)]+\)\s*,/.test(upper)) classicScore += 3;
+  if (/\bWHILE\b/.test(upper) && /\bWEND\b/.test(upper)) classicScore += 3;
+  if (/\bINKEY\$(?!\s*\()/.test(upper)) classicScore += 2;
+
+  return classicScore > bbcScore ? 'classic-basic' : 'bbc-basic';
+}
+
+export function hasInline6502Code(source: string): boolean {
+  const upper = source.toUpperCase();
+  return /\b(?:CALL|USR)\b/.test(upper) || /\[\s*(?:\n|:)*\s*OPT\b/.test(upper);
 }
 
 // Official Acorn BBC BASIC II Token Table (0x80..0xFF)
@@ -238,45 +290,97 @@ export function decodeBbcDfsDisc(
     });
   }
 
-  // Inspect !BOOT to find target program (e.g. CHAIN "MENU" or *RUN ...)
+  // Inspect !BOOT to find target program (e.g. CHAIN "MENU", *RUN CODE, */CODE)
   let bootTarget = '';
+  let bootIsBinaryRun = false;
   const bootEntry = entries.find((e) => e.name.toUpperCase() === '!BOOT');
   if (bootEntry && bootEntry.data.length > 0) {
     const bootText = Array.from(bootEntry.data)
       .map((b) => (b === 0x0d ? '\n' : b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : ''))
       .join('');
-    const chainMatch = bootText.match(/(?:CHAIN|RUN|LOAD)\s*["']?([A-Za-z0-9$.!_-]+)["']?/i);
-    if (chainMatch) bootTarget = chainMatch[1].replace(/^\$\./, '').toUpperCase();
-  }
-
-  const allBasicFiles: Record<string, string> = {};
-  for (const e of entries) {
-    if (e.isBasic) {
-      allBasicFiles[e.fullName] = detokeniseBbcBasic(e.data);
+    const chainMatch = bootText.match(/(?:CHAIN|LOAD)\s*["']?([A-Za-z0-9$.!_-]+)["']?/i);
+    const starRunMatch = bootText.match(/\*(?:RUN\s+|\/)?\s*["']?([A-Za-z0-9$.!_-]+)["']?/i);
+    if (chainMatch) {
+      bootTarget = chainMatch[1].replace(/^\$\./, '').toUpperCase();
+    } else if (starRunMatch && !/^(?:BASIC|FX|TV|OPT|KEY|EXEC|TAPE|DISC|DISK|CAT|DIR)$/i.test(starRunMatch[1])) {
+      bootTarget = starRunMatch[1].replace(/^\$\./, '').toUpperCase();
+      bootIsBinaryRun = true;
+    } else {
+      const runMatch = bootText.match(/\bRUN\s+["']?([A-Za-z0-9$.!_-]+)["']?/i);
+      if (runMatch) bootTarget = runMatch[1].replace(/^\$\./, '').toUpperCase();
     }
   }
 
-  // Pick entry BBC BASIC program (1. !BOOT target, 2. largest tokenised BASIC program, 3. ASCII BASIC file)
-  let chosenEntry: BbcDiscFileEntry | undefined;
-  if (bootTarget) {
-    chosenEntry = entries.find((e) => e.isBasic && (e.name.toUpperCase() === bootTarget || e.fullName.toUpperCase() === bootTarget));
+  const allBasicFiles: Record<string, string> = {};
+  const binaryFiles: Record<string, BbcBinaryFilePayload> = {};
+  let binaryBytesTotal = 0;
+  const MAX_PACKED_BIN_BYTES = 128 * 1024;
+
+  for (const e of entries) {
+    if (e.isBasic) {
+      allBasicFiles[e.fullName] = detokeniseBbcBasic(e.data);
+    } else if (e.data.length > 0 && binaryBytesTotal + e.data.length <= MAX_PACKED_BIN_BYTES) {
+      binaryFiles[e.fullName] = {
+        b64: encodeBytesToBase64(e.data),
+        loadAddr: e.loadAddr & 0xffff,
+        execAddr: e.execAddr & 0xffff,
+        length: e.data.length,
+      };
+      binaryBytesTotal += e.data.length;
+    }
   }
-  if (!chosenEntry) {
+
+  // Pick entry BBC BASIC program or 6502 binary executable
+  let chosenEntry: BbcDiscFileEntry | undefined;
+  let chosenBinary: BbcDiscFileEntry | undefined;
+
+  if (bootTarget) {
+    const matchTarget = (e: BbcDiscFileEntry) =>
+      e.name.toUpperCase() === bootTarget || e.fullName.toUpperCase() === bootTarget;
+    if (bootIsBinaryRun) {
+      chosenBinary = entries.find((e) => !e.isBasic && matchTarget(e));
+    }
+    if (!chosenBinary) {
+      chosenEntry = entries.find((e) => e.isBasic && matchTarget(e));
+    }
+    if (!chosenEntry && !chosenBinary) {
+      chosenBinary = entries.find((e) => !e.isBasic && matchTarget(e));
+    }
+  }
+  if (!chosenEntry && !chosenBinary) {
     chosenEntry = entries
       .filter((e) => e.isBasic)
+      .sort((a, b) => b.length - a.length)[0];
+  }
+  if (!chosenEntry && !chosenBinary) {
+    chosenBinary = entries
+      .filter((e) => !e.isBasic && e.name.toUpperCase() !== '!BOOT' && e.data.length >= 2 && (e.execAddr & 0xffff) >= 0x0400 && (e.execAddr & 0xffff) < 0x8000)
       .sort((a, b) => b.length - a.length)[0];
   }
 
   let basicSource = '';
   let entryFile = '';
+  let entryBinary: string | undefined;
+  let dialect: BbcProgramDialect = 'bbc-basic';
+
   if (chosenEntry) {
     basicSource = allBasicFiles[chosenEntry.fullName];
     entryFile = chosenEntry.fullName;
+    dialect = 'bbc-basic';
+  } else if (chosenBinary) {
+    entryBinary = chosenBinary.fullName;
+    entryFile = chosenBinary.fullName;
+    dialect = 'bbc-6502';
+    basicSource = [
+      `10 REM ${discTitle} (6502 Machine Code: ${chosenBinary.fullName})`,
+      '20 MODE 7',
+      `30 *RUN ${chosenBinary.fullName}`,
+      '40 END',
+    ].join('\n');
   } else {
-    // Graceful catalog summary program if disc contains only 6502 machine-code files
     const listLines = entries
       .slice(0, 14)
-      .map((e, i) => `${100 + i * 10} PRINT "${e.fullName.padEnd(10)} &${e.loadAddr.toString(16).toUpperCase().padStart(4, '0')} ${e.length}B"`)
+      .map((e, i) => `${100 + i * 10} PRINT "${e.fullName.padEnd(10)} &${(e.loadAddr & 0xffff).toString(16).toUpperCase().padStart(4, '0')} ${e.length}B"`)
       .join('\n');
     basicSource = [
       `10 REM ${discTitle}`,
@@ -285,8 +389,8 @@ export function decodeBbcDfsDisc(
       '40 PRINT "------------------------------------"',
       listLines || '50 PRINT "No files found on disc."',
       '260 PRINT',
-      '270 PRINT CHR$(131);"Note: Machine-code 6502 binaries require"',
-      '280 PRINT CHR$(131);"Acorn ROMs; BASIC programs run natively!"',
+      '270 PRINT CHR$(131);"Use *RUN <file> or drop optional"',
+      '280 PRINT CHR$(131);"Acorn OS/BASIC ROMs for raw Model B."',
       '290 END',
     ].join('\n');
     entryFile = '!CATALOG';
@@ -295,22 +399,34 @@ export function decodeBbcDfsDisc(
   const stemTitle = discTitle || fileName.replace(/\.(ssd|dsd)$/i, '').replace(/[-_]+/g, ' ').trim();
   const meta = extractTitleAuthorFromBasic(basicSource, stemTitle);
   const lineCount = basicSource.split('\n').filter((l) => l.trim().length > 0).length;
+  const needs6502 = Boolean(entryBinary || hasInline6502Code(basicSource) || Object.keys(binaryFiles).length > 0);
 
   return {
     format: isDsd ? 'dsd' : 'ssd',
+    dialect,
     title: meta.title,
     author: meta.author,
     discTitle,
     entryFile,
+    ...(entryBinary ? { entryBinary } : {}),
+    needs6502,
     basicSource,
     lineCount,
-    discFiles: entries.map((e) => ({ name: e.fullName, length: e.length, isBasic: e.isBasic })),
+    discFiles: entries.map((e) => ({
+      name: e.fullName,
+      length: e.length,
+      isBasic: e.isBasic,
+      loadAddr: e.loadAddr & 0xffff,
+      execAddr: e.execAddr & 0xffff,
+    })),
     allBasicFiles,
+    binaryFiles,
   };
 }
 
 /**
- * Parses a plain-text BBC BASIC (.bas / .bbc) file or raw tokenised BBC BASIC binary.
+ * Parses a plain-text BASIC (.bas / .bbc) file or raw tokenised BBC BASIC binary,
+ * automatically detecting BBC BASIC II vs Classic/GW-BASIC/QBasic dialects.
  */
 export function parseBbcBasicFile(
   input: string | Uint8Array,
@@ -319,28 +435,35 @@ export function parseBbcBasicFile(
   const stem = fileName.replace(/\.(bas|bbc)$/i, '').replace(/[-_]+/g, ' ').trim() || 'BBC BASIC Program';
   let basicSource: string;
   let format: 'bas' | 'bbc-tokenised' = 'bas';
+  let dialect: BbcProgramDialect = 'bbc-basic';
 
   if (input instanceof Uint8Array && isTokenisedBbcBasic(input)) {
     basicSource = detokeniseBbcBasic(input);
     format = 'bbc-tokenised';
+    dialect = 'bbc-basic';
   } else {
     const rawText = typeof input === 'string' ? input : new TextDecoder('utf-8').decode(input);
     basicSource = normalizePlainBasicSource(rawText);
+    dialect = detectBasicDialect(basicSource);
   }
 
   const meta = extractTitleAuthorFromBasic(basicSource, stem);
   const lineCount = basicSource.split('\n').filter((l) => l.trim().length > 0).length;
+  const needs6502 = hasInline6502Code(basicSource);
 
   return {
     format,
+    dialect,
     title: meta.title,
-    author: meta.author,
+    author: dialect === 'classic-basic' && meta.author === 'BBC Micro · Acorn BASIC' ? 'Classic BASIC (.bas)' : meta.author,
     discTitle: stem,
     entryFile: fileName,
+    needs6502,
     basicSource,
     lineCount,
     discFiles: [{ name: fileName, length: basicSource.length, isBasic: true }],
     allBasicFiles: { [fileName]: basicSource },
+    binaryFiles: {},
   };
 }
 

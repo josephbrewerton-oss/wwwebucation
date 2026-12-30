@@ -40,10 +40,21 @@ function escapeAstString(s: string): string {
     .trim();
 }
 
-export function buildBbcSvgStage(title: string, author: string, entryFile: string): string {
+export function buildBbcSvgStage(
+  title: string,
+  author: string,
+  entryFile: string,
+  dialect: 'bbc-basic' | 'classic-basic' | 'bbc-6502' = 'bbc-basic'
+): string {
   const safeTitle = escapeSvgText(title.slice(0, 34));
   const safeAuthor = escapeSvgText(author.slice(0, 28));
   const safeEntry = escapeSvgText(entryFile.slice(0, 14));
+  const modeBadge =
+    dialect === 'bbc-6502'
+      ? '6502 MODEL B · HLE'
+      : dialect === 'classic-basic'
+        ? 'CLASSIC BASIC · SVG'
+        : 'PURE-SVG BASIC II';
 
   // Pure W3C SVG 1981 Microvite CUB / BBC Micro Bezel + 560×400 4:3 Pure-SVG Vector & Teletext CRT
   return `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="${safeTitle}">
@@ -77,7 +88,7 @@ export function buildBbcSvgStage(title: string, author: string, entryFile: strin
     <text x="172" y="459" fill="#0c0a09" font-size="11" font-weight="900" text-anchor="middle" font-family="sans-serif">B</text>
     <rect x="182" y="446" width="14" height="18" rx="2" fill="#e7e5e4"/>
     <text x="189" y="459" fill="#0c0a09" font-size="11" font-weight="900" text-anchor="middle" font-family="sans-serif">C</text>
-    <text x="206" y="459" fill="#d6d3d1" font-size="10" font-weight="700" font-family="monospace">PURE-SVG BASIC II · ${safeEntry}</text>
+    <text id="bbc-status-label" x="206" y="459" fill="#d6d3d1" font-size="10" font-weight="700" font-family="monospace">${modeBadge} · ${safeEntry}</text>
 
     <g id="bbc-btn-run" data-bbc-act="run" style="cursor:pointer">
       <rect x="498" y="444" width="68" height="22" rx="5" fill="#dc2626" stroke="#f87171" stroke-width="1.2"/>
@@ -134,9 +145,10 @@ export function buildBbcCartridgeAst(
   prog: BbcBasicProgramData,
   cleanId: string
 ): BuiltBbcCartridge {
-  const vmObj = {
-    v: 1,
+  const vmObj: Record<string, unknown> = {
+    v: 2,
     format: prog.format,
+    dialect: prog.dialect || 'bbc-basic',
     title: prog.title,
     author: prog.author,
     discTitle: prog.discTitle,
@@ -144,14 +156,26 @@ export function buildBbcCartridgeAst(
     basic: prog.basicSource,
     files: prog.allBasicFiles,
   };
+  if (prog.entryBinary) vmObj.entryBinary = prog.entryBinary;
+  if (prog.needs6502) vmObj.needs6502 = true;
+  if (prog.binaryFiles && Object.keys(prog.binaryFiles).length > 0) {
+    vmObj.bins = prog.binaryFiles;
+  }
+
   const payloadB64 = utf8ToBase64(JSON.stringify(vmObj));
-  const svgMarkup = buildBbcSvgStage(prog.title, prog.author, prog.entryFile);
+  const svgMarkup = buildBbcSvgStage(prog.title, prog.author, prog.entryFile, prog.dialect || 'bbc-basic');
 
   const safeTitle = escapeAstString(prog.title);
+  const stageLabel =
+    prog.dialect === 'bbc-6502'
+      ? 'BBC MODEL B · 6502'
+      : prog.dialect === 'classic-basic'
+        ? 'CLASSIC BASIC · SVG'
+        : 'BBC MICRO · BASIC II';
   const astSource = `(:scene
   :id "${escapeAstString(cleanId)}"
   :title "${safeTitle}"
-  :stage "BBC MICRO · BASIC II"
+  :stage "${stageLabel}"
   :type "Sim"
   :duration 60.0
   (:controls

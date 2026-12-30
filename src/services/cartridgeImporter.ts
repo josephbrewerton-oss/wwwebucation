@@ -40,7 +40,7 @@ function wrapSafeguardedSaver(saveCartridge: SaveCartridgeCallback): SaveCartrid
   };
 }
 
-export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.p8,.p8.png,.png,.epub,.ssd,.dsd,.bas,.bbc,.json,.mp4,.m4v,.mov,.webm,.mp3,.wav,.ogg,.m4a';
+export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.p8,.p8.png,.png,.epub,.ssd,.dsd,.bas,.bbc,.rom,.json,.mp4,.m4v,.mov,.webm,.mp3,.wav,.ogg,.m4a';
 
 /** Maximum single-file import size (25 MB) to protect low-RAM classroom Chromebooks/tablets */
 export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
@@ -618,6 +618,65 @@ export async function importSingleCartridgeFileDetailed(
     };
   }
 
+  // 2b-ii-b. Optional Local BYO Acorn BBC Model B 16 KB ROM (.rom — stored locally in browser, never bundled)
+  if (fileName.endsWith('.rom') && file.size >= 4096 && file.size <= 32768) {
+    const [buf, builderMod] = await Promise.all([
+      file.arrayBuffer(),
+      import('../utils/bbc/bbcAstBuilder'),
+    ]);
+    const romBytes = new Uint8Array(buf);
+    const kind = /os|mos|1\.?2/i.test(fileName) ? 'os' : /dfs|dnfs|adfs/i.test(fileName) ? 'dfs' : 'basic';
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const cur = JSON.parse(localStorage.getItem('lumina_bbc_byo_roms') || '{}');
+        cur[kind] = uint8ToBase64(romBytes);
+        localStorage.setItem('lumina_bbc_byo_roms', JSON.stringify(cur));
+      } catch (_) {}
+    }
+    const cleanId = sanitizeId(`bbc-rom-${kind}`, 'bbc');
+    const built = builderMod.buildBbcCartridgeAst(
+      {
+        format: 'bas',
+        dialect: 'bbc-6502',
+        title: `BBC Model B (${kind.toUpperCase()} ROM Ready)`,
+        author: 'Local BYO-ROM Slot',
+        discTitle: file.name,
+        entryFile: file.name,
+        needs6502: true,
+        basicSource: `10 MODE 7\n20 PRINT CHR$(134);"BBC MODEL B BYO-ROM INSTALLED"\n30 PRINT "Slot: ${kind.toUpperCase()} (${romBytes.length} bytes)"\n40 PRINT "Now drop any .ssd, .dsd, or .bas file!"\n50 END`,
+        lineCount: 5,
+        discFiles: [{ name: file.name, length: romBytes.length, isBasic: false }],
+        allBasicFiles: {},
+        binaryFiles: {},
+      },
+      cleanId
+    );
+    const cart: CartridgeDefinition = {
+      id: built.id,
+      title: built.title,
+      stage: 'BBC MODEL B · BYO-ROM',
+      category: 'Imported BBC Micro',
+      type: 'Sim',
+      desc: `Installed user-supplied ${romBytes.length}-byte ${kind.toUpperCase()} ROM locally in browser storage for BBC Model B 6502 execution.`,
+      icon: '🖥️',
+      source: 'imported',
+      svgMarkup: built.svgMarkup,
+      astSource: built.astSource,
+      author: 'Local BYO-ROM',
+      version: 'BBC Model B BYO-ROM',
+      invariants: ['Zero Bundled Copyrighted ROMs', 'Local-Only Browser ROM Slot', 'Pure W3C SVG Stage'],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveCartridge(cart);
+    return {
+      cartridge: cart,
+      detectedFormat: 'bbc-basic',
+      formatLabel: `BBC Model B BYO-ROM (${kind.toUpperCase()})`,
+      summary: `🖥️ Stored local BYO ${kind.toUpperCase()} ROM "${file.name}" (${romBytes.length} bytes) in browser storage for BBC Model B 6502 mode.`,
+    };
+  }
+
   // 2b-iii. BBC Micro Acorn DFS Disc Image (.ssd / .dsd) or Binary Tokenised BBC BASIC (.bbc)
   const isBbcDiscExt = fileName.endsWith('.ssd') || fileName.endsWith('.dsd');
   const isTokenisedBasicHeader =
@@ -640,21 +699,24 @@ export async function importSingleCartridgeFileDetailed(
     const cleanId = sanitizeId(stem, 'bbc');
     const built = builderMod.buildBbcCartridgeAst(prog, cleanId);
 
+    const is6502Disc = prog.dialect === 'bbc-6502';
     const cart: CartridgeDefinition = {
       id: built.id,
       title: built.title,
-      stage: 'BBC MICRO · BASIC II',
+      stage: is6502Disc ? 'BBC MODEL B · 6502' : 'BBC MICRO · BASIC II',
       category: 'Imported BBC Micro',
       type: 'Sim',
-      desc: `BBC Micro (${prog.format.toUpperCase()}) program "${prog.entryFile}" (${built.lineCount} BASIC lines, ${prog.discFiles.length || 1} file(s)) running offline in Lumina's clean-room zero-ROM Pure-SVG VDU + SN76489 runtime.`,
+      desc: is6502Disc
+        ? `BBC Model B (${prog.format.toUpperCase()}) 6502 machine-code disc "${prog.entryFile}" (${prog.discFiles.length} file(s)) running offline in Lumina's clean-room zero-ROM Pure-SVG 6502 + MOS HLE runtime.`
+        : `BBC Micro (${prog.format.toUpperCase()}) program "${prog.entryFile}" (${built.lineCount} BASIC lines, ${prog.discFiles.length || 1} file(s)) running offline in Lumina's clean-room zero-ROM Pure-SVG VDU + SN76489 runtime.`,
       icon: '🖥️',
       source: 'imported',
       svgMarkup: built.svgMarkup,
       astSource: built.astSource,
       author: built.author,
-      version: 'BBC BASIC II',
+      version: is6502Disc ? 'BBC Model B 6502' : 'BBC BASIC II',
       invariants: [
-        'Clean-Room Zero-ROM BBC BASIC II VM',
+        is6502Disc ? 'Clean-Room 6502 + MOS HLE Co-Processor' : 'Clean-Room Zero-ROM BBC BASIC II VM',
         'Pure W3C SVG Vector + Mode 7 Teletext VDU',
         '100% Offline Local Vault',
       ],
@@ -668,14 +730,14 @@ export async function importSingleCartridgeFileDetailed(
       formatLabel: isBbcDiscExt
         ? `BBC Micro DFS Disc (.${fileName.endsWith('.dsd') ? 'dsd' : 'ssd'})`
         : 'BBC BASIC II Program (.bbc)',
-      summary: `🖥️ Decoded BBC Micro ${isBbcDiscExt ? 'DFS disc' : 'program'} "${cart.title}" (${prog.entryFile}, ${built.lineCount} lines) into Lumina's zero-ROM Pure-SVG runtime.`,
+      summary: `🖥️ Decoded BBC Micro ${isBbcDiscExt ? 'DFS disc' : 'program'} "${cart.title}" (${prog.entryFile}, ${is6502Disc ? '6502 binary' : `${built.lineCount} lines`}) into Lumina's zero-ROM Pure-SVG runtime.`,
     };
   }
 
   // Text-based formats
   const text = await file.text();
 
-  // 2b-iv. Plain-text BBC BASIC II Source (.bas / .bbc)
+  // 2b-iv. Plain-text BASIC Source (.bas / .bbc — auto-detects BBC BASIC II vs Classic BASIC)
   if (fileName.endsWith('.bas') || fileName.endsWith('.bbc')) {
     const [decoderMod, builderMod] = await Promise.all([
       import('../utils/bbc/bbcDiscDecoder'),
@@ -685,22 +747,23 @@ export async function importSingleCartridgeFileDetailed(
     const stem = file.name.replace(/\.(?:bas|bbc)$/i, '');
     const cleanId = sanitizeId(stem, 'bbc');
     const built = builderMod.buildBbcCartridgeAst(prog, cleanId);
+    const isClassic = prog.dialect === 'classic-basic';
 
     const cart: CartridgeDefinition = {
       id: built.id,
       title: built.title,
-      stage: 'BBC MICRO · BASIC II',
+      stage: isClassic ? 'CLASSIC BASIC · SVG' : 'BBC MICRO · BASIC II',
       category: 'Imported BBC Micro',
       type: 'Sim',
-      desc: `BBC BASIC II program (${built.lineCount} lines) running offline in Lumina's clean-room zero-ROM Pure-SVG VDU + SN76489 runtime (0 <canvas>, 0 external assets).`,
+      desc: `${isClassic ? 'Classic BASIC (.bas)' : 'BBC BASIC II'} program (${built.lineCount} lines) running offline in Lumina's clean-room zero-ROM Pure-SVG VDU + SN76489 runtime (0 <canvas>, 0 external assets).`,
       icon: '🖥️',
       source: 'imported',
       svgMarkup: built.svgMarkup,
       astSource: built.astSource,
       author: built.author,
-      version: 'BBC BASIC II',
+      version: isClassic ? 'Classic BASIC' : 'BBC BASIC II',
       invariants: [
-        'Clean-Room Zero-ROM BBC BASIC II VM',
+        isClassic ? 'Auto-Detected Classic / School BASIC Dialect' : 'Clean-Room Zero-ROM BBC BASIC II VM',
         'Pure W3C SVG Vector + Mode 7 Teletext VDU',
         '100% Offline Local Vault',
       ],
@@ -711,8 +774,8 @@ export async function importSingleCartridgeFileDetailed(
     return {
       cartridge: cart,
       detectedFormat: 'bbc-basic',
-      formatLabel: 'BBC BASIC II Source (.bas)',
-      summary: `🖥️ Imported BBC BASIC II source "${cart.title}" (${built.lineCount} lines) into Lumina's zero-ROM Pure-SVG runtime.`,
+      formatLabel: isClassic ? 'Classic BASIC Source (.bas)' : 'BBC BASIC II Source (.bas)',
+      summary: `🖥️ Imported ${isClassic ? 'Classic BASIC' : 'BBC BASIC II'} source "${cart.title}" (${built.lineCount} lines) into Lumina's zero-ROM Pure-SVG runtime.`,
     };
   }
 

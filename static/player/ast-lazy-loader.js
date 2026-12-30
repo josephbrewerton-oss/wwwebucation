@@ -72,6 +72,7 @@
     pico8Lua: { file: 'ast-pico8-lua.js', check: () => Boolean(global.__AST_PICO8_LUA__ && global.__AST_PICO8_LUA__.Pico8LuaVM) },
     pico8Vm: { file: 'ast-pico8-vm.js', check: () => Boolean(global.ASTPico8Runtime) },
     bbcBasic: { file: 'ast-bbc-basic.js', check: () => Boolean(global.__AST_BBC_BASIC__ && global.__AST_BBC_BASIC__.BbcBasicVM) },
+    bbc6502: { file: 'ast-bbc-6502.js', check: () => Boolean(global.__AST_BBC_6502__ && global.__AST_BBC_6502__.BbcModelB6502) },
     bbcVm: { file: 'ast-bbc-vm.js', check: () => Boolean(global.ASTBbcRuntime) },
   });
 
@@ -462,6 +463,11 @@
     return global.ASTBbcRuntime || null;
   }
 
+  async function ensureBbc6502() {
+    await loadKeys(['bbc6502']);
+    return (global.__AST_BBC_6502__ && global.__AST_BBC_6502__.BbcModelB6502) || null;
+  }
+
   const ASTLazyLoader = {
     LAZY_MODULES,
     SCRIPT_BASE_URL,
@@ -502,6 +508,7 @@
     ensureAvm2Vm,
     ensurePico8Vm,
     ensureBbcVm,
+    ensureBbc6502,
   };
 
   global.ASTLazyLoader = ASTLazyLoader;

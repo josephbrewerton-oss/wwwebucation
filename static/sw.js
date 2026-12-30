@@ -131,6 +131,7 @@ const PRECACHE_ASSETS = [
   './player/ast-pico8-lua.js',
   './player/ast-pico8-vm.js',
   './player/ast-bbc-basic.js',
+  './player/ast-bbc-6502.js',
   './player/ast-bbc-vm.js'
 ];
 
