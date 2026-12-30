@@ -11,7 +11,7 @@ An ultra-lightweight, zero-dependency sandboxed vector animation and interactive
 6. **Zero-Asset Procedural Audio**: Web Audio synthesis (clicks, chimes, waveforms, tones) with 0 bytes of external audio files.
 7. **Universal LMS & Web Embed**: Embeds cleanly into Canvas, Google Classroom, Moodle, static sites, or single-file offline HTML bundles.
 8. **Procedural BSL / Makaton Avatar Integration**: Syncs via `postMessage` (`SUBTITLE_UPDATE`, `SPEECH_BOUNDARY`, `TOGGLE_BSL`) with the discrete Procedural BSL/Makaton Interpreter (`<native-bsl-interpreter>`, zero video streams).
-9. **Pure Schema-Driven VM (v2.6.0)**: Decoupled from the Vite `^8.4.4` host portal with zero hardcoded scene IDs or cartridge selectors. Heavy extensions—shared SVG primitives (`ast-primitives.js`), sandboxed Safe Mini-JS (`ast-script-vm.js`), interactive maps (`site-gestures-map.js`), whiteboard ink (`site-gestures-whiteboard.js`), and pure-SVG Flash AVM1/AVM2 stacks (`ast-avm1-*.js`, `ast-avm2-*.js`)—are strictly lazy-loaded on demand.
+9. **Pure Schema-Driven VM (v2.7.0)**: Decoupled from the Vite `^8.4.6` host portal with zero hardcoded scene IDs or cartridge selectors. Heavy extensions—shared SVG primitives (`ast-primitives.js`), sandboxed Safe Mini-JS (`ast-script-vm.js`), interactive maps (`site-gestures-map.js`), whiteboard ink (`site-gestures-whiteboard.js`), pure-SVG Flash AVM1/AVM2 stacks (`ast-avm1-*.js`, `ast-avm2-*.js`), pure-SVG PICO-8 Lua VM (`ast-pico8-{lua,vm}.js`), and Clean-Room Zero-ROM BBC BASIC II / Classic BASIC + 6502 Model B peers (`ast-bbc-{basic,vm,6502}.js`)—are strictly lazy-loaded on demand.
 
 ## Directory Structure
 ```text
@@ -26,6 +26,8 @@ static/player/
 ├── ast-primitives.js             # Lazy 19-primitive shared SVG component catalogue
 ├── ast-script-vm.js              # Lazy capability-sandboxed Safe Mini-JS VM
 ├── ast-avm1-*.js / ast-avm2-*.js # Lazy pure-SVG Flash compatibility peer stacks
+├── ast-pico8-{lua,vm}.js         # Lazy pure-SVG PICO-8 (.p8.png / .p8) Lua runtime
+├── ast-bbc-{basic,vm,6502}.js    # Lazy pure-SVG BBC BASIC II / Classic BASIC & 6502 Model B runtime
 ├── ast-registry.js               # Scene catalog loader & ASTSceneRegistry
 ├── ast-compiler.js               # SlideScript & compact declarative compiler
 ├── ast-state-hex.js              # Hex state serialization for QR/P2P sync
@@ -148,9 +150,9 @@ The `player/` folder is **completely decoupled** and self-contained:
 ## Versioning & Semantic Releases
 
 This standalone distribution adheres to [Semantic Versioning 2.0.0](https://semver.org/):
-- **Current Version**: `2.6.0`
-- **Engine Runtime Constant**: `ASTVectorPlayerEngine.VERSION === '2.6.0'`
-- **PONG & PLAYER_READY Events**: Returns `{ version: '2.6.0', license: 'AGPL-3.0-or-later' }` to parent iframes.
+- **Current Version**: `2.7.0`
+- **Engine Runtime Constant**: `ASTVectorPlayerEngine.VERSION === '2.7.0'`
+- **PONG & PLAYER_READY Events**: Returns `{ version: '2.7.0', license: 'AGPL-3.0-or-later' }` to parent iframes.
 
 ---
 
