@@ -117,7 +117,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   authentic Frame-1 preloader self-completion, and decoupled exclusive keyboard/pointer
 #   routing through site-gestures.js—bringing legacy 1998–2015 educational SWFs into the
 #   offline Local Vault with smartboard ink and BSL/Makaton layered on top.
-# - Lazy Pure-SVG PICO-8 Runtime (.p8.png / .p8, ~17.6 KB gz, 0 KB initial boot): Client-side
+# - Lazy Pure-SVG PICO-8 Runtime (.p8.png / .p8, ~19.7 KB gz, 0 KB initial boot): Client-side
 #   zero-dependency steganographic PNG decoder (raw, legacy :c:\0 LZ, modern \0pxa PXA via Web
 #   Streams DecompressionStream) and plain-text .p8 parser (src/utils/pico8/) paired with
 #   strictly lazy ASTLazyLoader.ensurePico8Vm() peers (ast-pico8-lua.js + ast-pico8-vm.js):
@@ -125,6 +125,16 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   16-color framebuffer rendered via <= 16 reusable RLE SVG <path> elements (zero <canvas>),
 #   procedural Web Audio chiptune sfx/music, touch D-pad/O/X bezel, and decoupled site-gestures.js
 #   media input routing.
+# - Native EPUB2/EPUB3 Book Importer (.epub, 0 KB runtime overhead, 0 KB initial boot):
+#   Zero-dependency upload-time ZIP + OPF/XHTML compiler (src/utils/epub/) that converts standard
+#   .epub books directly into native zero-JS pure-SVG storybook-reader + save-slots AST
+#   cartridges with BSL signing, TTS read-aloud, smartboard ink, and 3-slot offline bookmarks.
+# - Clean-Room Zero-ROM BBC Micro / BBC BASIC II Runtime (.ssd/.dsd/.bas/.bbc, ~18.5 KB gz,
+#   0 KB initial boot): Client-side Acorn DFS disc extractor & BASIC II detokeniser
+#   (src/utils/bbc/) paired with strictly lazy ASTLazyLoader.ensureBbcVm() peers
+#   (ast-bbc-basic.js + ast-bbc-vm.js): cooperative CSP-safe BBC BASIC II VM, pure-SVG MODE 0-7
+#   vector + Teletext VDU (zero <canvas>, zero copyrighted ROMs), SN76489 Web Audio synth,
+#   multi-file disc CHAIN support, and decoupled site-gestures.js INKEY(-n)/ASCII input routing.
 # - Procedural Web Audio Synth & Browser-Native Audio Intent Lifter (ast-audio-synth.js +
 #   src/utils/audioIntentLifter.ts, Strictly Lazy): Executes ~100-250 B declarative "patch:..."
 #   SFX and "melody:..." note sequences (with :note-var real-time musical notation follow-along,

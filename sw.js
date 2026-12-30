@@ -2,7 +2,7 @@
 // Ultra-Low-Bandwidth Offline Engine & Service Worker for the Lumina Open Cartridge Portal
 // Designed for developing nations, metered data plans, and air-gapped schools.
 // Cache key is bound directly to the curriculum composite digest for content-addressed immutability.
-const MANIFEST_HASH = '1a6fce956bb7';
+const MANIFEST_HASH = '2e17cba75f97';
 const CACHE_NAME = `stj-manifest-v4-${MANIFEST_HASH}`;
 
 // Tiny critical shell precached synchronously during install (< 200ms activation)
@@ -129,7 +129,9 @@ const PRECACHE_ASSETS = [
   './player/site-gestures.js',
   './player/player-gestures.ast',
   './player/ast-pico8-lua.js',
-  './player/ast-pico8-vm.js'
+  './player/ast-pico8-vm.js',
+  './player/ast-bbc-basic.js',
+  './player/ast-bbc-vm.js'
 ];
 
 // Auto-populated at build time by vite.config.ts (swBuildDigestPlugin) with hashed curriculum-ks[1-4] chunks
