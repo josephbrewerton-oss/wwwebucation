@@ -100,6 +100,7 @@ export interface ContextSnapshot {
   duration?: number;
   vars?: Record<string, any>;
   computed?: Record<string, any>;
+  hostedVm?: Record<string, any> | null;
 }
 
 export interface ChatLogItem {
@@ -112,10 +113,41 @@ export interface ChatLogItem {
 
 export function getQuickQuestions(
   preset: string,
-  meta?: { isImported?: boolean; title?: string } | null
+  meta?: {
+    isImported?: boolean;
+    title?: string;
+    stage?: string;
+    skills?: string[];
+    hostedVm?: Record<string, any> | null;
+  } | null
 ): string[] {
+  const rt = String(meta?.hostedVm?.runtime || '').toLowerCase();
+  const hay = `${preset || ''} ${meta?.stage || ''} ${meta?.title || ''}`.toLowerCase();
+  const label = (meta?.title || preset || 'this cartridge').trim();
+
+  if (rt === 'bbc-basic' || rt === 'bbc-6502' || hay.includes('bbc basic') || hay.includes('bbc micro') || hay.includes('classic basic') || String(preset || '').startsWith('bbc-')) {
+    return [
+      `Explain what is currently shown on screen in "${label}"`,
+      `How does the BASIC or 6502 program logic work in "${label}"?`,
+      `What should I type or press next to explore "${label}"?`,
+    ];
+  }
+  if (rt === 'pico8' || hay.includes('pico-8') || String(preset || '').startsWith('pico8-')) {
+    return [
+      `Explain how the _update() and _draw() loop drives "${label}"`,
+      `Which controls and sprites are active on stage in "${label}"?`,
+      `Suggest a small coding challenge inspired by "${label}"`,
+    ];
+  }
+  if ((Array.isArray(meta?.skills) && meta.skills.includes('storybook-reader') && (meta?.isImported || hay.includes('epub'))) || hay.includes('epub') || String(preset || '').startsWith('epub-')) {
+    return [
+      `Summarise this section of "${label}" in simple terms`,
+      `Explain any tricky vocabulary on this page of "${label}"`,
+      `Ask me a quick comprehension question about "${label}"`,
+    ];
+  }
+
   if (meta?.isImported) {
-    const label = (meta.title || preset || 'this imported cartridge').trim();
     return [
       `Explain how "${label}" works from its live stage and variables`,
       `Which interactive elements are active on screen in "${label}"?`,
@@ -645,6 +677,19 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
           : (liveSnapshot?.vars || {});
         const varKeys = Object.keys(liveVars).slice(0, 6);
         const selCount = liveMeta.availableSelectors?.length || 0;
+        const activeHostedVm = liveSnapshot?.hostedVm || latestTelemetry?.hostedVm || null;
+        let runtimeBadge = '';
+        if (activeHostedVm?.runtime === 'bbc-6502') {
+          runtimeBadge = `BBC 6502 · Mode ${activeHostedVm.mode ?? 7}`;
+        } else if (activeHostedVm?.runtime === 'bbc-basic') {
+          runtimeBadge = `${String(activeHostedVm.dialect || 'bbc').toUpperCase()} BASIC · Mode ${activeHostedVm.mode ?? 7}`;
+        } else if (activeHostedVm?.runtime === 'pico8') {
+          runtimeBadge = `PICO-8 · ${activeHostedVm.fps ?? 30}fps`;
+        } else if (activeHostedVm?.runtime === 'swf') {
+          runtimeBadge = 'SWF Pure-SVG';
+        } else if (liveMeta.skills?.includes('storybook-reader') && liveMeta.isImported) {
+          runtimeBadge = 'EPUB Reader';
+        }
         const ctxStrip = document.createElement('div');
         ctxStrip.style.cssText = `padding: 8px 12px; background: rgba(15, 23, 42, 0.9); border: 1px solid ${liveMeta.isImported ? 'rgba(168, 85, 247, 0.45)' : 'rgba(56, 189, 248, 0.3)'}; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.72rem; color: #cbd5e1;`;
         ctxStrip.innerHTML = `
@@ -652,6 +697,7 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
             <strong style="color: ${liveMeta.isImported ? '#d8b4fe' : '#38bdf8'};">${liveMeta.isImported ? '📦 Grounded in Imported Cartridge' : '🎯 Grounded in Live Stage'}:</strong>
             <span style="color:#f8fafc; font-weight:700;">${escHtml(liveMeta.title)}</span>
             ${liveMeta.stage ? `<span style="color:#94a3b8;">(${escHtml(liveMeta.stage)})</span>` : ''}
+            ${runtimeBadge ? `<span style="margin-left:6px; padding:1px 6px; border-radius:4px; background:rgba(16,185,129,0.16); color:#6ee7b7; border:1px solid rgba(16,185,129,0.35); font-size:0.65rem; font-weight:700;">${escHtml(runtimeBadge)}</span>` : ''}
           </div>
           <div style="font-family: monospace; font-size: 0.68rem; color: #94a3b8;">
             ${varKeys.length > 0 ? `vars: ${escHtml(varKeys.join(', '))}` : 'live stage ready'}${selCount > 0 ? ` &bull; ${selCount} SVG IDs` : ''}
@@ -661,7 +707,13 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
       }
 
       // Quick questions
-      const quickQuestions = getQuickQuestions(preset, { isImported: liveMeta.isImported, title: liveMeta.title });
+      const quickQuestions = getQuickQuestions(preset, {
+        isImported: liveMeta.isImported,
+        title: liveMeta.title,
+        stage: liveMeta.stage,
+        skills: liveMeta.skills,
+        hostedVm: liveSnapshot?.hostedVm || latestTelemetry?.hostedVm || null,
+      });
       const quickBar = document.createElement('div');
       quickBar.style.cssText = 'display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;';
       quickBar.innerHTML = '<span style="font-size: 0.72rem; color: #94a3b8; align-self: center; white-space: nowrap;">Suggested:</span>';
@@ -1065,6 +1117,7 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
         availableSelectors: liveMeta.availableSelectors,
         pedagogicalHints: liveMeta.pedagogicalHints,
         skills: liveMeta.skills,
+        hostedVm: liveSnapshot?.hostedVm || matchedTelemetry?.hostedVm || null,
         lastUserAction: effectiveQuiz ? 'CHECKPOINT_HELP' : (matchedTelemetry?.lastUserAction || 'QUESTION'),
         timestamp: Date.now(),
       };
@@ -1083,6 +1136,7 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
         availableSelectors: liveMeta.availableSelectors,
         pedagogicalHints: liveMeta.pedagogicalHints,
         skills: liveMeta.skills,
+        hostedVm: liveSnapshot?.hostedVm || matchedTelemetry?.hostedVm || null,
       });
 
       if (effectiveQuiz?.targetSelector && packet.actions && !packet.actions.some((a) => a.type === 'HIGHLIGHT')) {

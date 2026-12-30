@@ -724,6 +724,7 @@ export interface PlayerTelemetryEvent {
   availableSelectors?: string[];
   pedagogicalHints?: string[];
   skills?: string[];
+  hostedVm?: Record<string, any> | null;
   lastUserAction: string;
   lastErrorKey?: string;
   spatialTelemetry?: PlayerSpatialTelemetry;
@@ -911,7 +912,7 @@ export function parseAiActionTuples(nanoOutput: string): {
  * to single-level (:act ...) S-expression action tuples (Kenji / W3C Prompt API test case).
  */
 export const NANO_ACT_TUPLE_REGEX =
-  /^\s*\(:act(\s+:(seek\s+[0-1](\.\d+)?|highlight\s+"#[a-zA-Z0-9_\-:]+"|zoom\s+"#[a-zA-Z0-9_\-:]+"|orbit\s+:theta\s+-?\d+(\.\d+)?\s+:phi\s+-?\d+(\.\d+)?|nudge\s+:target\s+"#[a-zA-Z0-9_\-:]+"\s+:dxyz\s+\[-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\]|probe-move\s+:target\s+"#[a-zA-Z0-9_\-:]+"\s+:xyz\s+\[-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\]|var\s+"[a-zA-Z0-9_]+"\s+(-?\d+(\.\d+)?|"[^"]*")|click\s+"#[a-zA-Z0-9_\-:]+"|action\s+"[a-zA-Z0-9_\-]+"|step\s+\d+|reset|say\s+"[^"]*"))+\)\s*$/;
+  /^\s*\(:act(\s+:(seek\s+[0-1](\.\d+)?|highlight\s+"#[a-zA-Z0-9_\-:]+"|zoom\s+"#[a-zA-Z0-9_\-:]+"|orbit\s+:theta\s+-?\d+(\.\d+)?\s+:phi\s+-?\d+(\.\d+)?|nudge\s+:target\s+"#[a-zA-Z0-9_\-:]+"\s+:dxyz\s+\[-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\]|probe-move\s+:target\s+"#[a-zA-Z0-9_\-:]+"\s+:xyz\s+\[-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\]|var\s+"[a-zA-Z0-9_]+"\s+(-?\d+(\.\d+)?|"[^"]*")|click\s+"#[a-zA-Z0-9_\-:]+"|action\s+"[a-zA-Z0-9_\-]+"(\s+:val\s+(-?\d+(\.\d+)?|"[^"]*"))?|step\s+\d+|reset|say\s+"[^"]*"))+\)\s*$/;
 
 export interface AiCoPilotPromptOptions {
   targetScene?: string;
@@ -923,6 +924,7 @@ export interface AiCoPilotPromptOptions {
   availableSelectors?: string[];
   pedagogicalHints?: string[];
   skills?: string[];
+  hostedVm?: Record<string, any> | null;
 }
 
 export async function promptAiCoPilotDemonstration(
@@ -984,6 +986,20 @@ Ground your response strictly in THIS cartridge's title ("${sceneTitle}"), descr
     ? `\nPROPRIOCEPTIVE 3D SPATIAL TELEMETRY:\n${realSpatialToken}${realHitTarget ? `\nActive Hit Target: "${realHitTarget}".` : ''}\n`
     : '';
 
+  const hostedVm = opts?.hostedVm || telemetry?.hostedVm || null;
+  let hostedVmBlock = '';
+  if (hostedVm && typeof hostedVm === 'object') {
+    const rt = String(hostedVm.runtime || 'hosted');
+    if (rt === 'bbc-basic' || rt === 'bbc-6502') {
+      const scr = typeof hostedVm.screenText === 'string' ? hostedVm.screenText.trim().slice(0, 420) : '';
+      hostedVmBlock = `\nHOSTED RUNTIME TELEMETRY (${rt}): dialect=${hostedVm.dialect || 'bbc'} | mode=${hostedVm.mode ?? 7} | running=${Boolean(hostedVm.running)} | waitingForInput=${Boolean(hostedVm.waitingForInput)} | line=${hostedVm.line ?? 0}${hostedVm.error ? ` | error="${String(hostedVm.error).slice(0, 120)}"` : ''}${scr ? `\nLIVE SCREEN TEXT:\n${scr}` : ''}\n`;
+    } else if (rt === 'pico8') {
+      hostedVmBlock = `\nHOSTED RUNTIME TELEMETRY (pico8): fps=${hostedVm.fps ?? 30} | frame=${hostedVm.frame ?? 0} | running=${Boolean(hostedVm.running)}${hostedVm.error ? ` | error="${String(hostedVm.error).slice(0, 120)}"` : ''}\n`;
+    } else {
+      hostedVmBlock = `\nHOSTED RUNTIME TELEMETRY (${rt}): mounted=${Boolean(hostedVm.mounted ?? true)} | ticks=${hostedVm.ticks ?? 0}\n`;
+    }
+  }
+
   const firstRealSelector = selectors[0] || realHitTarget || '#stage-main';
   const examplesBlock = realSpatialToken
     ? `EXAMPLES:
@@ -999,9 +1015,9 @@ You are Gemini Nano, an on-device AI Co-Pilot embedded in the Lumina Vector Play
 ${provenanceBlock}
 CURRENT CARTRIDGE: id="${sceneId}" | title="${sceneTitle}"${sceneStage ? ` | stage="${sceneStage}"` : ''}${sceneDesc ? ` | about="${sceneDesc}"` : ''}
 PROGRESS: ${progressPercent}% (Step #${keyframeIdx}) | LIVE VARIABLES: ${varsStr}${skills.length ? ` | SKILLS: ${skills.join(', ')}` : ''}
-ACTUAL SVG ELEMENT IDs ON STAGE: ${selectors.length > 0 ? selectors.join(', ') : '(none reported — use :say without inventing SVG IDs)'}${pedHints.length > 0 ? `\nSTAGE ANNOTATIONS: ${pedHints.join(' ; ')}` : ''}${spatialBlock}
+ACTUAL SVG ELEMENT IDs ON STAGE: ${selectors.length > 0 ? selectors.join(', ') : '(none reported — use :say without inventing SVG IDs)'}${pedHints.length > 0 ? `\nSTAGE ANNOTATIONS: ${pedHints.join(' ; ')}` : ''}${hostedVmBlock}${spatialBlock}
 Output strictly an (:act ...) S-Expression tuple in your response:
-(:act [:seek <0.0 to 1.0>] [:orbit :theta <deg> :phi <deg>] [:nudge :target "<id>" :dxyz [<dx> <dy> <dz>]] [:highlight "<svg-id>"] [:var "<name>" <val>] [:zoom "<svg-id>"] [:say "<1-2 sentence spoken explanation>"])
+(:act [:seek <0.0 to 1.0>] [:orbit :theta <deg> :phi <deg>] [:nudge :target "<id>" :dxyz [<dx> <dy> <dz>]] [:highlight "<svg-id>"] [:var "<name>" <val>] [:zoom "<svg-id>"] [:action "<name>" [:val "<val>"]] [:say "<1-2 sentence spoken explanation>"])
 
 ${examplesBlock}
 

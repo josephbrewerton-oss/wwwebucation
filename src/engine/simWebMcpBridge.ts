@@ -63,6 +63,7 @@ export interface EngineStateSummary {
   ledgers: EngineLedgerSnapshot[];
   scopesCount: number;
   checkpointGoals: EngineCheckpointGoalSnapshot[];
+  hostedVm?: Record<string, any> | null;
   astSourceBytes: number;
   svgDomBytes: number;
 }
@@ -432,8 +433,8 @@ export function buildSafeActionTuple(args: {
       }
       if (typeof args.actionValue === 'number' && Number.isFinite(args.actionValue)) {
         seg += ` :val ${args.actionValue}`;
-      } else if (typeof args.actionValue === 'string' && args.actionValue.trim()) {
-        seg += ` :val ${quoteTupleStr(args.actionValue.trim())}`;
+      } else if (typeof args.actionValue === 'string' && args.actionValue.length > 0) {
+        seg += ` :val ${quoteTupleStr(args.actionValue)}`;
       }
       if (typeof args.actionDelta === 'number' && Number.isFinite(args.actionDelta)) {
         seg += ` :delta ${args.actionDelta}`;
@@ -628,7 +629,20 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
         action: {
           type: 'string',
           pattern: '^[a-zA-Z0-9_\\-]+$',
-          description: 'Allowlisted declarative skill/playback action (e.g. step-slide, goto-slide, store-save, fx-cycle, map-cycle, toggle-play).',
+          description: 'Allowlisted declarative skill/playback/media-input action (e.g. step-slide, goto-slide, store-save, fx-cycle, map-cycle, toggle-play, media-key, media-type).',
+        },
+        actionTarget: {
+          type: 'string',
+          pattern: '^#[a-zA-Z0-9_\\-:]+$',
+          description: 'Optional SVG element ID target modifier (:target) for :action.',
+        },
+        actionValue: {
+          oneOf: [{ type: 'number' }, { type: 'string' }],
+          description: 'Optional value modifier (:val) for :action — e.g. key name ("Enter", "ArrowLeft", "KeyZ", "Space") for media-key or bounded ASCII text (max 64 chars) for media-type.',
+        },
+        actionDelta: {
+          type: 'number',
+          description: 'Optional numeric delta modifier (:delta) for :action (e.g. +1/-1 for step-slide).',
         },
         say: {
           type: 'string',
@@ -697,7 +711,7 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
   const astReadStateTool: WebMcpToolDescriptor = {
     name: 'ast_read_state',
     description:
-      'Returns compact current simulation state: clock t, normalized progress, :vars, :ledger conservation totals, and :pass-expr checkpoint status.',
+      'Returns compact current simulation state: clock t, normalized progress, :vars, :ledger conservation totals, :pass-expr checkpoints, and active hosted VM telemetry (BBC BASIC/6502 screen text, PICO-8 frame/fps, SWF status).',
     annotations: { readOnlyHint: true },
     inputSchema: {
       type: 'object',
@@ -739,6 +753,11 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
           type: 'array',
           description: 'Formative :pass-expr manipulation goal checkpoint statuses.',
           items: { type: 'object', additionalProperties: true },
+        },
+        hostedVm: {
+          type: ['object', 'null'],
+          description: 'Compact live telemetry from any mounted hosted runtime (BBC BASIC/6502 CRT screenText/mode/dialect, PICO-8 fps/frame, or SWF status).',
+          additionalProperties: true,
         },
         varMeta: {
           type: 'object',
@@ -784,6 +803,7 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
         ledgers: state.ledgers,
         scopesCount: state.scopesCount,
         checkpointGoals: state.checkpointGoals,
+        ...(state.hostedVm ? { hostedVm: state.hostedVm } : {}),
       };
       const mcpPayloadBytes = getUtf8ByteLength(JSON.stringify(compactPayload));
       const rawSvgBytes = Math.max(0, state.svgDomBytes || 0);

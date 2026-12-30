@@ -488,6 +488,7 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
             availableSelectors: Array.isArray(snap.availableSelectors) ? snap.availableSelectors : undefined,
             pedagogicalHints: Array.isArray(snap.pedagogicalHints) ? snap.pedagogicalHints : undefined,
             skills: Array.isArray(snap.skills) ? snap.skills : undefined,
+            hostedVm: snap.hostedVm && typeof snap.hostedVm === 'object' ? snap.hostedVm : null,
             lastUserAction: 'CONTEXT_SNAPSHOT',
             timestamp: Date.now(),
           };

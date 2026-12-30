@@ -227,7 +227,165 @@ async function main() {
     console.log('[✅ PASS] 4. site_dispatch_wasm_tuple transparent Lumina Player bridge verified.');
   }
 
-  console.log('\n🎉 All 4 Tuple v2 verification suites passed!');
+  // 5. Hosted VM WebMCP telemetry, policy-gated media-key/media-type, Site Manifest & Nano Tutor
+  {
+    const { getSiteManifest } = await import('../src/engine/nanoSiteManager');
+    const { getQuickQuestions } = await import('../src/components/player/NanoAiTutorDrawer');
+
+    // 5a. Action Tuple v2 codec + NANO_ACT_TUPLE_REGEX for media-key & media-type
+    const keyBuilt = buildSafeActionTuple({ action: 'media-key', actionValue: 'Enter' });
+    assert.strictEqual(keyBuilt.validSlotCount, 1);
+    assert.strictEqual(keyBuilt.rejectedActions.length, 0);
+    assert(keyBuilt.tuple.includes(':action "media-key" :val "Enter"'), `Unexpected media-key tuple: ${keyBuilt.tuple}`);
+    assert(NANO_ACT_TUPLE_REGEX.test(keyBuilt.tuple), `NANO_ACT_TUPLE_REGEX must allow ${keyBuilt.tuple}`);
+
+    const typeBuilt = buildSafeActionTuple({ action: 'media-type', actionValue: '42' });
+    assert.strictEqual(typeBuilt.validSlotCount, 1);
+    assert(typeBuilt.tuple.includes(':action "media-type" :val "42"'), `Unexpected media-type tuple: ${typeBuilt.tuple}`);
+    assert(NANO_ACT_TUPLE_REGEX.test(typeBuilt.tuple), `NANO_ACT_TUPLE_REGEX must allow ${typeBuilt.tuple}`);
+
+    const parsedType = parseAiActionTuples('(:act :action "media-type" :val "HELLO" :say "Typing HELLO")');
+    assert(
+      parsedType.actions.some((a) => a.type === 'GESTURE_ACTION' && a.action === 'media-type' && a.value === 'HELLO'),
+      'parseAiActionTuples must parse :action "media-type" :val "HELLO"'
+    );
+
+    // 5b. Hosted VM telemetry + EXEC_ACTION_TUPLE media-key/media-type routing & readOnly gate
+    const winListeners5: Record<string, Array<(evt: any) => void>> = {};
+    const posted5: Array<{ msg: any }> = [];
+    const sb5: any = {
+      console, Math, Date, Number, String, Boolean, Array, Object, Map, Set, WeakSet,
+      ArrayBuffer, DataView, Float32Array, Float64Array, Int32Array, Uint8Array,
+      TextDecoder, TextEncoder, RegExp, Error, JSON,
+      URLSearchParams, parseFloat, parseInt, isNaN, isFinite,
+      setTimeout, clearTimeout,
+      performance: { now: () => Date.now() },
+      requestAnimationFrame: (cb: Function) => setTimeout(() => cb(Date.now()), 1),
+      cancelAnimationFrame: (id: any) => clearTimeout(id),
+      addEventListener: (type: string, fn: (evt: any) => void) => {
+        (winListeners5[type] = winListeners5[type] || []).push(fn);
+      },
+      location: { origin: 'https://localhost:3000', search: '' },
+      parent: { postMessage: (msg: any) => posted5.push({ msg }) },
+      document: {
+        getElementById: () => null,
+        querySelector: () => null,
+        createElement: () => ({ style: {}, setAttribute: () => {} }),
+        head: { appendChild: () => {} },
+      },
+    };
+    sb5.globalThis = sb5;
+    sb5.self = sb5;
+    sb5.window = sb5;
+    vm.createContext(sb5);
+    loadAstPlayerRuntimeIntoSandbox(sb5, true);
+
+    const eng5 = new sb5.ASTVectorPlayerEngine({ container: null, autoplay: false, voiceEnabled: false });
+    const ratesAst = fs.readFileSync(path.join(process.cwd(), 'static', 'cartridges', 'rates-of-reaction.ast'), 'utf8');
+    await eng5.loadSceneData(eng5.parseAst(ratesAst), false);
+
+    // Mount lightweight hosted VM stub matching ASTBbcRuntime.getTelemetrySummary()
+    eng5._bbcVm = {
+      _mounted: true,
+      getTelemetrySummary: () => ({
+        runtime: 'bbc-basic',
+        dialect: 'bbc',
+        mode: 7,
+        running: true,
+        waitingForInput: true,
+        cpu6502Active: false,
+        line: 20,
+        ticks: 12,
+        error: null,
+        screenText: 'HELLO BBC MICRO\nENTER GUESS?',
+      }),
+    };
+
+    const routedKeys: Array<{ eventName: string; key: string; code: string }> = [];
+    let ro5 = false;
+    eng5.gestures = {
+      get gesturePolicy() { return { readOnly: ro5 }; },
+      hasActiveMediaInputSink: () => true,
+      routeMediaInputEvent: (eventName: string, ev: any) => {
+        routedKeys.push({ eventName, key: ev.key, code: ev.code });
+        return { routed: true, consumed: true };
+      },
+    };
+
+    const stateSummary = eng5.getEngineStateSummary(false);
+    assert(stateSummary.hostedVm && stateSummary.hostedVm.runtime === 'bbc-basic', 'getEngineStateSummary must include hostedVm snapshot');
+    assert(stateSummary.hostedVm.screenText.includes('HELLO BBC MICRO'), 'hostedVm snapshot must expose live screenText');
+
+    // Verify ast_read_state WebMCP tool exposes hostedVm
+    const readTool = createPlayerWebMcpTools({
+      readState: async () => stateSummary,
+      setVar: async (name, value) => ({ name, value, clamped: false }),
+      execActionTuple: async () => ({ ok: true, executedActions: [] }),
+    }).find((t) => t.name === 'ast_read_state')!;
+    const readRes = await readTool.execute({ includeSvgBytes: false });
+    assert.strictEqual(readRes.ok, true);
+    assert.strictEqual(readRes.hostedVm?.runtime, 'bbc-basic');
+    assert.strictEqual(readRes.hostedVm?.waitingForInput, true);
+
+    sb5.setupPostMessageBridge(eng5, null);
+    const send5 = (data: Record<string, any>) => {
+      for (const fn of winListeners5['message'] || []) fn({ origin: 'https://localhost:3000', data });
+    };
+
+    send5({ type: 'EXEC_ACTION_TUPLE', requestId: 'm-key', tuple: '(:act :action "media-key" :val "Enter")' });
+    const keyRes = posted5.find((m) => m.msg.requestId === 'm-key')?.msg;
+    assert.strictEqual(keyRes?.ok, true, 'media-key must succeed when media sink is active');
+    assert.deepStrictEqual(
+      routedKeys.map((k) => `${k.eventName}:${k.key}`),
+      ['keydown:Enter', 'keyup:Enter']
+    );
+
+    routedKeys.length = 0;
+    send5({ type: 'EXEC_ACTION_TUPLE', requestId: 'm-type', tuple: '(:act :action "media-type" :val "42")' });
+    const typeRes = posted5.find((m) => m.msg.requestId === 'm-type')?.msg;
+    assert.strictEqual(typeRes?.ok, true, 'media-type must succeed when media sink is active');
+    assert.deepStrictEqual(
+      routedKeys.map((k) => `${k.eventName}:${k.key}`),
+      ['keydown:4', 'keyup:4', 'keydown:2', 'keyup:2']
+    );
+
+    // Host Gesture Policy readOnly must block media-key & media-type
+    ro5 = true;
+    routedKeys.length = 0;
+    send5({ type: 'EXEC_ACTION_TUPLE', requestId: 'm-ro', tuple: '(:act :action "media-key" :val "Enter" :action "media-type" :val "HI")' });
+    const roRes = posted5.find((m) => m.msg.requestId === 'm-ro')?.msg;
+    assert.strictEqual(roRes?.ok, false, 'readOnly policy must block media-key and media-type');
+    assert.strictEqual(routedKeys.length, 0, 'No synthetic media keys may route when readOnly is true');
+
+    // 5c. Site Manifest runtimeKind & byoRomsInstalled + Nano Tutor quick questions
+    const prevLs = (globalThis as any).localStorage;
+    try {
+      (globalThis as any).localStorage = {
+        getItem: (k: string) => (k === 'lumina_bbc_byo_roms' ? JSON.stringify({ os: 'AA==', basic: 'BB==' }) : null),
+      };
+      bindSitePlayerAdapter({
+        loadPreset: () => {},
+        getActivePreset: () => 'bbc-demo-game',
+      });
+      const manifest = getSiteManifest();
+      assert.deepStrictEqual(manifest.catalog.byoRomsInstalled, ['basic', 'os'], 'Site manifest must report sorted BYO-ROM slot names without ROM bytes');
+      assert.strictEqual(manifest.catalog.activeCartridge?.runtimeKind, 'bbc-basic', 'Site manifest must classify bbc-* cartridge runtimeKind');
+    } finally {
+      bindSitePlayerAdapter(null);
+      (globalThis as any).localStorage = prevLs;
+    }
+
+    const bbcQs = getQuickQuestions('bbc-demo', { isImported: true, title: 'BBC Demo', hostedVm: { runtime: 'bbc-basic' } });
+    assert(bbcQs.some((q) => /BASIC|6502|screen/i.test(q)), 'BBC quick questions must adapt to BBC BASIC runtime');
+    const p8Qs = getQuickQuestions('pico8-demo', { isImported: true, title: 'PICO Cart', hostedVm: { runtime: 'pico8' } });
+    assert(p8Qs.some((q) => /_update|_draw|sprites/i.test(q)), 'PICO-8 quick questions must adapt to PICO-8 runtime');
+    const epubQs = getQuickQuestions('epub-book', { isImported: true, title: 'Treasure Island', skills: ['storybook-reader'] });
+    assert(epubQs.some((q) => /vocabulary|comprehension|chapter|section/i.test(q)), 'EPUB quick questions must adapt to storybook-reader EPUB');
+
+    console.log('[✅ PASS] 5. Hosted VM WebMCP telemetry, media-key/media-type policy gate, Site Manifest BYO-ROMs/runtimeKind & Nano Tutor verified.');
+  }
+
+  console.log('\n🎉 All 5 Tuple v2 verification suites passed!');
   process.exit(0);
 }
 

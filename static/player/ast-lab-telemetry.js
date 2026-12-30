@@ -272,6 +272,20 @@
         }
       }
 
+      let hostedVm = null;
+      const activeHosted = (this._bbcVm && this._bbcVm._mounted)
+        ? this._bbcVm
+        : ((this._pico8Vm && this._pico8Vm._mounted)
+          ? this._pico8Vm
+          : ((this._swfVm && this._swfVm._mounted)
+            ? this._swfVm
+            : ((this._avm1Vm && this._avm1Vm._mounted) ? this._avm1Vm : null)));
+      if (activeHosted) {
+        hostedVm = typeof activeHosted.getTelemetrySummary === 'function'
+          ? activeHosted.getTelemetrySummary()
+          : { runtime: 'swf', mounted: true, ticks: activeHosted._tickCount || 0 };
+      }
+
       return {
         sceneId,
         title: s.title || 'AST Simulation',
@@ -291,6 +305,7 @@
         ledgers,
         scopesCount: Array.isArray(this.activeScopes) ? this.activeScopes.length : 0,
         checkpointGoals,
+        hostedVm,
         astSourceBytes: typeof s.astSource === 'string' ? s.astSource.length : 0,
         svgDomBytes
       };

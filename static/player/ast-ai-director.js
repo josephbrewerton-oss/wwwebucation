@@ -46,8 +46,60 @@
     'play',
     'pause',
     'toggle-play',
-    'reset'
+    'reset',
+    'media-key',
+    'media-type'
   ]);
+
+  function normalizeSyntheticKeyEvent(rawKey) {
+    const s = String(rawKey === undefined || rawKey === null ? '' : rawKey);
+    if (!s || s.length > 24 || /[\x00-\x1f\x7f]/.test(s)) return null;
+    if (s === 'Space' || s === ' ') return { key: ' ', code: 'Space', keyCode: 32, shiftKey: false, repeat: false, preventDefault() {} };
+    if (s === 'Enter' || s === 'Return') return { key: 'Enter', code: 'Enter', keyCode: 13, shiftKey: false, repeat: false, preventDefault() {} };
+    if (s === 'Escape' || s === 'Esc') return { key: 'Escape', code: 'Escape', keyCode: 27, shiftKey: false, repeat: false, preventDefault() {} };
+    if (s === 'Backspace') return { key: 'Backspace', code: 'Backspace', keyCode: 8, shiftKey: false, repeat: false, preventDefault() {} };
+    if (s === 'Tab') return { key: 'Tab', code: 'Tab', keyCode: 9, shiftKey: false, repeat: false, preventDefault() {} };
+    if (/^Arrow(Left|Right|Up|Down)$/.test(s)) return { key: s, code: s, keyCode: 0, shiftKey: false, repeat: false, preventDefault() {} };
+    const km = /^Key([A-Z])$/.exec(s);
+    if (km) return { key: km[1].toLowerCase(), code: s, keyCode: km[1].charCodeAt(0), shiftKey: false, repeat: false, preventDefault() {} };
+    const dm = /^Digit([0-9])$/.exec(s);
+    if (dm) return { key: dm[1], code: s, keyCode: dm[1].charCodeAt(0), shiftKey: false, repeat: false, preventDefault() {} };
+    if (s.length === 1) {
+      const code = /^[a-zA-Z]$/.test(s) ? `Key${s.toUpperCase()}` : (/^[0-9]$/.test(s) ? `Digit${s}` : '');
+      return { key: s, code, keyCode: s.charCodeAt(0), shiftKey: s >= 'A' && s <= 'Z', repeat: false, preventDefault() {} };
+    }
+    return null;
+  }
+
+  function dispatchSyntheticMediaInput(gestures, kind, rawVal) {
+    if (!gestures || typeof gestures.routeMediaInputEvent !== 'function') return false;
+    if (typeof gestures.hasActiveMediaInputSink === 'function' && !gestures.hasActiveMediaInputSink()) return false;
+    if (kind === 'media-key') {
+      const ev = normalizeSyntheticKeyEvent(rawVal);
+      if (!ev) return false;
+      const r = gestures.routeMediaInputEvent('keydown', ev);
+      gestures.routeMediaInputEvent('keyup', ev);
+      return Boolean(r && r.routed !== false);
+    }
+    if (kind === 'media-type') {
+      const text = String(rawVal === undefined || rawVal === null ? '' : rawVal)
+        .replace(/\r\n?/g, '\n')
+        .replace(/[^\x20-\x7e\n]/g, '')
+        .slice(0, 64);
+      if (!text) return false;
+      let anyRouted = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const ev = normalizeSyntheticKeyEvent(ch === '\n' ? 'Enter' : ch);
+        if (!ev) continue;
+        const r = gestures.routeMediaInputEvent('keydown', ev);
+        gestures.routeMediaInputEvent('keyup', ev);
+        if (r && r.routed !== false) anyRouted = true;
+      }
+      return anyRouted;
+    }
+    return false;
+  }
 
   class ASTAiDirectorMethods {
     ensureAiSpotlightStyles() {
@@ -273,6 +325,10 @@
         if (typeof this.reset === 'function') { this.reset(); return true; }
         if (typeof this.seek === 'function') { this.seek(0, true); return true; }
         return false;
+      }
+      if (norm === 'media-key' || norm === 'media-type') {
+        if (isReadOnly) return false;
+        return dispatchSyntheticMediaInput(gestures, norm, opts ? opts.value : undefined);
       }
 
       if (!gestures || !this.scene || typeof gestures._applyGesturePress !== 'function') return false;

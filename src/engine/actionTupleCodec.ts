@@ -53,6 +53,8 @@ export const ALLOWED_TUPLE_ACTIONS: ReadonlySet<string> = new Set([
   'pause',
   'toggle-play',
   'reset',
+  'media-key',
+  'media-type',
 ]);
 
 export interface ExtractedActTuple {

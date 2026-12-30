@@ -670,6 +670,10 @@
       if (this._mounted) { this._bootLua(); this.flushSvg(); }
     }
 
+    getTelemetrySummary() {
+      return { runtime: 'pico8', fps: this._targetFps, frame: this._tickCount, running: !!(this._mounted && this.luaVm && !this._lastError), btnMask: this.btnMask, error: this._lastError || null };
+    }
+
     destroy() {
       this._mounted = false; this._musicPat = -1; this._stopAllAudio();
       const g = this._getGestures();

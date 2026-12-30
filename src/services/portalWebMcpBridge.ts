@@ -323,7 +323,7 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
       name: 'portal_curriculum_search',
       title: 'Search Entire Curriculum Portal Offline',
       description:
-        'Search across all 83+ AST interactive cartridges, 587+ Practice Arena diagnostic questions, GCSE 6-mark exam questions & flashcards, Spanish/French/Latin MFL phrases/phonics/verbs/etymology, and Catholic Life / Latin Mass prayers.',
+        'Search across all 96+ built-in AST cartridges, Local Vault imports (.epub, .ssd/.dsd/.bas, .p8.png, .swf), 587+ Practice Arena diagnostic questions, GCSE 6-mark exam questions & flashcards, Spanish/French/Latin MFL phrases/phonics/verbs/etymology, and Catholic Life / Latin Mass prayers.',
       annotations: { readOnlyHint: true },
       inputSchema: {
         type: 'object',
@@ -417,7 +417,7 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
       name: 'launch_simulation',
       title: 'Launch AST Vector Simulation',
       description:
-        'Launch an interactive zero-bloat Flash-caliber AST vector simulation on the stage (e.g., church-tour, kinetic-gas, calculus-curves, fractions, solar-system, electric-circuits).',
+        'Launch an interactive zero-bloat AST cartridge or Local Vault import (.epub, BBC BASIC/6502, PICO-8, SWF) on the Lumina stage (e.g., church-tour, kinetic-gas, calculus-curves, fractions, solar-system, electric-circuits).',
       annotations: { readOnlyHint: false },
       inputSchema: {
         type: 'object',
@@ -425,7 +425,7 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
           cartridgeId: {
             type: 'string',
             description:
-              'Preset ID of the AST cartridge: church-tour, kinetic-gas, calculus-curves, fractions, bodmas, times-tables, solar-system, photosynthesis, pythagoras, atom, velocity, dna-helix, electric-circuits, math-fishing, mountain-elevation, phonics-lab.',
+              'Preset ID of a built-in AST cartridge (e.g., church-tour, kinetic-gas, calculus-curves, fractions, bodmas, times-tables, solar-system, photosynthesis, pythagoras, atom, velocity, dna-helix, electric-circuits, math-fishing, mountain-elevation, phonics-lab) or a Local Vault imported cartridge ID.',
           },
           autoPlay: {
             type: 'boolean',

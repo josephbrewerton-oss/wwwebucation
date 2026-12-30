@@ -200,7 +200,9 @@ export interface NanoSiteManifest {
       type: string;
       source: 'builtin' | 'imported' | 'user';
       isImported: boolean;
+      runtimeKind: 'native' | 'epub-book' | 'bbc-basic' | 'classic-basic' | 'bbc-6502' | 'pico8' | 'swf';
     } | null;
+    byoRomsInstalled: string[];
     featuredIds: string[];
     importedIds: string[];
     indexCsv: string;
@@ -736,6 +738,38 @@ function getActiveBiosFromBoundary(surfaceId?: string): { surfaceId: string; bio
   return null;
 }
 
+function inferCartridgeRuntimeKind(meta: {
+  id?: string;
+  stage?: string;
+  type?: string;
+  desc?: string;
+}): 'native' | 'epub-book' | 'bbc-basic' | 'classic-basic' | 'bbc-6502' | 'pico8' | 'swf' {
+  const hay = `${meta.id || ''} ${meta.stage || ''} ${meta.type || ''} ${meta.desc || ''}`.toLowerCase();
+  if (hay.includes('6502') || hay.includes('model b') || hay.includes('bbc-rom')) return 'bbc-6502';
+  if (hay.includes('bbc basic') || hay.includes('bbc micro') || hay.includes('acorn') || String(meta.id || '').toLowerCase().startsWith('bbc-')) return 'bbc-basic';
+  if (hay.includes('classic basic') || hay.includes('dartmouth') || hay.includes('gw-basic') || hay.includes('.bas')) return 'classic-basic';
+  if (hay.includes('pico-8') || hay.includes('pico8') || String(meta.id || '').toLowerCase().startsWith('pico8-')) return 'pico8';
+  if (hay.includes('epub') || hay.includes('e-book') || hay.includes('ebook') || String(meta.id || '').toLowerCase().startsWith('epub-')) return 'epub-book';
+  if (hay.includes('swf') || hay.includes('flash') || String(meta.id || '').toLowerCase().startsWith('swf-')) return 'swf';
+  return 'native';
+}
+
+function readInstalledByoRomSlots(): string[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem('lumina_bbc_byo_roms');
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
+    return Object.keys(parsed)
+      .filter((k) => typeof parsed[k] === 'string' && parsed[k].length > 0 && /^[a-z0-9_-]{1,24}$/i.test(k))
+      .sort()
+      .slice(0, 8);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Emits a strictly bounded (< 2.5 KB) site + shared render-boundary + WASM kernel manifest
  * tailored for Gemini Nano's local context window.
@@ -800,6 +834,7 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
           type: String(match.type || 'Sim'),
           source: src,
           isImported: src !== 'builtin',
+          runtimeKind: inferCartridgeRuntimeKind(match),
         };
       } else {
         activeCartridge = {
@@ -809,6 +844,7 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
           type: 'Sim',
           source: 'imported',
           isImported: true,
+          runtimeKind: inferCartridgeRuntimeKind({ id: activePreset }),
         };
       }
     }
@@ -852,6 +888,7 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
       importedCount,
       activePreset,
       activeCartridge,
+      byoRomsInstalled: readInstalledByoRomSlots(),
       featuredIds,
       importedIds,
       indexCsv,

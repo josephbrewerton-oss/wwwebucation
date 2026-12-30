@@ -390,8 +390,58 @@
     'map-select', 'map-layer', 'map-mode', 'map-zoom', 'map-cycle', 'map-speak', 'map-quiz-hint',
     'viewport-zoom', 'viewport-reset', 'snapshot-undo', 'snapshot-redo',
     'fx-cycle', 'fx-clear', 'text-clear', 'store-save', 'store-load', 'store-clear',
-    'call', 'play', 'pause', 'toggle-play', 'reset'
+    'call', 'play', 'pause', 'toggle-play', 'reset', 'media-key', 'media-type'
   ]);
+
+  function _normalizeMediaKeyEv(rawKey) {
+    const s = String(rawKey === undefined || rawKey === null ? '' : rawKey);
+    if (!s || s.length > 24 || /[\x00-\x1f\x7f]/.test(s)) return null;
+    if (s === 'Space' || s === ' ') return { key: ' ', code: 'Space', keyCode: 32, shiftKey: false, repeat: false, preventDefault() {} };
+    if (s === 'Enter' || s === 'Return') return { key: 'Enter', code: 'Enter', keyCode: 13, shiftKey: false, repeat: false, preventDefault() {} };
+    if (s === 'Escape' || s === 'Esc') return { key: 'Escape', code: 'Escape', keyCode: 27, shiftKey: false, repeat: false, preventDefault() {} };
+    if (s === 'Backspace') return { key: 'Backspace', code: 'Backspace', keyCode: 8, shiftKey: false, repeat: false, preventDefault() {} };
+    if (s === 'Tab') return { key: 'Tab', code: 'Tab', keyCode: 9, shiftKey: false, repeat: false, preventDefault() {} };
+    if (/^Arrow(Left|Right|Up|Down)$/.test(s)) return { key: s, code: s, keyCode: 0, shiftKey: false, repeat: false, preventDefault() {} };
+    const km = /^Key([A-Z])$/.exec(s);
+    if (km) return { key: km[1].toLowerCase(), code: s, keyCode: km[1].charCodeAt(0), shiftKey: false, repeat: false, preventDefault() {} };
+    const dm = /^Digit([0-9])$/.exec(s);
+    if (dm) return { key: dm[1], code: s, keyCode: dm[1].charCodeAt(0), shiftKey: false, repeat: false, preventDefault() {} };
+    if (s.length === 1) {
+      const code = /^[a-zA-Z]$/.test(s) ? `Key${s.toUpperCase()}` : (/^[0-9]$/.test(s) ? `Digit${s}` : '');
+      return { key: s, code, keyCode: s.charCodeAt(0), shiftKey: s >= 'A' && s <= 'Z', repeat: false, preventDefault() {} };
+    }
+    return null;
+  }
+
+  function _dispatchMediaInputFallback(gSub, kind, rawVal) {
+    if (!gSub || typeof gSub.routeMediaInputEvent !== 'function') return false;
+    if (typeof gSub.hasActiveMediaInputSink === 'function' && !gSub.hasActiveMediaInputSink()) return false;
+    if (kind === 'media-key') {
+      const ev = _normalizeMediaKeyEv(rawVal);
+      if (!ev) return false;
+      const r = gSub.routeMediaInputEvent('keydown', ev);
+      gSub.routeMediaInputEvent('keyup', ev);
+      return Boolean(r && r.routed !== false);
+    }
+    if (kind === 'media-type') {
+      const text = String(rawVal === undefined || rawVal === null ? '' : rawVal)
+        .replace(/\r\n?/g, '\n')
+        .replace(/[^\x20-\x7e\n]/g, '')
+        .slice(0, 64);
+      if (!text) return false;
+      let any = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const ev = _normalizeMediaKeyEv(ch === '\n' ? 'Enter' : ch);
+        if (!ev) continue;
+        const r = gSub.routeMediaInputEvent('keydown', ev);
+        gSub.routeMediaInputEvent('keyup', ev);
+        if (r && r.routed !== false) any = true;
+      }
+      return any;
+    }
+    return false;
+  }
 
   function tokenizeTupleBody(body) {
     const tokens = [];
@@ -787,6 +837,8 @@
               } else if (a.action === 'reset' && !isRO) {
                 if (typeof engine.reset === 'function') { engine.reset(); acted = true; }
                 else if (typeof engine.seek === 'function') { engine.seek(0, true); acted = true; }
+              } else if ((a.action === 'media-key' || a.action === 'media-type') && !isRO) {
+                acted = _dispatchMediaInputFallback(gSub, a.action, a.value);
               } else if (gSub && engine.scene && typeof gSub._applyGesturePress === 'function') {
                 const list = typeof gSub._getNormalizedSceneGestures === 'function'
                   ? gSub._getNormalizedSceneGestures(engine.scene)
@@ -958,7 +1010,10 @@
             step: { type: 'number', minimum: 0, description: 'Keyframe/slide index to jump to.' },
             reset: { type: 'boolean', description: 'Reset camera viewBox back to default framing.' },
             click: { type: 'string', pattern: '^#[a-zA-Z0-9_\\-:]+$', description: 'SVG element ID to trigger its declarative :clickable skill/gesture.' },
-            action: { type: 'string', pattern: '^[a-zA-Z0-9_\\-]+$', description: 'Allowlisted declarative skill/playback action.' },
+            action: { type: 'string', pattern: '^[a-zA-Z0-9_\\-]+$', description: 'Allowlisted declarative skill/playback/media-input action (e.g. step-slide, toggle-play, media-key, media-type).' },
+            actionTarget: { type: 'string', pattern: '^#[a-zA-Z0-9_\\-:]+$', description: 'Optional SVG element ID target modifier (:target) for :action.' },
+            actionValue: { oneOf: [{ type: 'number' }, { type: 'string' }], description: 'Optional value modifier (:val) for :action (e.g. key name for media-key or bounded ASCII text for media-type).' },
+            actionDelta: { type: 'number', description: 'Optional numeric delta modifier (:delta) for :action.' },
             say: { type: 'string', description: 'Short utterance string routed to captions & narration.' }
           },
           additionalProperties: false
@@ -1037,8 +1092,23 @@
             }
             if (typeof args.action === 'string' && args.action.trim()) {
               const act = args.action.trim().toLowerCase();
-              if (SAFE_ACT_RE.test(act) && ALLOWED_TUPLE_ACTIONS.has(act)) parts.push(`:action ${qStr(act)}`);
-              else preRejectedActions.push(args.action);
+              if (SAFE_ACT_RE.test(act) && ALLOWED_TUPLE_ACTIONS.has(act)) {
+                let seg = `:action ${qStr(act)}`;
+                if (typeof args.actionTarget === 'string' && args.actionTarget.trim()) {
+                  const cand = args.actionTarget.trim().startsWith('#') ? args.actionTarget.trim() : `#${args.actionTarget.trim()}`;
+                  if (SAFE_SEL_RE.test(cand)) seg += ` :target ${qStr(cand)}`;
+                  else preRejectedSelectors.push(args.actionTarget);
+                }
+                if (typeof args.actionValue === 'number' && Number.isFinite(args.actionValue)) {
+                  seg += ` :val ${args.actionValue}`;
+                } else if (typeof args.actionValue === 'string' && args.actionValue.length > 0) {
+                  seg += ` :val ${qStr(args.actionValue)}`;
+                }
+                if (typeof args.actionDelta === 'number' && Number.isFinite(args.actionDelta)) {
+                  seg += ` :delta ${args.actionDelta}`;
+                }
+                parts.push(seg);
+              } else preRejectedActions.push(args.action);
             }
             if (typeof args.say === 'string' && args.say.trim()) {
               parts.push(`:say ${qStr(args.say.trim())}`);

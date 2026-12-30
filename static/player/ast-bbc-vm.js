@@ -1130,6 +1130,30 @@
       }
     }
 
+    getTelemetrySummary() {
+      const lines = [];
+      for (let r = 0; r < this.rows && lines.length < 14; r++) {
+        const row = this.grid[r];
+        if (!row) continue;
+        let s = '';
+        for (let c = 0; c < this.cols; c++) s += (row[c] && row[c].ch) || ' ';
+        const t = s.trimEnd();
+        if (t) lines.push(t);
+      }
+      return {
+        runtime: this._cpuMode ? 'bbc-6502' : 'bbc-basic',
+        dialect: (this.program && this.program.dialect) || 'bbc',
+        mode: this.modeNum,
+        running: Boolean(this._cpuMode ? (this.cpu6502 && !this.cpu6502.halted) : (this.basicVm && this.basicVm.running && !this.basicVm.halted)),
+        waitingForInput: Boolean(this._inputActive),
+        cpu6502Active: Boolean(this._cpuMode),
+        line: this.basicVm ? this.basicVm.getCurrentLineNumber() : (this.cpu6502 ? this.cpu6502.PC : 0),
+        ticks: this._tickCount,
+        error: this._lastError || null,
+        screenText: lines.join('\n').slice(0, 640),
+      };
+    }
+
     destroy() {
       this._mounted = false;
       this._stopAllAudio();
