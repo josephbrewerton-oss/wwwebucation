@@ -181,9 +181,11 @@
       this._syncCartridgeControls();
       this.enhanceSceneInteractivity();
 
-      // Load player-gestures.ast asynchronously and re-apply HUD/controls once loaded
+      // Load external player-gestures.ast override (if configured) and re-apply HUD/controls only if profile changed
+      const prevProfileVersion = this._profileVersion;
       this.loadPlayerGesturesProfile()
         .then(() => {
+          if (this._profileVersion === prevProfileVersion) return;
           const wasPenActive = this.isPenActive;
           this._rebuildGlassHud();
           this._syncCartridgeControls();

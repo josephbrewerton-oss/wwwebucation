@@ -9,6 +9,12 @@
  * Strictly lazy-imported on file upload (0 KB added to initial SPA boot).
  */
 
+import {
+  isZipMagic,
+  parseZipCentralDirectory,
+  readZipEntryBytesFromRecord,
+} from '../zipCodec';
+
 export interface EpubBookPage {
   index: number;
   chapterTitle: string;
@@ -41,131 +47,25 @@ const MAX_CHARS_PER_LINE = 66;
 const MAX_LINES_PER_PAGE = 12;
 
 export function isZipMagicBytes(bytes: Uint8Array): boolean {
-  return (
-    bytes.length >= 4 &&
-    bytes[0] === 0x50 && // 'P'
-    bytes[1] === 0x4b && // 'K'
-    (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07) &&
-    (bytes[3] === 0x04 || bytes[3] === 0x06 || bytes[3] === 0x08)
-  );
-}
-
-async function inflateRawBytes(compressed: Uint8Array): Promise<Uint8Array> {
-  // 1. Node.js fast path (CLI / test environments)
-  if (typeof process !== 'undefined' && process.versions && process.versions.node) {
-    try {
-      const zlibMod = await import('node:zlib');
-      const buf = zlibMod.inflateRawSync(Buffer.from(compressed.buffer, compressed.byteOffset, compressed.byteLength));
-      return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
-    } catch {
-      // Fall through to Web Streams if unavailable
-    }
-  }
-  // 2. Native Web Streams API (modern browsers, zero external deps)
-  if (typeof DecompressionStream !== 'undefined') {
-    const ds = new DecompressionStream('deflate-raw');
-    const writer = ds.writable.getWriter();
-    const copy = new Uint8Array(compressed.byteLength);
-    copy.set(compressed);
-    const writePromise = writer.write(copy).then(() => writer.close());
-    const chunks: Uint8Array[] = [];
-    const reader = ds.readable.getReader();
-    let total = 0;
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (value) {
-        total += value.byteLength;
-        if (total > MAX_ENTRY_UNCOMPRESSED_BYTES) {
-          throw new Error('EPUB entry exceeded safe uncompressed size limit.');
-        }
-        chunks.push(value);
-      }
-    }
-    await writePromise;
-    const out = new Uint8Array(total);
-    let off = 0;
-    for (const c of chunks) {
-      out.set(c, off);
-      off += c.byteLength;
-    }
-    return out;
-  }
-  throw new Error('Deflate decompression is unavailable in this environment.');
-}
-
-function readU16LE(b: Uint8Array, off: number): number {
-  return b[off] | (b[off + 1] << 8);
-}
-
-function readU32LE(b: Uint8Array, off: number): number {
-  return (b[off] | (b[off + 1] << 8) | (b[off + 2] << 16) | (b[off + 3] << 24)) >>> 0;
+  return isZipMagic(bytes);
 }
 
 function parseZipDirectory(bytes: Uint8Array): Map<string, ZipEntryRecord> {
-  if (!isZipMagicBytes(bytes)) {
-    throw new Error('Invalid EPUB file: missing ZIP header (PK).');
-  }
-  // Locate End of Central Directory (0x06054b50) scanning backward from EOF (up to 65 KB comment)
-  const minPos = Math.max(0, bytes.length - 65557);
-  let eocdPos = -1;
-  for (let i = bytes.length - 22; i >= minPos; i--) {
-    if (
-      bytes[i] === 0x50 &&
-      bytes[i + 1] === 0x4b &&
-      bytes[i + 2] === 0x05 &&
-      bytes[i + 3] === 0x06
-    ) {
-      eocdPos = i;
-      break;
-    }
-  }
-  if (eocdPos < 0) {
-    throw new Error('Invalid EPUB archive: End of Central Directory record not found.');
-  }
-
-  const totalEntries = readU16LE(bytes, eocdPos + 10);
-  const cdSize = readU32LE(bytes, eocdPos + 12);
-  const cdOffset = readU32LE(bytes, eocdPos + 16);
-  if (totalEntries > MAX_ZIP_ENTRIES) {
-    throw new Error(`EPUB archive contains too many entries (${totalEntries} > ${MAX_ZIP_ENTRIES}).`);
-  }
-  if (cdOffset + cdSize > bytes.length) {
-    throw new Error('Invalid EPUB archive: corrupt central directory bounds.');
-  }
-
-  const dec = new TextDecoder('utf-8');
+  const records = parseZipCentralDirectory(bytes, {
+    maxEntries: MAX_ZIP_ENTRIES,
+    maxEntryBytes: MAX_ENTRY_UNCOMPRESSED_BYTES,
+    maxTotalBytes: MAX_TOTAL_UNCOMPRESSED_BYTES,
+    label: 'EPUB',
+  });
   const entries = new Map<string, ZipEntryRecord>();
-  let pos = cdOffset;
-  let totalUncompressed = 0;
-
-  for (let i = 0; i < totalEntries && pos + 46 <= bytes.length; i++) {
-    if (readU32LE(bytes, pos) !== 0x02014b50) break;
-    const compressionMethod = readU16LE(bytes, pos + 10);
-    const compressedSize = readU32LE(bytes, pos + 20);
-    const uncompressedSize = readU32LE(bytes, pos + 24);
-    const nameLen = readU16LE(bytes, pos + 28);
-    const extraLen = readU16LE(bytes, pos + 30);
-    const commentLen = readU16LE(bytes, pos + 32);
-    const localHeaderOffset = readU32LE(bytes, pos + 42);
-    const name = dec.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
-
-    if (uncompressedSize > MAX_ENTRY_UNCOMPRESSED_BYTES) {
-      throw new Error(`EPUB entry "${name}" exceeds safe size limit.`);
-    }
-    totalUncompressed += uncompressedSize;
-    if (totalUncompressed > MAX_TOTAL_UNCOMPRESSED_BYTES) {
-      throw new Error('EPUB archive exceeds total uncompressed safety limit (16 MB).');
-    }
-
-    entries.set(name, {
-      name,
-      compressionMethod,
-      compressedSize,
-      uncompressedSize,
-      localHeaderOffset,
+  for (const rec of records) {
+    entries.set(rec.rawName, {
+      name: rec.rawName,
+      compressionMethod: rec.compressionMethod,
+      compressedSize: rec.compressedSize,
+      uncompressedSize: rec.uncompressedSize,
+      localHeaderOffset: rec.localHeaderOffset,
     });
-    pos += 46 + nameLen + extraLen + commentLen;
   }
   return entries;
 }
@@ -188,25 +88,8 @@ async function readZipEntryText(
   }
   if (!entry) return null;
 
-  const lh = entry.localHeaderOffset;
-  if (lh + 30 > bytes.length || readU32LE(bytes, lh) !== 0x04034b50) {
-    return null;
-  }
-  const lhNameLen = readU16LE(bytes, lh + 26);
-  const lhExtraLen = readU16LE(bytes, lh + 28);
-  const dataStart = lh + 30 + lhNameLen + lhExtraLen;
-  const dataEnd = dataStart + entry.compressedSize;
-  if (dataEnd > bytes.length) return null;
-
-  const rawSlice = bytes.subarray(dataStart, dataEnd);
-  let plain: Uint8Array;
-  if (entry.compressionMethod === 0) {
-    plain = rawSlice;
-  } else if (entry.compressionMethod === 8) {
-    plain = await inflateRawBytes(rawSlice);
-  } else {
-    throw new Error(`Unsupported ZIP compression method ${entry.compressionMethod} in EPUB.`);
-  }
+  const plain = await readZipEntryBytesFromRecord(bytes, entry, MAX_ENTRY_UNCOMPRESSED_BYTES, 'EPUB');
+  if (!plain) return null;
   return new TextDecoder('utf-8').decode(plain);
 }
 

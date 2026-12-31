@@ -10,6 +10,14 @@
  *     entity expansion, zero eval/script execution).
  */
 
+import {
+  isZipMagic,
+  parseZipCentralDirectory,
+  readZipEntryBytesFromRecord,
+} from '../zipCodec';
+
+export { isZipMagic };
+
 export interface ImsccZipEntry {
   /** Canonical POSIX archive path (forward slashes, no leading slash) */
   name: string;
@@ -31,24 +39,6 @@ export interface ImsccZipArchive {
 export const MAX_IMSCC_ZIP_ENTRIES = 2048;
 export const MAX_IMSCC_ENTRY_BYTES = 8 * 1024 * 1024;
 export const MAX_IMSCC_TOTAL_BYTES = 32 * 1024 * 1024;
-
-export function isZipMagic(bytes: Uint8Array): boolean {
-  return (
-    bytes.length >= 4 &&
-    bytes[0] === 0x50 &&
-    bytes[1] === 0x4b &&
-    (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07) &&
-    (bytes[3] === 0x04 || bytes[3] === 0x06 || bytes[3] === 0x08)
-  );
-}
-
-function readU16LE(b: Uint8Array, off: number): number {
-  return b[off] | (b[off + 1] << 8);
-}
-
-function readU32LE(b: Uint8Array, off: number): number {
-  return (b[off] | (b[off + 1] << 8) | (b[off + 2] << 16) | (b[off + 3] << 24)) >>> 0;
-}
 
 /**
  * Normalizes an archive-internal path (handling Windows backslashes, URL-encoding,
@@ -102,135 +92,37 @@ export function resolveArchiveRelativePath(
   return normalizeArchivePath(combined);
 }
 
-async function inflateRawBytes(compressed: Uint8Array): Promise<Uint8Array> {
-  if (typeof process !== 'undefined' && process.versions && process.versions.node) {
-    try {
-      const zlibMod = await import('node:zlib');
-      const buf = zlibMod.inflateRawSync(
-        Buffer.from(compressed.buffer, compressed.byteOffset, compressed.byteLength),
-        { maxOutputLength: MAX_IMSCC_ENTRY_BYTES }
-      );
-      return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
-    } catch (err: any) {
-      if (err?.code === 'ERR_BUFFER_TOO_LARGE' || /maxOutputLength/i.test(String(err?.message))) {
-        throw new Error('IMSCC archive entry exceeded safe decompressed size limit.');
-      }
-      // Fall through to Web Streams
-    }
-  }
-
-  if (typeof DecompressionStream !== 'undefined') {
-    const ds = new DecompressionStream('deflate-raw');
-    const writer = ds.writable.getWriter();
-    const copy = new Uint8Array(compressed.byteLength);
-    copy.set(compressed);
-    const writePromise = writer.write(copy).then(() => writer.close());
-    const reader = ds.readable.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (value) {
-        total += value.byteLength;
-        if (total > MAX_IMSCC_ENTRY_BYTES) {
-          throw new Error('IMSCC archive entry exceeded safe decompressed size limit.');
-        }
-        chunks.push(value);
-      }
-    }
-    await writePromise;
-    const out = new Uint8Array(total);
-    let off = 0;
-    for (const c of chunks) {
-      out.set(c, off);
-      off += c.byteLength;
-    }
-    return out;
-  }
-
-  throw new Error('Deflate decompression is unavailable in this runtime.');
-}
-
 /**
  * Parses the ZIP Central Directory of an `.imscc` archive into a deterministic map.
  */
 export function parseImsccZipDirectory(input: ArrayBuffer | Uint8Array): ImsccZipArchive {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-  if (bytes.length < 22 || !isZipMagic(bytes)) {
-    throw new Error('Invalid IMSCC archive: missing ZIP magic header (PK).');
-  }
+  const rawRecords = parseZipCentralDirectory(bytes, {
+    maxEntries: MAX_IMSCC_ZIP_ENTRIES,
+    maxEntryBytes: MAX_IMSCC_ENTRY_BYTES,
+    maxTotalBytes: MAX_IMSCC_TOTAL_BYTES,
+    label: 'IMSCC',
+    skipDirectories: true,
+  });
 
-  const minPos = Math.max(0, bytes.length - 65557);
-  let eocdPos = -1;
-  for (let i = bytes.length - 22; i >= minPos; i--) {
-    if (
-      bytes[i] === 0x50 &&
-      bytes[i + 1] === 0x4b &&
-      bytes[i + 2] === 0x05 &&
-      bytes[i + 3] === 0x06
-    ) {
-      eocdPos = i;
-      break;
-    }
-  }
-  if (eocdPos < 0) {
-    throw new Error('Corrupt IMSCC archive: End of Central Directory record not found.');
-  }
-
-  const totalEntries = readU16LE(bytes, eocdPos + 10);
-  const cdSize = readU32LE(bytes, eocdPos + 12);
-  const cdOffset = readU32LE(bytes, eocdPos + 16);
-
-  if (totalEntries > MAX_IMSCC_ZIP_ENTRIES) {
-    throw new Error(`IMSCC archive exceeds maximum entry count (${totalEntries} > ${MAX_IMSCC_ZIP_ENTRIES}).`);
-  }
-  if (cdOffset + cdSize > bytes.length) {
-    throw new Error('Corrupt IMSCC archive: central directory extends past end of file.');
-  }
-
-  const dec = new TextDecoder('utf-8');
   const entries = new Map<string, ImsccZipEntry>();
   const lowerIndex = new Map<string, ImsccZipEntry>();
   const blockedTraversalEntries: string[] = [];
-  let pos = cdOffset;
-  let totalUncompressed = 0;
 
-  for (let i = 0; i < totalEntries && pos + 46 <= bytes.length; i++) {
-    if (readU32LE(bytes, pos) !== 0x02014b50) break;
-    const compressionMethod = readU16LE(bytes, pos + 10);
-    const compressedSize = readU32LE(bytes, pos + 20);
-    const uncompressedSize = readU32LE(bytes, pos + 24);
-    const nameLen = readU16LE(bytes, pos + 28);
-    const extraLen = readU16LE(bytes, pos + 30);
-    const commentLen = readU16LE(bytes, pos + 32);
-    const localHeaderOffset = readU32LE(bytes, pos + 42);
-    const rawName = dec.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
-    pos += 46 + nameLen + extraLen + commentLen;
-
-    if (rawName.endsWith('/') || rawName.endsWith('\\')) continue;
-
-    if (uncompressedSize > MAX_IMSCC_ENTRY_BYTES) {
-      throw new Error(`IMSCC entry "${rawName}" exceeds per-file uncompressed cap.`);
-    }
-    totalUncompressed += uncompressedSize;
-    if (totalUncompressed > MAX_IMSCC_TOTAL_BYTES) {
-      throw new Error('IMSCC archive exceeds total uncompressed safety cap (32 MiB).');
-    }
-
-    const { path: cleanName, escapedRoot } = normalizeArchivePath(rawName);
+  for (const raw of rawRecords) {
+    const { path: cleanName, escapedRoot } = normalizeArchivePath(raw.rawName);
     if (escapedRoot || !cleanName) {
-      blockedTraversalEntries.push(rawName);
+      blockedTraversalEntries.push(raw.rawName);
       continue;
     }
 
     const rec: ImsccZipEntry = {
       name: cleanName,
-      rawName,
-      compressionMethod,
-      compressedSize,
-      uncompressedSize,
-      localHeaderOffset,
+      rawName: raw.rawName,
+      compressionMethod: raw.compressionMethod,
+      compressedSize: raw.compressedSize,
+      uncompressedSize: raw.uncompressedSize,
+      localHeaderOffset: raw.localHeaderOffset,
     };
     entries.set(cleanName, rec);
     lowerIndex.set(cleanName.toLowerCase(), rec);
@@ -248,25 +140,7 @@ export async function readImsccZipEntryBytes(
   const entry = archive.entries.get(clean) || archive.lowerIndex.get(clean.toLowerCase());
   if (!entry) return null;
 
-  const { bytes } = archive;
-  const lh = entry.localHeaderOffset;
-  if (lh + 30 > bytes.length || readU32LE(bytes, lh) !== 0x04034b50) {
-    return null;
-  }
-  const lhNameLen = readU16LE(bytes, lh + 26);
-  const lhExtraLen = readU16LE(bytes, lh + 28);
-  const dataStart = lh + 30 + lhNameLen + lhExtraLen;
-  const dataEnd = dataStart + entry.compressedSize;
-  if (dataEnd > bytes.length) return null;
-
-  const slice = bytes.subarray(dataStart, dataEnd);
-  if (entry.compressionMethod === 0) {
-    return slice;
-  }
-  if (entry.compressionMethod === 8) {
-    return inflateRawBytes(slice);
-  }
-  throw new Error(`Unsupported ZIP compression method ${entry.compressionMethod} for "${entry.name}".`);
+  return readZipEntryBytesFromRecord(archive.bytes, entry, MAX_IMSCC_ENTRY_BYTES, 'IMSCC');
 }
 
 export async function readImsccZipEntryText(

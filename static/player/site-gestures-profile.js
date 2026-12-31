@@ -101,9 +101,18 @@
 
   async function loadPlayerGesturesProfile() {
     if (this._profileLoaded) return this.playerProfile;
+    const customUrl = this.options && this.options.gesturesAstUrl;
+    const forceFetch = Boolean(this.options && this.options.fetchProfile);
+    // Embedded DEFAULT_PLAYER_GESTURES_AST is build-synced from player-gestures.ast
+    // by scripts/sync-gesture-profile.mjs — skip the duplicate HTTP fetch & re-parse
+    // unless a host explicitly passes a custom gesturesAstUrl or fetchProfile: true.
+    if (DEFAULT_PLAYER_GESTURES_AST && !customUrl && !forceFetch) {
+      this._profileLoaded = true;
+      return this.playerProfile;
+    }
     const baseUrl = this._scriptBaseUrl || PROFILE_SCRIPT_BASE_URL;
     const candidates = [
-      this.options && this.options.gesturesAstUrl,
+      customUrl,
       baseUrl ? `${baseUrl}player-gestures.ast` : null,
       'player-gestures.ast',
       '/static/player/player-gestures.ast'

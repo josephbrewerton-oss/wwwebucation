@@ -13,6 +13,8 @@
  *    and Node's built-in node:zlib in headless test harnesses.
  */
 
+import { inflateDeflateBytes } from '../zipCodec';
+
 export interface Pico8CartridgeData {
   format: 'p8.png' | 'p8';
   version: number;
@@ -75,35 +77,7 @@ function readU32BE(buf: Uint8Array, offset: number): number {
 }
 
 async function inflateZlib(compressed: Uint8Array): Promise<Uint8Array> {
-  // Browser Web Streams API (Chromium, Safari 16.4+, Firefox 113+)
-  if (typeof DecompressionStream !== 'undefined') {
-    const ds = new DecompressionStream('deflate');
-    const writer = ds.writable.getWriter();
-    const reader = ds.readable.getReader();
-    const copy = new Uint8Array(compressed.byteLength);
-    copy.set(compressed);
-    const writePromise = writer.write(copy).then(() => writer.close()).catch(() => {});
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value && value.byteLength > 0) {
-        chunks.push(value);
-        total += value.byteLength;
-      }
-    }
-    await writePromise;
-    const out = new Uint8Array(total);
-    let pos = 0;
-    for (const c of chunks) {
-      out.set(c, pos);
-      pos += c.byteLength;
-    }
-    return out;
-  }
-
-  throw new Error('Deflate DecompressionStream is unavailable in this environment.');
+  return inflateDeflateBytes(compressed, 'deflate', 4 * 1024 * 1024, 'PICO-8 PNG');
 }
 
 function paethPredictor(a: number, b: number, c: number): number {

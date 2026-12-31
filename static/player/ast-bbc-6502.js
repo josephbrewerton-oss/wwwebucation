@@ -52,6 +52,8 @@
       this.screenDirty = false;
       this.screenBase = 0x7c00;
       this._fbGroup = null;
+      this._fbPaths = null;
+      this._fbPrevD = null;
       this._yieldFrame = false;
       this._waitingVsync = false;
       this._cycleAccum = 0;
@@ -566,12 +568,19 @@
 
       // Bitmap Modes (Mode 2: 160x256 16-col @ &3000; Mode 1: 320x256 4-col @ &3000; Mode 0/4: 2-col)
       if (!rt.gfxRoot) return;
-      if (!this._fbGroup) {
+      if (!this._fbGroup || this._fbGroup.parentNode !== rt.gfxRoot) {
         this._fbGroup = rt.doc.createElementNS(SVG_NS, 'g');
         this._fbGroup.setAttribute('id', 'bbc-6502-fb');
+        this._fbPaths = new Array(8);
+        this._fbPrevD = ['', '', '', '', '', '', '', ''];
+        for (let c = 1; c < 8; c++) {
+          const p = rt.doc.createElementNS(SVG_NS, 'path');
+          p.setAttribute('fill', BBC_PALETTE[c]);
+          this._fbGroup.appendChild(p);
+          this._fbPaths[c] = p;
+        }
         rt.gfxRoot.appendChild(this._fbGroup);
       }
-      while (this._fbGroup.firstChild) this._fbGroup.removeChild(this._fbGroup.firstChild);
 
       const mode = rt.modeNum;
       const bpp = mode === 2 ? 4 : (mode === 1 || mode === 5 ? 2 : 1);
@@ -624,11 +633,11 @@
       }
 
       for (let c = 1; c < 8; c++) {
-        if (!pathsByCol[c]) continue;
-        const p = rt.doc.createElementNS(SVG_NS, 'path');
-        p.setAttribute('d', pathsByCol[c]);
-        p.setAttribute('fill', BBC_PALETTE[c]);
-        this._fbGroup.appendChild(p);
+        const d = pathsByCol[c];
+        if (d !== this._fbPrevD[c]) {
+          this._fbPrevD[c] = d;
+          this._fbPaths[c].setAttribute('d', d);
+        }
       }
     }
 

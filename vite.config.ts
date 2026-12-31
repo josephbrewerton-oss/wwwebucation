@@ -181,6 +181,51 @@ function astSceneAutoFinder(): import('vite').Plugin {
   };
 }
 
+function compactSexpSafe(src: string): string {
+  let out = '';
+  let inQuote = false;
+  let escape = false;
+  let prevSpace = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuote) {
+      out += ch;
+      if (escape) escape = false;
+      else if (ch === '\\') escape = true;
+      else if (ch === '"') inQuote = false;
+      prevSpace = false;
+      continue;
+    }
+    if (ch === '"') {
+      inQuote = true;
+      out += ch;
+      prevSpace = false;
+      continue;
+    }
+    if (ch === ';') {
+      while (i < src.length && src[i] !== '\n') i++;
+      if (!prevSpace && out.length > 0 && !out.endsWith('(') && !out.endsWith('[')) {
+        out += ' ';
+        prevSpace = true;
+      }
+      continue;
+    }
+    if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') {
+      if (!prevSpace && out.length > 0 && !out.endsWith('(') && !out.endsWith('[')) {
+        out += ' ';
+        prevSpace = true;
+      }
+      continue;
+    }
+    if ((ch === ')' || ch === ']') && out.endsWith(' ')) {
+      out = out.slice(0, -1);
+    }
+    out += ch;
+    prevSpace = false;
+  }
+  return out.trim();
+}
+
 function rawAstPlugin(): import('vite').Plugin {
   const bslSignsAstPath = path.resolve(import.meta.dirname, 'static/lexicons/bsl-signs.ast');
   const astParserGesturesPath = path.resolve(import.meta.dirname, 'static/player/ast-parser-gestures.js');
@@ -193,7 +238,7 @@ function rawAstPlugin(): import('vite').Plugin {
       if (cleanId.endsWith('/src/surfaces/bsl/engine/bslSignsSource.ts')) {
         this.addWatchFile(bslSignsAstPath);
         const content = fs.existsSync(bslSignsAstPath)
-          ? fs.readFileSync(bslSignsAstPath, 'utf8')
+          ? compactSexpSafe(fs.readFileSync(bslSignsAstPath, 'utf8'))
           : '';
         return `export const BSL_SIGNS_AST_SOURCE = ${JSON.stringify(content)};`;
       }
@@ -337,9 +382,52 @@ function minifyDistPlayerPlugin(): import('vite').Plugin {
             if (minCss.length > 0 && minCss.length < src.length) {
               fs.writeFileSync(fullPath, minCss, 'utf8');
             }
+          } else if (file.endsWith('.ast')) {
+            const src = fs.readFileSync(fullPath, 'utf8');
+            const compacted = compactSexpSafe(src);
+            if (compacted.length > 0 && compacted.length < src.length) {
+              fs.writeFileSync(fullPath, compacted, 'utf8');
+            }
           }
         } catch (err) {
           console.warn(`[minify-dist-player] Skipped ${file}:`, err);
+        }
+      }
+
+      // Compact shipped lexicon ASTs (bsl-signs.ast, asl-signs.ast) and minify dist/js/*.js
+      const lexDir = path.join(distDir, 'lexicons');
+      if (fs.existsSync(lexDir)) {
+        for (const file of fs.readdirSync(lexDir)) {
+          if (!file.endsWith('.ast')) continue;
+          const fullPath = path.join(lexDir, file);
+          try {
+            if (!fs.statSync(fullPath).isFile()) continue;
+            const src = fs.readFileSync(fullPath, 'utf8');
+            const compacted = compactSexpSafe(src);
+            if (compacted.length > 0 && compacted.length < src.length) {
+              fs.writeFileSync(fullPath, compacted, 'utf8');
+            }
+          } catch (err) {
+            console.warn(`[minify-dist-player] Skipped lexicons/${file}:`, err);
+          }
+        }
+      }
+
+      const jsDir = path.join(distDir, 'js');
+      if (fs.existsSync(jsDir)) {
+        for (const file of fs.readdirSync(jsDir)) {
+          if (!file.endsWith('.js') || file.endsWith('.min.js')) continue;
+          const fullPath = path.join(jsDir, file);
+          try {
+            if (!fs.statSync(fullPath).isFile()) continue;
+            const src = fs.readFileSync(fullPath, 'utf8');
+            const res = minifySync(file, src, { compress: true, mangle: true });
+            if (res.code && (!res.errors || res.errors.length === 0) && res.code.length < src.length) {
+              fs.writeFileSync(fullPath, res.code, 'utf8');
+            }
+          } catch (err) {
+            console.warn(`[minify-dist-player] Skipped js/${file}:`, err);
+          }
         }
       }
 
