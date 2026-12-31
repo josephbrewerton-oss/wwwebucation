@@ -5,6 +5,7 @@
  */
 import type {
   AnySkillCartridgeSpec,
+  BasicLabCartridgeSpec,
   InteractiveMapCartridgeSpec,
   SkillCartridgeKind,
 } from '../../services/skillCartridgeCompilers';
@@ -205,6 +206,10 @@ export function extractBslSampleSpeech(spec: AnySkillCartridgeSpec): string {
         ? `${spec.title}. ${first.name}${first.capital ? `, ${first.capital}` : ''}. ${first.fact || ''}`
         : spec.title;
     }
+    case 'basic-lab': {
+      const dialectLabel = spec.dialect === 'classic-basic' ? 'Classic BASIC' : 'BBC BASIC';
+      return `${spec.title}. Interactive ${dialectLabel} computing program running on the pure SVG Microvite monitor.`;
+    }
   }
 }
 
@@ -213,14 +218,14 @@ export function cartridgeTypeForKind(
   hasCheckpoints = false
 ): 'Sim' | 'Slide' | 'App' {
   if (kind === 'slide-deck' || kind === 'storybook') return 'Slide';
-  if (hasCheckpoints) return 'Sim';
+  if (kind === 'basic-lab' || hasCheckpoints) return 'Sim';
   return 'App';
 }
 
 export function specSupportsShapes(
   spec: AnySkillCartridgeSpec
-): spec is Exclude<AnySkillCartridgeSpec, InteractiveMapCartridgeSpec> {
-  return spec.kind !== 'interactive-map';
+): spec is Exclude<AnySkillCartridgeSpec, InteractiveMapCartridgeSpec | BasicLabCartridgeSpec> {
+  return spec.kind !== 'interactive-map' && spec.kind !== 'basic-lab';
 }
 
 export function renderCommonMetadataHtml(

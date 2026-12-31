@@ -57,6 +57,7 @@ export interface CartridgeVerificationReport {
   id: string;
   title: string;
   type: string;
+  hostedVm?: 'bbc-vm' | 'pico8-vm' | 'swf-vm';
   astbBytes: number;
   counts: {
     vars: number;
@@ -970,12 +971,20 @@ export function verifyCartridge(options: VerifyCartridgeOptions): CartridgeVerif
     };
   }
 
-  // 1. Structural parenthesis & header checks
+  // 1. Structural parenthesis, hosted VM detection & header checks
+  const hostedVm: CartridgeVerificationReport['hostedVm'] = /\(\s*:bbc-vm\b/.test(astText)
+    ? 'bbc-vm'
+    : /\(\s*:pico8-vm\b/.test(astText)
+      ? 'pico8-vm'
+      : /\(\s*:swf-vm\b/.test(astText)
+        ? 'swf-vm'
+        : undefined;
+
   if (!hasBalancedParens(astText)) {
     errors.push('Unbalanced parentheses in .ast S-expression source.');
   }
   const firstLines = astText.split(/\r?\n/).slice(0, 3);
-  if (!firstLines.some((l) => l.trim().startsWith(';; Cartridge:'))) {
+  if (!hostedVm && !firstLines.some((l) => l.trim().startsWith(';; Cartridge:'))) {
     warnings.push('Missing canonical 3-line ;; Nano-readable cartridge header.');
   }
   for (const legacy of LEGACY_SKILL_ALIASES) {
@@ -1055,6 +1064,7 @@ export function verifyCartridge(options: VerifyCartridgeOptions): CartridgeVerif
     id: scene.id || 'unknown',
     title: scene.title || 'Untitled',
     type: scene.type || 'Sim',
+    ...(hostedVm ? { hostedVm } : {}),
     astbBytes,
     counts: {
       vars: Object.keys(scene.vars || {}).length,

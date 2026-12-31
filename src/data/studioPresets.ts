@@ -6,6 +6,7 @@
 import {
   parseInteractiveMapCsv,
   type AnySkillCartridgeSpec,
+  type BasicLabCartridgeSpec,
   type SkillCartridgeKind,
   type SlideDeckCartridgeSpec,
   type HotspotDiagramCartridgeSpec,
@@ -82,10 +83,41 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     summary: 'Interactive choropleth map or Bring-Your-Own-SVG diagram with 4 thematic layers, zoom, TTS/BSL facts, and quiz mode.',
     useCase: 'Geography atlases, anatomy, floorplans',
   },
+  {
+    kind: 'basic-lab',
+    label: 'BBC / Classic BASIC Lab',
+    shortLabel: 'BBC BASIC',
+    summary: 'Write runnable BBC BASIC II or Classic BASIC programs on a zero-ROM Pure-SVG Microvite CRT & Acorn keyboard.',
+    useCase: 'Computing lessons, loops, turtle plots, maths drills',
+  },
 ];
 
 export function createDefaultPreset(kind: SkillCartridgeKind): AnySkillCartridgeSpec {
   switch (kind) {
+    case 'basic-lab':
+      return {
+        kind: 'basic-lab',
+        title: 'BBC BASIC Rainbow & Loops Lab',
+        stage: 'KS2–KS3 COMPUTING',
+        dialect: 'bbc-basic',
+        author: 'Lumina Studio',
+        basicSource: [
+          '10 MODE 1',
+          '20 GCOL 0,3 : CLG',
+          '30 PRINT "=== BBC BASIC COMPUTING LAB ==="',
+          '40 PRINT "MODE 1 VECTOR GRAPHICS & LOOPS"',
+          '50 FOR I = 0 TO 360 STEP 15',
+          '60   R = I * 3.14159 / 180',
+          '70   X = 640 + INT(COS(R) * 320)',
+          '80   Y = 460 + INT(SIN(R) * 260)',
+          '90   GCOL 0, (I MOD 3) + 1',
+          '100  MOVE 640, 460 : DRAW X, Y',
+          '110 NEXT I',
+          '120 SOUND 1, -15, 53, 8',
+          '130 PRINT "READY! EDIT LINES & RUN."',
+          '140 END',
+        ].join('\n'),
+      } as BasicLabCartridgeSpec;
     case 'interactive-map': {
       const starter = getSkillTemplateByKind('interactive-map').starterSpec as InteractiveMapCartridgeSpec;
       return JSON.parse(JSON.stringify(starter)) as InteractiveMapCartridgeSpec;
@@ -589,6 +621,41 @@ export function parsePlainNotesIntoSpec(
       };
     }
     return createDefaultPreset('interactive-map');
+  }
+
+  if (kind === 'basic-lab') {
+    // If the user pasted numbered BASIC lines directly, preserve them verbatim
+    const rawLines = cleaned.split('\n').map((l) => l.trim()).filter(Boolean);
+    const looksLikeBasic = rawLines.filter((l) => /^\d+\s+[A-Za-z*]/.test(l)).length >= 2;
+    if (looksLikeBasic) {
+      const isBbc = /\b(?:MODE|GCOL|VDU|PROC|DEF\s+PROC|SOUND|ENVELOPE|COLOUR|PLOT|REPEAT|UNTIL)\b/i.test(cleaned);
+      return {
+        kind: 'basic-lab',
+        title: derivedTitle,
+        stage,
+        dialect: isBbc ? 'bbc-basic' : 'classic-basic',
+        author: 'Lumina Studio',
+        basicSource: rawLines.join('\n'),
+      };
+    }
+    // Otherwise wrap plain notes into a clean runnable BBC BASIC Mode 7 lesson printer
+    const escBas = (s: string) => s.replace(/"/g, "'").slice(0, 36);
+    const outLines = [
+      '10 MODE 7',
+      `20 PRINT CHR$(134); "${escBas(derivedTitle.toUpperCase())}"`,
+      '30 PRINT STRING$(36, "-")',
+      ...contentLines.slice(0, 12).map((line, i) => `${40 + i * 10} PRINT "${escBas(line)}"`),
+      `${40 + Math.min(12, contentLines.length) * 10} SOUND 1, -15, 53, 8`,
+      `${50 + Math.min(12, contentLines.length) * 10} END`,
+    ];
+    return {
+      kind: 'basic-lab',
+      title: derivedTitle,
+      stage,
+      dialect: 'bbc-basic',
+      author: 'Lumina Studio',
+      basicSource: outLines.join('\n'),
+    };
   }
 
   // Default: slide-deck (chunk notes cleanly into 2–6 slides)

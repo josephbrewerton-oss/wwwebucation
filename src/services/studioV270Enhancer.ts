@@ -640,6 +640,26 @@ export function autoGenerateCheckpointsFromSpec(
         explanation: `${w.word.toUpperCase()} — ${w.clue}`,
       });
     });
+  } else if (spec.kind === 'basic-lab') {
+    const dialectLabel = spec.dialect === 'classic-basic' ? 'Classic BASIC' : 'BBC BASIC II';
+    const lineCount = (spec.basicSource || '')
+      .split(/\r?\n/)
+      .map((l: string) => l.trim())
+      .filter(Boolean).length;
+    out.push({
+      title: 'Computing Check 1',
+      topic: dialectLabel,
+      t: 0.45,
+      rewindTo: 0.05,
+      prompt: `Which BASIC dialect is configured for "${spec.title}"?`,
+      options: [
+        dialectLabel,
+        spec.dialect === 'classic-basic' ? 'BBC BASIC II' : 'Classic BASIC',
+        'Assembly Machine Code Only',
+      ],
+      answer: 0,
+      explanation: `This cartridge runs on Lumina's clean-room ${dialectLabel} runtime (${lineCount} program lines).`,
+    });
   } else {
     // drag-bucket / drag-order
     const items = spec.items.slice(0, 3);

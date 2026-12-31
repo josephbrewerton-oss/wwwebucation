@@ -86,6 +86,7 @@ export function renderStudioPage(): HTMLElement {
   let dragMatchEditorMod: typeof import('../components/studio/dragMatchEditor') | null = null;
   let crosswordEditorMod: typeof import('../components/studio/crosswordEditor') | null = null;
   let interactiveMapEditorMod: typeof import('../components/studio/interactiveMapEditor') | null = null;
+  let basicLabEditorMod: typeof import('../components/studio/basicLabEditor') | null = null;
   let shapesPanelMod: typeof import('../components/studio/shapesPanel') | null = null;
   let v270PanelMod: typeof import('../components/studio/v270EnhancementsPanel') | null = null;
   let importAuditMod: typeof import('../components/studio/importAuditPanel') | null = null;
@@ -761,16 +762,22 @@ export function renderStudioPage(): HTMLElement {
     setStatus,
   };
 
-  function saveCurrentToVault(): { id: string; kb: string } | null {
+  function saveCurrentToVault(): { id: string; kb: string; title: string } | null {
     compileNow(false, true);
     if (!compiled || compiledSourceBytes <= 0) return null;
     const hasCheckpoints = Array.isArray(currentSpec.checkpoints) && currentSpec.checkpoints.length > 0;
+    const remixTypeMatch = remixSourceLabel
+      ? compiled.astText.match(/:type\s+"(Sim|Slide|Film|App)"/i)
+      : null;
+    const resolvedType = remixSourceLabel
+      ? ((remixTypeMatch?.[1] as 'Sim' | 'Slide' | 'Film' | 'App') || 'Sim')
+      : cartridgeTypeForKind(compiled.kind, hasCheckpoints);
     const created = createCustomCartridge({
       title: compiled.title,
       category: 'Lumina Studio',
       stage: compiled.stage,
       desc: `${compiled.stats} — Authored in Lumina Studio v2.7.0`,
-      type: remixSourceLabel ? 'Sim' : cartridgeTypeForKind(compiled.kind, hasCheckpoints),
+      type: resolvedType,
       svgMarkup: compiled.svgText,
       astSource: compiled.astText,
     });
@@ -781,7 +788,7 @@ export function renderStudioPage(): HTMLElement {
       populateDraftSelector(created.id);
     }
     const kb = ((compiledBytes?.byteLength || compiledSourceBytes) / 1024).toFixed(1);
-    return { id: created.id, kb };
+    return { id: created.id, kb, title: compiled.title };
   }
 
   const editorTabpanelEl = root.querySelector<HTMLElement>('#studio-editor-tabpanel');
@@ -945,6 +952,21 @@ export function renderStudioPage(): HTMLElement {
             }
           })
           .catch((err) => setStatus(`Could not load Interactive Map editor: ${err?.message || 'error'}`, true));
+        return;
+      case 'basic-lab':
+        if (basicLabEditorMod) {
+          basicLabEditorMod.renderBasicLabForm(spec, editorCtx);
+          return;
+        }
+        formHostEl.innerHTML = '<p class="studio-pane-hint">Loading BBC / Classic BASIC editor…</p>';
+        void import('../components/studio/basicLabEditor')
+          .then((mod) => {
+            basicLabEditorMod = mod;
+            if (gen === renderGeneration && currentSpec.kind === 'basic-lab') {
+              mod.renderBasicLabForm(currentSpec, editorCtx);
+            }
+          })
+          .catch((err) => setStatus(`Could not load BBC BASIC editor: ${err?.message || 'error'}`, true));
         return;
     }
   }
@@ -1331,7 +1353,9 @@ export function renderStudioPage(): HTMLElement {
       toggleBsl();
       return;
     }
-    const phrase = extractBslSampleSpeech(currentSpec);
+    const phrase = remixSourceLabel && compiled?.title
+      ? `${compiled.title}. ${compiled.stage || 'Interactive Lumina cartridge'}.`
+      : extractBslSampleSpeech(currentSpec);
     const delayMs = document.querySelector('native-bsl-interpreter') ? 80 : 480;
     window.setTimeout(() => {
       if (getBslEnabled()) {
@@ -1353,7 +1377,7 @@ export function renderStudioPage(): HTMLElement {
       setExportFeedback('Could not compile cartridge before saving.', true);
       return;
     }
-    setExportFeedback(`Saved "${currentSpec.title}" to Local Vault (${res.kb} KB .astb). Ready in Player & Classroom Beacon.`);
+    setExportFeedback(`Saved "${res.title}" to Local Vault (${res.kb} KB .astb). Ready in Player & Classroom Beacon.`);
   };
   root.querySelector<HTMLButtonElement>('#studio-btn-save-top')?.addEventListener('click', handleSaveVault);
   root.querySelector<HTMLButtonElement>('#studio-exp-vault')?.addEventListener('click', handleSaveVault);
@@ -1394,9 +1418,10 @@ export function renderStudioPage(): HTMLElement {
       return;
     }
     pushCompiledToIframe();
+    const activeTitle = compiled?.title || currentSpec.title;
     window.setTimeout(() => {
       iframeEl.contentWindow?.postMessage({ type: 'EXPORT_STANDALONE_APPLET' }, '*');
-      setExportFeedback(`Generated standalone offline HTML applet for "${currentSpec.title}".`);
+      setExportFeedback(`Generated standalone offline HTML applet for "${activeTitle}".`);
     }, 150);
   });
 

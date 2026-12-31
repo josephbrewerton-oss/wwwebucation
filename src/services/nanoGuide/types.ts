@@ -178,5 +178,14 @@ export function getNanoGuideTemplateHint(kind: SkillCartridgeKind): NanoTemplate
         draftPlaceholder:
           'Focus sound & story idea (e.g., "5-page phonics reader focusing on the /sh/ sound about a ship in a bay")',
       };
+    case 'basic-lab':
+      return {
+        enrichLabel: 'Review BASIC Listing',
+        draftLabel: 'Use Starter BASIC Programs',
+        enrichPlaceholder:
+          'Edit BBC BASIC II or Classic BASIC lines directly in the editor or pick a starter program.',
+        draftPlaceholder:
+          'Load a starter program (Vector Spirograph, MODE 7 Teletext, INPUT Quiz, or Sine Plot) in the editor.',
+      };
   }
 }

@@ -101,6 +101,18 @@ export async function runStudioNanoGuide(options: RunStudioNanoGuideOptions): Pr
         return await guideCrossword(lm, spec, mode, userPrompt, batchSize, signal, onProgress, onProposal);
       case 'storybook':
         return await guideStorybook(lm, spec, mode, userPrompt, batchSize, signal, onProgress, onProposal);
+      case 'basic-lab':
+        return {
+          mode,
+          kind: spec.kind,
+          proposals: [],
+          skippedAnonymousCount: 0,
+          batchesRun: 0,
+          aborted: false,
+          summary:
+            'BBC / Classic BASIC programs can be authored directly in the editor or seeded from the built-in Starter Programs.',
+          warnings: [],
+        };
     }
   } catch (err: any) {
     if (err?.name === 'AbortError' || signal?.aborted) {

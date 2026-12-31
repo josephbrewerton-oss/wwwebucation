@@ -11,6 +11,7 @@
  */
 import { PRESET_OPTIONS } from '../../data/player/generatedScenes';
 import { getCustomCartridges, getCartridge } from '../../services/cartridgeStore';
+import { UNIFIED_CARTRIDGE_ACCEPT } from '../../services/cartridgeImporter';
 import { getVaultCartridge } from '../../services/dbStore';
 import { getAssetUrl } from '../../utils/url';
 import { decompileBytecodeToScene, compileAstTextToBytecode } from '../../utils/astBytecode';
@@ -99,10 +100,52 @@ function reconstructAstFromDecodedScene(scene: ReturnType<typeof decompileByteco
     lines.push('  )');
   }
 
+  if (s.controls && typeof s.controls === 'object') {
+    const ctrlEntries = Object.entries(s.controls)
+      .filter(([, v]) => v === true || v === false || v === 'on' || v === 'off')
+      .map(([k, v]) => `(:${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())} ${v === true || v === 'on' ? ':on' : ':off'})`);
+    if (ctrlEntries.length > 0) {
+      lines.push(`  (:controls ${ctrlEntries.join(' ')})`);
+    }
+  }
+
+  if (typeof s.bbcVm === 'string' && s.bbcVm) {
+    lines.push(`  (:bbc-vm "${escStr(s.bbcVm)}")`);
+  }
+  if (typeof s.pico8Vm === 'string' && s.pico8Vm) {
+    lines.push(`  (:pico8-vm "${escStr(s.pico8Vm)}")`);
+  }
+  if (typeof s.swfVm === 'string' && s.swfVm) {
+    lines.push(`  (:swf-vm "${escStr(s.swfVm)}")`);
+  }
+
+  if (Array.isArray(s.subtitles) && s.subtitles.length > 0) {
+    lines.push('  (:subtitles');
+    for (const sub of s.subtitles) {
+      const en = sub.en || sub.text || '';
+      const es = sub.es ? ` :es "${escStr(sub.es)}"` : '';
+      lines.push(`    (:start ${Number(sub.start ?? 0).toFixed(2)} :end ${Number(sub.end ?? 1).toFixed(2)} :en "${escStr(en)}"${es})`);
+    }
+    lines.push('  )');
+  }
+
   if (Array.isArray(scene.keyframes) && scene.keyframes.length > 0) {
     lines.push('  (:keyframes');
     for (const kf of scene.keyframes) {
       lines.push(`    (:t ${Number(kf.t ?? 0).toFixed(2)} :title "${escStr(kf.title || '')}" :rule "${escStr(kf.rule || '')}")`);
+    }
+    lines.push('  )');
+  }
+
+  if (Array.isArray(s.gestures) && s.gestures.length > 0) {
+    lines.push('  (:gestures');
+    for (const g of s.gestures) {
+      const kind = String(g.type || 'clickable');
+      const attrs = Object.entries(g)
+        .filter(([k, v]) => k !== 'type' && v != null && v !== '' && typeof v !== 'object')
+        .map(([k, v]) => `:${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())} ${typeof v === 'number' || typeof v === 'boolean' ? v : `"${escStr(v)}"`}`)
+        .join(' ');
+      lines.push(`    (:${escStr(kind)}${attrs ? ' ' + attrs : ''})`);
     }
     lines.push('  )');
   }
@@ -208,17 +251,17 @@ export function renderImportAuditPanelBody(ctx: ImportAuditPanelContext): void {
         </div>
       </div>
 
-      <!-- 2. Import Local Cartridge Files -->
+      <!-- 2. Import Local Cartridge or Media Files -->
       <div class="studio-item-block" style="margin:0;">
         <div class="studio-item-bar">
-          <span class="studio-item-index">Import Local File (.astb, .ast + .svg, or .ast.svg)</span>
+          <span class="studio-item-index">Import Any Local File (.astb, .ast+.svg, .epub, .ssd/.dsd/.bas, .p8.png, .swf)</span>
         </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <input id="studio-import-files" type="file" accept=".astb,.ast,.svg,.ast.svg" multiple class="studio-input" style="flex:1; min-width:220px;" />
+          <input id="studio-import-files" type="file" accept="${esc(UNIFIED_CARTRIDGE_ACCEPT)}" multiple class="studio-input" style="flex:1; min-width:220px;" />
           <button type="button" id="studio-import-load-btn" class="studio-btn studio-btn-ghost">Load Selected</button>
         </div>
         <p class="studio-pane-hint" style="margin:4px 0 0;">
-          Select a compiled <code>.astb</code> binary, a single-file <code>.ast.svg</code> capsule, or both companion <code>.ast</code> and <code>.svg</code> files at once.
+          Supports compiled <code>.astb</code>, <code>.ast</code> + <code>.svg</code> duos, <code>.ast.svg</code> capsules, EPUB books, BBC Micro (<code>.ssd</code>/<code>.dsd</code>/<code>.bas</code>), PICO-8 (<code>.p8</code>/<code>.p8.png</code>), and Flash (<code>.swf</code>).
         </p>
       </div>
 
@@ -273,11 +316,19 @@ export function renderImportAuditPanelBody(ctx: ImportAuditPanelContext): void {
         : `PASS WITH ${report.warnings.length} NOTICE${report.warnings.length === 1 ? '' : 'S'}`
       : `BLOCKED · ${report.errors.length} ERROR${report.errors.length === 1 ? '' : 'S'}`;
 
+    const vmBadge = report.hostedVm
+      ? report.hostedVm === 'bbc-vm'
+        ? 'BBC Micro VM · '
+        : report.hostedVm === 'pico8-vm'
+          ? 'PICO-8 VM · '
+          : 'Flash SWF VM · '
+      : '';
+
     resultsEl.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; padding:6px 8px; border-radius:6px; border:1px solid ${statusColor}; background:rgba(15,23,42,0.06);">
         <strong style="color:${statusColor}; font-size:0.8rem;">${esc(statusText)}</strong>
         <span class="studio-pane-hint">
-          Lumina ${esc(engineVersion)} · <strong>${kb} KB</strong> .astb duo ·
+          Lumina ${esc(engineVersion)} · ${esc(vmBadge)}<strong>${kb} KB</strong> .astb duo ·
           ${report.counts.svgIds} SVG IDs · ${report.counts.bindings} bindings ·
           ${report.counts.gestures} gestures · ${report.counts.checkpoints} checkpoints ·
           BSL/TTS ${hasSubtitlesOrSpeech ? 'Ready' : 'Add notes'}
@@ -361,11 +412,51 @@ export function renderImportAuditPanelBody(ctx: ImportAuditPanelContext): void {
       .catch((err) => ctx.setStatus(`Could not load "${id}": ${err?.message || 'error'}`, true));
   });
 
-  // Load local .astb / .ast + .svg / .ast.svg files
+  // Load local .astb / .ast + .svg / .ast.svg OR unified EPUB / BBC / PICO-8 / SWF / JSON files
   ctx.bodyEl.querySelector<HTMLButtonElement>('#studio-import-load-btn')?.addEventListener('click', () => {
     const files = Array.from(fileInput.files || []);
     if (!files.length) {
-      ctx.setStatus('Choose a .astb, .ast.svg, or .ast + .svg file first.', true);
+      ctx.setStatus('Choose a cartridge, EPUB, BBC Micro, PICO-8, or SWF file first.', true);
+      return;
+    }
+
+    const isNativeExt = (name: string) => /\.(?:astb|ast|svg)$/i.test(name);
+    const hasUnifiedFormat = files.some((f) => !isNativeExt(f.name));
+
+    if (hasUnifiedFormat) {
+      ctx.setStatus(`Importing ${files[0].name} via unified Lumina decoder…`);
+      void import('../../services/cartridgeImporter')
+        .then(({ importCartridgeFilesWithSaver }) =>
+          importCartridgeFilesWithSaver(files, () => {
+            // Preview & edit in Studio Remix Mode without mutating Local Vault until user clicks Save
+          })
+        )
+        .then((res) => {
+          if (!res) {
+            ctx.setStatus('No supported file found.', true);
+            return;
+          }
+          const cart = res.cartridge;
+          const astText = cart.astSource || '';
+          const svgText =
+            cart.svgMarkup ||
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480"><rect width="800" height="480" fill="#0b1120"/></svg>`;
+          if (!astText) {
+            ctx.setStatus(`Imported "${cart.title}", but it contains no editable AST source.`, true);
+            return;
+          }
+          ctx.onImportCartridge({
+            id: cart.id,
+            title: cart.title,
+            stage: cart.stage || res.formatLabel,
+            astText,
+            svgText,
+            sourceLabel: `${res.formatLabel}: ${files[0].name}`,
+          });
+          ctx.setStatus(res.summary);
+          renderAuditResults();
+        })
+        .catch((err) => ctx.setStatus(`Import failed: ${err?.message || 'unsupported file'}`, true));
       return;
     }
 

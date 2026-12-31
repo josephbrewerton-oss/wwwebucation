@@ -49,6 +49,7 @@ import {
   type StudioInteractionKind,
   type StudioLinkSpec,
 } from './studioV270Enhancer';
+import { buildBbcCartridgeAst } from '../utils/bbc/bbcAstBuilder';
 
 export {
   compileInteractiveMapCartridge,
@@ -84,7 +85,8 @@ export type SkillCartridgeKind =
   | 'crossword'
   | 'drag-bucket'
   | 'drag-order'
-  | 'storybook';
+  | 'storybook'
+  | 'basic-lab';
 
 export interface SlideDeckSlideInput {
   heading: string;
@@ -225,6 +227,16 @@ export interface StorybookCartridgeSpec extends StudioV270Extras {
   shapes?: StagePrimitiveSpec[];
 }
 
+export interface BasicLabCartridgeSpec extends StudioV270Extras {
+  kind: 'basic-lab';
+  id?: string;
+  title: string;
+  stage: string;
+  dialect: 'bbc-basic' | 'classic-basic';
+  author?: string;
+  basicSource: string;
+}
+
 export type AnySkillCartridgeSpec =
   | SlideDeckCartridgeSpec
   | HotspotDiagramCartridgeSpec
@@ -232,7 +244,8 @@ export type AnySkillCartridgeSpec =
   | ScenarioQuizCartridgeSpec
   | CrosswordCartridgeSpec
   | DragMatchCartridgeSpec
-  | StorybookCartridgeSpec;
+  | StorybookCartridgeSpec
+  | BasicLabCartridgeSpec;
 
 export interface CompiledSkillCartridge {
   id: string;
@@ -1773,6 +1786,58 @@ ${prims.svgLayer}
   };
 }
 
+export function compileBasicLabCartridge(spec: BasicLabCartridgeSpec): CompiledSkillCartridge {
+  const id = spec.id
+    ? slugifyCartridgeId(spec.id, 'bbc')
+    : slugifyCartridgeId(spec.title, 'bbc');
+  const title = (spec.title || 'BBC BASIC Computing Lab').trim().slice(0, 72);
+  const dialect = spec.dialect === 'classic-basic' ? 'classic-basic' : 'bbc-basic';
+  const stage = (
+    spec.stage || (dialect === 'classic-basic' ? 'CLASSIC BASIC · SVG' : 'BBC MICRO · BASIC II')
+  )
+    .trim()
+    .toUpperCase()
+    .slice(0, 32);
+  const basicSource = String(spec.basicSource || '10 MODE 7\n20 PRINT "HELLO FROM LUMINA"\n30 END')
+    .replace(/\r\n/g, '\n')
+    .trim();
+  const lineCount = basicSource.split('\n').filter((l) => l.trim().length > 0).length;
+  const entryFile = dialect === 'classic-basic' ? 'PROGRAM.BAS' : '$.MAIN';
+
+  const built = buildBbcCartridgeAst(
+    {
+      format: 'bas',
+      dialect,
+      title,
+      author: (spec.author || 'Lumina Studio').trim().slice(0, 28),
+      discTitle: title.slice(0, 12).toUpperCase(),
+      entryFile,
+      basicSource,
+      lineCount,
+      discFiles: [{ name: entryFile, length: basicSource.length, isBasic: true }],
+      allBasicFiles: { [entryFile]: basicSource },
+      binaryFiles: {},
+    },
+    id
+  );
+
+  // Respect custom stage label authored in Studio
+  const astText = built.astSource.replace(
+    /:stage\s+"[^"]*"/,
+    `:stage "${escAst(stage)}"`
+  );
+
+  return {
+    id,
+    title,
+    stage,
+    kind: 'basic-lab',
+    astText,
+    svgText: built.svgMarkup,
+    stats: `${dialect === 'classic-basic' ? 'Classic BASIC' : 'BBC BASIC II'} • ${lineCount} line${lineCount === 1 ? '' : 's'} • Zero-ROM Pure-SVG CRT`,
+  };
+}
+
 export function compileAnySkillCartridge(spec: AnySkillCartridgeSpec): CompiledSkillCartridge {
   let compiled: CompiledSkillCartridge;
   if (spec.kind === 'slide-deck') compiled = compileSlideDeckCartridge(spec);
@@ -1781,6 +1846,7 @@ export function compileAnySkillCartridge(spec: AnySkillCartridgeSpec): CompiledS
   else if (spec.kind === 'scenario-quiz') compiled = compileScenarioQuizCartridge(spec);
   else if (spec.kind === 'crossword') compiled = compileCrosswordCartridge(spec);
   else if (spec.kind === 'storybook') compiled = compileStorybookCartridge(spec);
+  else if (spec.kind === 'basic-lab') compiled = compileBasicLabCartridge(spec);
   else compiled = compileDragMatchCartridge(spec);
   return applyLuminaV270Envelope(compiled, spec);
 }
