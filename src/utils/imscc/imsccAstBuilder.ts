@@ -721,10 +721,20 @@ async function liftResourceToContentNodes(
       kind: 'raw-html-fallback',
       reason: `Unsupported IMSCC resource type "${res.rawType}"`,
       textExcerpt: `${itemTitle} (${res.href})`,
-      auditHtmlExcerpt: textContent.slice(0, 512).replace(/<script[\s\S]*?<\/script>/gi, ''),
+      auditHtmlExcerpt: stripScriptTags(textContent.slice(0, 512)),
       provenance,
     },
   ];
+}
+
+function stripScriptTags(input: string): string {
+  let previous: string;
+  let current = input;
+  do {
+    previous = current;
+    current = current.replace(/<script[\s\S]*?<\/script>/gi, '');
+  } while (current !== previous);
+  return current;
 }
 
 // ============================================================================
