@@ -42,19 +42,17 @@
   // VDU parameter byte counts
   const VDU_QUEUE_LEN = Object.freeze({ 1: 1, 17: 1, 18: 2, 19: 5, 22: 1, 23: 9, 25: 5, 28: 4, 29: 4, 31: 2 });
 
+  function decodeB64Bytes(b64) {
+    if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') return new Uint8Array(Buffer.from(b64, 'base64'));
+    const bin = atob(b64), out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
   function decodeBase64Json(payload) {
     if (payload && typeof payload === 'object') return payload;
     if (typeof payload !== 'string') return {};
-    let str = '';
-    if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
-      str = Buffer.from(payload, 'base64').toString('utf8');
-    } else if (typeof atob === 'function') {
-      const bin = atob(payload);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      str = new TextDecoder('utf-8').decode(bytes);
-    }
-    return JSON.parse(str);
+    return JSON.parse(new TextDecoder('utf-8').decode(decodeB64Bytes(payload)));
   }
 
   class ASTBbcRuntime {
@@ -126,6 +124,7 @@
       this.cpu6502 = null;
       this._cpuMode = false;
       this._tickCount = 0;
+      this._simTimeSec = 0;
       this.basicVm = null;
       this._lastError = null;
     }
@@ -242,12 +241,7 @@
         if (udg) {
           this._appendGfxNode(this._buildUdgPath(udg, sx, sy, 16, 16, col));
         } else if (code < 127) {
-          const t = this.doc.createElementNS(SVG_NS, 'text');
-          t.setAttribute('x', sx.toFixed(1));
-          t.setAttribute('y', (sy + 14).toFixed(1));
-          t.setAttribute('fill', col);
-          t.setAttribute('font-size', '14');
-          t.setAttribute('font-family', "ui-monospace, 'Courier New', monospace");
+          const t = this._svgEl('text', { x: sx.toFixed(1), y: (sy + 14).toFixed(1), fill: col, 'font-size': '14', 'font-family': "ui-monospace, 'Courier New', monospace" });
           t.textContent = String.fromCharCode(code);
           this._appendGfxNode(t);
         }
@@ -378,6 +372,17 @@
       }
     }
 
+    _svgEl(tag, attrs) {
+      const el = this.doc.createElementNS(SVG_NS, tag);
+      for (const k in attrs) el.setAttribute(k, String(attrs[k]));
+      return el;
+    }
+
+    _putStr(str) {
+      const s = String(str ?? '');
+      for (let i = 0; i < s.length; i++) this._putChar(s.charCodeAt(i));
+    }
+
     _appendGfxNode(el) {
       if (!this.gfxRoot) return;
       if (this.gfxNodeCount >= MAX_GFX_NODES && this.gfxRoot.firstChild) {
@@ -389,83 +394,39 @@
     }
 
     _plot(k, x, y) {
-      const code = k & 0xff;
-      const isAbs = (code & 4) !== 0;
-      const nx = isAbs ? x : (this.gx + x);
-      const ny = isAbs ? y : (this.gy + y);
-      const colourAction = code & 3;
-      const group = code & 0xf8;
-
+      const code = k & 0xff, isAbs = (code & 4) !== 0;
+      const nx = isAbs ? x : (this.gx + x), ny = isAbs ? y : (this.gy + y);
+      const colourAction = code & 3, group = code & 0xf8;
       const x0 = this._toSvgX(this.gx), y0 = this._toSvgY(this.gy);
       const x1 = this._toSvgX(nx), y1 = this._toSvgY(ny);
-      const col = colourAction === 3 ? this._resolveColour(this.gfxBg) : this._resolveColour(this.gfxFg);
       const colIdx = colourAction === 3 ? this.gfxBg : this.gfxFg;
+      const col = this._resolveColour(colIdx);
 
       if (colourAction !== 0 && this.doc && this.gfxRoot) {
-        if (group === 0 || group === 8 || group === 16 || group === 24) {
-          // Line draw (PLOT 1/5 etc.)
-          const line = this.doc.createElementNS(SVG_NS, 'line');
-          line.setAttribute('x1', x0.toFixed(1));
-          line.setAttribute('y1', y0.toFixed(1));
-          line.setAttribute('x2', x1.toFixed(1));
-          line.setAttribute('y2', y1.toFixed(1));
-          line.setAttribute('stroke', col);
-          line.setAttribute('stroke-width', '2');
-          line.setAttribute('stroke-linecap', 'square');
-          this._appendGfxNode(line);
+        if (group <= 24) {
+          this._appendGfxNode(this._svgEl('line', { x1: x0.toFixed(1), y1: y0.toFixed(1), x2: x1.toFixed(1), y2: y1.toFixed(1), stroke: col, 'stroke-width': 2, 'stroke-linecap': 'square' }));
           this._gfxShapes.push({ t: 'pt', x: nx, y: ny, c: colIdx });
         } else if (group === 64) {
-          // Point (PLOT 65/69)
-          const rect = this.doc.createElementNS(SVG_NS, 'rect');
-          rect.setAttribute('x', (x1 - 1).toFixed(1));
-          rect.setAttribute('y', (y1 - 1).toFixed(1));
-          rect.setAttribute('width', '2');
-          rect.setAttribute('height', '2');
-          rect.setAttribute('fill', col);
-          this._appendGfxNode(rect);
+          this._appendGfxNode(this._svgEl('rect', { x: (x1 - 1).toFixed(1), y: (y1 - 1).toFixed(1), width: 2, height: 2, fill: col }));
           this._gfxShapes.push({ t: 'pt', x: nx, y: ny, c: colIdx });
         } else if (group === 80) {
-          // Filled triangle (PLOT 81/85) using prevGx/prevGy, gx/gy, nx/ny
           const px = this._toSvgX(this.prevGx), py = this._toSvgY(this.prevGy);
-          const poly = this.doc.createElementNS(SVG_NS, 'polygon');
-          poly.setAttribute('points', `${px.toFixed(1)},${py.toFixed(1)} ${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`);
-          poly.setAttribute('fill', col);
-          this._appendGfxNode(poly);
+          this._appendGfxNode(this._svgEl('polygon', { points: `${px.toFixed(1)},${py.toFixed(1)} ${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`, fill: col }));
           this._gfxShapes.push({ t: 'box', x0: Math.min(this.prevGx, this.gx, nx), x1: Math.max(this.prevGx, this.gx, nx), y0: Math.min(this.prevGy, this.gy, ny), y1: Math.max(this.prevGy, this.gy, ny), c: colIdx });
         } else if (group === 96) {
-          // Filled rectangle (PLOT 97/101)
           const rx = Math.min(x0, x1), ry = Math.min(y0, y1);
-          const rw = Math.max(1, Math.abs(x1 - x0)), rh = Math.max(1, Math.abs(y1 - y0));
-          const rect = this.doc.createElementNS(SVG_NS, 'rect');
-          rect.setAttribute('x', rx.toFixed(1));
-          rect.setAttribute('y', ry.toFixed(1));
-          rect.setAttribute('width', rw.toFixed(1));
-          rect.setAttribute('height', rh.toFixed(1));
-          rect.setAttribute('fill', col);
-          this._appendGfxNode(rect);
+          this._appendGfxNode(this._svgEl('rect', { x: rx.toFixed(1), y: ry.toFixed(1), width: Math.max(1, Math.abs(x1 - x0)).toFixed(1), height: Math.max(1, Math.abs(y1 - y0)).toFixed(1), fill: col }));
           this._gfxShapes.push({ t: 'box', x0: Math.min(this.gx, nx), x1: Math.max(this.gx, nx), y0: Math.min(this.gy, ny), y1: Math.max(this.gy, ny), c: colIdx });
         } else if (group === 144 || group === 152) {
-          // Circle outline (145/149) or filled circle (153/157), center (gx,gy), radius to (nx,ny)
-          const rad = Math.hypot(x1 - x0, y1 - y0);
-          const circ = this.doc.createElementNS(SVG_NS, 'circle');
-          circ.setAttribute('cx', x0.toFixed(1));
-          circ.setAttribute('cy', y0.toFixed(1));
-          circ.setAttribute('r', Math.max(1, rad).toFixed(1));
-          if (group === 152) {
-            circ.setAttribute('fill', col);
-          } else {
-            circ.setAttribute('fill', 'none');
-            circ.setAttribute('stroke', col);
-            circ.setAttribute('stroke-width', '2');
-          }
-          this._appendGfxNode(circ);
+          const rad = Math.max(1, Math.hypot(x1 - x0, y1 - y0)).toFixed(1);
+          const attrs = { cx: x0.toFixed(1), cy: y0.toFixed(1), r: rad, fill: group === 152 ? col : 'none' };
+          if (group !== 152) { attrs.stroke = col; attrs['stroke-width'] = 2; }
+          this._appendGfxNode(this._svgEl('circle', attrs));
         }
       }
 
-      this.prevGx = this.gx;
-      this.prevGy = this.gy;
-      this.gx = nx;
-      this.gy = ny;
+      this.prevGx = this.gx; this.prevGy = this.gy;
+      this.gx = nx; this.gy = ny;
     }
 
     _point(x, y) {
@@ -527,15 +488,7 @@
       return [x * 2, Math.max(0, 1024 - y * 2.56)];
     }
 
-    _decodeBinB64(b64) {
-      if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
-        return new Uint8Array(Buffer.from(b64, 'base64'));
-      }
-      const bin = atob(b64);
-      const out = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-      return out;
-    }
+    _decodeBinB64(b64) { return decodeB64Bytes(b64); }
 
     _findBinaryEntry(name) {
       const bins = this.program && this.program.bins;
@@ -622,12 +575,8 @@
         return;
       }
       if (verb === 'CAT' || verb === '.') {
-        const names = [
-          ...Object.keys((this.program && this.program.files) || {}),
-          ...Object.keys((this.program && this.program.bins) || {})
-        ];
-        const line = names.join('  ') + '\n';
-        for (let i = 0; i < line.length; i++) this._putChar(line.charCodeAt(i));
+        const names = [...Object.keys((this.program && this.program.files) || {}), ...Object.keys((this.program && this.program.bins) || {})];
+        this._putStr(names.join('  ') + '\n');
         return;
       }
       if (verb === 'LOAD' && rest) {
@@ -742,10 +691,7 @@
           const cpu = rt._ensure6502Sync();
           return cpu ? cpu.callSubroutine(addr, a, x, y, 25000) : 0;
         },
-        printText: (text) => {
-          const s = String(text ?? '');
-          for (let i = 0; i < s.length; i++) rt._putChar(s.charCodeAt(i));
-        },
+        printText: (text) => rt._putStr(text),
         tabX: (x) => {
           const target = Math.max(0, Math.min(rt.cols - 1, x | 0));
           if (target < rt.curCol) rt._putChar(10);
@@ -766,6 +712,7 @@
         pollKeyChar: () => (rt._keyQueue.length ? rt._keyQueue.shift() : -1),
         beginInput: () => { rt._inputActive = true; rt._inputBuffer = ''; },
         pollInputLine: () => (rt._completedInputLines.length ? rt._completedInputLines.shift() : null),
+        getTimeCs: () => (rt._cpuMode && rt.cpu6502) ? rt.cpu6502.centisecs : Math.floor(rt._simTimeSec * 100),
         chain: (targetName) => rt._chainProgram(targetName)
       };
     }
@@ -812,21 +759,10 @@
           const x = runStartCol * cellW;
           const y = r * cellH;
           if (runBg !== '#000000' && runBg !== this._resolveColour(this.gfxBg)) {
-            const bgR = this.doc.createElementNS(SVG_NS, 'rect');
-            bgR.setAttribute('x', x.toFixed(1));
-            bgR.setAttribute('y', y.toFixed(1));
-            bgR.setAttribute('width', ((endCol - runStartCol) * cellW).toFixed(1));
-            bgR.setAttribute('height', cellH.toFixed(1));
-            bgR.setAttribute('fill', runBg);
-            g.appendChild(bgR);
+            g.appendChild(this._svgEl('rect', { x: x.toFixed(1), y: y.toFixed(1), width: ((endCol - runStartCol) * cellW).toFixed(1), height: cellH.toFixed(1), fill: runBg }));
           }
           if (runText.trim().length > 0) {
-            const txt = this.doc.createElementNS(SVG_NS, 'text');
-            txt.setAttribute('x', x.toFixed(1));
-            txt.setAttribute('y', (y + cellH * 0.82).toFixed(1));
-            txt.setAttribute('fill', runFg);
-            txt.setAttribute('font-size', (doubleH ? fontSize * 1.45 : fontSize).toFixed(1));
-            txt.setAttribute('xml:space', 'preserve');
+            const txt = this._svgEl('text', { x: x.toFixed(1), y: (y + cellH * 0.82).toFixed(1), fill: runFg, 'font-size': (doubleH ? fontSize * 1.45 : fontSize).toFixed(1), 'xml:space': 'preserve' });
             txt.textContent = runText;
             g.appendChild(txt);
           }
@@ -855,11 +791,7 @@
             flushRun(c);
             const ux = c * cellW, uy = r * cellH;
             if (cellBg !== '#000000' && cellBg !== this._resolveColour(this.gfxBg)) {
-              const bgR = this.doc.createElementNS(SVG_NS, 'rect');
-              bgR.setAttribute('x', ux.toFixed(1)); bgR.setAttribute('y', uy.toFixed(1));
-              bgR.setAttribute('width', cellW.toFixed(1)); bgR.setAttribute('height', cellH.toFixed(1));
-              bgR.setAttribute('fill', cellBg);
-              g.appendChild(bgR);
+              g.appendChild(this._svgEl('rect', { x: ux.toFixed(1), y: uy.toFixed(1), width: cellW.toFixed(1), height: cellH.toFixed(1), fill: cellBg }));
             }
             g.appendChild(this._buildUdgPath(this._udgs[cell.raw], ux, uy, cellW, cellH, cellFg));
             runStartCol = c + 1;
@@ -996,10 +928,7 @@
             this.basicVm.running = false;
             this.basicVm.halted = true;
             this._stopAllAudio();
-            this._putChar(10);
-            const msg = 'Escape';
-            for (let k = 0; k < msg.length; k++) this._putChar(msg.charCodeAt(k));
-            this._putChar(10);
+            this._putStr('\nEscape\n');
             this.flushSvg();
           }
         };
@@ -1061,6 +990,7 @@
       this._inputBuffer = '';
       this._completedInputLines = [];
       this._tickCount = 0;
+      this._simTimeSec = 0;
       this._ramAllocPtr = 0x2000;
       this.ram.fill(0);
       this._fileHandles.clear();
@@ -1081,8 +1011,7 @@
           this.basicVm.runStepBudget(3500);
         } catch (err) {
           this._lastError = err && err.message ? err.message : String(err);
-          const msg = 'BASIC ERROR: ' + this._lastError;
-          for (let i = 0; i < msg.length; i++) this._putChar(msg.charCodeAt(i));
+          this._putStr('BASIC ERROR: ' + this._lastError);
         }
       };
 
@@ -1101,17 +1030,19 @@
       startVm();
     }
 
-    step() {
+    step(dtSec) {
       if (!this._mounted) return;
+      const dt = (typeof dtSec === 'number' && dtSec > 0) ? Math.min(0.05, dtSec) : 0.02;
       this._tickCount++;
+      this._simTimeSec += dt;
       if (this._cpuMode && this.cpu6502 && !this.cpu6502.halted) {
-        this.cpu6502.stepBudget(32000);
+        this.cpu6502.stepTime(dt);
         if (this.cpu6502.screenDirty && typeof this.cpu6502.flushScreenRamToSvg === 'function') {
           this.cpu6502.flushScreenRamToSvg();
         }
       } else if (this.basicVm && this.basicVm.running && !this.basicVm.halted) {
         try {
-          this.basicVm.runStepBudget(3500);
+          this.basicVm.runStepBudget(Math.max(200, Math.min(8000, Math.round(dt * 175000))));
         } catch (err) {
           this._lastError = err && err.message ? err.message : String(err);
           this.basicVm.running = false;

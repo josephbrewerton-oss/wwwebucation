@@ -11,11 +11,11 @@ import { inspectAvm1BytecodeKeyUsage } from "./swfActionAndTagDecoders";
 import { mapFlashKeyCode } from "./swfBinaryReader";
 import type {
   SwfActionRecord,
-  SwfButtonDef,
+  SwfButtonDefinition as SwfButtonDef,
   SwfDisplayEntry,
   SwfEditTextDef,
   SwfKeyBindingSpec,
-  SwfSpriteDef,
+  SwfSpriteDefinition as SwfSpriteDef,
 } from "./swfTypes";
 
 export interface CollectSwfKeyBindingsInput {

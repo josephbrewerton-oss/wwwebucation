@@ -9,6 +9,8 @@ import { composeAvm1When } from "./swfActionAndTagDecoders";
 import {
   domKeyFromDomCode,
   formatMatrixAttr as _sharedFormatMatrixAttr,
+  mapFlashKeyCode,
+  mapSwfButtonKeyCode,
   sanitizeAstIdent,
   swfBlendModeToCss,
 } from "./swfBinaryReader";

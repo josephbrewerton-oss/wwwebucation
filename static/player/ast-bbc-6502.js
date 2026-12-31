@@ -12,9 +12,16 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const BBC_PALETTE = ['#000000', '#ff0000', '#00ff00', '#ffff00', '#0000ff', '#ff00ff', '#00ffff', '#ffffff'];
 
-  // Status flag bit masks (NV-BDIZC)
+  // Status flag bit masks (NV-BDIZC) & Model B clock constants (2.00 MHz / 50 Hz PAL / 100 Hz MOS)
   const F_C = 0x01, F_Z = 0x02, F_I = 0x04, F_D = 0x08, F_B = 0x10, F_U = 0x20, F_V = 0x40, F_N = 0x80;
   const SENTINEL_RET = 0xfff8; // Return sentinel for BASIC CALL/USR
+  const CPU_HZ = 2000000;
+  const VSYNC_CYCLES = 40000;    // 50 Hz PAL VSync (20 ms)
+  const CENTISEC_CYCLES = 20000; // 100 Hz MOS centisecond tick (10 ms)
+
+  function makeViaTimer(freeRun) {
+    return { t1c: freeRun ? 9998 : 0xffff, t1l: freeRun ? 9998 : 0xffff, t1Run: freeRun, t2c: 0xffff, t2l: 0xffff, t2Run: false };
+  }
 
   class BbcModelB6502 {
     constructor(runtime) {
@@ -34,6 +41,8 @@
       this.ulaPalette = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7]);
       this.sysVia = new Uint8Array(16);
       this.userVia = new Uint8Array(16);
+      this._sv = makeViaTimer(true);
+      this._uv = makeViaTimer(false);
       this.ic32 = 0xff;
       this._snLatchCh = 0;
       this._snLatchType = 0;
@@ -44,6 +53,13 @@
       this.screenBase = 0x7c00;
       this._fbGroup = null;
       this._yieldFrame = false;
+      this._waitingVsync = false;
+      this._cycleAccum = 0;
+      this._vsyncRem = VSYNC_CYCLES;
+      this._csRem = CENTISEC_CYCLES;
+      this._viaOdd = 0;
+      this.centisecs = 0;
+      this.vsyncCount = 0;
 
       this.resetCpu();
     }
@@ -58,8 +74,20 @@
       this.cycles = 0;
       this.halted = true;
       this._yieldFrame = false;
+      this._waitingVsync = false;
       this._execReplaced = false;
-      this.sysVia[0x0d] = 0x02; // VSync CA1 ready
+      this._cycleAccum = 0;
+      this._vsyncRem = VSYNC_CYCLES;
+      this._csRem = CENTISEC_CYCLES;
+      this._viaOdd = 0;
+      this.centisecs = 0;
+      this.vsyncCount = 0;
+      this.sysVia.fill(0);
+      this.userVia.fill(0);
+      this.sysVia[0x0b] = 0x40; // T1 free-running (100 Hz MOS tick)
+      this.sysVia[0x0e] = 0x42; // Enable T1 + CA1 VSync IRQs
+      this._sv = makeViaTimer(true);
+      this._uv = makeViaTimer(false);
       // Default HLE IRQ1V vector (&0204 -> &FFF0) so user IRQ chains return cleanly
       if (!this.osRom) { this.ram[0x0204] = 0xf0; this.ram[0x0205] = 0xff; }
     }
@@ -162,25 +190,65 @@
       }
     }
 
+    _readVia(via, tm, reg, isSys) {
+      if (reg === 0x04) { via[0x0d] &= ~0x40; return tm.t1c & 0xff; }
+      if (reg === 0x05) return (tm.t1c >> 8) & 0xff;
+      if (reg === 0x06) return tm.t1l & 0xff;
+      if (reg === 0x07) return (tm.t1l >> 8) & 0xff;
+      if (reg === 0x08) { via[0x0d] &= ~0x20; return tm.t2c & 0xff; }
+      if (reg === 0x09) return (tm.t2c >> 8) & 0xff;
+      if (reg === 0x0d) {
+        const active = via[0x0d] & 0x7f;
+        return active | ((active & via[0x0e]) ? 0x80 : 0);
+      }
+      if (reg === 0x0e) return (via[0x0e] & 0x7f) | 0x80;
+      if (isSys && (reg === 0x01 || reg === 0x0f)) {
+        const code = via[0x0f] & 0x7f;
+        const pressed = this.rt && this.rt._pressedInkeys && this.rt._pressedInkeys.has(-(code + 1));
+        return pressed ? (code | 0x80) : code;
+      }
+      return via[reg];
+    }
+
+    _writeVia(via, tm, reg, v, isSys) {
+      if (reg === 0x04 || reg === 0x06) { tm.t1l = (tm.t1l & 0xff00) | v; via[reg] = v; return; }
+      if (reg === 0x05) {
+        tm.t1l = (tm.t1l & 0x00ff) | (v << 8);
+        tm.t1c = tm.t1l;
+        tm.t1Run = true;
+        via[0x0d] &= ~0x40;
+        via[reg] = v;
+        return;
+      }
+      if (reg === 0x07) { tm.t1l = (tm.t1l & 0x00ff) | (v << 8); via[0x0d] &= ~0x40; via[reg] = v; return; }
+      if (reg === 0x08) { tm.t2l = (tm.t2l & 0xff00) | v; via[reg] = v; return; }
+      if (reg === 0x09) {
+        tm.t2l = (tm.t2l & 0x00ff) | (v << 8);
+        tm.t2c = tm.t2l;
+        tm.t2Run = true;
+        via[0x0d] &= ~0x20;
+        via[reg] = v;
+        return;
+      }
+      if (reg === 0x0d) { via[0x0d] &= ~(v & 0x7f); return; }
+      if (reg === 0x0e) {
+        if (v & 0x80) via[0x0e] = (via[0x0e] | (v & 0x7f)) & 0x7f;
+        else via[0x0e] &= ~(v & 0x7f);
+        return;
+      }
+      via[reg] = v;
+      if (isSys && reg === 0x00) {
+        const bit = v & 0x07;
+        if (v & 0x08) this.ic32 |= (1 << bit);
+        else this.ic32 &= ~(1 << bit);
+        if ((this.ic32 & 1) === 0) this._writeSn76489(via[0x0f]);
+      }
+    }
+
     _readSheila(a) {
       if (a === 0xfe01) return this.crtcRegs[this.crtcIdx] || 0;
-      if (a >= 0xfe40 && a <= 0xfe4f) {
-        const reg = a & 0x0f;
-        if (reg === 0x0d) {
-          const v = this.sysVia[0x0d] | 0x02; // VSync CA1 flag
-          this.sysVia[0x0d] &= ~0x02;
-          return v;
-        }
-        if (reg === 0x01 || reg === 0x0f) {
-          // BBC keyboard matrix scan when IC32 bit 3 == 0
-          const code = this.sysVia[0x0f] & 0x7f;
-          const inkeyCode = -(code + 1);
-          const pressed = this.rt && this.rt._pressedInkeys && this.rt._pressedInkeys.has(inkeyCode);
-          return pressed ? (code | 0x80) : code;
-        }
-        return this.sysVia[reg];
-      }
-      if (a >= 0xfe60 && a <= 0xfe6f) return this.userVia[a & 0x0f];
+      if (a >= 0xfe40 && a <= 0xfe4f) return this._readVia(this.sysVia, this._sv, a & 0x0f, true);
+      if (a >= 0xfe60 && a <= 0xfe6f) return this._readVia(this.userVia, this._uv, a & 0x0f, false);
       return 0xff;
     }
 
@@ -201,22 +269,8 @@
         return;
       }
       if (a === 0xfe30) { this.romBank = v & 0x0f; this.ram[0xf4] = this.romBank; return; }
-      if (a >= 0xfe40 && a <= 0xfe4f) {
-        const reg = a & 0x0f;
-        this.sysVia[reg] = v;
-        if (reg === 0x00) {
-          // IC32 addressable latch
-          const bit = v & 0x07;
-          if (v & 0x08) this.ic32 |= (1 << bit);
-          else this.ic32 &= ~(1 << bit);
-          // Bit 0 == 0 latches SN76489 sound byte from Port A
-          if ((this.ic32 & 1) === 0) this._writeSn76489(this.sysVia[0x0f]);
-        } else if (reg === 0x0d) {
-          this.sysVia[0x0d] &= ~v;
-        }
-        return;
-      }
-      if (a >= 0xfe60 && a <= 0xfe6f) { this.userVia[a & 0x0f] = v; }
+      if (a >= 0xfe40 && a <= 0xfe4f) { this._writeVia(this.sysVia, this._sv, a & 0x0f, v, true); return; }
+      if (a >= 0xfe60 && a <= 0xfe6f) { this._writeVia(this.userVia, this._uv, a & 0x0f, v, false); }
     }
 
     _writeSn76489(byte) {
@@ -371,7 +425,7 @@
       switch (this.A) {
         case 0: this.X = 1; break; // OS 1.20 compatible
         case 15: case 21: if (rt) rt._keyQueue = []; break;
-        case 19: this._yieldFrame = true; break; // Wait for VSync
+        case 19: this._waitingVsync = true; break; // Wait for exact 50 Hz PAL VSync
         case 121: { // Keyboard scan
           const code = this.X & 0x7f;
           const pressed = rt && rt._pressedInkeys && rt._pressedInkeys.has(-(code + 1));
@@ -448,13 +502,15 @@
     _execOsWord() {
       const rt = this.rt;
       const ptr = (this.X | (this.Y << 8)) & 0xffff;
-      if (this.A === 1) { // Read centisecond clock
-        const cs = Math.floor(Date.now() / 10) >>> 0;
+      if (this.A === 1) { // Read deterministic 100 Hz MOS centisecond clock
+        const cs = this.centisecs >>> 0;
         this.write(ptr, cs & 0xff);
         this.write(ptr + 1, (cs >>> 8) & 0xff);
         this.write(ptr + 2, (cs >>> 16) & 0xff);
         this.write(ptr + 3, (cs >>> 24) & 0xff);
         this.write(ptr + 4, 0);
+      } else if (this.A === 2) { // Write 5-byte centisecond clock
+        this.centisecs = (this.read(ptr) | (this.read(ptr + 1) << 8) | (this.read(ptr + 2) << 16) | (this.read(ptr + 3) << 24)) >>> 0;
       } else if (this.A === 5) { // Read byte from I/O processor memory
         const target = this.read(ptr) | (this.read(ptr + 1) << 8);
         this.write(ptr + 4, this.read(target));
@@ -638,26 +694,108 @@
       }
     }
 
-    stepBudget(maxCycles) {
-      const limit = maxCycles || 30000;
-      const startCycles = this.cycles;
-      this._yieldFrame = false;
-      this.sysVia[0x0d] |= 0x42; // Signal frame VSync + 100 Hz Timer 1 tick
-      if (!this.osRom && !this.halted && (this.P & F_I) === 0) {
-        const irq1v = this.ram[0x0204] | (this.ram[0x0205] << 8);
-        if (irq1v >= 0x0400 && irq1v < 0x8000) {
-          this.ram[0xfc] = this.A;
-          this._push(this.PC >> 8);
-          this._push(this.PC & 0xff);
-          this._push((this.P & ~F_B) | F_U);
-          this._setFlag(F_I, true);
-          this.PC = irq1v;
+    _tickVia(via, tm, ticks) {
+      if (tm.t1Run) {
+        tm.t1c -= ticks;
+        if (tm.t1c < 0) {
+          via[0x0d] |= 0x40;
+          if (via[0x0b] & 0x40) {
+            const period = Math.max(2, tm.t1l + 2);
+            tm.t1c = ((tm.t1c % period) + period) % period;
+          } else {
+            tm.t1c &= 0xffff;
+            tm.t1Run = false;
+          }
         }
       }
+      if (tm.t2Run) {
+        tm.t2c -= ticks;
+        if (tm.t2c < 0) {
+          via[0x0d] |= 0x20;
+          tm.t2c &= 0xffff;
+          tm.t2Run = false;
+        }
+      }
+    }
 
-      while (!this.halted && !this._yieldFrame && (this.cycles - startCycles) < limit) {
-        if (this._tryMosHleTrap(this.PC)) continue;
-        this._stepOne();
+    _tickClock(dc) {
+      const viaTicks = (this._viaOdd + dc) >> 1;
+      this._viaOdd = (this._viaOdd + dc) & 1;
+      if (viaTicks > 0) {
+        this._tickVia(this.sysVia, this._sv, viaTicks);
+        this._tickVia(this.userVia, this._uv, viaTicks);
+      }
+      this._vsyncRem -= dc;
+      while (this._vsyncRem <= 0) {
+        this._vsyncRem += VSYNC_CYCLES;
+        this.vsyncCount++;
+        this.sysVia[0x0d] |= 0x02; // Authentic 50 Hz PAL CA1 VSync flag
+        this._waitingVsync = false;
+      }
+      this._csRem -= dc;
+      while (this._csRem <= 0) {
+        this._csRem += CENTISEC_CYCLES;
+        this.centisecs = (this.centisecs + 1) >>> 0;
+      }
+      if ((this.P & F_I) === 0 && !this.halted) {
+        const irqPending = ((this.sysVia[0x0d] & this.sysVia[0x0e] & 0x7f) | (this.userVia[0x0d] & this.userVia[0x0e] & 0x7f)) !== 0;
+        if (irqPending) this._serviceIrq();
+      }
+    }
+
+    _serviceIrq() {
+      if (this.osRom) {
+        this._push(this.PC >> 8);
+        this._push(this.PC & 0xff);
+        this._push((this.P & ~F_B) | F_U);
+        this._setFlag(F_I, true);
+        this.PC = this._read16(0xfffe);
+        this.cycles += 7;
+        return;
+      }
+      const irq1v = this.ram[0x0204] | (this.ram[0x0205] << 8);
+      if (irq1v >= 0x0400 && irq1v < 0x8000) {
+        this.ram[0xfc] = this.A;
+        this._push(this.PC >> 8);
+        this._push(this.PC & 0xff);
+        this._push((this.P & ~F_B) | F_U);
+        this._setFlag(F_I, true);
+        this.PC = irq1v;
+        this.cycles += 7;
+      } else {
+        // Default HLE MOS IRQ handler clears System VIA T1 & VSync flags cleanly
+        this.sysVia[0x0d] &= ~0x42;
+      }
+    }
+
+    stepTime(dtSec) {
+      const dt = (typeof dtSec === 'number' && dtSec > 0) ? Math.min(0.05, dtSec) : 0.02;
+      this._cycleAccum += dt * CPU_HZ;
+      const budget = Math.min(100000, this._cycleAccum | 0);
+      this._cycleAccum -= budget;
+      if (budget > 0) this.stepBudget(budget);
+    }
+
+    stepBudget(maxCycles) {
+      const limit = maxCycles || VSYNC_CYCLES;
+      const startCycles = this.cycles;
+      this._yieldFrame = false;
+
+      while (!this.halted && !this._yieldFrame) {
+        const elapsed = this.cycles - startCycles;
+        if (elapsed >= limit) break;
+        if (this._waitingVsync) {
+          const skip = Math.min(limit - elapsed, Math.max(2, this._vsyncRem));
+          this.cycles += skip;
+          this._tickClock(skip);
+          continue;
+        }
+        const prev = this.cycles;
+        if (!this._tryMosHleTrap(this.PC)) {
+          this._stepOne();
+        }
+        const dc = Math.max(2, this.cycles - prev);
+        this._tickClock(dc);
       }
     }
 

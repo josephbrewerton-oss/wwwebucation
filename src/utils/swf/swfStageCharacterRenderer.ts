@@ -21,14 +21,14 @@ import {
 } from "./swfStageSvgHelpers";
 import type {
   Avm1LiftedStatement,
-  SwfButtonDef,
+  SwfButtonDefinition as SwfButtonDef,
   SwfButtonRecord,
   SwfDisplayEntry,
   SwfEditTextDef,
   SwfKeyBindingSpec,
   SwfMatrix,
   SwfMorphShape,
-  SwfSpriteDef,
+  SwfSpriteDefinition as SwfSpriteDef,
   SwfSurfaceFilter,
 } from "./swfTypes";
 

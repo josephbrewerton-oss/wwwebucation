@@ -306,7 +306,8 @@
     }
 
     _getTimeCs() {
-      return Math.floor((Date.now() - this.timeBaseMs) / 10) + this.timeOffsetCs;
+      const base = this.host && this.host.getTimeCs ? this.host.getTimeCs() : Math.floor((Date.now() - this.timeBaseMs) / 10);
+      return base + this.timeOffsetCs;
     }
 
     _defaultVarVal(name) {
@@ -730,7 +731,7 @@
         return true;
       }
       if (w.type === 'sleep') {
-        if (Date.now() < w.until) return false;
+        if (this._getTimeCs() < w.untilCs) return false;
         this.waiting = null;
         return true;
       }
@@ -1201,7 +1202,7 @@
       if (/^SLEEP\b/i.test(s)) {
         const arg = s.slice(5).trim();
         const sec = arg ? Math.max(0.05, Math.min(5, Number(this.evalExpr(arg)) || 0.25)) : 0.25;
-        this.waiting = { type: 'sleep', until: Date.now() + sec * 1000 };
+        this.waiting = { type: 'sleep', untilCs: this._getTimeCs() + Math.round(sec * 100) };
         return;
       }
       if ((m = /^OSCLI\s+(.+)$/i.exec(s))) {
@@ -1288,8 +1289,8 @@
       }
       if ((m = /^TIME\s*=\s*(.+)$/i.exec(s))) {
         const desired = Math.floor(Number(this.evalExpr(m[1])) || 0);
-        this.timeBaseMs = Date.now();
-        this.timeOffsetCs = desired;
+        const raw = this.host && this.host.getTimeCs ? this.host.getTimeCs() : Math.floor((Date.now() - this.timeBaseMs) / 10);
+        this.timeOffsetCs = desired - raw;
         return;
       }
 

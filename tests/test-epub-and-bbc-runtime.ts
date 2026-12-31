@@ -560,6 +560,123 @@ async function run() {
     rt2.destroy();
   });
 
+  await test('2.00 MHz tick(dt) clock: 60/120 Hz refresh-independent speed, 50 Hz PAL VSync (OSBYTE 19), 1 MHz 6522 VIA T1 IRQ1V, OSWORD 1 & BASIC TIME/SLEEP', () => {
+    const { ASTBbcRuntime } = loadBbcVmStack();
+
+    // 1. 6502 loop calling OSBYTE 19 (wait VSync) & incrementing $70, plus OSWORD 1 into $80..$84:
+    //    $1900: LDA #19 (A9 13), JSR &FFF4 (20 F4 FF), INC $70 (E6 70),
+    //           LDA #1 (A9 01), LDX #$80 (A2 80), LDY #0 (A0 00), JSR &FFF1 (20 F1 FF), JMP $1900 (4C 00 19)
+    const vsyncBin = new Uint8Array([
+      0xa9, 0x13, 0x20, 0xf4, 0xff, 0xe6, 0x70,
+      0xa9, 0x01, 0xa2, 0x80, 0xa0, 0x00, 0x20, 0xf1, 0xff,
+      0x4c, 0x00, 0x19,
+    ]);
+    const makeCpuRt = () => {
+      const m = createMockDoc();
+      const rt = new ASTBbcRuntime(
+        {
+          v: 2,
+          dialect: 'bbc-6502',
+          entryBinary: 'VSYNC',
+          needs6502: true,
+          basic: '',
+          files: {},
+          bins: { VSYNC: { b64: Buffer.from(vsyncBin).toString('base64'), loadAddr: 0x1900, execAddr: 0x1900, length: vsyncBin.length } },
+        },
+        { doc: m.doc, stageSvg: m.stageSvg }
+      );
+      rt.mount(m.stageSvg, m.stageSvg);
+      return rt;
+    };
+
+    // Simulate 1.00 second at 60 Hz vs 120 Hz -> both must execute 2,000,000 cycles, 50 VSyncs, and 100 cs
+    const rt60 = makeCpuRt();
+    const start60 = rt60.cpu6502.cycles;
+    const vStart60 = rt60.ram[0x70];
+    for (let i = 0; i < 60; i++) rt60.step(1 / 60);
+    const cyc60 = rt60.cpu6502.cycles - start60;
+    const vsyncs60 = rt60.ram[0x70] - vStart60;
+    assert.ok(Math.abs(cyc60 - 2000000) <= 64, `60 Hz tick(dt) must run 2.00 MHz (got ${cyc60} cycles)`);
+    assert.equal(vsyncs60, 50, `60 Hz tick(dt) must fire exactly 50 PAL VSyncs/sec (got ${vsyncs60})`);
+    const oswordCs = rt60.ram[0x80] | (rt60.ram[0x81] << 8);
+    assert.ok(oswordCs >= 100, `OSWORD 1 deterministic clock must advance >= 100 cs (got ${oswordCs})`);
+    rt60.destroy();
+
+    const rt120 = makeCpuRt();
+    const start120 = rt120.cpu6502.cycles;
+    const vStart120 = rt120.ram[0x70];
+    for (let i = 0; i < 120; i++) rt120.step(1 / 120);
+    const cyc120 = rt120.cpu6502.cycles - start120;
+    const vsyncs120 = rt120.ram[0x70] - vStart120;
+    assert.ok(Math.abs(cyc120 - 2000000) <= 64, `120 Hz tick(dt) must stay locked to 2.00 MHz (got ${cyc120} cycles)`);
+    assert.equal(vsyncs120, 50, `120 Hz tick(dt) must fire exactly 50 PAL VSyncs/sec (got ${vsyncs120})`);
+    rt120.destroy();
+
+    // 2. Authentic 1 MHz 6522 User VIA T1 countdown & IRQ1V (&0204) handler
+    //    Main @ $1900: install IRQ1V -> $1940, enable User VIA T1 free-run (ACR=$40, IER=$C0, T1=498 => 500us = 1000 CPU cycles), CLI, JMP $1926
+    //    IRQ  @ $1940: INC $71, LDA $FE64 (ack User VIA T1 IFR), LDA $FC, RTI
+    const viaBin = new Uint8Array(0x50).fill(0xea);
+    viaBin.set([
+      0xa9, 0x40, 0x8d, 0x04, 0x02, // LDA #$40; STA $0204
+      0xa9, 0x19, 0x8d, 0x05, 0x02, // LDA #$19; STA $0205
+      0xa9, 0x40, 0x8d, 0x6b, 0xfe, // LDA #$40; STA $FE6B (User VIA ACR: T1 free-run)
+      0xa9, 0xc0, 0x8d, 0x6e, 0xfe, // LDA #$C0; STA $FE6E (User VIA IER: enable T1)
+      0xa9, 0xf2, 0x8d, 0x64, 0xfe, // LDA #$F2; STA $FE64 (T1L-L = 498 -> 500 us @ 1 MHz)
+      0xa9, 0x01, 0x8d, 0x65, 0xfe, // LDA #$01; STA $FE65 (T1C-H -> start T1)
+      0xa9, 0x7f, 0x8d, 0x4e, 0xfe, // LDA #$7F; STA $FE4E (disable Sys VIA IRQs)
+      0x58,                         // CLI
+      0x4c, 0x24, 0x19,             // JMP $1924 (spin)
+    ], 0);
+    viaBin.set([
+      0xe6, 0x71,                   // INC $71
+      0xad, 0x64, 0xfe,             // LDA $FE64 (ack T1 IFR)
+      0xa5, 0xfc,                   // LDA $FC
+      0x40,                         // RTI
+    ], 0x40);
+    const mVia = createMockDoc();
+    const rtVia = new ASTBbcRuntime(
+      {
+        v: 2,
+        dialect: 'bbc-6502',
+        entryBinary: 'VIATEST',
+        needs6502: true,
+        basic: '',
+        files: {},
+        bins: { VIATEST: { b64: Buffer.from(viaBin).toString('base64'), loadAddr: 0x1900, execAddr: 0x1900, length: viaBin.length } },
+      },
+      { doc: mVia.doc, stageSvg: mVia.stageSvg }
+    );
+    rtVia.mount(mVia.stageSvg, mVia.stageSvg);
+    rtVia.ram[0x71] = 0;
+    rtVia.step(0.01); // 10 ms = 20,000 CPU cycles = 10,000 1 MHz VIA ticks -> 20 User VIA T1 IRQs
+    assert.ok(rtVia.ram[0x71] >= 18 && rtVia.ram[0x71] <= 22, `1 MHz User VIA T1 must fire ~20 IRQs in 10 ms (got ${rtVia.ram[0x71]})`);
+    rtVia.destroy();
+
+    // 3. BASIC TIME and SLEEP driven deterministically by tick(dt)
+    const basicClockSrc = [
+      '10 TIME = 0',
+      '20 SLEEP 0.1',
+      '30 T1 = TIME',
+      '40 IF TIME < 25 THEN GOTO 40',
+      '50 T2 = TIME',
+      '60 END',
+    ].join('\n');
+    const mBasic = createMockDoc();
+    const rtBasic = new ASTBbcRuntime(
+      { v: 2, dialect: 'bbc-basic', basic: basicClockSrc, files: {} },
+      { doc: mBasic.doc, stageSvg: mBasic.stageSvg }
+    );
+    rtBasic.mount(mBasic.stageSvg, mBasic.stageSvg);
+    assert.equal(rtBasic.basicVm.vars.T1, undefined, 'SLEEP 0.1 must stay paused before tick(dt) advances');
+    rtBasic.step(0.05);
+    assert.equal(rtBasic.basicVm.vars.T1, undefined, 'SLEEP 0.1 must still wait at 0.05s');
+    rtBasic.step(0.05);
+    assert.equal(rtBasic.basicVm.vars.T1, 10, 'SLEEP 0.1 must wake deterministically at TIME=10 cs');
+    for (let i = 0; i < 10; i++) rtBasic.step(0.02); // +0.20s -> 0.30s total
+    assert.ok(rtBasic.basicVm.vars.T2 >= 25 && rtBasic.basicVm.halted, `BASIC TIME loop must finish deterministically via tick(dt) (T2=${rtBasic.basicVm.vars.T2})`);
+    rtBasic.destroy();
+  });
+
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);
   if (failed > 0) process.exit(1);
 }
