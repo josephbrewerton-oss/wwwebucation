@@ -1659,6 +1659,10 @@
   }
 
   function decodeKeyCode(key, code) {
+    const shared = global.__AST_SWF_SHARED__;
+    if (shared && typeof shared.mapEventKeyToFlashCode === 'function') {
+      return shared.mapEventKeyToFlashCode({ key, code });
+    }
     const map = {
       ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40,
       ' ': 32, Space: 32, Enter: 13, Escape: 27, Backspace: 8, Tab: 9, Shift: 16, Control: 17,

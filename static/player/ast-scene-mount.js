@@ -1514,18 +1514,58 @@
             }
           };
 
+          const needsAvm2BitmapData = (() => {
+            if (!isAs3Executable) return false;
+            if (swfProgramObj.bm && Object.keys(swfProgramObj.bm).length > 0) return true;
+            if (Array.isArray(swfProgramObj.abc)) {
+              const shared = global.__AST_SWF_SHARED__ || (typeof window !== 'undefined' ? window.__AST_SWF_SHARED__ : null);
+              for (let ai = 0; ai < swfProgramObj.abc.length; ai++) {
+                const rawAbc = swfProgramObj.abc[ai];
+                const b64 = typeof rawAbc === 'string' ? rawAbc : (rawAbc && rawAbc.b64);
+                if (!b64) continue;
+                try {
+                  const bytes = shared && typeof shared.decodeBase64ToBytes === 'function'
+                    ? shared.decodeBase64ToBytes(b64)
+                    : null;
+                  if (!bytes) return true;
+                  let text = '';
+                  for (let bi = 0; bi < bytes.length; bi++) {
+                    const ch = bytes[bi];
+                    text += ch >= 32 && ch <= 126 ? String.fromCharCode(ch) : ' ';
+                  }
+                  if (/\b(?:BitmapData|Bitmap|BitmapAsset|Loader)\b/.test(text)) return true;
+                } catch (_) {
+                  return true;
+                }
+              }
+            }
+            return false;
+          })();
+
           const existingCtor = isAs3Executable
             ? (global.ASTAVM2Runtime || (typeof window !== 'undefined' ? window.ASTAVM2Runtime : null))
             : (global.ASTAVM1Runtime || (typeof window !== 'undefined' ? window.ASTAVM1Runtime : null));
+          const lazy = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
 
           if (existingCtor) {
-            bootSwfVm(existingCtor);
+            const hasAvm2Bmd = Boolean(global.__AST_AVM2__ && global.__AST_AVM2__.AS3BitmapData);
+            if (needsAvm2BitmapData && !hasAvm2Bmd && lazy && typeof lazy.ensureAvm2BitmapData === 'function') {
+              this._avm1VmPending = true;
+              lazy.ensureAvm2BitmapData().then(() => bootSwfVm(existingCtor)).catch((loadErr) => {
+                if (this._mountGeneration === mountGen) this._avm1VmPending = false;
+                console.warn('[AST Engine] Failed lazy-loading ast-avm2-bitmapdata.js:', loadErr);
+              });
+            } else {
+              bootSwfVm(existingCtor);
+            }
           } else {
-            const lazy = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
             const loaderFn = isAs3Executable ? (lazy && lazy.ensureAvm2Vm) : (lazy && lazy.ensureAvm1Vm);
             if (typeof loaderFn === 'function') {
               this._avm1VmPending = true;
-              loaderFn().then(bootSwfVm).catch((loadErr) => {
+              const loadPromise = isAs3Executable
+                ? loaderFn({ skipBitmapData: !needsAvm2BitmapData })
+                : loaderFn();
+              loadPromise.then(bootSwfVm).catch((loadErr) => {
                 if (this._mountGeneration === mountGen) {
                   this._avm1VmPending = false;
                 }

@@ -511,6 +511,23 @@
     F7: 118, F8: 119, F9: 120, F10: 121, F11: 122, F12: 123,
   };
 
+  const KEY_NAME_TO_FLASH_KEY = {
+    ArrowLeft: 37, Left: 37, ArrowUp: 38, Up: 38,
+    ArrowRight: 39, Right: 39, ArrowDown: 40, Down: 40,
+    ' ': 32, Spacebar: 32, Enter: 13, Escape: 27, Esc: 27,
+    Shift: 16, Control: 17, Alt: 18, Tab: 9, Backspace: 8,
+    Delete: 46, Del: 46, Insert: 45, Home: 36, End: 35,
+    PageUp: 33, PageDown: 34, CapsLock: 20,
+    '-': 189, '_': 189, '=': 187, '+': 187,
+    '[': 219, '{': 219, ']': 221, '}': 221,
+    '\\': 220, '|': 220, ';': 186, ':': 186,
+    "'": 222, '"': 222, ',': 188, '<': 188,
+    '.': 190, '>': 190, '/': 191, '?': 191,
+    '`': 192, '~': 192,
+    F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F6: 117,
+    F7: 118, F8: 119, F9: 120, F10: 121, F11: 122, F12: 123,
+  };
+
   function mapEventKeyToFlashCode(e) {
     if (!e) return 0;
     const code = e.code || '';
@@ -518,17 +535,7 @@
     if (code && code.startsWith('Key') && code.length === 4) return code.charCodeAt(3);
     if (code && code.startsWith('Digit') && code.length === 6) return code.charCodeAt(5);
     const key = e.key || '';
-    if (key === 'ArrowLeft' || key === 'Left') return 37;
-    if (key === 'ArrowUp' || key === 'Up') return 38;
-    if (key === 'ArrowRight' || key === 'Right') return 39;
-    if (key === 'ArrowDown' || key === 'Down') return 40;
-    if (key === ' ' || key === 'Spacebar') return 32;
-    if (key === 'Enter') return 13;
-    if (key === 'Escape' || key === 'Esc') return 27;
-    if (key === 'Shift') return 16;
-    if (key === 'Control') return 17;
-    if (key === 'Tab') return 9;
-    if (key === 'Backspace') return 8;
+    if (key && KEY_NAME_TO_FLASH_KEY[key]) return KEY_NAME_TO_FLASH_KEY[key];
     if (key.length === 1) return key.toUpperCase().charCodeAt(0);
     return e.keyCode || e.which || 0;
   }
@@ -1320,8 +1327,9 @@
    * Parses classic Flash `htmlText` into structured styled lines & runs
    * without touching `innerHTML` (100% XSS-safe allowlisted tag parser).
    */
-  function parseFlashHtmlToLines(html, baseAlign) {
+  function parseFlashHtmlToLines(html, baseAlign, baseFontSize) {
     const src = String(html == null ? '' : html);
+    const resolvedBaseSize = Math.max(8, Number(baseFontSize) || 14);
     const lines = [{ align: baseAlign || 'left', dir: null, runs: [] }];
     const stack = [];
     const curStyle = () => {
@@ -1352,11 +1360,19 @@
     const tagRe = /<(\/?)([a-z0-9]+)\b([^>]*)>|([^<]+)/gi;
     let match;
     let skipContentTag = null;
+    let pendingParaBreak = false;
     while ((match = tagRe.exec(src)) !== null) {
       if (match[4] !== undefined) {
         if (skipContentTag) continue;
         const text = _decodeHtmlEntities(match[4]);
         if (text.length > 0) {
+          if (pendingParaBreak) {
+            pendingParaBreak = false;
+            if (lines[lines.length - 1].runs.length > 0) {
+              pushNewLine(baseAlign || 'left', null);
+              plainParts.push('\n');
+            }
+          }
           const splitLines = text.split(/\r\n|\r|\n/);
           for (let li = 0; li < splitLines.length; li++) {
             if (li > 0) {
@@ -1382,10 +1398,12 @@
       }
       if (skipContentTag) continue;
       if (tag === 'br') {
+        pendingParaBreak = false;
         pushNewLine(lines[lines.length - 1].align, lines[lines.length - 1].dir);
         plainParts.push('\n');
       } else if (tag === 'p' || tag === 'li') {
         if (!isClose) {
+          pendingParaBreak = false;
           const al = _extractHtmlAttr(attrs, 'align').toLowerCase();
           const dir = _extractHtmlAttr(attrs, 'dir').toLowerCase();
           const validAl = (al === 'left' || al === 'center' || al === 'right') ? al : (baseAlign || 'left');
@@ -1402,7 +1420,8 @@
             plainParts.push('• ');
           }
         } else if (lines[lines.length - 1].runs.length > 0) {
-          // End of paragraph: defer newline until next content starts
+          // End of paragraph: defer newline until next content starts so </p>Text breaks cleanly
+          pendingParaBreak = true;
         }
       } else if (!isClose) {
         if (tag === 'b' || tag === 'strong') stack.push({ tag, bold: true });
@@ -1411,8 +1430,17 @@
         else if (tag === 'a') stack.push({ tag, underline: true, color: '#38bdf8', link: true });
         else if (tag === 'font' || tag === 'span') {
           const col = _sanitizeCssColor(_extractHtmlAttr(attrs, 'color'));
-          const szRaw = parseFloat(_extractHtmlAttr(attrs, 'size'));
-          const size = Number.isFinite(szRaw) && szRaw >= 4 && szRaw <= 144 ? szRaw : null;
+          const szStr = _extractHtmlAttr(attrs, 'size').trim();
+          let size = null;
+          if (szStr) {
+            const isRel = szStr[0] === '+' || szStr[0] === '-';
+            const szRaw = parseFloat(szStr);
+            if (Number.isFinite(szRaw)) {
+              const parentSize = curStyle().size || resolvedBaseSize;
+              const resolved = isRel ? (parentSize + szRaw) : szRaw;
+              if (resolved >= 4 && resolved <= 144) size = resolved;
+            }
+          }
           const faceRaw = _extractHtmlAttr(attrs, 'face').replace(/[^a-zA-Z0-9 ,_-]/g, '').trim();
           stack.push({ tag, color: col, size, face: faceRaw || null });
         }
@@ -1444,7 +1472,7 @@
     const baseSize = Math.max(8, Number(o.fontSize) || 14);
     const baseAlign = String(o.align || 'left').toLowerCase();
     const lineH = Math.max(12, baseSize * 1.22);
-    const parsed = parseFlashHtmlToLines(html, baseAlign);
+    const parsed = parseFlashHtmlToLines(html, baseAlign, baseSize);
 
     while (textEl.firstChild) textEl.removeChild(textEl.firstChild);
     textEl.textContent = '';
@@ -1692,19 +1720,213 @@
     return (crc ^ 0xffffffff) >>> 0;
   }
 
+  // --- Fast O(n) RFC 1951 Fixed-Huffman LZ77 Zlib Compressor for PNG Scanlines ---
+  const _LEN_BASE = [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
+    35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258,
+  ];
+  const _LEN_EXTRA = [
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
+    3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+  ];
+  const _DIST_BASE = [
+    1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
+    257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+  ];
+  const _DIST_EXTRA = [
+    0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6,
+    7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13,
+  ];
+
+  function _revBits(v, n) {
+    let r = 0;
+    for (let i = 0; i < n; i++) { r = (r << 1) | (v & 1); v >>>= 1; }
+    return r;
+  }
+
+  let _litRevCodes = null;
+  let _litBitLens = null;
+  let _distRevCodes = null;
+  function _ensureFixedHuffTables() {
+    if (_litRevCodes) return;
+    _litRevCodes = new Uint16Array(286);
+    _litBitLens = new Uint8Array(286);
+    for (let s = 0; s <= 143; s++) { _litRevCodes[s] = _revBits(0x30 + s, 8); _litBitLens[s] = 8; }
+    for (let s = 144; s <= 255; s++) { _litRevCodes[s] = _revBits(0x190 + (s - 144), 9); _litBitLens[s] = 9; }
+    for (let s = 256; s <= 279; s++) { _litRevCodes[s] = _revBits(s - 256, 7); _litBitLens[s] = 7; }
+    for (let s = 280; s <= 285; s++) { _litRevCodes[s] = _revBits(0xc0 + (s - 280), 8); _litBitLens[s] = 8; }
+    _distRevCodes = new Uint8Array(30);
+    for (let d = 0; d < 30; d++) _distRevCodes[d] = _revBits(d, 5);
+  }
+
+  function _adler32Bytes(buf) {
+    let s1 = 1;
+    let s2 = 0;
+    const len = buf.length;
+    let i = 0;
+    while (i < len) {
+      const end = Math.min(len, i + 5552);
+      for (; i < end; i++) { s1 += buf[i]; s2 += s1; }
+      s1 %= 65521;
+      s2 %= 65521;
+    }
+    return ((s2 << 16) | s1) >>> 0;
+  }
+
+  function _deflateStoredZlib(raw, adler) {
+    const rawLen = raw.length;
+    const maxBlock = 65535;
+    const numBlocks = Math.max(1, Math.ceil(rawLen / maxBlock));
+    const z = new Uint8Array(2 + rawLen + numBlocks * 5 + 4);
+    let zp = 0;
+    z[zp++] = 0x78;
+    z[zp++] = 0x01;
+    let rp = 0;
+    for (let b = 0; b < numBlocks; b++) {
+      const len = Math.min(maxBlock, rawLen - rp);
+      z[zp++] = b === numBlocks - 1 ? 1 : 0;
+      z[zp++] = len & 0xff;
+      z[zp++] = (len >>> 8) & 0xff;
+      const nlen = (~len) & 0xffff;
+      z[zp++] = nlen & 0xff;
+      z[zp++] = (nlen >>> 8) & 0xff;
+      z.set(raw.subarray(rp, rp + len), zp);
+      zp += len;
+      rp += len;
+    }
+    z[zp++] = (adler >>> 24) & 0xff;
+    z[zp++] = (adler >>> 16) & 0xff;
+    z[zp++] = (adler >>> 8) & 0xff;
+    z[zp++] = adler & 0xff;
+    return z;
+  }
+
+  function _deflatePngZlib(raw, rowBytes) {
+    _ensureFixedHuffTables();
+    const n = raw.length;
+    const adler = _adler32Bytes(raw);
+    const maxCap = n + 32;
+    const z = new Uint8Array(maxCap + 6);
+    z[0] = 0x78;
+    z[1] = 0x01;
+    let zp = 2;
+    let bitBuf = 0;
+    let bitCnt = 0;
+    let overflow = false;
+
+    const writeBits = (val, cnt) => {
+      bitBuf |= (val << bitCnt);
+      bitCnt += cnt;
+      while (bitCnt >= 8) {
+        if (zp >= maxCap) { overflow = true; return; }
+        z[zp++] = bitBuf & 0xff;
+        bitBuf >>>= 8;
+        bitCnt -= 8;
+      }
+    };
+
+    // BFINAL=1, BTYPE=01 (fixed Huffman) -> 3 bits: 0b011
+    writeBits(3, 3);
+
+    const probes = rowBytes > 4 && rowBytes <= 32768 ? [1, 4, rowBytes] : [1, 4];
+    let i = 0;
+    while (i < n && !overflow) {
+      let bestLen = 0;
+      let bestDist = 0;
+      const maxLen = Math.min(258, n - i);
+      if (maxLen >= 3) {
+        for (let pi = 0; pi < probes.length; pi++) {
+          const dist = probes[pi];
+          if (dist > i || dist > 32768) continue;
+          const src = i - dist;
+          if (raw[src] !== raw[i] || raw[src + 1] !== raw[i + 1] || raw[src + 2] !== raw[i + 2]) continue;
+          let mLen = 3;
+          while (mLen < maxLen && raw[src + mLen] === raw[i + mLen]) mLen++;
+          if (mLen > bestLen) {
+            bestLen = mLen;
+            bestDist = dist;
+            if (bestLen === maxLen) break;
+          }
+        }
+      }
+      if (bestLen >= 3) {
+        let li = 28;
+        if (bestLen < 258) {
+          li = 0;
+          while (li < 27 && bestLen >= _LEN_BASE[li + 1]) li++;
+        }
+        const lSym = 257 + li;
+        writeBits(_litRevCodes[lSym], _litBitLens[lSym]);
+        if (_LEN_EXTRA[li] > 0) writeBits(bestLen - _LEN_BASE[li], _LEN_EXTRA[li]);
+
+        let di = 0;
+        while (di < 29 && bestDist >= _DIST_BASE[di + 1]) di++;
+        writeBits(_distRevCodes[di], 5);
+        if (_DIST_EXTRA[di] > 0) writeBits(bestDist - _DIST_BASE[di], _DIST_EXTRA[di]);
+        i += bestLen;
+      } else {
+        const b = raw[i++];
+        writeBits(_litRevCodes[b], _litBitLens[b]);
+      }
+    }
+
+    if (!overflow) {
+      writeBits(_litRevCodes[256], _litBitLens[256]);
+      if (bitCnt > 0) {
+        if (zp >= maxCap) overflow = true;
+        else z[zp++] = bitBuf & 0xff;
+      }
+    }
+
+    if (overflow || zp >= n + 5) {
+      return _deflateStoredZlib(raw, adler);
+    }
+    z[zp++] = (adler >>> 24) & 0xff;
+    z[zp++] = (adler >>> 16) & 0xff;
+    z[zp++] = (adler >>> 8) & 0xff;
+    z[zp++] = adler & 0xff;
+    return z.subarray(0, zp);
+  }
+
   /**
-   * Pure-JS zero-dependency RGBA PNG encoder (zero <canvas>, works in browser & Node).
+   * Pure-JS zero-dependency RGBA PNG encoder with fast RFC 1951 fixed-Huffman
+   * scanline compression (zero <canvas>, works identically in browser & Node).
    * Accepts an optional 0xAARRGGBB Uint32Array pixel buffer or a solid 0xAARRGGBB color.
    */
   function encodeRgbaToPngDataUrl(width, height, argbPixels, solidArgb) {
     const w = Math.max(1, width | 0);
     const h = Math.max(1, height | 0);
     const rowBytes = 1 + w * 4;
-    const rawLen = rowBytes * h;
-    const maxBlock = 65535;
-    const numBlocks = Math.max(1, Math.ceil(rawLen / maxBlock));
-    const zlibLen = 2 + rawLen + numBlocks * 5 + 4;
-    const totalLen = 8 + 25 + 12 + zlibLen + 12;
+    const raw = new Uint8Array(rowBytes * h);
+    const sr = (solidArgb >>> 16) & 0xff;
+    const sg = (solidArgb >>> 8) & 0xff;
+    const sb = solidArgb & 0xff;
+    const sa = (solidArgb >>> 24) & 0xff;
+
+    let rp = 0;
+    for (let y = 0; y < h; y++) {
+      raw[rp++] = 0; // PNG filter type 0 (None)
+      if (argbPixels) {
+        const rowBase = y * w;
+        for (let x = 0; x < w; x++) {
+          const c = argbPixels[rowBase + x] >>> 0;
+          raw[rp++] = (c >>> 16) & 0xff;
+          raw[rp++] = (c >>> 8) & 0xff;
+          raw[rp++] = c & 0xff;
+          raw[rp++] = (c >>> 24) & 0xff;
+        }
+      } else {
+        for (let x = 0; x < w; x++) {
+          raw[rp++] = sr;
+          raw[rp++] = sg;
+          raw[rp++] = sb;
+          raw[rp++] = sa;
+        }
+      }
+    }
+
+    const zlibPayload = _deflatePngZlib(raw, rowBytes);
+    const totalLen = 8 + 25 + 12 + zlibPayload.length + 12;
     const out = new Uint8Array(totalLen);
     const dv = new DataView(out.buffer);
     let p = 0;
@@ -1735,89 +1957,559 @@
       out[off + 12] = 0;
     });
 
-    writeChunk('IDAT', zlibLen, (off) => {
-      let q = off;
-      out[q++] = 0x78;
-      out[q++] = 0x01;
-      let s1 = 1;
-      let s2 = 0;
-      const sr = (solidArgb >>> 16) & 0xff;
-      const sg = (solidArgb >>> 8) & 0xff;
-      const sb = solidArgb & 0xff;
-      const sa = (solidArgb >>> 24) & 0xff;
-
-      let rawCursor = 0;
-      let y = 0;
-      let x = -1;
-      while (rawCursor < rawLen) {
-        const chunkLen = Math.min(maxBlock, rawLen - rawCursor);
-        const isLast = rawCursor + chunkLen >= rawLen ? 1 : 0;
-        out[q++] = isLast;
-        out[q++] = chunkLen & 0xff;
-        out[q++] = (chunkLen >>> 8) & 0xff;
-        const nlen = (~chunkLen) & 0xffff;
-        out[q++] = nlen & 0xff;
-        out[q++] = (nlen >>> 8) & 0xff;
-
-        let written = 0;
-        while (written < chunkLen) {
-          if (x < 0) {
-            out[q++] = 0;
-            s2 = (s2 + s1) % 65521;
-            x = 0;
-            written++;
-          } else {
-            const avail = chunkLen - written;
-            const pxLeft = w - x;
-            const pxThis = Math.min(pxLeft, avail >> 2);
-            if (pxThis > 0) {
-              const rowBase = y * w + x;
-              for (let k = 0; k < pxThis; k++) {
-                let r, g, b, a;
-                if (argbPixels) {
-                  const c = argbPixels[rowBase + k] >>> 0;
-                  a = (c >>> 24) & 0xff;
-                  r = (c >>> 16) & 0xff;
-                  g = (c >>> 8) & 0xff;
-                  b = c & 0xff;
-                } else {
-                  r = sr; g = sg; b = sb; a = sa;
-                }
-                out[q++] = r; s1 += r; s2 += s1;
-                out[q++] = g; s1 += g; s2 += s1;
-                out[q++] = b; s1 += b; s2 += s1;
-                out[q++] = a; s1 += a; s2 += s1;
-                if ((k & 511) === 511) { s1 %= 65521; s2 %= 65521; }
-              }
-              s1 %= 65521;
-              s2 %= 65521;
-              x += pxThis;
-              written += pxThis * 4;
-              if (x >= w) { x = -1; y++; }
-            } else {
-              const c = argbPixels ? (argbPixels[y * w + x] >>> 0) : (solidArgb >>> 0);
-              const bytes4 = [(c >>> 16) & 0xff, (c >>> 8) & 0xff, c & 0xff, (c >>> 24) & 0xff];
-              const offsetInRow = (rawCursor + written) % rowBytes;
-              const compIdx = (offsetInRow - 1) & 3;
-              const bv = bytes4[compIdx];
-              out[q++] = bv;
-              s1 = (s1 + bv) % 65521;
-              s2 = (s2 + s1) % 65521;
-              written++;
-              if (compIdx === 3) {
-                x++;
-                if (x >= w) { x = -1; y++; }
-              }
-            }
-          }
-        }
-        rawCursor += chunkLen;
-      }
-      dv.setUint32(q, (((s2 % 65521) << 16) | (s1 % 65521)) >>> 0, false);
+    writeChunk('IDAT', zlibPayload.length, (off) => {
+      out.set(zlibPayload, off);
     });
 
     writeChunk('IEND', 0, () => {});
     return `data:image/png;base64,${bytesToBase64(out)}`;
+  }
+
+  // --- Unified Flash Geometry Primitives (shared between AVM1 & AVM2) ---
+  function createFlashGeomPrimitives() {
+    function Point(x, y) {
+      this.x = Number(x) || 0;
+      this.y = Number(y) || 0;
+      return this;
+    }
+    Object.defineProperty(Point.prototype, 'length', {
+      enumerable: true,
+      configurable: true,
+      get() { return Math.hypot(this.x, this.y); },
+    });
+    Point.prototype.clone = function () { return new Point(this.x, this.y); };
+    Point.prototype.offset = function (dx, dy) { this.x += Number(dx) || 0; this.y += Number(dy) || 0; };
+    Point.prototype.equals = function (p) { return Boolean(p && Number(p.x) === this.x && Number(p.y) === this.y); };
+    Point.prototype.add = function (v) { return new Point(this.x + (Number(v && v.x) || 0), this.y + (Number(v && v.y) || 0)); };
+    Point.prototype.subtract = function (v) { return new Point(this.x - (Number(v && v.x) || 0), this.y - (Number(v && v.y) || 0)); };
+    Point.prototype.normalize = function (thickness) {
+      const len = Math.hypot(this.x, this.y);
+      if (len > 0) {
+        const s = (thickness === undefined ? 1 : Number(thickness)) / len;
+        this.x *= s;
+        this.y *= s;
+      }
+    };
+    Point.prototype.toString = function () { return `(x=${this.x}, y=${this.y})`; };
+    Point.distance = function (p1, p2) {
+      return Math.hypot((Number(p1 && p1.x) || 0) - (Number(p2 && p2.x) || 0), (Number(p1 && p1.y) || 0) - (Number(p2 && p2.y) || 0));
+    };
+    Point.interpolate = function (p1, p2, f) {
+      const t = Number(f) || 0;
+      return new Point(
+        (Number(p2 && p2.x) || 0) + t * ((Number(p1 && p1.x) || 0) - (Number(p2 && p2.x) || 0)),
+        (Number(p2 && p2.y) || 0) + t * ((Number(p1 && p1.y) || 0) - (Number(p2 && p2.y) || 0))
+      );
+    };
+    Point.polar = function (len, angle) {
+      const r = Number(len) || 0;
+      const a = Number(angle) || 0;
+      return new Point(r * Math.cos(a), r * Math.sin(a));
+    };
+
+    function Rectangle(x, y, width, height) {
+      this.x = Number(x) || 0;
+      this.y = Number(y) || 0;
+      this.width = Number(width) || 0;
+      this.height = Number(height) || 0;
+      return this;
+    }
+    Object.defineProperties(Rectangle.prototype, {
+      left: { enumerable: true, configurable: true, get() { return this.x; }, set(v) { const nv = Number(v) || 0; this.width += this.x - nv; this.x = nv; } },
+      top: { enumerable: true, configurable: true, get() { return this.y; }, set(v) { const nv = Number(v) || 0; this.height += this.y - nv; this.y = nv; } },
+      right: { enumerable: true, configurable: true, get() { return this.x + this.width; }, set(v) { this.width = (Number(v) || 0) - this.x; } },
+      bottom: { enumerable: true, configurable: true, get() { return this.y + this.height; }, set(v) { this.height = (Number(v) || 0) - this.y; } },
+      topLeft: { enumerable: true, configurable: true, get() { return new Point(this.x, this.y); } },
+      bottomRight: { enumerable: true, configurable: true, get() { return new Point(this.x + this.width, this.y + this.height); } },
+      size: { enumerable: true, configurable: true, get() { return new Point(this.width, this.height); } },
+    });
+    Rectangle.prototype.clone = function () { return new Rectangle(this.x, this.y, this.width, this.height); };
+    Rectangle.prototype.isEmpty = function () { return this.width <= 0 || this.height <= 0; };
+    Rectangle.prototype.setEmpty = function () { this.x = 0; this.y = 0; this.width = 0; this.height = 0; };
+    Rectangle.prototype.offset = function (dx, dy) { this.x += Number(dx) || 0; this.y += Number(dy) || 0; };
+    Rectangle.prototype.inflate = function (dx, dy) {
+      const ix = Number(dx) || 0;
+      const iy = Number(dy) || 0;
+      this.x -= ix; this.width += 2 * ix;
+      this.y -= iy; this.height += 2 * iy;
+    };
+    Rectangle.prototype.contains = function (px, py) {
+      return px >= this.x && px < this.x + this.width && py >= this.y && py < this.y + this.height;
+    };
+    Rectangle.prototype.containsPoint = function (pt) {
+      return Boolean(pt && this.contains(Number(pt.x) || 0, Number(pt.y) || 0));
+    };
+    Rectangle.prototype.intersects = function (r) {
+      if (!r || this.isEmpty() || r.width <= 0 || r.height <= 0) return false;
+      return !(this.x + this.width <= r.x || r.x + r.width <= this.x || this.y + this.height <= r.y || r.y + r.height <= this.y);
+    };
+    Rectangle.prototype.intersection = function (r) {
+      if (!this.intersects(r)) return new Rectangle(0, 0, 0, 0);
+      const x0 = Math.max(this.x, r.x);
+      const y0 = Math.max(this.y, r.y);
+      const x1 = Math.min(this.x + this.width, r.x + r.width);
+      const y1 = Math.min(this.y + this.height, r.y + r.height);
+      return new Rectangle(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
+    };
+    Rectangle.prototype.union = function (r) {
+      if (!r || r.width <= 0 || r.height <= 0) return this.clone();
+      if (this.isEmpty()) return new Rectangle(r.x, r.y, r.width, r.height);
+      const x0 = Math.min(this.x, r.x);
+      const y0 = Math.min(this.y, r.y);
+      const x1 = Math.max(this.x + this.width, r.x + r.width);
+      const y1 = Math.max(this.y + this.height, r.y + r.height);
+      return new Rectangle(x0, y0, x1 - x0, y1 - y0);
+    };
+    Rectangle.prototype.equals = function (r) {
+      return Boolean(r && r.x === this.x && r.y === this.y && r.width === this.width && r.height === this.height);
+    };
+
+    function Matrix(a, b, c, d, tx, ty) {
+      this.a = a === undefined ? 1 : Number(a);
+      this.b = b === undefined ? 0 : Number(b);
+      this.c = c === undefined ? 0 : Number(c);
+      this.d = d === undefined ? 1 : Number(d);
+      this.tx = tx === undefined ? 0 : Number(tx);
+      this.ty = ty === undefined ? 0 : Number(ty);
+      return this;
+    }
+    Matrix.prototype.identity = function () { this.a = 1; this.b = 0; this.c = 0; this.d = 1; this.tx = 0; this.ty = 0; };
+    Matrix.prototype.clone = function () { return new Matrix(this.a, this.b, this.c, this.d, this.tx, this.ty); };
+    Matrix.prototype.translate = function (dx, dy) { this.tx += Number(dx) || 0; this.ty += Number(dy) || 0; };
+    Matrix.prototype.scale = function (sx, sy) {
+      const fx = Number(sx) || 0;
+      const fy = Number(sy) || 0;
+      this.a *= fx; this.c *= fx; this.tx *= fx;
+      this.b *= fy; this.d *= fy; this.ty *= fy;
+    };
+    Matrix.prototype.rotate = function (rad) {
+      const cos = Math.cos(Number(rad) || 0);
+      const sin = Math.sin(Number(rad) || 0);
+      const a0 = this.a, b0 = this.b, c0 = this.c, d0 = this.d, tx0 = this.tx, ty0 = this.ty;
+      this.a = a0 * cos - b0 * sin;
+      this.b = a0 * sin + b0 * cos;
+      this.c = c0 * cos - d0 * sin;
+      this.d = c0 * sin + d0 * cos;
+      this.tx = tx0 * cos - ty0 * sin;
+      this.ty = tx0 * sin + ty0 * cos;
+    };
+    Matrix.prototype.concat = function (m) {
+      if (!m) return;
+      const a0 = this.a, b0 = this.b, c0 = this.c, d0 = this.d, tx0 = this.tx, ty0 = this.ty;
+      this.a = a0 * m.a + b0 * m.c;
+      this.b = a0 * m.b + b0 * m.d;
+      this.c = c0 * m.a + d0 * m.c;
+      this.d = c0 * m.b + d0 * m.d;
+      this.tx = tx0 * m.a + ty0 * m.c + m.tx;
+      this.ty = tx0 * m.b + ty0 * m.d + m.ty;
+    };
+    Matrix.prototype.invert = function () {
+      const det = this.a * this.d - this.b * this.c;
+      if (!Number.isFinite(det) || Math.abs(det) < 1e-12) { this.identity(); return; }
+      const a0 = this.a, b0 = this.b, c0 = this.c, d0 = this.d, tx0 = this.tx, ty0 = this.ty;
+      this.a = d0 / det;
+      this.b = -b0 / det;
+      this.c = -c0 / det;
+      this.d = a0 / det;
+      this.tx = (c0 * ty0 - d0 * tx0) / det;
+      this.ty = (b0 * tx0 - a0 * ty0) / det;
+    };
+    Matrix.prototype.createBox = function (sx, sy, rot, tx, ty) {
+      this.identity();
+      if (rot) this.rotate(rot);
+      this.scale(sx === undefined ? 1 : sx, sy === undefined ? 1 : sy);
+      this.translate(tx || 0, ty || 0);
+    };
+    Matrix.prototype.transformPoint = function (pt) {
+      const px = pt ? (Number(pt.x) || 0) : 0;
+      const py = pt ? (Number(pt.y) || 0) : 0;
+      return new Point(this.a * px + this.c * py + this.tx, this.b * px + this.d * py + this.ty);
+    };
+    Matrix.prototype.deltaTransformPoint = function (pt) {
+      const px = pt ? (Number(pt.x) || 0) : 0;
+      const py = pt ? (Number(pt.y) || 0) : 0;
+      return new Point(this.a * px + this.c * py, this.b * px + this.d * py);
+    };
+
+    function ColorTransform(rm, gm, bm, am, ro, go, bo, ao) {
+      this.redMultiplier = rm === undefined ? 1 : Number(rm);
+      this.greenMultiplier = gm === undefined ? 1 : Number(gm);
+      this.blueMultiplier = bm === undefined ? 1 : Number(bm);
+      this.alphaMultiplier = am === undefined ? 1 : Number(am);
+      this.redOffset = Number(ro) || 0;
+      this.greenOffset = Number(go) || 0;
+      this.blueOffset = Number(bo) || 0;
+      this.alphaOffset = Number(ao) || 0;
+      return this;
+    }
+    ColorTransform.prototype.concat = function (second) {
+      if (!second) return;
+      this.redOffset += this.redMultiplier * (Number(second.redOffset) || 0);
+      this.greenOffset += this.greenMultiplier * (Number(second.greenOffset) || 0);
+      this.blueOffset += this.blueMultiplier * (Number(second.blueOffset) || 0);
+      this.alphaOffset += this.alphaMultiplier * (Number(second.alphaOffset) || 0);
+      this.redMultiplier *= second.redMultiplier === undefined ? 1 : Number(second.redMultiplier);
+      this.greenMultiplier *= second.greenMultiplier === undefined ? 1 : Number(second.greenMultiplier);
+      this.blueMultiplier *= second.blueMultiplier === undefined ? 1 : Number(second.blueMultiplier);
+      this.alphaMultiplier *= second.alphaMultiplier === undefined ? 1 : Number(second.alphaMultiplier);
+    };
+    Object.defineProperty(ColorTransform.prototype, 'rgb', {
+      enumerable: true,
+      configurable: true,
+      get() {
+        return ((((this.redOffset | 0) & 0xff) << 16) | (((this.greenOffset | 0) & 0xff) << 8) | ((this.blueOffset | 0) & 0xff)) >>> 0;
+      },
+      set(v) {
+        const u = (Number(v) || 0) >>> 0;
+        this.redMultiplier = 0; this.greenMultiplier = 0; this.blueMultiplier = 0;
+        this.redOffset = (u >>> 16) & 0xff;
+        this.greenOffset = (u >>> 8) & 0xff;
+        this.blueOffset = u & 0xff;
+      },
+    });
+    Object.defineProperty(ColorTransform.prototype, 'color', {
+      enumerable: true,
+      configurable: true,
+      get() { return this.rgb; },
+      set(v) { this.rgb = v; },
+    });
+
+    return { Point, Rectangle, Matrix, ColorTransform };
+  }
+
+  // --- Shared BitmapData ARGB Pixel Operations (Flash 8 AVM1 + AS3 AVM2) ---
+  function _clampByte(v) {
+    return v <= 0 ? 0 : (v >= 255 ? 255 : (v | 0));
+  }
+
+  function bmdCopyPixels(dstBmd, srcBmd, srcRect, destPt, alphaBmd, alphaPt, mergeAlpha) {
+    if (!dstBmd || dstBmd._disposed || !srcBmd || !srcBmd._isBitmapData || srcBmd._disposed || !srcRect || !destPt) return false;
+    const sx0 = Math.floor(Number(srcRect.x) || 0);
+    const sy0 = Math.floor(Number(srcRect.y) || 0);
+    const sw = Math.floor(Number(srcRect.width) || 0);
+    const sh = Math.floor(Number(srcRect.height) || 0);
+    const dx0 = Math.floor(Number(destPt.x) || 0);
+    const dy0 = Math.floor(Number(destPt.y) || 0);
+    if (sw <= 0 || sh <= 0) return false;
+    const dst = dstBmd._ensurePixels();
+    const rawSrc = srcBmd._ensurePixels();
+    const src = srcBmd === dstBmd ? new Uint32Array(rawSrc) : rawSrc;
+    const hasMask = Boolean(alphaBmd && alphaBmd._isBitmapData && !alphaBmd._disposed);
+    const maskPx = hasMask ? (alphaBmd === dstBmd ? new Uint32Array(dst) : alphaBmd._ensurePixels()) : null;
+    const ax0 = hasMask && alphaPt ? Math.floor(Number(alphaPt.x) || 0) : 0;
+    const ay0 = hasMask && alphaPt ? Math.floor(Number(alphaPt.y) || 0) : 0;
+    const doMerge = Boolean(mergeAlpha);
+    for (let ry = 0; ry < sh; ry++) {
+      const sy = sy0 + ry;
+      const dy = dy0 + ry;
+      if (sy < 0 || sy >= srcBmd.height || dy < 0 || dy >= dstBmd.height) continue;
+      const sRow = sy * srcBmd.width;
+      const dRow = dy * dstBmd.width;
+      const ay = hasMask ? (ay0 + ry) : 0;
+      const aRow = hasMask ? ay * alphaBmd.width : 0;
+      for (let rx = 0; rx < sw; rx++) {
+        const sx = sx0 + rx;
+        const dx = dx0 + rx;
+        if (sx < 0 || sx >= srcBmd.width || dx < 0 || dx >= dstBmd.width) continue;
+        let sp = src[sRow + sx] >>> 0;
+        let sa = (sp >>> 24) & 0xff;
+        if (hasMask) {
+          const ax = ax0 + rx;
+          const ma = (ax >= 0 && ax < alphaBmd.width && ay >= 0 && ay < alphaBmd.height)
+            ? ((maskPx[aRow + ax] >>> 24) & 0xff)
+            : 0;
+          sa = ((sa * ma) / 255) | 0;
+          sp = ((sa << 24) | (sp & 0x00ffffff)) >>> 0;
+        }
+        if (doMerge && sa < 255) {
+          if (sa === 0) continue;
+          const dp = dst[dRow + dx] >>> 0;
+          const inv = 255 - sa;
+          const da = (dp >>> 24) & 0xff;
+          const sr = (sp >>> 16) & 0xff, sg = (sp >>> 8) & 0xff, sb = sp & 0xff;
+          const dr = (dp >>> 16) & 0xff, dg = (dp >>> 8) & 0xff, db = dp & 0xff;
+          const outA = Math.min(255, sa + (((da * inv) / 255) | 0));
+          const r = Math.min(255, (((sr * sa + dr * inv) / 255) | 0));
+          const g = Math.min(255, (((sg * sa + dg * inv) / 255) | 0));
+          const b = Math.min(255, (((sb * sa + db * inv) / 255) | 0));
+          dst[dRow + dx] = (((dstBmd.transparent ? outA : 255) << 24) | (r << 16) | (g << 8) | b) >>> 0;
+        } else {
+          dst[dRow + dx] = dstBmd.transparent ? sp : ((sp | 0xff000000) >>> 0);
+        }
+      }
+    }
+    return true;
+  }
+
+  function bmdColorTransform(bmd, rect, ct) {
+    if (!bmd || bmd._disposed || !rect || !ct) return false;
+    const x0 = Math.max(0, Math.floor(Number(rect.x) || 0));
+    const y0 = Math.max(0, Math.floor(Number(rect.y) || 0));
+    const x1 = Math.min(bmd.width, Math.floor((Number(rect.x) || 0) + (Number(rect.width) || 0)));
+    const y1 = Math.min(bmd.height, Math.floor((Number(rect.y) || 0) + (Number(rect.height) || 0)));
+    if (x1 <= x0 || y1 <= y0) return false;
+    const rm = ct.redMultiplier === undefined ? 1 : Number(ct.redMultiplier);
+    const gm = ct.greenMultiplier === undefined ? 1 : Number(ct.greenMultiplier);
+    const bm = ct.blueMultiplier === undefined ? 1 : Number(ct.blueMultiplier);
+    const am = ct.alphaMultiplier === undefined ? 1 : Number(ct.alphaMultiplier);
+    const ro = Number(ct.redOffset) || 0;
+    const go = Number(ct.greenOffset) || 0;
+    const bo = Number(ct.blueOffset) || 0;
+    const ao = Number(ct.alphaOffset) || 0;
+    const px = bmd._ensurePixels();
+    for (let y = y0; y < y1; y++) {
+      const row = y * bmd.width;
+      for (let x = x0; x < x1; x++) {
+        const c = px[row + x] >>> 0;
+        const a = bmd.transparent ? _clampByte(((c >>> 24) & 0xff) * am + ao) : 255;
+        const r = _clampByte(((c >>> 16) & 0xff) * rm + ro);
+        const g = _clampByte(((c >>> 8) & 0xff) * gm + go);
+        const b = _clampByte((c & 0xff) * bm + bo);
+        px[row + x] = ((a << 24) | (r << 16) | (g << 8) | b) >>> 0;
+      }
+    }
+    return true;
+  }
+
+  function bmdScroll(bmd, dx, dy) {
+    if (!bmd || bmd._disposed) return false;
+    const ix = dx | 0;
+    const iy = dy | 0;
+    if (ix === 0 && iy === 0) return false;
+    const w = bmd.width;
+    const h = bmd.height;
+    const px = bmd._ensurePixels();
+    const copy = new Uint32Array(px);
+    for (let y = 0; y < h; y++) {
+      const sy = y - iy;
+      if (sy < 0 || sy >= h) continue;
+      const dRow = y * w;
+      const sRow = sy * w;
+      for (let x = 0; x < w; x++) {
+        const sx = x - ix;
+        if (sx < 0 || sx >= w) continue;
+        px[dRow + x] = copy[sRow + sx];
+      }
+    }
+    return true;
+  }
+
+  function bmdFloodFill(bmd, x, y, color) {
+    if (!bmd || bmd._disposed) return false;
+    const sx = x | 0;
+    const sy = y | 0;
+    const w = bmd.width;
+    const h = bmd.height;
+    if (sx < 0 || sy < 0 || sx >= w || sy >= h) return false;
+    const px = bmd._ensurePixels();
+    const raw = Number(color) >>> 0;
+    const fill = bmd.transparent ? raw : ((raw | 0xff000000) >>> 0);
+    const target = px[sy * w + sx] >>> 0;
+    if (target === fill) return false;
+    const stack = [sx, sy];
+    while (stack.length > 0) {
+      const cy = stack.pop();
+      const cx = stack.pop();
+      if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
+      const idx = cy * w + cx;
+      if ((px[idx] >>> 0) !== target) continue;
+      let lx = cx;
+      while (lx > 0 && (px[cy * w + lx - 1] >>> 0) === target) lx--;
+      let rx = cx;
+      while (rx + 1 < w && (px[cy * w + rx + 1] >>> 0) === target) rx++;
+      let upSpan = false;
+      let dnSpan = false;
+      for (let i = lx; i <= rx; i++) {
+        px[cy * w + i] = fill;
+        if (cy > 0) {
+          const matchUp = (px[(cy - 1) * w + i] >>> 0) === target;
+          if (matchUp && !upSpan) { stack.push(i, cy - 1); upSpan = true; }
+          else if (!matchUp) upSpan = false;
+        }
+        if (cy + 1 < h) {
+          const matchDn = (px[(cy + 1) * w + i] >>> 0) === target;
+          if (matchDn && !dnSpan) { stack.push(i, cy + 1); dnSpan = true; }
+          else if (!matchDn) dnSpan = false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function bmdNoise(bmd, randomSeed, low, high, channelOptions, grayScale) {
+    if (!bmd || bmd._disposed) return false;
+    const lo = _clampByte(low === undefined ? 0 : Number(low));
+    const hi = Math.max(lo, _clampByte(high === undefined ? 255 : Number(high)));
+    const span = hi - lo + 1;
+    const ch = channelOptions === undefined ? 7 : (Number(channelOptions) | 0);
+    const gray = Boolean(grayScale);
+    let seed = (Number(randomSeed) | 0) || 1;
+    const nextByte = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+      return lo + (((seed >>> 16) & 0x7fff) % span);
+    };
+    const px = bmd._ensurePixels();
+    const n = px.length;
+    for (let i = 0; i < n; i++) {
+      let r = 0, g = 0, b = 0;
+      if (gray) {
+        const v = nextByte();
+        r = g = b = v;
+      } else {
+        if (ch & 1) r = nextByte();
+        if (ch & 2) g = nextByte();
+        if (ch & 4) b = nextByte();
+      }
+      const a = bmd.transparent && (ch & 8) ? nextByte() : 255;
+      px[i] = ((a << 24) | (r << 16) | (g << 8) | b) >>> 0;
+    }
+    return true;
+  }
+
+  function bmdCopyChannel(dstBmd, srcBmd, srcRect, destPt, srcChannel, destChannel) {
+    if (!dstBmd || dstBmd._disposed || !srcBmd || !srcBmd._isBitmapData || srcBmd._disposed || !srcRect || !destPt) return false;
+    const shiftOf = (ch) => (ch === 1 ? 16 : ch === 2 ? 8 : ch === 4 ? 0 : ch === 8 ? 24 : -1);
+    const sShift = shiftOf(Number(srcChannel) | 0);
+    const dShift = shiftOf(Number(destChannel) | 0);
+    if (sShift < 0 || dShift < 0) return false;
+    const sx0 = Math.floor(Number(srcRect.x) || 0);
+    const sy0 = Math.floor(Number(srcRect.y) || 0);
+    const sw = Math.floor(Number(srcRect.width) || 0);
+    const sh = Math.floor(Number(srcRect.height) || 0);
+    const dx0 = Math.floor(Number(destPt.x) || 0);
+    const dy0 = Math.floor(Number(destPt.y) || 0);
+    if (sw <= 0 || sh <= 0) return false;
+    const dst = dstBmd._ensurePixels();
+    const rawSrc = srcBmd._ensurePixels();
+    const src = srcBmd === dstBmd ? new Uint32Array(rawSrc) : rawSrc;
+    const clearMask = (~(0xff << dShift)) >>> 0;
+    for (let ry = 0; ry < sh; ry++) {
+      const sy = sy0 + ry;
+      const dy = dy0 + ry;
+      if (sy < 0 || sy >= srcBmd.height || dy < 0 || dy >= dstBmd.height) continue;
+      const sRow = sy * srcBmd.width;
+      const dRow = dy * dstBmd.width;
+      for (let rx = 0; rx < sw; rx++) {
+        const sx = sx0 + rx;
+        const dx = dx0 + rx;
+        if (sx < 0 || sx >= srcBmd.width || dx < 0 || dx >= dstBmd.width) continue;
+        const val = (src[sRow + sx] >>> sShift) & 0xff;
+        const out = ((dst[dRow + dx] & clearMask) | (val << dShift)) >>> 0;
+        dst[dRow + dx] = dstBmd.transparent ? out : ((out | 0xff000000) >>> 0);
+      }
+    }
+    return true;
+  }
+
+  function bmdThreshold(dstBmd, srcBmd, srcRect, destPt, op, threshold, color, mask, copySource) {
+    if (!dstBmd || dstBmd._disposed || !srcBmd || !srcBmd._isBitmapData || srcBmd._disposed || !srcRect || !destPt) return 0;
+    const sx0 = Math.floor(Number(srcRect.x) || 0);
+    const sy0 = Math.floor(Number(srcRect.y) || 0);
+    const sw = Math.floor(Number(srcRect.width) || 0);
+    const sh = Math.floor(Number(srcRect.height) || 0);
+    const dx0 = Math.floor(Number(destPt.x) || 0);
+    const dy0 = Math.floor(Number(destPt.y) || 0);
+    if (sw <= 0 || sh <= 0) return 0;
+    const dst = dstBmd._ensurePixels();
+    const rawSrc = srcBmd._ensurePixels();
+    const src = srcBmd === dstBmd ? new Uint32Array(rawSrc) : rawSrc;
+    const m = mask === undefined ? 0xffffffff : (Number(mask) >>> 0);
+    const th = ((Number(threshold) >>> 0) & m) >>> 0;
+    const repRaw = Number(color) >>> 0;
+    const rep = dstBmd.transparent ? repRaw : ((repRaw | 0xff000000) >>> 0);
+    const doCopy = Boolean(copySource);
+    let hits = 0;
+    for (let ry = 0; ry < sh; ry++) {
+      const sy = sy0 + ry;
+      const dy = dy0 + ry;
+      if (sy < 0 || sy >= srcBmd.height || dy < 0 || dy >= dstBmd.height) continue;
+      const sRow = sy * srcBmd.width;
+      const dRow = dy * dstBmd.width;
+      for (let rx = 0; rx < sw; rx++) {
+        const sx = sx0 + rx;
+        const dx = dx0 + rx;
+        if (sx < 0 || sx >= srcBmd.width || dx < 0 || dx >= dstBmd.width) continue;
+        const sp = src[sRow + sx] >>> 0;
+        const lhs = (sp & m) >>> 0;
+        let pass = false;
+        if (op === '<') pass = lhs < th;
+        else if (op === '<=') pass = lhs <= th;
+        else if (op === '>') pass = lhs > th;
+        else if (op === '>=') pass = lhs >= th;
+        else if (op === '==') pass = lhs === th;
+        else if (op === '!=') pass = lhs !== th;
+        if (pass) {
+          dst[dRow + dx] = rep;
+          hits++;
+        } else if (doCopy) {
+          dst[dRow + dx] = dstBmd.transparent ? sp : ((sp | 0xff000000) >>> 0);
+        }
+      }
+    }
+    return hits;
+  }
+
+  function bmdGetColorBoundsRect(bmd, mask, color, findColor, RectCtor) {
+    const mkRect = (x, y, w, h) => (RectCtor ? new RectCtor(x, y, w, h) : { x, y, width: w, height: h });
+    if (!bmd || bmd._disposed) return mkRect(0, 0, 0, 0);
+    const m = Number(mask) >>> 0;
+    const target = ((Number(color) >>> 0) & m) >>> 0;
+    const wantMatch = findColor === undefined ? true : Boolean(findColor);
+    let minX = bmd.width, minY = bmd.height, maxX = -1, maxY = -1;
+    for (let y = 0; y < bmd.height; y++) {
+      for (let x = 0; x < bmd.width; x++) {
+        const v = (bmd.getPixel32(x, y) & m) >>> 0;
+        if (wantMatch ? v === target : v !== target) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX) return mkRect(0, 0, 0, 0);
+    return mkRect(minX, minY, maxX - minX + 1, maxY - minY + 1);
+  }
+
+  function bmdHitTest(bmd, firstPt, firstAlpha, secondObj, secondPt, secondAlpha) {
+    if (!bmd || bmd._disposed || !firstPt || !secondObj) return false;
+    const fx = Math.floor(Number(firstPt.x) || 0);
+    const fy = Math.floor(Number(firstPt.y) || 0);
+    const a1 = Number(firstAlpha) >>> 0;
+    if (secondObj._isBitmapData && !secondObj._disposed) {
+      const sx = secondPt ? Math.floor(Number(secondPt.x) || 0) : 0;
+      const sy = secondPt ? Math.floor(Number(secondPt.y) || 0) : 0;
+      const a2 = secondAlpha === undefined ? 1 : (Number(secondAlpha) >>> 0);
+      const x0 = Math.max(fx, sx);
+      const y0 = Math.max(fy, sy);
+      const x1 = Math.min(fx + bmd.width, sx + secondObj.width);
+      const y1 = Math.min(fy + bmd.height, sy + secondObj.height);
+      for (let wy = y0; wy < y1; wy++) {
+        for (let wx = x0; wx < x1; wx++) {
+          if (((bmd.getPixel32(wx - fx, wy - fy) >>> 24) & 0xff) >= a1 &&
+              ((secondObj.getPixel32(wx - sx, wy - sy) >>> 24) & 0xff) >= a2) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+    if (typeof secondObj.width === 'number' && typeof secondObj.height === 'number') {
+      const x0 = Math.max(0, Math.floor(secondObj.x || 0) - fx);
+      const y0 = Math.max(0, Math.floor(secondObj.y || 0) - fy);
+      const x1 = Math.min(bmd.width, Math.ceil((secondObj.x || 0) + secondObj.width) - fx);
+      const y1 = Math.min(bmd.height, Math.ceil((secondObj.y || 0) + secondObj.height) - fy);
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          if (((bmd.getPixel32(x, y) >>> 24) & 0xff) >= a1) return true;
+        }
+      }
+      return false;
+    }
+    const px = Math.floor(Number(secondObj.x) || 0) - fx;
+    const py = Math.floor(Number(secondObj.y) || 0) - fy;
+    if (px < 0 || py < 0 || px >= bmd.width || py >= bmd.height) return false;
+    return ((bmd.getPixel32(px, py) >>> 24) & 0xff) >= a1;
   }
 
   const shared = {
@@ -1835,6 +2527,16 @@
     bytesToBase64,
     pngCrc32: _pngCrc32,
     encodeRgbaToPngDataUrl,
+    createFlashGeomPrimitives,
+    bmdCopyPixels,
+    bmdColorTransform,
+    bmdScroll,
+    bmdFloodFill,
+    bmdNoise,
+    bmdCopyChannel,
+    bmdThreshold,
+    bmdGetColorBoundsRect,
+    bmdHitTest,
     ADPCM_STEP_TABLE,
     decodeSwfAdpcm,
     parseMpegAudioFrameHeader,
@@ -1846,6 +2548,7 @@
     applyBlendMode,
     populateClipPathFromSvg,
     CODE_TO_FLASH_KEY,
+    KEY_NAME_TO_FLASH_KEY,
     mapEventKeyToFlashCode,
     installPrototypeMethods,
     compileSvgPathForHitTest,

@@ -1713,6 +1713,9 @@
         key: payload && payload.key,
         code: payload && payload.code,
         keyCode: payload && payload.keyCode,
+        shiftKey: Boolean(payload && payload.shiftKey),
+        ctrlKey: Boolean(payload && payload.ctrlKey),
+        altKey: Boolean(payload && payload.altKey),
       });
     }
 
@@ -2274,7 +2277,7 @@
       AS3Sprite,
       AS3MovieClip,
       AS3Shape,
-      AS3BitmapData,
+      AS3BitmapData: NS.AS3BitmapData,
       AS3Bitmap,
       AS3Loader,
       AS3TextField,

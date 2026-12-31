@@ -122,30 +122,54 @@ function makePngChunk(type: string, data: Uint8Array): Uint8Array {
   return chunk;
 }
 
-/**
- * Encodes an RGBA pixel buffer into a standard W3C PNG data URI with zero dependencies.
- */
-export function encodeRgbaToPngDataUri(width: number, height: number, rgba: Uint8Array): string {
-  const stride = width * 4;
-  const raw = new Uint8Array((stride + 1) * height);
-  for (let y = 0; y < height; y++) {
-    const rowOff = y * (stride + 1);
-    raw[rowOff] = 0; // PNG filter type 0 (None)
-    raw.set(rgba.subarray(y * stride, (y + 1) * stride), rowOff + 1);
-  }
+const PNG_LEN_BASE = [
+  3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
+  35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258,
+];
+const PNG_LEN_EXTRA = [
+  0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
+  3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+];
+const PNG_DIST_BASE = [
+  1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
+  257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+];
+const PNG_DIST_EXTRA = [
+  0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6,
+  7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13,
+];
 
-  // Wrap raw scanlines in valid stored (uncompressed) zlib stream
+function revBits(v: number, n: number): number {
+  let r = 0;
+  for (let i = 0; i < n; i++) {
+    r = (r << 1) | (v & 1);
+    v >>>= 1;
+  }
+  return r;
+}
+
+const PNG_LIT_REV = new Uint16Array(286);
+const PNG_LIT_LEN = new Uint8Array(286);
+const PNG_DIST_REV = new Uint8Array(30);
+(() => {
+  for (let s = 0; s <= 143; s++) { PNG_LIT_REV[s] = revBits(0x30 + s, 8); PNG_LIT_LEN[s] = 8; }
+  for (let s = 144; s <= 255; s++) { PNG_LIT_REV[s] = revBits(0x190 + (s - 144), 9); PNG_LIT_LEN[s] = 9; }
+  for (let s = 256; s <= 279; s++) { PNG_LIT_REV[s] = revBits(s - 256, 7); PNG_LIT_LEN[s] = 7; }
+  for (let s = 280; s <= 285; s++) { PNG_LIT_REV[s] = revBits(0xc0 + (s - 280), 8); PNG_LIT_LEN[s] = 8; }
+  for (let d = 0; d < 30; d++) PNG_DIST_REV[d] = revBits(d, 5);
+})();
+
+function deflateStoredZlib(raw: Uint8Array, adler: number): Uint8Array {
   const maxBlock = 65535;
   const numBlocks = Math.max(1, Math.ceil(raw.length / maxBlock));
   const zlibBuf = new Uint8Array(2 + raw.length + numBlocks * 5 + 4);
   let zp = 0;
-  zlibBuf[zp++] = 0x78; // CMF (deflate, 32K window)
-  zlibBuf[zp++] = 0x01; // FLG (no dict, fastest)
+  zlibBuf[zp++] = 0x78;
+  zlibBuf[zp++] = 0x01;
   let rp = 0;
   for (let b = 0; b < numBlocks; b++) {
     const len = Math.min(maxBlock, raw.length - rp);
-    const isFinal = b === numBlocks - 1 ? 1 : 0;
-    zlibBuf[zp++] = isFinal;
+    zlibBuf[zp++] = b === numBlocks - 1 ? 1 : 0;
     zlibBuf[zp++] = len & 0xff;
     zlibBuf[zp++] = (len >>> 8) & 0xff;
     const nlen = (~len) & 0xffff;
@@ -155,7 +179,111 @@ export function encodeRgbaToPngDataUri(width: number, height: number, rgba: Uint
     zp += len;
     rp += len;
   }
-  writeU32BE(zlibBuf, zp, adler32(raw));
+  writeU32BE(zlibBuf, zp, adler);
+  return zlibBuf;
+}
+
+function deflatePngScanlinesZlib(raw: Uint8Array, rowBytes: number): Uint8Array {
+  const n = raw.length;
+  const adler = adler32(raw);
+  const maxCap = n + 32;
+  const z = new Uint8Array(maxCap + 6);
+  z[0] = 0x78;
+  z[1] = 0x01;
+  let zp = 2;
+  let bitBuf = 0;
+  let bitCnt = 0;
+  let overflow = false;
+
+  const writeBits = (val: number, cnt: number) => {
+    bitBuf |= (val << bitCnt);
+    bitCnt += cnt;
+    while (bitCnt >= 8) {
+      if (zp >= maxCap) {
+        overflow = true;
+        return;
+      }
+      z[zp++] = bitBuf & 0xff;
+      bitBuf >>>= 8;
+      bitCnt -= 8;
+    }
+  };
+
+  // BFINAL=1, BTYPE=01 (fixed Huffman) -> 3 bits: 0b011
+  writeBits(3, 3);
+
+  const probes = rowBytes > 4 && rowBytes <= 32768 ? [1, 4, rowBytes] : [1, 4];
+  let i = 0;
+  while (i < n && !overflow) {
+    let bestLen = 0;
+    let bestDist = 0;
+    const maxLen = Math.min(258, n - i);
+    if (maxLen >= 3) {
+      for (let pi = 0; pi < probes.length; pi++) {
+        const dist = probes[pi];
+        if (dist > i || dist > 32768) continue;
+        const src = i - dist;
+        if (raw[src] !== raw[i] || raw[src + 1] !== raw[i + 1] || raw[src + 2] !== raw[i + 2]) continue;
+        let mLen = 3;
+        while (mLen < maxLen && raw[src + mLen] === raw[i + mLen]) mLen++;
+        if (mLen > bestLen) {
+          bestLen = mLen;
+          bestDist = dist;
+          if (bestLen === maxLen) break;
+        }
+      }
+    }
+    if (bestLen >= 3) {
+      let li = 28;
+      if (bestLen < 258) {
+        li = 0;
+        while (li < 27 && bestLen >= PNG_LEN_BASE[li + 1]) li++;
+      }
+      const lSym = 257 + li;
+      writeBits(PNG_LIT_REV[lSym], PNG_LIT_LEN[lSym]);
+      if (PNG_LEN_EXTRA[li] > 0) writeBits(bestLen - PNG_LEN_BASE[li], PNG_LEN_EXTRA[li]);
+
+      let di = 0;
+      while (di < 29 && bestDist >= PNG_DIST_BASE[di + 1]) di++;
+      writeBits(PNG_DIST_REV[di], 5);
+      if (PNG_DIST_EXTRA[di] > 0) writeBits(bestDist - PNG_DIST_BASE[di], PNG_DIST_EXTRA[di]);
+      i += bestLen;
+    } else {
+      const b = raw[i++];
+      writeBits(PNG_LIT_REV[b], PNG_LIT_LEN[b]);
+    }
+  }
+
+  if (!overflow) {
+    writeBits(PNG_LIT_REV[256], PNG_LIT_LEN[256]);
+    if (bitCnt > 0) {
+      if (zp >= maxCap) overflow = true;
+      else z[zp++] = bitBuf & 0xff;
+    }
+  }
+
+  if (overflow || zp >= n + 5) {
+    return deflateStoredZlib(raw, adler);
+  }
+  writeU32BE(z, zp, adler);
+  return z.subarray(0, zp + 4);
+}
+
+/**
+ * Encodes an RGBA pixel buffer into a standard W3C PNG data URI with zero dependencies
+ * using fast RFC 1951 fixed-Huffman scanline compression.
+ */
+export function encodeRgbaToPngDataUri(width: number, height: number, rgba: Uint8Array): string {
+  const stride = width * 4;
+  const rowBytes = stride + 1;
+  const raw = new Uint8Array(rowBytes * height);
+  for (let y = 0; y < height; y++) {
+    const rowOff = y * rowBytes;
+    raw[rowOff] = 0; // PNG filter type 0 (None)
+    raw.set(rgba.subarray(y * stride, (y + 1) * stride), rowOff + 1);
+  }
+
+  const zlibBuf = deflatePngScanlinesZlib(raw, rowBytes);
 
   const ihdr = new Uint8Array(13);
   writeU32BE(ihdr, 0, width);

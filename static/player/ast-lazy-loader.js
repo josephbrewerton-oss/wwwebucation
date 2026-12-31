@@ -427,8 +427,9 @@
     return global.ASTAVM1Runtime || null;
   }
 
-  async function ensureAvm2Vm() {
-    await loadKeys([
+  async function ensureAvm2Vm(opts) {
+    const skipBitmapData = Boolean(opts && opts.skipBitmapData);
+    const keys = [
       'eventBus',
       'audioSynth',
       'swfShared',
@@ -437,12 +438,16 @@
       'avm2Types',
       'avm2Data',
       'avm2Display',
-      'avm2BitmapData',
-      'avm2Builtins',
-      'avm2Exec',
-      'avm2Vm',
-    ]);
+    ];
+    if (!skipBitmapData) keys.push('avm2BitmapData');
+    keys.push('avm2Builtins', 'avm2Exec', 'avm2Vm');
+    await loadKeys(keys);
     return global.ASTAVM2Runtime || null;
+  }
+
+  async function ensureAvm2BitmapData() {
+    await loadKeys(['avm2BitmapData']);
+    return (global.__AST_AVM2__ && global.__AST_AVM2__.AS3BitmapData) || null;
   }
 
   async function ensurePico8Vm() {
@@ -506,6 +511,7 @@
     ensureEventBus,
     ensureAvm1Vm,
     ensureAvm2Vm,
+    ensureAvm2BitmapData,
     ensurePico8Vm,
     ensureBbcVm,
     ensureBbc6502,

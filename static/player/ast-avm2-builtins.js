@@ -69,7 +69,6 @@
     AS3MovieClip,
     AS3SimpleButton,
     AS3TextField,
-    AS3BitmapData,
     AS3Bitmap,
     AS3LoaderInfo,
     AS3Loader,
@@ -344,7 +343,10 @@
       this._registerBuiltin('flash.display.SimpleButton', function (u, o, d, h) { return new AS3SimpleButton(self, u, o, d, h); }, {}, 'flash.display.InteractiveObject');
       this._registerBuiltin('flash.display.Stage', function () { return self.stage; }, {}, 'flash.display.DisplayObjectContainer');
       this._registerBuiltin('flash.display.Graphics', function () { return new AS3Graphics(null); }, {});
-      this._registerBuiltin('flash.display.BitmapData', function (w, h, tr, fc) { return new AS3BitmapData(w, h, tr, fc); }, {});
+      this._registerBuiltin('flash.display.BitmapData', function (w, h, tr, fc) {
+        const Ctor = NS.AS3BitmapData;
+        return Ctor ? new Ctor(w, h, tr, fc) : null;
+      }, {});
       this._registerBuiltin('flash.display.Bitmap', function (bmd, ps, sm) { return new AS3Bitmap(self, bmd, ps, sm); }, {}, 'flash.display.DisplayObject');
       this._registerBuiltin('flash.display.Loader', function () { return new AS3Loader(self); }, {}, 'flash.display.DisplayObjectContainer');
       this._registerBuiltin('flash.display.LoaderInfo', function () { return new BaseDispatcher(); }, {}, 'flash.events.EventDispatcher');
@@ -1050,10 +1052,12 @@
         const bh = args && args.length > 1 && Number(args[1]) > 0 ? Number(args[1]) : (bmEntry ? bmEntry.h : 1);
         const tr = args && args.length > 2 ? Boolean(args[2]) : true;
         const fc = args && args.length > 3 ? Number(args[3]) : 0xffffffff;
-        obj = new AS3BitmapData(bw, bh, tr, fc, bmEntry);
+        const BmdCtor = NS.AS3BitmapData;
+        obj = BmdCtor ? new BmdCtor(bw, bh, tr, fc, bmEntry) : { width: bw, height: bh, transparent: tr };
       } else if (nativeAncestor && (nativeAncestor.qname === 'flash.display.Bitmap' || nativeAncestor.qname === 'mx.core.BitmapAsset')) {
         const bmEntry = clsDesc.symbolCharId > 0 && this.program.bm ? this.program.bm[clsDesc.symbolCharId] : null;
-        const bmdArg = (args && args[0]) || (bmEntry ? new AS3BitmapData(bmEntry.w || 1, bmEntry.h || 1, true, 0xffffffff, bmEntry) : null);
+        const BmdCtor = NS.AS3BitmapData;
+        const bmdArg = (args && args[0]) || (bmEntry && BmdCtor ? new BmdCtor(bmEntry.w || 1, bmEntry.h || 1, true, 0xffffffff, bmEntry) : null);
         obj = new AS3Bitmap(this, bmdArg, args && args[1], args && args[2]);
       } else if (nativeAncestor && (nativeAncestor.qname === 'flash.media.Sound' || nativeAncestor.qname === 'mx.core.SoundAsset')) {
         obj = new AS3Sound(this, clsDesc.symbolCharId || 0);
@@ -1233,7 +1237,7 @@
       if (val instanceof AS3Loader) return this._classes.get('flash.display.Loader') || null;
       if (val instanceof AS3Sprite) return this._classes.get('flash.display.Sprite') || null;
       if (val instanceof AS3Bitmap) return this._classes.get('flash.display.Bitmap') || null;
-      if (val instanceof AS3BitmapData) return this._classes.get('flash.display.BitmapData') || null;
+      if (NS.AS3BitmapData && val instanceof NS.AS3BitmapData) return this._classes.get('flash.display.BitmapData') || null;
       if (val instanceof AS3SimpleButton) return this._classes.get('flash.display.SimpleButton') || null;
       if (val instanceof AS3TextField) return this._classes.get('flash.text.TextField') || null;
       if (val instanceof AS3Shape) return this._classes.get('flash.display.Shape') || null;
@@ -1822,7 +1826,7 @@
           receiver instanceof AS3TextField ||
           receiver instanceof AS3ByteArray ||
           receiver instanceof AS3Sound ||
-          receiver instanceof AS3BitmapData
+          (NS.AS3BitmapData && receiver instanceof NS.AS3BitmapData)
         )) {
           const clsLabel = (receiver.constructor && receiver.constructor.name)
             ? receiver.constructor.name.replace(/^AS3/, 'flash.')

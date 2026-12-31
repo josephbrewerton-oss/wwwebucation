@@ -859,114 +859,14 @@
         return pkg;
       };
       const rgbHex = (c) => '#' + ((Number(c) || 0) & 0xffffff).toString(16).padStart(6, '0');
+      const sharedGeom = S && typeof S.createFlashGeomPrimitives === 'function'
+        ? S.createFlashGeomPrimitives()
+        : null;
       const flashGeom = {
-        Point: function Point(x, y) {
-          this.x = Number(x) || 0;
-          this.y = Number(y) || 0;
-          this.clone = () => new flashGeom.Point(this.x, this.y);
-          this.offset = (dx, dy) => { this.x += Number(dx) || 0; this.y += Number(dy) || 0; };
-          this.equals = (p) => Boolean(p && Number(p.x) === this.x && Number(p.y) === this.y);
-          return this;
-        },
-        Rectangle: function Rectangle(x, y, width, height) {
-          this.x = Number(x) || 0;
-          this.y = Number(y) || 0;
-          this.width = Number(width) || 0;
-          this.height = Number(height) || 0;
-          this.clone = () => new flashGeom.Rectangle(this.x, this.y, this.width, this.height);
-          this.isEmpty = () => this.width <= 0 || this.height <= 0;
-          this.contains = (px, py) => px >= this.x && px < this.x + this.width && py >= this.y && py < this.y + this.height;
-          return this;
-        },
-        Matrix: function Matrix(a, b, c, d, tx, ty) {
-          this.a = a === undefined ? 1 : Number(a);
-          this.b = b === undefined ? 0 : Number(b);
-          this.c = c === undefined ? 0 : Number(c);
-          this.d = d === undefined ? 1 : Number(d);
-          this.tx = tx === undefined ? 0 : Number(tx);
-          this.ty = ty === undefined ? 0 : Number(ty);
-          this.identity = () => { this.a = 1; this.b = 0; this.c = 0; this.d = 1; this.tx = 0; this.ty = 0; };
-          this.clone = () => new flashGeom.Matrix(this.a, this.b, this.c, this.d, this.tx, this.ty);
-          this.translate = (dx, dy) => { this.tx += Number(dx) || 0; this.ty += Number(dy) || 0; };
-          this.scale = (sx, sy) => {
-            const fx = Number(sx) || 0;
-            const fy = Number(sy) || 0;
-            this.a *= fx; this.c *= fx; this.tx *= fx;
-            this.b *= fy; this.d *= fy; this.ty *= fy;
-          };
-          this.rotate = (rad) => {
-            const cos = Math.cos(Number(rad) || 0);
-            const sin = Math.sin(Number(rad) || 0);
-            const a0 = this.a, b0 = this.b, c0 = this.c, d0 = this.d, tx0 = this.tx, ty0 = this.ty;
-            this.a = a0 * cos - b0 * sin;
-            this.b = a0 * sin + b0 * cos;
-            this.c = c0 * cos - d0 * sin;
-            this.d = c0 * sin + d0 * cos;
-            this.tx = tx0 * cos - ty0 * sin;
-            this.ty = tx0 * sin + ty0 * cos;
-          };
-          this.concat = (m) => {
-            if (!m) return;
-            const a0 = this.a, b0 = this.b, c0 = this.c, d0 = this.d, tx0 = this.tx, ty0 = this.ty;
-            this.a = a0 * m.a + b0 * m.c;
-            this.b = a0 * m.b + b0 * m.d;
-            this.c = c0 * m.a + d0 * m.c;
-            this.d = c0 * m.b + d0 * m.d;
-            this.tx = tx0 * m.a + ty0 * m.c + m.tx;
-            this.ty = tx0 * m.b + ty0 * m.d + m.ty;
-          };
-          this.invert = () => {
-            const det = this.a * this.d - this.b * this.c;
-            if (!Number.isFinite(det) || Math.abs(det) < 1e-12) { this.identity(); return; }
-            const a0 = this.a, b0 = this.b, c0 = this.c, d0 = this.d, tx0 = this.tx, ty0 = this.ty;
-            this.a = d0 / det;
-            this.b = -b0 / det;
-            this.c = -c0 / det;
-            this.d = a0 / det;
-            this.tx = (c0 * ty0 - d0 * tx0) / det;
-            this.ty = (b0 * tx0 - a0 * ty0) / det;
-          };
-          this.transformPoint = (pt) => {
-            const px = pt ? (Number(pt.x) || 0) : 0;
-            const py = pt ? (Number(pt.y) || 0) : 0;
-            return new flashGeom.Point(this.a * px + this.c * py + this.tx, this.b * px + this.d * py + this.ty);
-          };
-          return this;
-        },
-        ColorTransform: function ColorTransform(rm, gm, bm, am, ro, go, bo, ao) {
-          this.redMultiplier = rm === undefined ? 1 : Number(rm);
-          this.greenMultiplier = gm === undefined ? 1 : Number(gm);
-          this.blueMultiplier = bm === undefined ? 1 : Number(bm);
-          this.alphaMultiplier = am === undefined ? 1 : Number(am);
-          this.redOffset = Number(ro) || 0;
-          this.greenOffset = Number(go) || 0;
-          this.blueOffset = Number(bo) || 0;
-          this.alphaOffset = Number(ao) || 0;
-          this.concat = (second) => {
-            if (!second) return;
-            this.redOffset += this.redMultiplier * (Number(second.redOffset) || 0);
-            this.greenOffset += this.greenMultiplier * (Number(second.greenOffset) || 0);
-            this.blueOffset += this.blueMultiplier * (Number(second.blueOffset) || 0);
-            this.alphaOffset += this.alphaMultiplier * (Number(second.alphaOffset) || 0);
-            this.redMultiplier *= second.redMultiplier === undefined ? 1 : Number(second.redMultiplier);
-            this.greenMultiplier *= second.greenMultiplier === undefined ? 1 : Number(second.greenMultiplier);
-            this.blueMultiplier *= second.blueMultiplier === undefined ? 1 : Number(second.blueMultiplier);
-            this.alphaMultiplier *= second.alphaMultiplier === undefined ? 1 : Number(second.alphaMultiplier);
-          };
-          Object.defineProperty(this, 'rgb', {
-            enumerable: true,
-            configurable: true,
-            get: () => ((((this.redOffset | 0) & 0xff) << 16) | (((this.greenOffset | 0) & 0xff) << 8) | ((this.blueOffset | 0) & 0xff)) >>> 0,
-            set: (v) => {
-              const u = (Number(v) || 0) >>> 0;
-              this.redMultiplier = 0; this.greenMultiplier = 0; this.blueMultiplier = 0;
-              this.redOffset = (u >>> 16) & 0xff;
-              this.greenOffset = (u >>> 8) & 0xff;
-              this.blueOffset = u & 0xff;
-            },
-          });
-          return this;
-        },
+        Point: sharedGeom ? sharedGeom.Point : function Point(x, y) { this.x = Number(x) || 0; this.y = Number(y) || 0; return this; },
+        Rectangle: sharedGeom ? sharedGeom.Rectangle : function Rectangle(x, y, width, height) { this.x = Number(x) || 0; this.y = Number(y) || 0; this.width = Number(width) || 0; this.height = Number(height) || 0; return this; },
+        Matrix: sharedGeom ? sharedGeom.Matrix : function Matrix(a, b, c, d, tx, ty) { this.a = a === undefined ? 1 : Number(a); this.b = Number(b) || 0; this.c = Number(c) || 0; this.d = d === undefined ? 1 : Number(d); this.tx = Number(tx) || 0; this.ty = Number(ty) || 0; return this; },
+        ColorTransform: sharedGeom ? sharedGeom.ColorTransform : function ColorTransform(rm, gm, bm, am, ro, go, bo, ao) { this.redMultiplier = rm === undefined ? 1 : Number(rm); this.greenMultiplier = gm === undefined ? 1 : Number(gm); this.blueMultiplier = bm === undefined ? 1 : Number(bm); this.alphaMultiplier = am === undefined ? 1 : Number(am); this.redOffset = Number(ro) || 0; this.greenOffset = Number(go) || 0; this.blueOffset = Number(bo) || 0; this.alphaOffset = Number(ao) || 0; return this; },
         Transform: function Transform(mc) {
           const target = typeof mc === 'string'
             ? (vm._resolveTargetPath(mc, vm.rootClip) || null)
@@ -1135,6 +1035,10 @@
         this._dirty = true;
         this._dataUrl = null;
         this._rev++;
+        if (this._locked) {
+          this._pendingNotify = true;
+          return;
+        }
         if (this._owners) {
           this._owners.forEach((clip) => {
             if (clip && !clip._removed && typeof clip._markSvgDirty === 'function') {
@@ -1143,10 +1047,28 @@
           });
         }
       };
+      AVM1BitmapData.prototype.lock = function () {
+        this._locked = true;
+      };
+      AVM1BitmapData.prototype.unlock = function () {
+        this._locked = false;
+        if (this._pendingNotify) {
+          this._pendingNotify = false;
+          if (this._owners) {
+            this._owners.forEach((clip) => {
+              if (clip && !clip._removed && typeof clip._markSvgDirty === 'function') {
+                clip._markSvgDirty();
+              }
+            });
+          }
+        }
+      };
       AVM1BitmapData.prototype.dispose = function () {
         this._pixels = null;
         this._dataUrl = null;
         this._disposed = true;
+        this._locked = false;
+        this._pendingNotify = false;
         this.width = 0;
         this.height = 0;
         this._rev++;
@@ -1206,152 +1128,66 @@
         this._touch();
       };
       AVM1BitmapData.prototype.copyPixels = function (srcBmd, srcRect, destPt, alphaBmd, alphaPt, mergeAlpha) {
-        if (this._disposed || !srcBmd || !srcBmd._isBitmapData || srcBmd._disposed || !srcRect || !destPt) return;
-        const sx0 = Math.floor(Number(srcRect.x) || 0);
-        const sy0 = Math.floor(Number(srcRect.y) || 0);
-        const sw = Math.floor(Number(srcRect.width) || 0);
-        const sh = Math.floor(Number(srcRect.height) || 0);
-        const dx0 = Math.floor(Number(destPt.x) || 0);
-        const dy0 = Math.floor(Number(destPt.y) || 0);
-        if (sw <= 0 || sh <= 0) return;
-        const dst = this._ensurePixels();
-        const rawSrc = srcBmd._ensurePixels();
-        const src = srcBmd === this ? new Uint32Array(rawSrc) : rawSrc;
-        const hasMask = Boolean(alphaBmd && alphaBmd._isBitmapData && !alphaBmd._disposed);
-        const maskPx = hasMask ? (alphaBmd === this ? new Uint32Array(dst) : alphaBmd._ensurePixels()) : null;
-        const ax0 = hasMask && alphaPt ? Math.floor(Number(alphaPt.x) || 0) : 0;
-        const ay0 = hasMask && alphaPt ? Math.floor(Number(alphaPt.y) || 0) : 0;
-        const doMerge = Boolean(mergeAlpha);
-        for (let ry = 0; ry < sh; ry++) {
-          const sy = sy0 + ry;
-          const dy = dy0 + ry;
-          if (sy < 0 || sy >= srcBmd.height || dy < 0 || dy >= this.height) continue;
-          const sRow = sy * srcBmd.width;
-          const dRow = dy * this.width;
-          const ay = hasMask ? (ay0 + ry) : 0;
-          const aRow = hasMask ? ay * alphaBmd.width : 0;
-          for (let rx = 0; rx < sw; rx++) {
-            const sx = sx0 + rx;
-            const dx = dx0 + rx;
-            if (sx < 0 || sx >= srcBmd.width || dx < 0 || dx >= this.width) continue;
-            let sp = src[sRow + sx] >>> 0;
-            let sa = (sp >>> 24) & 0xff;
-            if (hasMask) {
-              const ax = ax0 + rx;
-              const ma = (ax >= 0 && ax < alphaBmd.width && ay >= 0 && ay < alphaBmd.height)
-                ? ((maskPx[aRow + ax] >>> 24) & 0xff)
-                : 0;
-              sa = ((sa * ma) / 255) | 0;
-              sp = ((sa << 24) | (sp & 0x00ffffff)) >>> 0;
-            }
-            if (doMerge && sa < 255) {
-              if (sa === 0) continue;
-              const dp = dst[dRow + dx] >>> 0;
-              const inv = 255 - sa;
-              const da = (dp >>> 24) & 0xff;
-              const sr = (sp >>> 16) & 0xff, sg = (sp >>> 8) & 0xff, sb = sp & 0xff;
-              const dr = (dp >>> 16) & 0xff, dg = (dp >>> 8) & 0xff, db = dp & 0xff;
-              const outA = Math.min(255, sa + (((da * inv) / 255) | 0));
-              const r = Math.min(255, (((sr * sa + dr * inv) / 255) | 0));
-              const g = Math.min(255, (((sg * sa + dg * inv) / 255) | 0));
-              const b = Math.min(255, (((sb * sa + db * inv) / 255) | 0));
-              dst[dRow + dx] = (((this.transparent ? outA : 255) << 24) | (r << 16) | (g << 8) | b) >>> 0;
-            } else {
-              dst[dRow + dx] = this.transparent ? sp : ((sp | 0xff000000) >>> 0);
-            }
-          }
+        if (S && S.bmdCopyPixels(this, srcBmd, srcRect, destPt, alphaBmd, alphaPt, mergeAlpha)) {
+          this._touch();
         }
-        this._touch();
       };
       AVM1BitmapData.prototype.colorTransform = function (rect, ct) {
-        if (this._disposed || !rect || !ct) return;
-        const x0 = Math.max(0, Math.floor(Number(rect.x) || 0));
-        const y0 = Math.max(0, Math.floor(Number(rect.y) || 0));
-        const x1 = Math.min(this.width, Math.floor((Number(rect.x) || 0) + (Number(rect.width) || 0)));
-        const y1 = Math.min(this.height, Math.floor((Number(rect.y) || 0) + (Number(rect.height) || 0)));
-        if (x1 <= x0 || y1 <= y0) return;
-        const rm = ct.redMultiplier === undefined ? 1 : Number(ct.redMultiplier);
-        const gm = ct.greenMultiplier === undefined ? 1 : Number(ct.greenMultiplier);
-        const bm = ct.blueMultiplier === undefined ? 1 : Number(ct.blueMultiplier);
-        const am = ct.alphaMultiplier === undefined ? 1 : Number(ct.alphaMultiplier);
-        const ro = Number(ct.redOffset) || 0;
-        const go = Number(ct.greenOffset) || 0;
-        const bo = Number(ct.blueOffset) || 0;
-        const ao = Number(ct.alphaOffset) || 0;
-        const clampB = (v) => (v <= 0 ? 0 : (v >= 255 ? 255 : (v | 0)));
-        const px = this._ensurePixels();
-        for (let y = y0; y < y1; y++) {
-          const row = y * this.width;
-          for (let x = x0; x < x1; x++) {
-            const c = px[row + x] >>> 0;
-            const a = this.transparent ? clampB(((c >>> 24) & 0xff) * am + ao) : 255;
-            const r = clampB(((c >>> 16) & 0xff) * rm + ro);
-            const g = clampB(((c >>> 8) & 0xff) * gm + go);
-            const b = clampB((c & 0xff) * bm + bo);
-            px[row + x] = ((a << 24) | (r << 16) | (g << 8) | b) >>> 0;
+        if (S && S.bmdColorTransform(this, rect, ct)) {
+          this._touch();
+        }
+      };
+      AVM1BitmapData.prototype.scroll = function (x, y) {
+        if (S && S.bmdScroll(this, x, y)) {
+          this._touch();
+        }
+      };
+      AVM1BitmapData.prototype.floodFill = function (x, y, color) {
+        if (S && S.bmdFloodFill(this, x, y, color)) {
+          this._touch();
+        }
+      };
+      AVM1BitmapData.prototype.noise = function (randomSeed, low, high, channelOptions, grayScale) {
+        if (S && S.bmdNoise(this, randomSeed, low, high, channelOptions, grayScale)) {
+          this._touch();
+        }
+      };
+      AVM1BitmapData.prototype.copyChannel = function (srcBmd, srcRect, destPt, srcChannel, destChannel) {
+        if (S && S.bmdCopyChannel(this, srcBmd, srcRect, destPt, srcChannel, destChannel)) {
+          this._touch();
+        }
+      };
+      AVM1BitmapData.prototype.threshold = function (srcBmd, srcRect, destPt, op, threshold, color, mask, copySource) {
+        if (!S) return 0;
+        const hits = S.bmdThreshold(this, srcBmd, srcRect, destPt, op, threshold, color, mask, copySource);
+        if (hits > 0 || copySource) this._touch();
+        return hits;
+      };
+      AVM1BitmapData.prototype.draw = function (source, matrix, colorTransform, blendMode, clipRect) {
+        if (this._disposed || !source) return;
+        const srcBmd = source._isBitmapData ? source : (source._attachedBitmapData || null);
+        if (srcBmd && srcBmd._isBitmapData && !srcBmd._disposed) {
+          const sx = clipRect ? Math.max(0, Math.floor(Number(clipRect.x) || 0)) : 0;
+          const sy = clipRect ? Math.max(0, Math.floor(Number(clipRect.y) || 0)) : 0;
+          const sw = clipRect ? Math.floor(Number(clipRect.width) || 0) : srcBmd.width;
+          const sh = clipRect ? Math.floor(Number(clipRect.height) || 0) : srcBmd.height;
+          const dx = matrix ? Math.floor(Number(matrix.tx) || 0) : 0;
+          const dy = matrix ? Math.floor(Number(matrix.ty) || 0) : 0;
+          if (S && S.bmdCopyPixels(this, srcBmd, { x: sx, y: sy, width: sw, height: sh }, { x: dx, y: dy }, null, null, true)) {
+            if (colorTransform) {
+              S.bmdColorTransform(this, { x: dx, y: dy, width: sw, height: sh }, colorTransform);
+            }
+            this._touch();
           }
         }
-        this._touch();
       };
       AVM1BitmapData.prototype.getColorBoundsRect = function (mask, color, findColor) {
-        if (this._disposed) return new flashGeom.Rectangle(0, 0, 0, 0);
-        const m = Number(mask) >>> 0;
-        const target = ((Number(color) >>> 0) & m) >>> 0;
-        const wantMatch = findColor === undefined ? true : Boolean(findColor);
-        let minX = this.width, minY = this.height, maxX = -1, maxY = -1;
-        for (let y = 0; y < this.height; y++) {
-          for (let x = 0; x < this.width; x++) {
-            const v = (this.getPixel32(x, y) & m) >>> 0;
-            if (wantMatch ? v === target : v !== target) {
-              if (x < minX) minX = x;
-              if (y < minY) minY = y;
-              if (x > maxX) maxX = x;
-              if (y > maxY) maxY = y;
-            }
-          }
-        }
-        if (maxX < minX) return new flashGeom.Rectangle(0, 0, 0, 0);
-        return new flashGeom.Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1);
+        return S
+          ? S.bmdGetColorBoundsRect(this, mask, color, findColor, flashGeom.Rectangle)
+          : new flashGeom.Rectangle(0, 0, 0, 0);
       };
       AVM1BitmapData.prototype.hitTest = function (firstPt, firstAlpha, secondObj, secondPt, secondAlpha) {
-        if (this._disposed || !firstPt || !secondObj) return false;
-        const fx = Math.floor(Number(firstPt.x) || 0);
-        const fy = Math.floor(Number(firstPt.y) || 0);
-        const a1 = Number(firstAlpha) >>> 0;
-        if (secondObj._isBitmapData && !secondObj._disposed) {
-          const sx = secondPt ? Math.floor(Number(secondPt.x) || 0) : 0;
-          const sy = secondPt ? Math.floor(Number(secondPt.y) || 0) : 0;
-          const a2 = secondAlpha === undefined ? 1 : (Number(secondAlpha) >>> 0);
-          const x0 = Math.max(fx, sx);
-          const y0 = Math.max(fy, sy);
-          const x1 = Math.min(fx + this.width, sx + secondObj.width);
-          const y1 = Math.min(fy + this.height, sy + secondObj.height);
-          for (let wy = y0; wy < y1; wy++) {
-            for (let wx = x0; wx < x1; wx++) {
-              if (((this.getPixel32(wx - fx, wy - fy) >>> 24) & 0xff) >= a1 &&
-                  ((secondObj.getPixel32(wx - sx, wy - sy) >>> 24) & 0xff) >= a2) {
-                return true;
-              }
-            }
-          }
-          return false;
-        }
-        if (typeof secondObj.width === 'number' && typeof secondObj.height === 'number') {
-          const x0 = Math.max(0, Math.floor(secondObj.x || 0) - fx);
-          const y0 = Math.max(0, Math.floor(secondObj.y || 0) - fy);
-          const x1 = Math.min(this.width, Math.ceil((secondObj.x || 0) + secondObj.width) - fx);
-          const y1 = Math.min(this.height, Math.ceil((secondObj.y || 0) + secondObj.height) - fy);
-          for (let y = y0; y < y1; y++) {
-            for (let x = x0; x < x1; x++) {
-              if (((this.getPixel32(x, y) >>> 24) & 0xff) >= a1) return true;
-            }
-          }
-          return false;
-        }
-        const px = Math.floor(Number(secondObj.x) || 0) - fx;
-        const py = Math.floor(Number(secondObj.y) || 0) - fy;
-        if (px < 0 || py < 0 || px >= this.width || py >= this.height) return false;
-        return ((this.getPixel32(px, py) >>> 24) & 0xff) >= a1;
+        return S ? S.bmdHitTest(this, firstPt, firstAlpha, secondObj, secondPt, secondAlpha) : false;
       };
       AVM1BitmapData.prototype.clone = function () {
         const copy = new AVM1BitmapData(this.width, this.height, this.transparent, this._fillColor);
