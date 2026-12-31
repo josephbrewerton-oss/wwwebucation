@@ -4,8 +4,8 @@
 # Canonical URL: /agents.txt
 
 Agent-Version: 2.3.0
-Organization: WWWebucation (Lumina Player Live Demo Site; St Joseph's Curriculum Portal 96-Module Educational Sample Set)
-Licensing: Layered Dual-Market (Engine & SDKs: AGPLv3 / Track B Commercial; .ast/.astb Spec, Schemas & Starter Templates: MIT; User-Authored Cartridges: 100% Author-Owned Content Exception; Bundled 96-Module Sample Library: CC-BY-SA 4.0 / Commercial + OGL v3.0)
+Organization: WWWebucation (Lumina Player Live Demo Site; St Joseph's Curriculum Portal 99-Module Educational Sample Set)
+Licensing: Layered Dual-Market (Engine & SDKs: AGPLv3 / Track B Commercial; .ast/.astb Spec, Schemas & Starter Templates: MIT; User-Authored Cartridges: 100% Author-Owned Content Exception; Bundled 99-Module Sample Library: CC-BY-SA 4.0 / Commercial + OGL v3.0)
 Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant (0% Cloud Egress)
 
 # -----------------------------------------------------------------------------
@@ -21,7 +21,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   runs 100% offline/air-gapped.
 # - Verified Data & Online-Use Savings (Measured vs. Conventional EdTech):
 #     * Initial Boot: ~28.5 KB total gzipped vs. 2.5–8 MB typical SPA (~99% saved; <1s on 2G).
-#     * All 96 Interactive Modules: ~392 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
+#     * All 99 Interactive Modules: ~392 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
 #       vs. 150–400 MB conventional HTML5/SCORM simulation suites (>99.8% saved).
 #     * BSL/Makaton Interpreter: ~64 KB gzipped vector avatar+lexicon vs. 150–300 MB per 30m
 #       video stream (~99.97% saved; 0 bps streaming).
@@ -35,12 +35,12 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 # virtual DOM diffing, and video streaming bills, this platform operates on three
 # strictly standalone, zero-bloat systems unified by an asynchronous event bus:
 #
-# SYSTEM 1: THE PORTAL SITE SPA (Native Web Standards, Web Components & Swappable ContentPacks)
+# SYSTEM 1: THE PORTAL SITE SPA (Native Web Standards, Three-Surface Barrels & Swappable ContentPacks)
 # - Toolchain: Single unified Vite ^8.4.6 (Rolldown / esbuild) & TypeScript ^5.6.3.
 # - Framework: Zero React, Zero Virtual DOM, Zero Server-Side Hydration lag.
-# - Swappable ContentPacks (src/packs/): Domain-agnostic micro-router (src/router.ts) mounts
-#   src/packs/lumina-core/ (core player/studio/shell routes) + src/packs/st-josephs/ (Reference
-#   Sample Pack #1) via src/packs/index.ts so white-label or Ministry packs swap cleanly.
+# - Three-Surface Separation (src/surfaces/{site,player,bsl}/) & Swappable ContentPacks (src/packs/):
+#   Domain-agnostic micro-router (src/router.ts) mounts src/packs/lumina-core/ + src/packs/st-josephs/
+#   (Reference Sample Pack #1) via src/packs/index.ts with explicit surface contracts.
 # - Bundle Budget: Initial critical SPA boot chunk strictly < 20 KB gzipped (~19.4 KB JS,
 #   ~8.3 KB CSS after splitting custom.css + accessibility-and-print.css + mobile-ergonomics.css
 #   and lazy-loading home.css on /).
@@ -129,16 +129,23 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   Zero-dependency upload-time ZIP + OPF/XHTML compiler (src/utils/epub/) that converts standard
 #   .epub books directly into native zero-JS pure-SVG storybook-reader + save-slots AST
 #   cartridges with BSL signing, TTS read-aloud, smartboard ink, and 3-slot offline bookmarks.
+# - Offline IMS Common Cartridge Sidecar Lifter (.imscc, zero telemetry, separate from .astb):
+#   Browser-safe AGPLv3 course lifter (src/utils/imscc/ + scripts/audit-imscc.ts) lifting
+#   manifests, HTML sections/checkpoints, QTI 1.2/2.x (with needsReview flags), sanitized SVGs,
+#   optional BSL gloss metadata, and explicit air-gap stubs (external-link/missing-remote/lti-launch).
 # - Clean-Room Zero-ROM BBC Micro / Multi-Dialect BASIC & Lazy 6502 Model B Runtime
-#   (.ssd/.dsd/.bas/.bbc + optional local .rom, ~23.3 KB gz + lazy 7.4 KB gz, 0 KB initial boot):
+#   (.ssd/.dsd/.bas/.bbc + optional local .rom, 23.79 KB gz + lazy 9.78 KB gz, 0 KB initial boot):
 #   Client-side Acorn DFS disc/6502 binary extractor & dialect-detecting detokeniser
 #   (src/utils/bbc/) paired with strictly lazy ASTLazyLoader.ensureBbcVm() peers
 #   (ast-bbc-basic.js + ast-bbc-vm.js): cooperative CSP-safe BBC BASIC II + Classic/GW-BASIC
-#   VM (VDU 23 UDG pure-SVG glyphs, VDU 4/5/26/28, ON...PROC, 64 KB RAM DIM/?/!/$, virtual
-#   DFS files, OSCLI, SN76489 Web Audio, decoupled site-gestures.js INKEY(-n)/ASCII sink); plus
-#   strictly lazy ASTLazyLoader.ensureBbc6502() (ast-bbc-6502.js, 7.4 KB gz) providing a
-#   151-opcode NMOS 6502 CPU, BBC Model B SHEILA peripherals, Zero-ROM MOS HLE traps, Pure-SVG
-#   Screen RAM RLE flush (<= 8 paths, zero <canvas>), and optional local-only BYO-ROM (.rom) support.
+#   VM driven by Lumina's tick(dt) clock (deterministic TIME/SLEEP, refresh-independent pacing,
+#   VDU 23 UDG pure-SVG glyphs, VDU 4/5/26/28, ON...PROC, 64 KB RAM DIM/?/!/$, virtual DFS files,
+#   OSCLI, SN76489 Web Audio, decoupled site-gestures.js INKEY(-n)/ASCII sink); plus strictly lazy
+#   ASTLazyLoader.ensureBbc6502() (ast-bbc-6502.js, 9.78 KB gz) providing a 151-opcode NMOS 6502
+#   CPU with 2.00 MHz tick(dt) clock, real 1 MHz System/User 6522 VIA timers (T1/T2 + IFR/IER +
+#   IRQ1V/hardware IRQ), exact 50 Hz PAL VSync (OSBYTE 19), deterministic 100 Hz OSWORD 1/2,
+#   SHEILA peripherals, Zero-ROM MOS HLE traps, Pure-SVG Screen RAM RLE flush (<= 8 paths, zero
+#   <canvas>), and optional local-only BYO-ROM (.rom) support.
 # - Procedural Web Audio Synth & Browser-Native Audio Intent Lifter (ast-audio-synth.js +
 #   src/utils/audioIntentLifter.ts, Strictly Lazy): Executes ~100-250 B declarative "patch:..."
 #   SFX and "melody:..." note sequences (with :note-var real-time musical notation follow-along,
@@ -156,7 +163,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   window via the W3C Document Picture-in-Picture API (documentPictureInPicture).
 #
 # HARMONIOUS DECOUPLED DATA TIER (.ast & .astb) & ZERO-BLOAT PDF 1.4 ENGINE
-# - Declarative Single Source of Truth: All 96 simulations, maps, strategy games, decodable
+# - Declarative Single Source of Truth: All 99 simulations, maps, strategy games, decodable
 #   books, lessons, and lexicons (including chess, draughts, cribbage, backgammon, europe-map
 #   powered by interactive-map, latin-mass-prayers with playable 4-line Gregorian chant notation,
 #   times-tables-football tactical recall, gpu-wave-particle-lab, pixel-crypt-quest, and
@@ -232,7 +239,7 @@ Parameters:
   - preset (string, required): Canonical cartridge ID (e.g., 'velocity', 'electric-circuits', 'kinetic-gas', 'pythagoras', 'altar-anatomy')
 
 Tool: list_ast_simulations
-Description: Retrieves the catalog of all 96 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
+Description: Retrieves the catalog of all 99 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
 Parameters:
   - subject (string, optional): Filter by subject area (e.g., 'Physics', 'Chemistry', 'Maths', 'RE')
 
