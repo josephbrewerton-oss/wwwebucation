@@ -40,7 +40,7 @@ function wrapSafeguardedSaver(saveCartridge: SaveCartridgeCallback): SaveCartrid
   };
 }
 
-export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.p8,.p8.png,.png,.epub,.ssd,.dsd,.bas,.bbc,.rom,.json,.mp4,.m4v,.mov,.webm,.mp3,.wav,.ogg,.m4a';
+export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.p8,.p8.png,.png,.epub,.imscc,.ssd,.dsd,.bas,.bbc,.rom,.json,.mp4,.m4v,.mov,.webm,.mp3,.wav,.ogg,.m4a';
 
 /** Maximum single-file import size (25 MB) to protect low-RAM classroom Chromebooks/tablets */
 export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
@@ -61,6 +61,7 @@ export type DetectedCartridgeFormat =
   | 'audio-lifted'
   | 'pico8'
   | 'epub'
+  | 'imscc'
   | 'bbc-basic';
 
 export interface UnifiedCartridgeImportResult {
@@ -615,6 +616,47 @@ export async function importSingleCartridgeFileDetailed(
       detectedFormat: 'epub',
       formatLabel: 'EPUB Interactive Book (.epub)',
       summary: `📖 Compiled EPUB "${cart.title}" by ${built.author} (${built.pageCount} pages across ${built.chapterCount} chapters) into a native zero-JS Lumina book in Local Vault.`,
+    };
+  }
+
+  // 2b-ii-a. IMS Common Cartridge (.imscc -> Native Pure-SVG + Zero-JS AST Course with QTI & Airgap Stubs)
+  if (fileName.endsWith('.imscc') && isZipMagic) {
+    const [buf, imsccMod] = await Promise.all([
+      file.arrayBuffer(),
+      import('../../../utils/imscc/imsccAstBuilder'),
+    ]);
+    const stem = file.name.replace(/\.imscc$/i, '');
+    const cleanId = sanitizeId(stem, 'imscc');
+    const built = await imsccMod.buildImsccCartridgeFromArchive(buf, { fileName: file.name }, cleanId);
+    const s = built.report.stats;
+
+    const cart: CartridgeDefinition = {
+      id: built.id,
+      title: built.title,
+      stage: 'OFFLINE IMSCC COURSE',
+      category: 'Imported Courses',
+      type: 'Slide',
+      desc: `IMS Common Cartridge (${s.modulesLifted} modules, ${s.lessonsLifted} lessons, ${s.checkpointsLifted} QTI checkpoints, ${s.ltiLaunchesStubbed + s.externalLinksStubbed} airgap stubs; licence: ${built.report.license.detectedLicense}).`,
+      icon: '🎓',
+      source: 'imported',
+      svgMarkup: built.svgMarkup,
+      astSource: built.astSource,
+      author: built.author,
+      version: 'IMSCC-AST v1',
+      invariants: [
+        '100% Offline Pure-SVG + Zero-JS Course AST',
+        'Airgap-Honest LTI & External Resource Stubs',
+        'Original Provenance & Licence Preserved',
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveCartridge(cart);
+    return {
+      cartridge: cart,
+      detectedFormat: 'imscc',
+      formatLabel: 'IMS Common Cartridge (.imscc)',
+      summary: `🎓 Lifted IMSCC "${cart.title}" (${built.frameCount} SVG frames, ${s.checkpointsLifted} checkpoints, ${built.report.cleanCoveragePct}% clean coverage) into Local Vault.`,
     };
   }
 
