@@ -279,14 +279,16 @@
               this.dataItems.push(item);
             }
           }
-          const pm = /^DEF\s+(PROC|FN)([A-Za-z0-9_$%]+)\s*(?:\(([^)]*)\))?/i.exec(st);
+          const pm = /^DEF\s+(PROC|FN)([A-Za-z0-9_$%]+)\s*(?:\(([^)]*)\))?(.*)$/i.exec(st);
           if (pm) {
             const kind = pm[1].toUpperCase();
             const name = pm[2].toUpperCase();
             const params = pm[3]
               ? pm[3].split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)
               : [];
-            const entry = { lineIdx: li, stmtIdx: si, params };
+            const tail = (pm[4] || '').trim();
+            const inlineRet = kind === 'FN' && tail.startsWith('=') ? tail.slice(1) : null;
+            const entry = { lineIdx: li, stmtIdx: si, params, inlineRet };
             if (kind === 'PROC') this.procMap.set(name, entry);
             else this.fnMap.set(name, entry);
           }
@@ -540,8 +542,12 @@
           return this._callUserFn(fnName, args);
         }
 
-        // Built-in functions (BBC BASIC allows unary functions with or without parens, e.g. RND(6), SIN X, CHR$ 65)
+        // Built-in functions (BBC BASIC allows unary functions with or without parens, e.g. RND(6), SIN X, CHR$ 65, STR$~X)
         if (this._isBuiltinFn(u)) {
+          if (u === 'STR$' && this._peek(p) && this._peek(p).t === 'op' && this._peek(p).v === '~') {
+            this._next(p);
+            return ((Number(this._parseUnary(p)) >>> 0).toString(16).toUpperCase());
+          }
           let args;
           if (this._peek(p) && this._peek(p).t === '(') {
             args = this._parseArgList(p);
@@ -653,12 +659,16 @@
       const frame = { kind: 'FN', savedLocals, returnVal: 0, done: false };
       this.procStack.push(frame);
       this.inlineQueue = [];
-      this.pcLine = def.lineIdx;
-      this.pcStmt = def.stmtIdx + 1;
-
-      let guard = 600;
-      while (!frame.done && guard-- > 0 && this.pcLine < this.lines.length) {
-        this._stepOneStatement();
+      if (def.inlineRet !== null && def.inlineRet !== undefined) {
+        frame.returnVal = this.evalExpr(def.inlineRet);
+        frame.done = true;
+      } else {
+        this.pcLine = def.lineIdx;
+        this.pcStmt = def.stmtIdx + 1;
+        let guard = 600;
+        while (!frame.done && guard-- > 0 && this.pcLine < this.lines.length) {
+          this._stepOneStatement();
+        }
       }
       // Restore locals & caller PC
       this._restoreLocals(frame.savedLocals);
@@ -830,8 +840,13 @@
         const savedLocals = new Map();
         for (let i = 0; i < def.params.length; i++) {
           const pn = def.params[i];
-          savedLocals.set(pn, pn in this.vars ? this.vars[pn] : undefined);
-          this._setVar(pn, argVals[i] !== undefined ? argVals[i] : this._defaultVarVal(pn));
+          const val = argVals[i] !== undefined ? argVals[i] : this._defaultVarVal(pn);
+          if (pn.startsWith('$') || pn.startsWith('?') || pn.startsWith('!')) {
+            this._assignTarget(pn, val);
+          } else {
+            savedLocals.set(pn, pn in this.vars ? this.vars[pn] : undefined);
+            this._setVar(pn, val);
+          }
         }
         this.procStack.push({
           kind: 'PROC',
@@ -927,6 +942,7 @@
         }
         return;
       }
+      if (/^ON\s+ERROR\b/i.test(s)) return;
       if ((m = /^ON\s+(.+?)\s+(GOTO|GOSUB|PROC)\s*(.+)$/i.exec(s))) {
         const idx = Math.floor(Number(this.evalExpr(m[1])) || 0);
         const kind = m[2].toUpperCase();
@@ -1010,8 +1026,10 @@
         return;
       }
 
-      // REPEAT / UNTIL
+      // REPEAT / UNTIL (supports packed `REPEAT UNTIL ...` without colon)
       if (/^REPEAT\b/i.test(s)) {
+        const rest = s.slice(6).trim();
+        if (rest) this.inlineQueue = splitStatements(rest).concat(this.inlineQueue);
         this.repeatStack.push({
           loopLine: this.pcLine,
           loopStmt: this.pcStmt,
@@ -1410,9 +1428,9 @@
           i += tabM[0].length;
           continue;
         }
-        const spcM = /^SPC\s*\(([^)]+)\)/i.exec(s.slice(i));
+        const spcM = /^SPC(?:\s*\(([^)]+)\)|\s*(\d+))/i.exec(s.slice(i));
         if (spcM) {
-          const cnt = Math.max(0, Math.min(80, Math.floor(Number(this.evalExpr(spcM[1])) || 0)));
+          const cnt = Math.max(0, Math.min(80, Math.floor(Number(this.evalExpr(spcM[1] || spcM[2])) || 0)));
           emit(' '.repeat(cnt));
           i += spcM[0].length;
           continue;

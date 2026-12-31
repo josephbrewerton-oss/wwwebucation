@@ -28,21 +28,15 @@
     7: { cols: 40, rows: 25, pal: [0, 1, 2, 3, 4, 5, 6, 7], teletext: true }
   });
 
-  // Authentic BBC Micro negative INKEY(-n) internal key matrix codes
   const CODE_TO_BBC_INKEY = Object.freeze({
-    shiftleft: -1, shiftright: -1, shift: -1,
-    controlleft: -2, controlright: -2, control: -2,
+    shiftleft: -1, shiftright: -1, shift: -1, controlleft: -2, controlright: -2, control: -2,
     arrowleft: -26, arrowright: -122, arrowup: -58, arrowdown: -42,
     space: -99, ' ': -99, enter: -74, escape: -113, backspace: -90, tab: -97,
-    keyq: -17, keyw: -34, keye: -35, keyr: -52, keyt: -36, keyy: -69, keyu: -54, keyi: -38, keyo: -55, keyp: -56,
-    keya: -66, keys: -82, keyd: -51, keyf: -68, keyg: -84, keyh: -85, keyj: -70, keyk: -71, keyl: -87,
-    keyz: -98, keyx: -67, keyc: -83, keyv: -100, keyb: -101, keyn: -86, keym: -102,
-    digit0: -40, digit1: -49, digit2: -50, digit3: -18, digit4: -19,
-    digit5: -20, digit6: -53, digit7: -37, digit8: -22, digit9: -39,
     q: -17, w: -34, e: -35, r: -52, t: -36, y: -69, u: -54, i: -38, o: -55, p: -56,
     a: -66, s: -82, d: -51, f: -68, g: -84, h: -85, j: -70, k: -71, l: -87,
     z: -98, x: -67, c: -83, v: -100, b: -101, n: -86, m: -102,
-    '0': -40, '1': -49, '2': -50, '3': -18, '4': -19, '5': -20, '6': -53, '7': -37, '8': -22, '9': -39
+    '0': -40, '1': -49, '2': -50, '3': -18, '4': -19, '5': -20, '6': -53, '7': -37, '8': -22, '9': -39,
+    ',': -103, '.': -104, '/': -105, ';': -73
   });
 
   // VDU parameter byte counts
@@ -167,6 +161,7 @@
       this._resetGrid();
       this._clearGfx();
       this._rebuildRowNodes();
+      if (this.cpu6502) this.cpu6502.ulaCtrl = m === 7 ? 0x4b : m === 5 ? 0xc4 : m === 2 ? 0xf4 : m === 1 ? 0xd8 : m === 4 ? 0x88 : 0x9c;
       if (this.engine && this.engine.vars) this.engine.vars.bbc_mode = m;
     }
 
@@ -205,27 +200,27 @@
       }
     }
 
+    _clearCell(cell) { cell.ch = ' '; cell.fg = this.textFg; cell.bg = this.textBg; cell.raw = 32; }
+
     _scrollUp() {
-      const recycled = this.grid.shift();
-      for (let c = 0; c < this.cols; c++) {
-        recycled[c].ch = ' ';
-        recycled[c].fg = this.textFg;
-        recycled[c].bg = this.textBg;
-        recycled[c].raw = 32;
+      const top = this._win.t, bot = this._win.b;
+      for (let r = top; r < bot; r++) {
+        for (let c = this._win.l; c <= this._win.r; c++) Object.assign(this.grid[r][c], this.grid[r + 1][c]);
+        this.dirtyRows.add(r);
       }
-      this.grid.push(recycled);
-      this.curRow = this.rows - 1;
-      for (let r = 0; r < this.rows; r++) this.dirtyRows.add(r);
+      for (let c = this._win.l; c <= this._win.r; c++) this._clearCell(this.grid[bot][c]);
+      this.dirtyRows.add(bot);
+      this.curRow = bot;
     }
 
     _putChar(code) {
       if (code === 10) {
-        this.curCol = 0;
+        this.curCol = this._win.l;
         this.curRow++;
-        if (this.curRow >= this.rows) this._scrollUp();
+        if (this.curRow > this._win.b) this._scrollUp();
         return;
       }
-      if (code === 13) { this.curCol = 0; return; }
+      if (code === 13) { this.curCol = this._win.l; return; }
       if (code === 8) { if (this.curCol > 0) this.curCol--; return; }
       if (code === 9) { this.curCol = Math.min(this.cols - 1, this.curCol + 1); return; }
       if (code === 11) { if (this.curRow > 0) this.curRow--; return; }
@@ -313,7 +308,14 @@
       if (b === 4) { this._vdu5 = false; return; }
       if (b === 5) { this._vdu5 = true; return; }
       if (b === 7) { this._sound(1, -12, 100, 3); return; }
-      if (b === 12) { this._resetGrid(); return; }
+      if (b === 12) {
+        for (let r = this._win.t; r <= this._win.b; r++) {
+          for (let c = this._win.l; c <= this._win.r; c++) this._clearCell(this.grid[r][c]);
+          this.dirtyRows.add(r);
+        }
+        this.curCol = this._win.l; this.curRow = this._win.t;
+        return;
+      }
       if (b === 16) { this._clearGfx(); return; }
       if (b === 26) { this._win = { l: 0, b: this.rows - 1, r: this.cols - 1, t: 0 }; this.origX = 0; this.origY = 0; return; }
       if (b === 30) { this.curCol = this._win.l; this.curRow = this._win.t; return; }
@@ -369,8 +371,8 @@
           break;
         case 29: this.origX = s16(a[0], a[1]); this.origY = s16(a[2], a[3]); break;
         case 31:
-          this.curCol = Math.max(0, Math.min(this.cols - 1, a[0] | 0));
-          this.curRow = Math.max(0, Math.min(this.rows - 1, a[1] | 0));
+          this.curCol = Math.max(this._win.l, Math.min(this._win.r, this._win.l + (a[0] | 0)));
+          this.curRow = Math.max(this._win.t, Math.min(this._win.b, this._win.t + (a[1] | 0)));
           break;
         default: break;
       }
@@ -538,7 +540,7 @@
     _findBinaryEntry(name) {
       const bins = this.program && this.program.bins;
       if (!bins || typeof bins !== 'object') return null;
-      const clean = String(name || '').replace(/^\$\./, '').replace(/^["']|["']$/g, '').trim().toUpperCase();
+      const clean = String(name || '').replace(/^["']|["']$/g, '').trim().replace(/^:\d+\./, '').replace(/^(?:\$\.|[A-Za-z]\.)/, '').toUpperCase();
       const keys = Object.keys(bins);
       for (let i = 0; i < keys.length; i++) {
         const k = keys[i];
@@ -611,11 +613,12 @@
     _oscli(cmdStr) {
       const cmd = String(cmdStr || '').trim();
       if (!cmd) return;
-      const parts = cmd.split(/\s+/);
-      const verb = parts[0].toUpperCase();
+      const m = /^(\/|[A-Za-z.]+)\s*(.*)$/.exec(cmd);
+      if (!m) return;
+      const verb = m[1].toUpperCase();
+      const rest = m[2].trim();
       if (verb === 'FX' || verb === 'OPT') {
-        const num = parseInt(parts[1], 10) || 0;
-        if (num === 21) this._keyQueue = [];
+        if ((parseInt(rest, 10) || 0) === 21) this._keyQueue = [];
         return;
       }
       if (verb === 'CAT' || verb === '.') {
@@ -627,18 +630,18 @@
         for (let i = 0; i < line.length; i++) this._putChar(line.charCodeAt(i));
         return;
       }
-      if (verb === 'LOAD' && parts[1]) {
-        const hit = this._findBinaryEntry(parts[1]);
+      if (verb === 'LOAD' && rest) {
+        const parts = rest.split(/\s+/);
+        const hit = this._findBinaryEntry(parts[0]);
         if (hit) {
           const data = this._decodeBinB64(hit.entry.b64);
-          const addr = parts[2] ? parseInt(parts[2].replace(/^&/, '0x'), 16) : hit.entry.loadAddr;
+          const addr = parts[1] ? parseInt(parts[1].replace(/^&/, '0x'), 16) : hit.entry.loadAddr;
           this.ram.set(data.subarray(0, Math.min(data.length, 0x8000 - (addr & 0x7fff))), addr & 0x7fff);
         }
         return;
       }
-      if (verb === 'RUN' || verb.startsWith('/')) {
-        const target = verb === 'RUN' ? parts[1] : verb.slice(1);
-        const hit = this._findBinaryEntry(target);
+      if (verb === 'RUN' || verb === '/') {
+        const hit = this._findBinaryEntry(rest);
         if (hit) this._runBinaryEntry(hit.entry);
       }
     }
@@ -652,8 +655,9 @@
       if (cpu) {
         this._cpuMode = true;
         cpu.startAt(exec);
-        cpu.stepBudget(25000);
+        cpu.stepBudget(80000);
         if (cpu.halted) this._cpuMode = false;
+        else cpu._execReplaced = true;
       }
     }
 
@@ -885,7 +889,9 @@
     }
 
     _mapKeyToInkey(code, key) {
-      const c = CODE_TO_BBC_INKEY[String(code || '').toLowerCase()];
+      const cRaw = String(code || '').toLowerCase();
+      const cNorm = cRaw.replace(/^(?:key|digit)/, '');
+      const c = CODE_TO_BBC_INKEY[cRaw] ?? CODE_TO_BBC_INKEY[cNorm];
       if (c !== undefined) return c;
       const k = CODE_TO_BBC_INKEY[String(key || '').toLowerCase()];
       return k !== undefined ? k : 0;
@@ -917,12 +923,8 @@
               this._putChar(keyStr.charCodeAt(0));
             }
           } else {
-            let ascii = -1;
-            if (keyStr === 'Enter' || packet.code === 'Enter') ascii = 13;
-            else if (keyStr === 'Escape' || packet.code === 'Escape') ascii = 27;
-            else if (keyStr === 'Backspace' || packet.code === 'Backspace') ascii = 127;
-            else if (keyStr === ' ' || packet.code === 'Space') ascii = 32;
-            else if (keyStr.length === 1) ascii = keyStr.charCodeAt(0);
+            const special = { Enter: 13, Escape: 27, Backspace: 127, Space: 32, ' ': 32, ArrowLeft: 136, ArrowRight: 137, ArrowDown: 138, ArrowUp: 139 };
+            const ascii = special[keyStr] ?? special[packet.code] ?? (keyStr.length === 1 ? keyStr.charCodeAt(0) : -1);
             if (ascii >= 0 && this._keyQueue.length < 32) this._keyQueue.push(ascii);
           }
           this.flushSvg();

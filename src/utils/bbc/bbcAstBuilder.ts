@@ -231,6 +231,7 @@ export function buildBbcCartridgeAst(
   if (prog.binaryFiles && Object.keys(prog.binaryFiles).length > 0) {
     vmObj.bins = prog.binaryFiles;
   }
+  if (prog.dfsCatB64) vmObj.cat = prog.dfsCatB64;
 
   const payloadB64 = utf8ToBase64(JSON.stringify(vmObj));
   const svgMarkup = buildBbcSvgStage(prog.title, prog.author, prog.entryFile, prog.dialect || 'bbc-basic');

@@ -31,6 +31,7 @@ export interface BbcBinaryFilePayload {
   loadAddr: number;
   execAddr: number;
   length: number;
+  startSector?: number;
 }
 
 export interface BbcBasicProgramData {
@@ -47,6 +48,7 @@ export interface BbcBasicProgramData {
   discFiles: Array<{ name: string; length: number; isBasic: boolean; loadAddr?: number; execAddr?: number }>;
   allBasicFiles: Record<string, string>;
   binaryFiles: Record<string, BbcBinaryFilePayload>;
+  dfsCatB64?: string;
 }
 
 function encodeBytesToBase64(bytes: Uint8Array): string {
@@ -168,8 +170,23 @@ export function detokeniseBbcBasic(bytes: Uint8Array): string {
       } else if (!inQuotes && !inRem && b >= 0x80) {
         const tok = BBC_TOKENS[b];
         if (tok) {
+          if (lineStr.length > 0 && /[A-Za-z0-9_$%]$/.test(lineStr) && /^[A-Z]/.test(tok)) {
+            lineStr += ' ';
+          }
           lineStr += tok;
-          if (b === 0xf4) inRem = true; // REM consumes rest of line verbatim
+          if (b === 0xf4) {
+            inRem = true; // REM consumes rest of line verbatim
+          } else if (b !== 0xa4 && b !== 0xf2 && !tok.endsWith('(') && i + 1 < end) {
+            // Separate packed Acorn tokens (e.g. MODE7, CALL&FFF7, REPEATUNTILGET, PRINTTAB) without affecting FN/PROC/TAB(
+            const nxt = bytes[i + 1];
+            const nxtNeedsSpace =
+              nxt >= 0x80 ||
+              (nxt >= 0x30 && nxt <= 0x39) ||
+              (nxt >= 0x41 && nxt <= 0x5a) ||
+              (nxt >= 0x61 && nxt <= 0x7a) ||
+              nxt === 0x5f || nxt === 0x26 || nxt === 0x24 || nxt === 0x3f || nxt === 0x21;
+            if (nxtNeedsSpace) lineStr += ' ';
+          }
         }
       } else if (b >= 0x20 && b <= 0x7e) {
         lineStr += String.fromCharCode(b);
@@ -325,6 +342,7 @@ export function decodeBbcDfsDisc(
         loadAddr: e.loadAddr & 0xffff,
         execAddr: e.execAddr & 0xffff,
         length: e.data.length,
+        startSector: e.startSector,
       };
       binaryBytesTotal += e.data.length;
     }
@@ -421,6 +439,7 @@ export function decodeBbcDfsDisc(
     })),
     allBasicFiles,
     binaryFiles,
+    dfsCatB64: encodeBytesToBase64(bytes.subarray(0, 512)),
   };
 }
 

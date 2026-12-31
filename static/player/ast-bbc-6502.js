@@ -22,7 +22,10 @@
       this.ram = runtime.ram; // Shared 64 KB buffer (lower 32 KB active RAM)
       this.osRom = null; // Optional BYO 16 KB Acorn OS 1.20 ROM
       this.sidewaysRoms = new Array(16).fill(null); // Optional BYO Sideways ROMs (BASIC II, DFS)
+      this.sidewaysRam = { 4: new Uint8Array(16384), 5: new Uint8Array(16384) }; // 32 KB clean-room Sideways RAM
       this.romBank = 15;
+      this._binCache = new Map();
+      this._execReplaced = false;
 
       // BBC Model B SHEILA hardware registers
       this.crtcIdx = 0;
@@ -55,7 +58,10 @@
       this.cycles = 0;
       this.halted = true;
       this._yieldFrame = false;
+      this._execReplaced = false;
       this.sysVia[0x0d] = 0x02; // VSync CA1 ready
+      // Default HLE IRQ1V vector (&0204 -> &FFF0) so user IRQ chains return cleanly
+      if (!this.osRom) { this.ram[0x0204] = 0xf0; this.ram[0x0205] = 0xff; }
     }
 
     loadRom(kind, bytes) {
@@ -109,13 +115,16 @@
       this.Y = y & 0xff;
       this.PC = addr & 0xffff;
       this.halted = false;
+      this._execReplaced = false;
       this._push((SENTINEL_RET - 1) >> 8);
       this._push((SENTINEL_RET - 1) & 0xff);
       this.stepBudget(maxCycles || 25000);
       const retVal = (this.A | (this.X << 8) | (this.Y << 16) | (this.P << 24)) | 0;
-      this.PC = savedPC;
-      this.SP = savedSP;
-      this.halted = savedHalted;
+      if (!this._execReplaced) {
+        this.PC = savedPC;
+        this.SP = savedSP;
+        this.halted = savedHalted;
+      }
       if (this.screenDirty) this.flushScreenRamToSvg();
       return retVal;
     }
@@ -125,8 +134,8 @@
       const a = addr & 0xffff;
       if (a < 0x8000) return this.ram[a];
       if (a < 0xc000) {
-        const rom = this.sidewaysRoms[this.romBank];
-        return rom ? rom[a - 0x8000] : 0xff;
+        const bank = this.sidewaysRoms[this.romBank] || this.sidewaysRam[this.romBank];
+        return bank ? bank[a - 0x8000] : 0xff;
       }
       if (a >= 0xfe00 && a < 0xff00) return this._readSheila(a);
       if (this.osRom) return this.osRom[a - 0xc000];
@@ -139,7 +148,13 @@
       const v = val & 0xff;
       if (a < 0x8000) {
         this.ram[a] = v;
-        if (a >= 0x3000) this.screenDirty = true;
+        if (a >= ((this.ulaCtrl & 0x02) ? 0x7c00 : 0x3000)) this.screenDirty = true;
+        return;
+      }
+      if (a < 0xc000) {
+        if (!this.sidewaysRoms[this.romBank] && this.sidewaysRam[this.romBank]) {
+          this.sidewaysRam[this.romBank][a - 0x8000] = v;
+        }
         return;
       }
       if (a >= 0xfe00 && a < 0xff00) {
@@ -176,7 +191,7 @@
         if (this.crtcIdx === 12 || this.crtcIdx === 13) this.screenDirty = true;
         return;
       }
-      if (a === 0xfe20) { this.ulaCtrl = v; this.screenDirty = true; return; }
+      if (a === 0xfe20) { this._setUlaCtrl(v); return; }
       if (a === 0xfe21) {
         const log = (v >> 4) & 0x0f;
         const phys = (v & 0x07) ^ 0x07; // Authentic BBC ULA inverted physical bits
@@ -185,7 +200,7 @@
         this.screenDirty = true;
         return;
       }
-      if (a === 0xfe30) { this.romBank = v & 0x0f; return; }
+      if (a === 0xfe30) { this.romBank = v & 0x0f; this.ram[0xf4] = this.romBank; return; }
       if (a >= 0xfe40 && a <= 0xfe4f) {
         const reg = a & 0x0f;
         this.sysVia[reg] = v;
@@ -225,11 +240,30 @@
       }
     }
 
+    _setUlaCtrl(v) {
+      this.ulaCtrl = v & 0xff;
+      this.screenDirty = true;
+      if (this.rt) {
+        if (v & 0x02) this.rt.modeNum = 7;
+        else if (v & 0x10) this.rt.modeNum = (v & 0x0c) === 0x0c ? 0 : (v & 0x0c) === 0x08 ? 1 : 2;
+        else this.rt.modeNum = (v & 0x0c) === 0x08 ? 4 : 5;
+      }
+    }
+
     // --- Clean-Room Zero-ROM BBC MOS HLE Trap Dispatcher ---
     _tryMosHleTrap(pc) {
       if (this.osRom) return false;
       if (pc === SENTINEL_RET) {
         this.halted = true;
+        return true;
+      }
+      if (pc === 0xfff0) { // HLE default IRQ1V exit (ack T1/VSync, restore A from $FC, RTI)
+        this.sysVia[0x0d] &= ~0x42;
+        this.A = this.ram[0xfc];
+        this.P = (this._pull() & ~F_B) | F_U;
+        const lo = this._pull(), hi = this._pull();
+        this.PC = lo | (hi << 8);
+        this.cycles += 12;
         return true;
       }
       if (pc < 0xffb9) return false;
@@ -270,6 +304,7 @@
             cmd += String.fromCharCode(c);
           }
           if (rt && rt._oscli) rt._oscli(cmd);
+          if (this._execReplaced) return true;
           break;
         }
         case 0xffce: { // OSFIND
@@ -305,6 +340,18 @@
         case 0xffd4: { // OSBPUT
           const f = rt && rt._fileHandles ? rt._fileHandles.get(this.Y) : null;
           if (f) f.data[f.pos++] = this.A & 0xff;
+          break;
+        }
+        case 0xffda: // OSARGS
+          if (this.A === 0 && this.Y === 0) this.A = 4; // Acorn DFS filing system ID
+          break;
+        case 0xffd1: { // OSGBPB (A=6: read current drive/dir)
+          if (this.A === 6) {
+            const ptr = (this.X | (this.Y << 8)) & 0xffff;
+            const buf = this.read(ptr + 1) | (this.read(ptr + 2) << 8);
+            this.write(buf, 1); this.write(buf + 1, 48); // "0"
+            this.write(buf + 2, 1); this.write(buf + 3, 36); // "$"
+          }
           break;
         }
         default:
@@ -348,6 +395,17 @@
           }
           break;
         }
+        case 131: this.X = 0x00; this.Y = 0x0e; break; // OSHWM (&0E00)
+        case 132: { // HIMEM
+          const m = rt ? rt.modeNum : 7;
+          this.X = 0; this.Y = m === 7 ? 0x7c : (m === 4 || m === 5) ? 0x58 : 0x30;
+          break;
+        }
+        case 133: { // HIMEM for mode X
+          const m = this.X & 7;
+          this.X = 0; this.Y = m === 7 ? 0x7c : (m === 4 || m === 5) ? 0x58 : m === 6 ? 0x60 : m === 3 ? 0x40 : 0x30;
+          break;
+        }
         case 134:
           this.X = rt ? (rt.curCol & 0xff) : 0;
           this.Y = rt ? (rt.curRow & 0xff) : 0;
@@ -356,8 +414,35 @@
           this.X = rt && rt.grid && rt.grid[rt.curRow] && rt.grid[rt.curRow][rt.curCol] ? (rt.grid[rt.curRow][rt.curCol].raw & 0xff) : 32;
           this.Y = rt ? (rt.modeNum & 7) : 7;
           break;
+        case 154: this._setUlaCtrl(this.X); break; // Write Video ULA control register
+        case 252: this.X = 15; break; // Current language ROM slot
         default: break;
       }
+    }
+
+    _readVirtualDfsSector(lba) {
+      const prog = this.rt && this.rt.program;
+      if (!prog) return null;
+      if (lba < 2 && prog.cat) {
+        let cat = this._binCache.get('__cat');
+        if (!cat) { cat = this.rt._decodeBinB64(prog.cat); this._binCache.set('__cat', cat); }
+        return cat.subarray(lba * 256, (lba + 1) * 256);
+      }
+      const bins = prog.bins;
+      if (!bins) return null;
+      const keys = Object.keys(bins);
+      for (let i = 0; i < keys.length; i++) {
+        const b = bins[keys[i]];
+        if (typeof b.startSector !== 'number') continue;
+        const nSec = Math.max(1, Math.ceil(b.length / 256));
+        if (lba >= b.startSector && lba < b.startSector + nSec) {
+          let bytes = this._binCache.get(keys[i]);
+          if (!bytes) { bytes = this.rt._decodeBinB64(b.b64); this._binCache.set(keys[i], bytes); }
+          const off = (lba - b.startSector) * 256;
+          return bytes.subarray(off, Math.min(bytes.length, off + 256));
+        }
+      }
+      return null;
     }
 
     _execOsWord() {
@@ -370,6 +455,9 @@
         this.write(ptr + 2, (cs >>> 16) & 0xff);
         this.write(ptr + 3, (cs >>> 24) & 0xff);
         this.write(ptr + 4, 0);
+      } else if (this.A === 5) { // Read byte from I/O processor memory
+        const target = this.read(ptr) | (this.read(ptr + 1) << 8);
+        this.write(ptr + 4, this.read(target));
       } else if (this.A === 7 && rt && rt._sound) { // SOUND block
         const s16 = (off) => { const v = this.read(ptr + off) | (this.read(ptr + off + 1) << 8); return v >= 0x8000 ? v - 0x10000 : v; };
         rt._sound(s16(0), s16(2), s16(4), s16(6));
@@ -377,6 +465,19 @@
         const x = this.read(ptr) | (this.read(ptr + 1) << 8);
         const y = this.read(ptr + 2) | (this.read(ptr + 3) << 8);
         this.write(ptr + 4, rt._point(x, y) & 0xff);
+      } else if (this.A === 0x7f) { // Acorn DFS virtual sector read (8271 FDC cmd &53)
+        const dest = this.read(ptr + 1) | (this.read(ptr + 2) << 8);
+        const nParams = this.read(ptr + 5);
+        const cmd = this.read(ptr + 6);
+        if (cmd === 0x53) {
+          const lba0 = this.read(ptr + 7) * 10 + this.read(ptr + 8);
+          const cnt = this.read(ptr + 9) & 0x1f;
+          for (let s = 0; s < cnt; s++) {
+            const sec = this._readVirtualDfsSector(lba0 + s);
+            for (let b = 0; b < 256; b++) this.write(dest + s * 256 + b, sec && b < sec.length ? sec[b] : 0);
+          }
+          this.write(ptr + 7 + nParams, 0);
+        }
       }
     }
 
@@ -387,24 +488,24 @@
       if (!rt || !rt.doc) return;
 
       const isTeletext = (this.ulaCtrl & 0x02) !== 0 || rt.modeNum === 7;
-      if (isTeletext && rt.grid && rt.grid.length >= 25) {
-        // Mode 7 Teletext screen RAM: 0x7C00..0x7FE7 (40 x 25 bytes)
-        let anyNonZero = false;
-        for (let r = 0; r < 25; r++) {
-          for (let c = 0; c < 40; c++) {
-            const b = this.ram[0x7c00 + r * 40 + c];
-            if (b !== 0) {
-              anyNonZero = true;
-              const cell = rt.grid[r][c];
-              if (cell.raw !== b) {
-                cell.raw = b;
-                cell.ch = (b >= 32 && b < 127) ? String.fromCharCode(b) : ' ';
-                rt.dirtyRows.add(r);
+      if (isTeletext) {
+        if (rt.printCount === 0 && rt.grid && rt.grid.length >= 25) {
+          // Direct Mode 7 Teletext screen RAM: 0x7C00..0x7FE7 (40 x 25 bytes)
+          for (let r = 0; r < 25; r++) {
+            for (let c = 0; c < 40; c++) {
+              const b = this.ram[0x7c00 + r * 40 + c];
+              if (b !== 0) {
+                const cell = rt.grid[r][c];
+                if (cell.raw !== b) {
+                  cell.raw = b;
+                  cell.ch = (b >= 32 && b < 127) ? String.fromCharCode(b) : ' ';
+                  rt.dirtyRows.add(r);
+                }
               }
             }
           }
         }
-        if (anyNonZero) return;
+        return;
       }
 
       // Bitmap Modes (Mode 2: 160x256 16-col @ &3000; Mode 1: 320x256 4-col @ &3000; Mode 0/4: 2-col)
@@ -418,7 +519,8 @@
 
       const mode = rt.modeNum;
       const bpp = mode === 2 ? 4 : (mode === 1 || mode === 5 ? 2 : 1);
-      const base = (mode === 4 || mode === 5) ? 0x5800 : 0x3000;
+      const crtcStart = (((this.crtcRegs[12] & 0x3f) << 8) | this.crtcRegs[13]) * 8;
+      const base = (crtcStart >= 0x3000 && crtcStart < 0x8000) ? crtcStart : ((mode === 4 || mode === 5) ? 0x5800 : 0x3000);
       const colsBytes = (mode === 4 || mode === 5) ? 40 : 80;
       const pixPerByte = 8 / bpp;
       const widthPx = colsBytes * pixPerByte;
@@ -442,18 +544,18 @@
             const byte = this.ram[addr & 0x7fff];
             for (let p = 0; p < pixPerByte; p++) {
               const px = cb * pixPerByte + p;
-              let log = 0;
+              let ulaIdx = 0;
               if (bpp === 4) {
                 const shift = 1 - p;
-                log = (((byte >> (shift + 6)) & 1) << 3) | (((byte >> (shift + 4)) & 1) << 2) |
-                      (((byte >> (shift + 2)) & 1) << 1) | ((byte >> shift) & 1);
+                ulaIdx = (((byte >> (shift + 6)) & 1) << 3) | (((byte >> (shift + 4)) & 1) << 2) |
+                         (((byte >> (shift + 2)) & 1) << 1) | ((byte >> shift) & 1);
               } else if (bpp === 2) {
                 const shift = 3 - p;
-                log = (((byte >> (shift + 4)) & 1) << 1) | ((byte >> shift) & 1);
+                ulaIdx = (((byte >> (shift + 4)) & 1) << 3) | (((byte >> shift) & 1) << 1);
               } else {
-                log = (byte >> (7 - p)) & 1;
+                ulaIdx = ((byte >> (7 - p)) & 1) << 3;
               }
-              const phys = (this.ulaPalette[log] ?? log) & 7;
+              const phys = (this.ulaPalette[ulaIdx] ?? ulaIdx) & 7;
               if (phys !== runCol) {
                 emitRun(px);
                 runCol = phys;
@@ -540,7 +642,18 @@
       const limit = maxCycles || 30000;
       const startCycles = this.cycles;
       this._yieldFrame = false;
-      this.sysVia[0x0d] |= 0x02; // Signal new frame VSync
+      this.sysVia[0x0d] |= 0x42; // Signal frame VSync + 100 Hz Timer 1 tick
+      if (!this.osRom && !this.halted && (this.P & F_I) === 0) {
+        const irq1v = this.ram[0x0204] | (this.ram[0x0205] << 8);
+        if (irq1v >= 0x0400 && irq1v < 0x8000) {
+          this.ram[0xfc] = this.A;
+          this._push(this.PC >> 8);
+          this._push(this.PC & 0xff);
+          this._push((this.P & ~F_B) | F_U);
+          this._setFlag(F_I, true);
+          this.PC = irq1v;
+        }
+      }
 
       while (!this.halted && !this._yieldFrame && (this.cycles - startCycles) < limit) {
         if (this._tryMosHleTrap(this.PC)) continue;
