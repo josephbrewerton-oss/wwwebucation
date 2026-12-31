@@ -732,7 +732,7 @@ function stripScriptTags(input: string): string {
   let current = input;
   do {
     previous = current;
-    current = current.replace(/<script[\s\S]*?<\/script>/gi, '');
+    current = current.replace(/<script\b[\s\S]*?<\/script\s*(?:[^>"']|"[^"]*"|'[^']*')*>/gi, '');
   } while (current !== previous);
   return current;
 }
