@@ -19,7 +19,7 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
 const manifestPath = path.join(rootDir, 'static', 'player', 'scenes.manifest.ast');
-const tsExportPath = path.join(rootDir, 'src', 'data', 'player', 'generatedScenes.ts');
+const tsExportPath = path.join(rootDir, 'src', 'surfaces', 'player', 'data', 'generatedScenes.ts');
 
 function extractSlot(content, regex) {
   const match = content.match(regex);

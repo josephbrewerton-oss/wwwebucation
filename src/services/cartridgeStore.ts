@@ -38,8 +38,8 @@ import {
   decompressCartridgeBundle,
   type CompressedCartridgeMetadata,
 } from '../utils/cartridgeCompression';
-import { PRESET_OPTIONS, type ScenePresetOption } from '../data/player/generatedScenes';
-import { BUILTIN_DATA_CARTRIDGES } from '../data/player/dataCartridges';
+import { PRESET_OPTIONS, type ScenePresetOption } from '../surfaces/player/data/generatedScenes';
+import { BUILTIN_DATA_CARTRIDGES } from '../surfaces/player/data/dataCartridges';
 import {
   type DataCartridgeQuestion,
   type DataCartridgePayload,
@@ -50,12 +50,12 @@ import {
   type CartridgeBundle,
   CARTRIDGE_ALIASES,
   BUILTIN_CARTRIDGES,
-} from '../data/player/builtinCartridgeCatalog';
+} from '../surfaces/player/data/builtinCartridgeCatalog';
 import {
   createCustomCartridgeWithSaver,
   type CreateCustomCartridgeInput,
-} from './customCartridgeFactory';
-import type { EmbeddedCartridgeData } from '../data/player/embeddedCoreCartridges';
+} from '../surfaces/player/services/customCartridgeFactory';
+import type { EmbeddedCartridgeData } from '../surfaces/player/data/embeddedCoreCartridges';
 
 export type {
   DataCartridgeQuestion,
@@ -73,7 +73,7 @@ let embeddedCorePromise: Promise<Record<string, EmbeddedCartridgeData>> | null =
 async function loadEmbeddedCoreCartridges(): Promise<Record<string, EmbeddedCartridgeData>> {
   if (embeddedCoreCache) return embeddedCoreCache;
   if (!embeddedCorePromise) {
-    embeddedCorePromise = import('../data/player/embeddedCoreCartridges')
+    embeddedCorePromise = import('../surfaces/player/data/embeddedCoreCartridges')
       .then((mod) => {
         embeddedCoreCache = mod.EMBEDDED_CORE_CARTRIDGES;
         return embeddedCoreCache;
@@ -1054,7 +1054,7 @@ export async function getVaultStats(): Promise<{
  * Implementation lives in src/services/cartridgeImporter.ts.
  */
 export async function importCartridgeFile(file: File): Promise<CartridgeDefinition> {
-  const { importCartridgeFileWithSaver } = await import('./cartridgeImporter');
+  const { importCartridgeFileWithSaver } = await import('../surfaces/player/services/cartridgeImporter');
   return importCartridgeFileWithSaver(file, saveCustomCartridge);
 }
 

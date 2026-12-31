@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const ROOT = process.cwd();
 const CARTRIDGES_DIR = path.join(ROOT, 'static', 'cartridges');
 const PROMPT_SPECS_PATH = path.join(ROOT, 'static', 'player', 'prompt-specs.json');
-const BSL_COMPONENT_PATH = path.join(ROOT, 'src', 'components', 'NativeBslInterpreter.ts');
+const BSL_COMPONENT_PATH = path.join(ROOT, 'src', 'surfaces', 'bsl', 'components', 'NativeBslInterpreter.ts');
 
 // Headless safety ceiling: strictly below ASTScriptVM HARD_MAX_STEPS (50,000)
 const STEP_CEILING = 45000;

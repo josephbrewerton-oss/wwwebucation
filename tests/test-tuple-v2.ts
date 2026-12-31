@@ -230,7 +230,7 @@ async function main() {
   // 5. Hosted VM WebMCP telemetry, policy-gated media-key/media-type, Site Manifest & Nano Tutor
   {
     const { getSiteManifest } = await import('../src/engine/nanoSiteManager');
-    const { getQuickQuestions } = await import('../src/components/player/NanoAiTutorDrawer');
+    const { getQuickQuestions } = await import('../src/surfaces/player/components/player/NanoAiTutorDrawer');
 
     // 5a. Action Tuple v2 codec + NANO_ACT_TUPLE_REGEX for media-key & media-type
     const keyBuilt = buildSafeActionTuple({ action: 'media-key', actionValue: 'Enter' });

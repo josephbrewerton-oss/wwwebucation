@@ -6,7 +6,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { loadAllCurriculumKnowledge } from '../src/data/oakCurriculumKnowledge';
+import { loadAllCurriculumKnowledge } from '../src/surfaces/site/data/oakCurriculumKnowledge';
 import { serializeCatalogueToLisp, parseLispTopic, serializeTopicToLisp } from '../src/utils/lispCurriculumCodec';
 
 const ROOT_DIR = process.cwd();

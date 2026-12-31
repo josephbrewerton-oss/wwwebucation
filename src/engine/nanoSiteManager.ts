@@ -13,7 +13,7 @@ import { getSharedRenderBoundary, type RenderMode } from './sharedRenderBoundary
 import type { EverymanBios } from './everymanBios';
 import { getAllCartridges } from '../services/cartridgeStore';
 import { getSiteConfig } from '../services/siteConfigStore';
-import { setBslEnabled, getBslEnabled } from '../services/bslGlobalStore';
+import { setBslEnabled, getBslEnabled } from '../surfaces/bsl/store/bslGlobalStore';
 import { setSoundEnabled, isSoundEnabled } from '../services/soundHaptics';
 import { getBaseUrl } from '../utils/url';
 import {
@@ -1385,11 +1385,11 @@ export async function registerNanoSiteWebMcpTools(
         scope?: 'all' | 'cartridges' | 'practice' | 'revision' | 'languages' | 'catholic',
         limit?: number
       ) => {
-        const mod = await import('../services/portalCurriculumSearch');
+        const mod = await import('../surfaces/site/services/portalCurriculumSearch');
         return mod.searchPortalCurriculum(query, scope, limit);
       },
       listSkillTemplates: async () => {
-        const mod = await import('../services/skillTemplateRegistry');
+        const mod = await import('../surfaces/player/services/skillTemplateRegistry');
         return mod.getSkillTemplateManifestSummary();
       },
       getNanoToolCatalog: async () => {
@@ -1589,7 +1589,7 @@ export async function registerNanoSiteWebMcpTools(
           'Pretty-printed JSON summary of all reusable cartridge skill templates, token savings, required DOM IDs, and authoring rule.',
       },
       execute: async () => {
-        const mod = await import('../services/skillTemplateRegistry');
+        const mod = await import('../surfaces/player/services/skillTemplateRegistry');
         return JSON.stringify(mod.getSkillTemplateManifestSummary(), null, 2);
       },
     },

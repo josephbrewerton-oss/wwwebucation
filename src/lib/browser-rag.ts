@@ -1,5 +1,5 @@
 // src/lib/browser-rag.ts
-import { loadCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
+import { loadCurriculumKnowledge } from '../surfaces/site/data/oakCurriculumKnowledge';
 import { getAssetUrl } from '../utils/url';
 import { parseAstOrJson } from '../utils/astDataCodec';
 

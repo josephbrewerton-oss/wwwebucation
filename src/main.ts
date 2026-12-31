@@ -17,7 +17,7 @@ async function bootstrapOfflinePortal(): Promise<void> {
   await initLocalStateStore().catch(() => {});
   await initSiteConfigStore().catch(() => {});
   if (getLocalState('stj_active_custom_curriculum_pack') || getLocalState('stj_custom_curriculum_packs_v1')) {
-    void import('./services/curriculumPackStore').then((m) => m.initCurriculumPackStore()).catch(() => {});
+    void import('./surfaces/site/services/curriculumPackStore').then((m) => m.initCurriculumPackStore()).catch(() => {});
   }
 
   // 2. Initialize PWA Offline Engine & Low-Bandwidth Data Saver

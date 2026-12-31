@@ -190,7 +190,7 @@ function rawAstPlugin(): import('vite').Plugin {
     name: 'vite-raw-ast',
     load(id) {
       const cleanId = id.split('?')[0].replace(/\\/g, '/');
-      if (cleanId.endsWith('/src/utils/bslSignsSource.ts')) {
+      if (cleanId.endsWith('/src/surfaces/bsl/engine/bslSignsSource.ts')) {
         this.addWatchFile(bslSignsAstPath);
         const content = fs.existsSync(bslSignsAstPath)
           ? fs.readFileSync(bslSignsAstPath, 'utf8')
@@ -506,10 +506,13 @@ export default defineConfig(({ mode }) => ({
           if (
             id.includes('vite/preload-helper') ||
             id.includes('/src/packs/') ||
+            id.includes('/src/surfaces/player/pack') ||
+            id.includes('/src/surfaces/site/pack') ||
             id.includes('/src/services/dbStore') ||
             id.includes('/src/services/localStateStore') ||
             id.includes('/src/services/siteConfigStore') ||
-            id.includes('/src/services/bslGlobalStore') ||
+            id.includes('/src/surfaces/bsl/store/bslGlobalStore') ||
+            id.includes('/src/surfaces/bsl/contract') ||
             id.includes('/src/services/soundHaptics') ||
             id.includes('/src/utils/astDataCodec') ||
             id.includes('/src/utils/url')
@@ -537,16 +540,19 @@ export default defineConfig(({ mode }) => ({
           if (id.includes('cartridgeStore')) {
             return 'cartridge-vault';
           }
-          if (id.includes('/src/data/knowledge/ks1')) {
+          if (id.includes('/src/surfaces/site/data/knowledge/ks1')) {
             return 'curriculum-ks1';
           }
-          if (id.includes('/src/data/knowledge/ks2')) {
+          if (id.includes('/src/surfaces/site/data/knowledge/ks2')) {
             return 'curriculum-ks2';
           }
-          if (id.includes('/src/data/knowledge/ks3') || id.includes('/src/data/catholic/reKs3CurriculumKnowledge')) {
+          if (
+            id.includes('/src/surfaces/site/data/knowledge/ks3') ||
+            id.includes('/src/surfaces/site/data/catholic/reKs3CurriculumKnowledge')
+          ) {
             return 'curriculum-ks3';
           }
-          if (id.includes('/src/data/knowledge/ks4')) {
+          if (id.includes('/src/surfaces/site/data/knowledge/ks4')) {
             return 'curriculum-ks4';
           }
         },

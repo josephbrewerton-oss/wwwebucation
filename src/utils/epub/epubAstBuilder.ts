@@ -13,7 +13,7 @@
  */
 
 import type { ParsedEpubBook } from './epubParser';
-import { escapeSvgText } from '../../services/customCartridgeFactory';
+import { escapeSvgText } from '../../surfaces/player/services/customCartridgeFactory';
 
 export interface BuiltEpubCartridge {
   id: string;

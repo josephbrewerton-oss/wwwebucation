@@ -21,7 +21,7 @@ import {
   isEducationalGame,
   isNonMediaOrUtility,
   type SubjectFilterId,
-} from '../pages/player/playerCatalog';
+} from '../surfaces/player/pages/player/playerCatalog';
 
 export interface BookletPackDescriptor {
   id: Exclude<SubjectFilterId, 'All'>;

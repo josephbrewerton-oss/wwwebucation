@@ -1,19 +1,19 @@
 // src/engine/hypercall.ts
-import { dispatchAstIntent, CurriculumPackage } from '../curriculum';
+import { dispatchAstIntent, CurriculumPackage } from '../surfaces/site/curriculum';
 import { EngineFlow } from './engineflow';
 import { ComponentsFlow } from '../components/componentsFlow';
 import { generateSessionReport, downloadReportAsHtml } from '../utils/sessionReporter';
 import { getBufferedLesson, putBufferedLesson, CachedLessonRecord, getTopicAdapter, getBufferedQuestion } from '../services/dbStore';
-import { getActiveCurriculumTree, CurriculumProviderKey } from '../data/curriculumRegistry';
+import { getActiveCurriculumTree, CurriculumProviderKey } from '../surfaces/site/data/curriculumRegistry';
 import { aiCaller } from './aicaller';
-import { loadCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
+import { loadCurriculumKnowledge } from '../surfaces/site/data/oakCurriculumKnowledge';
 import {
   resolveCurriculumRoute,
   ensureRouteKnowledgeLoaded,
   getQuestionForRoute,
   CurriculumRouteNode,
   ALL_CURRICULUM_ROUTES,
-} from '../curriculum/curriculumMesh';
+} from '../surfaces/site/curriculum/curriculumMesh';
 import { translateQuestionData, translateLessonData } from './translationService';
 import { SUPPORTED_LANGUAGES } from './operational-language';
 import { MathQuestionGenerator } from './mathQuestionGenerator';

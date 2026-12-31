@@ -12,8 +12,8 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { BSL_CURRICULUM_LEXICON, lookupBslSign } from '../src/utils/bslLexicon';
-import { bslSignToMediaPipeSequence, type MediaPipeSignSequence } from '../src/utils/bslMediaPipeMapper';
+import { BSL_CURRICULUM_LEXICON, lookupBslSign } from '../src/surfaces/bsl/engine/bslLexicon';
+import { bslSignToMediaPipeSequence, type MediaPipeSignSequence } from '../src/surfaces/bsl/engine/bslMediaPipeMapper';
 
 function parseArgs(argv: string[]) {
   const args: { signs?: string[]; all: boolean; fps: number; out: string } = {

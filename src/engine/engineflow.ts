@@ -3,8 +3,8 @@ import { ASTNode, parseAST, resolveTopicAST } from './ast-loader';
 import { ASTFlowGovernor, GovernedQuestion, RawASTQuestion } from './astGovernor';
 import { PromptASTPreParser } from './promptAstparser';
 import { runLocalInference } from './EdgeCognitiveEngine';
-import { OakStage, OakSubject, OakTopic } from '../curriculum/oakCatalogue';
-import { loadCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
+import { OakStage, OakSubject, OakTopic } from '../surfaces/site/curriculum/oakCatalogue';
+import { loadCurriculumKnowledge } from '../surfaces/site/data/oakCurriculumKnowledge';
 
 export interface GenerationRequest {
   subject: string;

@@ -21,7 +21,7 @@ import {
   getBslEnabled,
   setBslEnabled,
   broadcastBslSpeech,
-} from '../services/bslGlobalStore';
+} from '../surfaces/bsl/store/bslGlobalStore';
 import {
   detectWebMcpSurface,
   runWebMcpBenchmark,

@@ -15,7 +15,7 @@ import {
 import {
   registerWebMcpTools as registerPortalWebMcpTools,
   unregisterWebMcpTools as unregisterPortalWebMcpTools,
-} from '../../src/services/portalWebMcpBridge';
+} from '../../src/surfaces/site/services/portalWebMcpBridge';
 import {
   computeAstVsJsonCompression,
   formatEppReportMarkdown,
@@ -420,7 +420,7 @@ export async function runAiWebMcpInvariants(): Promise<number> {
     assert.strictEqual(decodedTsVer?.minEngine, '2.7.0', 'TS astbDecoder must preserve minEngine');
     assert.strictEqual(decodedJsVer?.minEngine, '2.7.0', 'JS ast-bytecode-decoder must preserve minEngine');
 
-    const settingsUi = fs.readFileSync('src/components/player/PlayerSettingsModal.ts', 'utf8');
+    const settingsUi = fs.readFileSync('src/surfaces/player/components/player/PlayerSettingsModal.ts', 'utf8');
     assert(!settingsUi.includes('[Beta]'), 'PlayerSettingsModal must be promoted from [Beta] to [RC1]');
     assert(!fs.existsSync('static/lumina-vector-player.zip'), 'static/lumina-vector-player.zip must not ship inside static/ (built on release tags)');
     assert(fs.existsSync('scripts/build-player-zip.py') && fs.existsSync('.github/workflows/release-bundles.yml'), 'Release-tag offline bundler script and workflow must exist');
@@ -454,7 +454,7 @@ export async function runAiWebMcpInvariants(): Promise<number> {
     }
 
     // Verify catholic-life.ts fixes: dynamic activeCatholicSim and first-communion route/tab
-    const catholicLifeSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'pages', 'catholic-life.ts'), 'utf8');
+    const catholicLifeSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'surfaces', 'site', 'pages', 'catholic-life.ts'), 'utf8');
     assert(!catholicLifeSrc.includes("renderInteractiveSim('church-tour')"), 'catholic-life.ts must pass activeCatholicSim instead of hardcoded church-tour');
     assert(catholicLifeSrc.includes('renderInteractiveSim(activeCatholicSim)'), 'catholic-life.ts must call renderInteractiveSim(activeCatholicSim)');
     assert(catholicLifeSrc.includes("path.includes('first-communion')"), 'catholic-life.ts must route /first-communion to first-communion tab');
@@ -477,8 +477,8 @@ export async function runAiWebMcpInvariants(): Promise<number> {
     assert(combinedCheckpointUiSrc.includes("type: 'ASK_NANO_CHECKPOINT'"), 'PlayerUI must emit ASK_NANO_CHECKPOINT payload to parent host');
     assert(playerUiSrc.includes('askNanoAboutCheckpoint('), 'PlayerUI must expose askNanoAboutCheckpoint method');
 
-    const mediaPlayerSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'pages', 'media-player.ts'), 'utf8');
-    const playerBridgeSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'pages', 'player', 'playerMessageBridge.ts'), 'utf8');
+    const mediaPlayerSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'surfaces', 'player', 'pages', 'media-player.ts'), 'utf8');
+    const playerBridgeSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'surfaces', 'player', 'pages', 'player', 'playerMessageBridge.ts'), 'utf8');
     const combinedPlayerHostSrc = `${mediaPlayerSrc}\n${playerBridgeSrc}`;
     assert(combinedPlayerHostSrc.includes("e.data.type === 'ASK_NANO_CHECKPOINT'"), 'media-player host bridge must handle ASK_NANO_CHECKPOINT');
     assert(combinedPlayerHostSrc.includes('mountedAiTutorHandle?.updateTelemetry'), 'media-player host bridge must update Nano drawer telemetry without DOM teardown');

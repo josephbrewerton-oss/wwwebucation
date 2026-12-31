@@ -7,7 +7,7 @@
  */
 
 import type { Pico8CartridgeData } from './pico8PngDecoder';
-import { escapeSvgText } from '../../services/customCartridgeFactory';
+import { escapeSvgText } from '../../surfaces/player/services/customCartridgeFactory';
 
 export interface BuiltPico8Cartridge {
   id: string;

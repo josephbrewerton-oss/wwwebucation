@@ -48,9 +48,9 @@ import {
   type HotspotPinInput,
   type HotspotDiagramMotif,
   type ScenarioQuestionInput,
-} from '../services/skillCartridgeCompilers';
-import { getSkillTemplateByKind } from '../services/skillTemplateRegistry';
-import { PRIMITIVE_KINDS, normalizeStagePrimitives } from '../data/primitiveCatalogue';
+} from '../surfaces/player/services/skillCartridgeCompilers';
+import { getSkillTemplateByKind } from '../surfaces/player/services/skillTemplateRegistry';
+import { PRIMITIVE_KINDS, normalizeStagePrimitives } from '../surfaces/player/data/primitiveCatalogue';
 
 export type GeneratorEngineTier =
   | 'chrome-builtin-nano'

@@ -1,7 +1,7 @@
 // src/engine/translationService.ts
 import { SUPPORTED_LANGUAGES, SupportedLanguage, getSavedLanguage } from './operational-language';
 import { aiCaller, hasUserGrantedAiConsent } from './aicaller';
-import { broadcastBslSpeech } from '../services/bslGlobalStore';
+import { broadcastBslSpeech } from '../surfaces/bsl/store/bslGlobalStore';
 import { getLocalState, setLocalState } from '../services/localStateStore';
 
 // In-memory LRU-like cache

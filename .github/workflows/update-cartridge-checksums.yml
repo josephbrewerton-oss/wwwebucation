@@ -64,8 +64,8 @@ jobs:
             static/cartridge-checksums.json \
             static/manifest-digests.json \
             static/sw.js \
-            src/data/player/generatedScenes.ts \
-            src/data/player/cartridgeChecksums.ts
+            src/surfaces/player/data/generatedScenes.ts \
+            src/surfaces/player/data/cartridgeChecksums.ts
           if git diff --staged --quiet; then
             echo "No cartridge artifact changes to commit."
             echo "All cartridges are already compiled and cryptographically signed." >> "$GITHUB_STEP_SUMMARY"

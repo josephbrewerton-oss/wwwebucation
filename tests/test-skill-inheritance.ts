@@ -18,7 +18,7 @@ import {
   SKILL_TEMPLATE_CATALOG,
   compileStarterTemplate,
   getSkillTemplateManifestSummary,
-} from '../src/services/skillTemplateRegistry';
+} from '../src/surfaces/player/services/skillTemplateRegistry';
 import {
   MAX_BYO_SVG_BYTES,
   compileInteractiveMapCartridge,
@@ -27,11 +27,11 @@ import {
   buildRegionsFromByoSvg,
   mergeCsvIntoSvgRegions,
   sanitizeAndFrameCustomSvg,
-} from '../src/services/interactiveMapCompiler';
+} from '../src/surfaces/player/services/interactiveMapCompiler';
 import {
   compileHotspotDiagramCartridge,
   compileDragMatchCartridge,
-} from '../src/services/skillCartridgeCompilers';
+} from '../src/surfaces/player/services/skillCartridgeCompilers';
 import { invokeNanoTool } from '../src/engine/nanoToolBus';
 
 process.on('unhandledRejection', (err) => {

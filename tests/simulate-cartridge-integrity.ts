@@ -25,7 +25,7 @@ import {
   formatShortHash,
   CURRICULUM_AUTHORITY_NAME,
 } from '../src/utils/cartridgeIntegrity';
-import { CARTRIDGE_CHECKSUMS } from '../src/data/player/cartridgeChecksums';
+import { CARTRIDGE_CHECKSUMS } from '../src/surfaces/player/data/cartridgeChecksums';
 
 const ROOT_DIR = process.cwd();
 const CARTRIDGES_DIR = path.join(ROOT_DIR, 'static', 'cartridges');

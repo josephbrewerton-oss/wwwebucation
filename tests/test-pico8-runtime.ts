@@ -23,7 +23,7 @@ import {
   parsePico8Text,
 } from '../src/utils/pico8/pico8PngDecoder';
 import { buildPico8CartridgeAst } from '../src/utils/pico8/pico8AstBuilder';
-import { importSingleCartridgeFileDetailed } from '../src/services/cartridgeImporter';
+import { importSingleCartridgeFileDetailed } from '../src/surfaces/player/services/cartridgeImporter';
 
 class MockSvgNode {
   tagName: string;

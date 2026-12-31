@@ -690,7 +690,7 @@ const executeCall = async (s: any) => {
 export const aiCaller = new AiRuntimeCaller();
 
 // ============================================================================
-// GEMINI NANO × AST VECTOR PLAYER CO-PILOT RPC PROTOCOL (docs/internal/betaplans.md)
+// GEMINI NANO × AST VECTOR PLAYER CO-PILOT RPC PROTOCOL (docs/internal/beta-plans.md)
 // ============================================================================
 
 export interface PlayerSpatialTelemetry {
@@ -905,7 +905,7 @@ export function parseAiActionTuples(nanoOutput: string): {
 
 /**
  * Prompts Gemini Nano on-device to generate visual demonstration action tuples (:act)
- * conforming to the Co-Pilot specification in docs/internal/betaplans.md, with Proprioceptive Spatial Awareness.
+ * conforming to the Co-Pilot specification in docs/internal/beta-plans.md, with Proprioceptive Spatial Awareness.
  */
 /**
  * Canonical regular expression constraining Gemini Nano's sampling logits directly

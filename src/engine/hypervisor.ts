@@ -11,7 +11,7 @@ import { EngineFlow } from './engineflow';
 import { extractQuestionFromAst, healSExprString } from '../utils/astQuestionExtractor';
 import { saveVerifiedAST, saveVfsView } from '../services/dbStore';
 import { MathQuestionGenerator } from './mathQuestionGenerator';
-import { findCurriculumKnowledge, loadCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
+import { findCurriculumKnowledge, loadCurriculumKnowledge } from '../surfaces/site/data/oakCurriculumKnowledge';
 import { isStrictAirGapMode } from '../services/privacyGuard';
 import { getAssetUrl } from '../utils/url';
 import type { HyperMessage, HyperNodeResult } from './hypercall';

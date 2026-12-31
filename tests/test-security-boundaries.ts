@@ -493,7 +493,7 @@ async function main() {
     assert.strictEqual(signedOnlyBlocked, true, 'signedOnly mode MUST reject unsigned external cartridge with CARTRIDGE_LOAD_ERROR');
 
     // Verify offline external cartridge text safeguarding scan (passes clean labs, blocks abusive AST/SVG text)
-    const { scanExternalCartridgeSafety } = await import('../src/services/cartridgeSafeguard');
+    const { scanExternalCartridgeSafety } = await import('../src/surfaces/player/services/cartridgeSafeguard');
     const tScan0 = performance.now();
     const cleanVerdict = scanExternalCartridgeSafety({
       id: 'clean-optics',

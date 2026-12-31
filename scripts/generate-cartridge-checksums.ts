@@ -19,8 +19,8 @@ const CARTRIDGES_DIR = path.join(ROOT_DIR, 'static', 'cartridges');
 const BYTECODE_DIR = path.join(ROOT_DIR, 'static', 'bytecode');
 const STATIC_OUT_JSON = path.join(ROOT_DIR, 'static', 'cartridge-checksums.json');
 const LEGACY_PLAYER_OUT_JSON = path.join(ROOT_DIR, 'static', 'player', 'cartridge-checksums.json');
-const LEGACY_SRC_OUT_JSON = path.join(ROOT_DIR, 'src', 'data', 'player', 'cartridgeChecksums.json');
-const SRC_OUT_TS = path.join(ROOT_DIR, 'src', 'data', 'player', 'cartridgeChecksums.ts');
+const LEGACY_SRC_OUT_JSON = path.join(ROOT_DIR, 'src', 'surfaces', 'player', 'data', 'cartridgeChecksums.json');
+const SRC_OUT_TS = path.join(ROOT_DIR, 'src', 'surfaces', 'player', 'data', 'cartridgeChecksums.ts');
 
 export const CURRICULUM_AUTHORITY = "St Joseph's Catholic Primary School Curriculum Authority";
 export const AUTHORITY_SEAL_SALT = "ST_JOSEPHS_CURRICULUM_SEAL_V1_2026_AGPL";

@@ -21,8 +21,8 @@ import {
   parseBbcBasicFile,
 } from '../src/utils/bbc/bbcDiscDecoder';
 import { buildBbcCartridgeAst } from '../src/utils/bbc/bbcAstBuilder';
-import { importSingleCartridgeFileDetailed } from '../src/services/cartridgeImporter';
-import { cartridgeNeedsStageKeyForwarding } from '../src/pages/player/playerTypes';
+import { importSingleCartridgeFileDetailed } from '../src/surfaces/player/services/cartridgeImporter';
+import { cartridgeNeedsStageKeyForwarding } from '../src/surfaces/player/pages/player/playerTypes';
 
 const ROOT = process.cwd();
 let passed = 0;

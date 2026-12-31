@@ -18,8 +18,8 @@ import {
   DECODABLE_MINI_BOOKS,
   decodeWordForReader,
   type DecodableMiniBook,
-} from '../src/data/earlyReaderLadderData';
-import { getPhonemeSpokenText } from '../src/data/phonicsCurriculumData';
+} from '../src/surfaces/site/data/earlyReaderLadderData';
+import { getPhonemeSpokenText } from '../src/surfaces/site/data/phonicsCurriculumData';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

@@ -9,7 +9,7 @@ import {
   decompileBytecodeToScene,
 } from './astBytecode';
 import { getCartridge } from '../services/cartridgeStore';
-import { getPresetMeta } from '../pages/player/playerCatalog';
+import { getPresetMeta } from '../surfaces/player/pages/player/playerCatalog';
 import {
   isRtlLanguage,
   SUPPORTED_LANGUAGES,

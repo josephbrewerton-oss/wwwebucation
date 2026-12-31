@@ -19,9 +19,9 @@ import {
   importCartridgeFileWithSaver,
   importCartridgeFilesWithSaver,
   MAX_IMPORT_FILE_BYTES,
-} from '../src/services/cartridgeImporter';
+} from '../src/surfaces/player/services/cartridgeImporter';
 import { compileAstTextToBytecode, decompileBytecodeToScene } from '../src/utils/astBytecode';
-import type { CartridgeDefinition } from '../src/data/player/builtinCartridgeCatalog';
+import type { CartridgeDefinition } from '../src/surfaces/player/data/builtinCartridgeCatalog';
 
 function makeFile(data: Uint8Array | string, name: string, type = 'application/octet-stream'): File {
   const part: BlobPart = typeof data === 'string' ? data : new Uint8Array(data);

@@ -1944,7 +1944,7 @@ test('Gate 4: Fire TV D-pad focus guards, single-activation tablist, zero extern
   cleanup();
 
   // 2) Capture-phase host-control exemption & no stopImmediatePropagation trap in playerMessageBridge.ts
-  const bridgeSrc = fs.readFileSync(path.resolve('src/pages/player/playerMessageBridge.ts'), 'utf8');
+  const bridgeSrc = fs.readFileSync(path.resolve('src/surfaces/player/pages/player/playerMessageBridge.ts'), 'utf8');
   assert.match(bridgeSrc, /isInteractiveHostControl/, 'playerMessageBridge must check isInteractiveHostControl');
   assert.match(bridgeSrc, /\[role="tab"\]/, 'playerMessageBridge must exempt [role="tab"] controls');
   assert.equal(bridgeSrc.includes('stopImmediatePropagation'), false, 'playerMessageBridge must not trap listeners with stopImmediatePropagation()');

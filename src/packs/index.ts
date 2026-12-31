@@ -11,8 +11,8 @@
  */
 
 import { registerContentPack } from './registry';
-import { LUMINA_CORE_PACK } from './lumina-core/pack';
-import { ST_JOSEPHS_CONTENT_PACK } from './st-josephs/pack';
+import { LUMINA_CORE_PACK } from '../surfaces/player/pack';
+import { ST_JOSEPHS_CONTENT_PACK } from '../surfaces/site/pack';
 import type { ContentPack } from './types';
 
 export const DEFAULT_CONTENT_PACKS: readonly ContentPack[] = [
@@ -30,7 +30,7 @@ export function registerDefaultContentPacks(): void {
   }
 }
 
-export { LUMINA_CORE_PACK } from './lumina-core/pack';
-export { ST_JOSEPHS_CONTENT_PACK } from './st-josephs/pack';
+export { LUMINA_CORE_PACK } from '../surfaces/player/pack';
+export { ST_JOSEPHS_CONTENT_PACK } from '../surfaces/site/pack';
 export * from './types';
 export * from './registry';

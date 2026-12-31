@@ -30,10 +30,10 @@ import {
   type InteractiveMapRegionInput,
   type InteractiveMapLayerMeta,
   type HotspotDiagramMotif,
-} from '../services/skillCartridgeCompilers';
-import { MAX_BYO_SVG_BYTES } from '../services/interactiveMapCompiler';
-import { normalizeStagePrimitives } from '../data/primitiveCatalogue';
-import { getSkillTemplateManifestSummary } from '../services/skillTemplateRegistry';
+} from '../surfaces/player/services/skillCartridgeCompilers';
+import { MAX_BYO_SVG_BYTES } from '../surfaces/player/services/interactiveMapCompiler';
+import { normalizeStagePrimitives } from '../surfaces/player/data/primitiveCatalogue';
+import { getSkillTemplateManifestSummary } from '../surfaces/player/services/skillTemplateRegistry';
 import {
   verifyCartridge,
   type CartridgeTestCase,

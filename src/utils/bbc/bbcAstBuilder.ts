@@ -7,7 +7,7 @@
  */
 
 import type { BbcBasicProgramData } from './bbcDiscDecoder';
-import { escapeSvgText } from '../../services/customCartridgeFactory';
+import { escapeSvgText } from '../../surfaces/player/services/customCartridgeFactory';
 
 export interface BuiltBbcCartridge {
   id: string;

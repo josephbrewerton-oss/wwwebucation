@@ -14,8 +14,8 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { parseAstToCanonicalLexicon, serializeLexiconToAst } from '../src/utils/bslAstCodec';
-import { auditAndCalibrateLexicon, computeProjectedAvatarLandmarks } from '../src/utils/bslAnatomy';
+import { parseAstToCanonicalLexicon, serializeLexiconToAst } from '../src/surfaces/bsl/engine/bslAstCodec';
+import { auditAndCalibrateLexicon, computeProjectedAvatarLandmarks } from '../src/surfaces/bsl/engine/bslAnatomy';
 
 const shouldWrite = process.argv.includes('--write');
 

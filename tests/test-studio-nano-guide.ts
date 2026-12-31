@@ -26,14 +26,14 @@ import {
   isAnonymousSvgId,
   runStudioNanoGuide,
   type NanoLanguageModelLike,
-} from '../src/services/studioNanoGuide';
+} from '../src/surfaces/player/services/studioNanoGuide';
 import {
   compileAnySkillCartridge,
   type AnySkillCartridgeSpec,
   type InteractiveMapCartridgeSpec,
   type SkillCartridgeKind,
-} from '../src/services/skillCartridgeCompilers';
-import { createDefaultPreset } from '../src/data/studioPresets';
+} from '../src/surfaces/player/services/skillCartridgeCompilers';
+import { createDefaultPreset } from '../src/surfaces/player/data/studioPresets';
 import { compileAstTextToBytecode } from '../src/utils/astBytecode';
 
 function createMockLm(handler: (prompt: string, attempt: number) => string): {

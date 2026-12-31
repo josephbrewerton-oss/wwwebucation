@@ -9,7 +9,7 @@
  * 4. Coordinate Resonance (evaluating user coordinate choices within this frame)
  */
 
-import { findCurriculumKnowledge, CurriculumTopicKnowledge } from '../data/oakCurriculumKnowledge';
+import { findCurriculumKnowledge, CurriculumTopicKnowledge } from '../surfaces/site/data/oakCurriculumKnowledge';
 
 export interface MindSpaceCoordinates {
   x: number; // -1.0 (intuitive misconception) to +1.0 (rigorous axiomatic logic)

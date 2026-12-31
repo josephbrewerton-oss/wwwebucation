@@ -5,7 +5,7 @@ import {
   SUBJECT_DEFINITIONS,
   resolveKeyStageRule 
 } from '../../static/promptStrategies';
-import { findCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
+import { findCurriculumKnowledge } from '../surfaces/site/data/oakCurriculumKnowledge';
 
 export interface PromptInferenceParams {
   subject?: string;

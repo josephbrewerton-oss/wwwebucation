@@ -31,105 +31,105 @@ const SITE_URL = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
 const PORTAL_PAGES = [
   {
     slug: '',
-    source: 'src/pages/index.ts',
+    source: 'src/shared/pages/index.ts',
     title: "St Joseph's Curriculum Portal — Education Should Be Free",
     description:
       "Interactive UK National Curriculum portal and offline-first edge AI engine, perpetually free for schools, Catholic organisations, and emerging nations.",
   },
   {
     slug: 'media-player',
-    source: 'src/pages/media-player.ts',
+    source: 'src/surfaces/player/pages/media-player.ts',
     title: "Interactive Vector Lab & AST Player — St Joseph's Portal",
     description:
       'Run {CARTRIDGE_COUNT} zero-bloat interactive STEM, phonics, strategy, humanities, and Catholic Life vector simulations with BSL signing and offline support.',
   },
   {
     slug: 'learning-zone',
-    source: 'src/pages/learning-zone.ts',
+    source: 'src/surfaces/site/pages/learning-zone.ts',
     title: "Learning Zone & National Curriculum Library — St Joseph's Portal",
     description:
       'Browse EYFS, KS1, KS2, KS3, KS4, and GCSE interactive lessons, decodable readers, and science simulations aligned to the UK curriculum.',
   },
   {
     slug: 'practice-lab',
-    source: 'src/pages/practice-lab.ts',
+    source: 'src/surfaces/site/pages/practice-lab.ts',
     title: "Practice Lab & Diagnostic Quizzes — St Joseph's Portal",
     description:
       'Adaptive offline practice across Maths, English, Science, and RE with step-by-step hints, mistake checks, and Arbor-ready CSV export.',
   },
   {
     slug: 'phonics',
-    source: 'src/pages/phonics-suite.ts',
+    source: 'src/surfaces/site/pages/phonics-suite.ts',
     title: "UK DfE Phonics Suite & Decodable Storybooks — St Joseph's Portal",
     description:
       'Interactive Phase 2–5 grapheme blending, sound buttons, phonics screening practice, and illustrated offline decodable storybooks.',
   },
   {
     slug: 'revision',
-    source: 'src/pages/revision-suite.ts',
+    source: 'src/surfaces/site/pages/revision-suite.ts',
     title: "GCSE & KS3 Revision Suite — St Joseph's Portal",
     description:
       'Structured spaced-repetition flashcards, topic drills, and exam preparation tools running 100% offline with zero accounts.',
   },
   {
     slug: 'languages',
-    source: 'src/pages/languages-suite.ts',
+    source: 'src/surfaces/site/pages/languages-suite.ts',
     title: "Modern Foreign Languages & BSL Suite — St Joseph's Portal",
     description:
       'Interactive British Sign Language (BSL) vector interpreter, Latin prayers, French, Spanish, and multilingual pronunciation practice.',
   },
   {
     slug: 'shakespeare',
-    source: 'src/pages/shakespeare-theatre.ts',
+    source: 'src/surfaces/site/pages/shakespeare-theatre.ts',
     title: "Shakespeare Globe Theatre Studio — St Joseph's Portal",
     description:
       'Explore Macbeth and Shakespearean stagecraft in an interactive 3D Globe Theatre simulation with scene annotations and checkpoints.',
   },
   {
     slug: 'catholic-life',
-    source: 'src/pages/catholic-life.ts',
+    source: 'src/surfaces/site/pages/catholic-life.ts',
     title: "Catholic Sanctuary & RE Formation — St Joseph's Portal",
     description:
       'Interactive 3D church tour, Order of the Mass, Seven Sacraments, Rosary Mysteries, Stations of the Cross, and First Holy Communion lessons.',
   },
   {
     slug: 'curriculum-studio',
-    source: 'src/pages/curriculum-studio.ts',
+    source: 'src/surfaces/site/pages/curriculum-studio.ts',
     title: "Curriculum & Cartridge Studio — St Joseph's Portal",
     description:
       'Import international syllabi, transpile legacy SWF resources, and package offline .astb classroom cartridges with zero cloud uploads.',
   },
   {
     slug: 'teacher-beacon',
-    source: 'src/pages/teacher-beacon.ts',
+    source: 'src/shared/pages/teacher-beacon.ts',
     title: "Teacher Beacon & Offline Classroom Sync — St Joseph's Portal",
     description:
       'Coordinate local classroom devices over WebRTC or QR sneakernet without internet access, and export class results to CSV or Arbor.',
   },
   {
     slug: 'news',
-    source: 'src/pages/blog.ts',
+    source: 'src/surfaces/site/pages/blog.ts',
     title: "Portal Updates & Engineering Notes — St Joseph's Portal",
     description:
       'Release notes, zero-bloat EdTech architecture updates, and curriculum additions from St Joseph’s Curriculum Portal.',
   },
   {
     slug: 'child-safety',
-    source: 'src/pages/child-safety.ts',
+    source: 'src/shared/pages/child-safety.ts',
     title: "Child Safety & KCSIE Compliance — St Joseph's Portal",
     description:
       'Zero-cloud safeguarding architecture compliant with UK GDPR Article 25, KCSIE, and on-device privacy for schools and pupils.',
   },
   {
     slug: 'privacy',
-    source: 'src/pages/privacy.ts',
+    source: 'src/shared/pages/privacy.ts',
     title: "Privacy Notice — St Joseph's Portal",
     description:
       'Zero-tracking, zero-cookie, 100% on-device privacy policy for students, teachers, and families.',
   },
   {
     slug: 'licensing',
-    source: 'src/pages/licensing.ts',
+    source: 'src/shared/pages/licensing.ts',
     title: "Open Education Licensing — St Joseph's Portal",
     description:
       'Perpetually free open humanitarian education license for schools, Catholic institutions, charities, and developing regions.',

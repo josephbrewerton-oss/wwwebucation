@@ -7,8 +7,8 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { BSL_CURRICULUM_LEXICON } from '../src/utils/bslLexicon';
-import { serializeLexiconToAst, parseAstToLexicon } from '../src/utils/bslAstCodec';
+import { BSL_CURRICULUM_LEXICON } from '../src/surfaces/bsl/engine/bslLexicon';
+import { serializeLexiconToAst, parseAstToLexicon } from '../src/surfaces/bsl/engine/bslAstCodec';
 
 const outDir = path.resolve(process.cwd(), 'static/lexicons');
 if (!fs.existsSync(outDir)) {

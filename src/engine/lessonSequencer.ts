@@ -22,7 +22,7 @@
  *    High-order transfer challenge or edge-case reasoning verifying deep retention.
  */
 
-import { CurriculumTopicKnowledge, findCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
+import { CurriculumTopicKnowledge, findCurriculumKnowledge } from '../surfaces/site/data/oakCurriculumKnowledge';
 import { PRNG } from './prng';
 
 export type PedagogicalStage = 'HOOK' | 'AXIOM' | 'PRACTICE' | 'SOCRATIC_PIVOT' | 'MASTERY';

@@ -24,15 +24,15 @@ import {
   solveHandKinematics,
   BslHandShape,
   Point3D,
-} from '../src/utils/bslAlphabet';
-import { ASL_ALPHABET_POSES, getAslLetterPoses } from '../src/utils/aslAlphabet';
+} from '../src/surfaces/bsl/engine/bslAlphabet';
+import { ASL_ALPHABET_POSES, getAslLetterPoses } from '../src/surfaces/bsl/engine/aslAlphabet';
 import {
   ensureAslLexiconLoaded,
   isAslLexiconLoaded,
   getAllAslSigns,
   lookupAslSign,
-} from '../src/utils/aslLexicon';
-import { getMakatonSymbolPictogram } from '../src/components/bsl/bslMakatonSymbols';
+} from '../src/surfaces/bsl/engine/aslLexicon';
+import { getMakatonSymbolPictogram } from '../src/surfaces/bsl/components/bsl/bslMakatonSymbols';
 import {
   computeHeadTiltOffset,
   computeProjectedAvatarLandmarks,
@@ -40,12 +40,12 @@ import {
   measureTipToLandmarkErrorPx,
   auditAndCalibrateLexicon,
   HEAD_TRACKED_LANDMARKS,
-} from '../src/utils/bslAnatomy';
+} from '../src/surfaces/bsl/engine/bslAnatomy';
 import {
   buildVerifiedNanoBslAnalysis,
   isNanoBslEnhancementReady,
   shouldEnhanceBslWithNano,
-} from '../src/utils/nanoBslEnhancer';
+} from '../src/surfaces/bsl/engine/nanoBslEnhancer';
 import {
   bslPoseToMediaPipeFrame,
   bslSignToMediaPipeSequence,
@@ -54,13 +54,13 @@ import {
   mediaPipePointToWorld,
   worldPointToMediaPipe,
   MP_POSE,
-} from '../src/utils/bslMediaPipeMapper';
+} from '../src/surfaces/bsl/engine/bslMediaPipeMapper';
 import {
   solveBlendedHandKinematics,
   buildFacialMorphStateFromNmf,
   lerpFacialMorphState,
-} from '../src/components/bsl/bslAvatarMorph';
-import { BslRetainedSvgRig } from '../src/components/bsl/bslRetainedSvgRig';
+} from '../src/surfaces/bsl/components/bsl/bslAvatarMorph';
+import { BslRetainedSvgRig } from '../src/surfaces/bsl/components/bsl/bslRetainedSvgRig';
 import {
   resolveBslWordByMorphology,
   resolveBslNumberTimePhrase,
@@ -69,7 +69,7 @@ import {
   BSL_GENERATIVE_SUFFIX_COMPOUNDS,
   DERIVATIONAL_STEM_MAP,
   getBslMorphologyStats,
-} from '../src/utils/bslMorphologyEngine';
+} from '../src/surfaces/bsl/engine/bslMorphologyEngine';
 
 console.log('🧪 Starting BSL In-Vision Interpreter Verification Harness...\n');
 
@@ -190,7 +190,7 @@ assert(firstWordPoses.length === 3, `First word '${fallbackWords[0]}' generated 
 // Test 6: Phase 1 BSL Natural Signs & Curriculum Lexicon Invariants
 // ---------------------------------------------------------
 console.log('\n6. Testing Phase 1 BSL Natural Curriculum Lexicon:');
-import { BSL_CURRICULUM_LEXICON, lookupBslSign, decomposeTextToBslStreamWithLexicon } from '../src/utils/bslLexicon';
+import { BSL_CURRICULUM_LEXICON, lookupBslSign, decomposeTextToBslStreamWithLexicon } from '../src/surfaces/bsl/engine/bslLexicon';
 
 const signIds = Object.keys(BSL_CURRICULUM_LEXICON);
 assert(signIds.length >= 20, `Curriculum lexicon contains ${signIds.length} foundational signs (>= 20 invariant)`);
@@ -237,8 +237,8 @@ assert(hasQuarkSpelling, "Hybrid stream falls back to fingerspelling for un-lexi
 // Test 7: AST S-Expression Serialization & Storage Invariants
 // ---------------------------------------------------------
 console.log('\n7. Testing AST S-Expression Serialization & Storage Invariants:');
-const { serializeLexiconToAst, parseAstToLexicon } = await import('../src/utils/bslAstCodec');
-const { registerBslSigns } = await import('../src/utils/bslLexicon');
+const { serializeLexiconToAst, parseAstToLexicon } = await import('../src/surfaces/bsl/engine/bslAstCodec');
+const { registerBslSigns } = await import('../src/surfaces/bsl/engine/bslLexicon');
 const fs = await import('fs');
 const path = await import('path');
 const zlib = await import('zlib');
@@ -279,7 +279,7 @@ assert(msPerSign < 0.4 && astElapsedMs < 60.0, `AST S-Expression deserialization
 // Test 8: Handshape Opcode Invariants (:shape :flat | :fist | :point | :claw | :spread | :v)
 // ---------------------------------------------------------
 console.log('\n8. Testing Handshape Opcode Invariants (:shape opcode):');
-const { serializeSignToAst } = await import('../src/utils/bslAstCodec');
+const { serializeSignToAst } = await import('../src/surfaces/bsl/engine/bslAstCodec');
 const sampleAstShape = `(sign :id "test-shape" :word "TEST" :cat "stem" :gloss "TEST" :label "Test Shape" :desc "Testing opcode"
   (kf :idx 1 :label "Flat Hand" :rule "Flat handshape" :tip [0 0 0] :knuckle [10 10 10] :wrist [20 20 20] :shape :flat :palm :in :hold 150 :ease :ease-out)
   (kf :idx 2 :label "Fist Hand" :rule "Fist handshape" :tip [0 0 0] :knuckle [10 10 10] :wrist [20 20 20] :shape :fist :palm :out :hold 100 :ease :snap)
@@ -333,7 +333,7 @@ assert(equalSign.keyframes[1].hold === 100, "Sign 'EQUAL' kf 2 has :hold 100");
 assert(equalSign.keyframes[1].ease === 'snap', "Sign 'EQUAL' kf 2 has :ease :snap");
 
 // Verify kinematic solver implementation
-const { solveHandKinematics, evaluateBslEase } = await import('../src/utils/bslAlphabet');
+const { solveHandKinematics, evaluateBslEase } = await import('../src/surfaces/bsl/engine/bslAlphabet');
 const solved = solveHandKinematics({ x: 75, y: 45, z: 0 }, { x: 15, y: 10, z: 10 }, { x: -35, y: 0, z: 20 }, 'point', 'in');
 assert(Boolean(solved && solved.tipIndex && solved.palm), "Kinematic bone solver generates valid hand rig");
 assert(Number.isFinite(solved.palmNormal.z), "Kinematic bone solver computes palm normal vector");
@@ -345,7 +345,7 @@ assert(evaluateBslEase('snap', 0.9) === 1, "evaluateBslEase handles :snap");
 // Test 9: Signature BSL Level 2 / Level 3 Grammar Engine & Spatial Invariants
 // ---------------------------------------------------------
 console.log('\n9. Testing Signature BSL Level 2 / Level 3 Grammar & Spatial Invariants:');
-const { analyzeAndTransformBslGrammar, modulateDirectionalKeyframes, DEFAULT_BSL_LOCI } = await import('../src/utils/bslGrammarEngine');
+const { analyzeAndTransformBslGrammar, modulateDirectionalKeyframes, DEFAULT_BSL_LOCI } = await import('../src/surfaces/bsl/engine/bslGrammarEngine');
 
 // 9.1: Timeline Rule - Time indicators fronted
 const timeAnalysis = analyzeAndTransformBslGrammar('The pupil read the book yesterday');
@@ -391,7 +391,7 @@ assert(modulatedKfs[modulatedKfs.length - 1].targetTip.x > 0, "Destination keyfr
 // Test 10: Makaton Core Repertoire & Key Word Signing Invariants
 // ---------------------------------------------------------
 console.log('\n10. Testing Makaton Core Repertoire & Key Word Signing Invariants:');
-const { MAKATON_CORE_STAGES, getMakatonSigns, lookupMakatonSign } = await import('../src/utils/bslLexicon');
+const { MAKATON_CORE_STAGES, getMakatonSigns, lookupMakatonSign } = await import('../src/surfaces/bsl/engine/bslLexicon');
 
 // 10.1: Verify Makaton Core Stages Definition
 assert(Boolean(MAKATON_CORE_STAGES[1] && MAKATON_CORE_STAGES[2] && MAKATON_CORE_STAGES[3] && MAKATON_CORE_STAGES[4]),
@@ -438,7 +438,7 @@ assert(neckSpan <= 25 && neckSpan >= 16,
   `Anatomical neck span (${neckSpan} units) strictly conforms to 1/3 head proportion (avoiding swan neck)`);
 
 // 10.6: Universal Language Tuple Invariant: [spoken, sign] with MAKATON
-const { SUPPORTED_SIGN_LANGUAGES } = await import('../src/services/bslGlobalStore');
+const { SUPPORTED_SIGN_LANGUAGES } = await import('../src/surfaces/bsl/store/bslGlobalStore');
 assert(Boolean(SUPPORTED_SIGN_LANGUAGES.MAKATON), "MAKATON is registered in SUPPORTED_SIGN_LANGUAGES");
 assert(SUPPORTED_SIGN_LANGUAGES.MAKATON.code === 'MAKATON', "MAKATON code conforms to SignLanguageCode");
 assert(SUPPORTED_SIGN_LANGUAGES.MAKATON.name.includes('Makaton'), "MAKATON label includes 'Makaton'");
@@ -478,7 +478,7 @@ assert(rightShoulderSplitX < splitDemarcationLine,
 console.log('\n12. Testing BSL Level 6 Linguistic Engine & Grammar Invariants:');
 
 // 12.1: Multi-Loci 3D Registers Completeness
-const { ADVERB_MOUTH_MAP } = await import('../src/utils/bslGrammarEngine');
+const { ADVERB_MOUTH_MAP } = await import('../src/surfaces/bsl/engine/bslGrammarEngine');
 const expectedLociKeys = ['ME', 'YOU', 'LOCUS_A', 'LOCUS_B', 'LOCUS_C', 'LOCUS_D', 'LOCUS_E', 'LOCUS_F', 'LOCUS_HIGH', 'LOCUS_LOW'];
 expectedLociKeys.forEach((key) => {
   assert(Boolean(DEFAULT_BSL_LOCI[key as any]), `Locus register '${key}' is codified in DEFAULT_BSL_LOCI`);
@@ -525,7 +525,7 @@ const {
   CLASSIFIER_VERB_MAP,
   ASPECT_MARKER_MAP,
   generateClassifierPredicate,
-} = await import('../src/utils/bslGrammarEngine');
+} = await import('../src/surfaces/bsl/engine/bslGrammarEngine');
 
 // 13.1: Classifier Types Codification
 assert(CLASSIFIER_VERB_MAP.WALK === 'proform-v', "Verb 'WALK' maps to bipedal classifier 'proform-v'");
@@ -600,7 +600,7 @@ assert(carClToken?.aspect === 'intensive', "Temporal aspect inflected with 'inte
 assert(carClToken?.gloss.includes('CL:B'), "Gloss sequence incorporates standard Level 6 'CL:B' notation");
 
 // 13.8: S-Expression AST Serialization & Deserialization of Classifiers
-const { parseAstNodeToSign } = await import('../src/utils/bslAstCodec');
+const { parseAstNodeToSign } = await import('../src/surfaces/bsl/engine/bslAstCodec');
 const serializedCl = serializeSignToAst(durativeWalk);
 assert(serializedCl.includes(':classifier'), "AST S-Expression serializes :classifier opcode");
 assert(serializedCl.includes(':type "proform-v"'), "AST S-Expression preserves classifier :type 'proform-v'");
@@ -621,7 +621,7 @@ const {
   DIRECTIONAL_VERB_MAP,
   generateDirectionalAgreementSign,
   parseBslInstructionTuple,
-} = await import('../src/utils/bslGrammarEngine');
+} = await import('../src/surfaces/bsl/engine/bslGrammarEngine');
 
 // 14.1: Canonical directional verb mappings
 const expectedVerbs = ['GIVE', 'TEACH', 'BLESS', 'SHOW', 'HELP', 'SEND', 'INVITE'];
@@ -1310,7 +1310,7 @@ assert(
 // ---------------------------------------------------------
 console.log('\n22. Testing UK BSL Phonological Completeness, Purity & Codebook Parity:');
 
-const { parseAstToCanonicalLexicon } = await import('../src/utils/bslAstCodec');
+const { parseAstToCanonicalLexicon } = await import('../src/surfaces/bsl/engine/bslAstCodec');
 const canonicalDiskLexicon = parseAstToCanonicalLexicon(astContent);
 const canonicalSigns = Object.values(canonicalDiskLexicon);
 assert(
@@ -2094,7 +2094,7 @@ async function runAsyncSuitesAndFinish() {
     BSL_RIGHT_SHOULDER_REST,
     createBslArmIkScratch,
     solveBslArmIk3D,
-  } = await import('../src/components/bsl/bslAvatarMorph');
+  } = await import('../src/surfaces/bsl/components/bsl/bslAvatarMorph');
 
   // 29a. Exact bone-length preservation across neutral rest, chest, cross-body & high-locus targets
   const sampleTargets = [
@@ -2213,7 +2213,7 @@ async function runAsyncSuitesAndFinish() {
   );
 
   // 29f. "Separate but equal" architectural decoupling check: bslAvatarMorph.ts has zero Lumina Player/SWF imports
-  const morphSource = fs.readFileSync('src/components/bsl/bslAvatarMorph.ts', 'utf-8');
+  const morphSource = fs.readFileSync('src/surfaces/bsl/components/bsl/bslAvatarMorph.ts', 'utf-8');
   assert(
     !morphSource.includes('static/player') && !morphSource.includes('ast-expr') && !morphSource.includes('ast-engine'),
     `BSL 3D arm IK module remains 100% decoupled from Lumina Player (zero cross-imports)`
@@ -2234,8 +2234,8 @@ async function runAsyncSuitesAndFinish() {
     getNextBslContrastMode,
     getNextBslFocusMode,
     stepBslViewportCamera,
-  } = await import('../src/components/bsl/bslViewportAccessibility');
-  const { buildBslInterpreterShellHtml } = await import('../src/components/bsl/bslInterpreterTemplate');
+  } = await import('../src/surfaces/bsl/components/bsl/bslViewportAccessibility');
+  const { buildBslInterpreterShellHtml } = await import('../src/surfaces/bsl/components/bsl/bslInterpreterTemplate');
 
   const shellHtml = buildBslInterpreterShellHtml(true, 'bsl-natural');
   // 30a. All referenced <filter> IDs exist in #bsl-avatar-svg <defs> and #bsl-viewport-stage wraps all 5 layers
@@ -2360,7 +2360,7 @@ async function runAsyncSuitesAndFinish() {
   );
 
   // 30e. Architectural decoupling check: bslViewportAccessibility.ts has zero Lumina Player/SWF imports
-  const accessSource = fs.readFileSync('src/components/bsl/bslViewportAccessibility.ts', 'utf-8');
+  const accessSource = fs.readFileSync('src/surfaces/bsl/components/bsl/bslViewportAccessibility.ts', 'utf-8');
   assert(
     !accessSource.includes('static/player') && !accessSource.includes('ast-engine') && !accessSource.includes('swf'),
     `bslViewportAccessibility.ts remains 100% decoupled from Lumina Player & SWF runtimes`

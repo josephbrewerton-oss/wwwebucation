@@ -13,13 +13,13 @@ import {
   getBslSigningState,
   setVoiceEnabled,
   subscribeVoice,
-} from '../services/bslGlobalStore';
+} from '../surfaces/bsl/store/bslGlobalStore';
 import { isDataSaverActive, setDataSaverMode, listenToDataSaverChanges } from '../services/dataSaverStore';
 import { recoverFromStaleChunk } from '../registerServiceWorker';
 import { navigate } from '../router';
 import { getBaseUrl } from '../utils/url';
 import { getLocalState, setLocalState, subscribeLocalState } from '../services/localStateStore';
-import { subscribeToPlayerCalls } from '../services/playerLauncher';
+import { subscribeToPlayerCalls } from '../surfaces/player/services/playerLauncher';
 import { NAV_GROUPS, getDesktopMenus, type ResolvedDesktopMenu, type NavGroup } from '../data/navigationManifest';
 import { getSiteConfig, subscribeSiteConfig, type SiteBrandConfig } from '../services/siteConfigStore';
 
@@ -1610,19 +1610,19 @@ export class PersistentAppShellElement extends HTMLElement {
       if (!bslLoadPromise) {
         bslLoadPromise = (async () => {
           try {
-            const { initCustomSignsIntoLexicon } = await import('../services/customSignStore');
+            const { initCustomSignsIntoLexicon } = await import('../surfaces/bsl/store/customSignStore');
             initCustomSignsIntoLexicon();
           } catch (err) {
             console.warn('[PersistentAppShell] Custom BSL lexicon init skipped:', err);
           }
           try {
-            await import('./NativeBslInterpreter');
+            await import('../surfaces/bsl/components/NativeBslInterpreter');
             return true;
           } catch (firstErr) {
             // Retry once after a brief pause to self-heal transient dev-server / proxy resets
             await new Promise((resolve) => setTimeout(resolve, 350));
             try {
-              await import('./NativeBslInterpreter');
+              await import('../surfaces/bsl/components/NativeBslInterpreter');
               return true;
             } catch (retryErr) {
               console.warn('[PersistentAppShell] BSL interpreter deferred after module load error:', retryErr || firstErr);
@@ -1724,7 +1724,7 @@ export class PersistentAppShellElement extends HTMLElement {
         typeof (navigator as any).modelContext !== 'undefined' ||
         typeof (navigator as any).webmcp !== 'undefined';
       if (hasWebMcp) {
-        import('../services/portalWebMcpBridge')
+        import('../surfaces/site/services/portalWebMcpBridge')
           .then(({ initWebMcpBridge }) => {
             this.cleanupWebMcp = initWebMcpBridge(navigate);
           })

@@ -16,7 +16,7 @@
 import { getBaseUrl } from '../utils/url';
 import { getLocalState, setLocalState } from './localStateStore';
 import { parseAstOrJson } from '../utils/astDataCodec';
-import type { ScenePresetOption } from '../data/player/generatedScenes';
+import type { ScenePresetOption } from '../surfaces/player/data/generatedScenes';
 import { getContentPackBySkin, setActiveContentPack } from '../packs/registry';
 
 export interface SiteNavItem {

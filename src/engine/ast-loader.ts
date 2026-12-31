@@ -5,9 +5,23 @@ import {
   getRandomCachedAST, 
   saveVerifiedAST 
 } from '../services/dbStore';
-import { OakStage, OakSubject, OakTopic } from '../curriculum/oakCatalogue';
 import { runLocalInference } from './EdgeCognitiveEngine';
 import { healSExprString } from '../utils/astQuestionExtractor';
+
+export interface CurriculumStageRef {
+  id: string;
+  title: string;
+}
+
+export interface CurriculumSubjectRef {
+  id: string;
+  title: string;
+}
+
+export interface CurriculumTopicRef {
+  id: string;
+  title: string;
+}
 
 export type ASTNode = {
   tag: string;
@@ -148,9 +162,9 @@ export function parseAST(source: string): ASTNode | null {
  * Resolves a curriculum topic AST: checks VFS view -> AST Bank -> Gemini Nano inference.
  */
 export async function resolveTopicAST(
-  stage: OakStage,
-  subject: OakSubject,
-  topic: OakTopic
+  stage: CurriculumStageRef,
+  subject: CurriculumSubjectRef,
+  topic: CurriculumTopicRef
 ): Promise<{ raw: string; ast: ASTNode | null }> {
   const topicKey = `${subject.id}_${topic.id}`.toLowerCase();
   const vfsPath = `/sys/curriculum/${stage.id}/${subject.id}/${topic.id}.lisp`;

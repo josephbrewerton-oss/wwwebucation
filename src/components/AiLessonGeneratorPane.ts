@@ -20,13 +20,13 @@ import {
   compileAnySkillCartridge,
   type SkillCartridgeKind,
   type AnySkillCartridgeSpec,
-} from '../services/skillCartridgeCompilers';
+} from '../surfaces/player/services/skillCartridgeCompilers';
 import {
   compileDuoToArtifact,
   mountBuiltArtifactToVault,
   downloadAstbBinary,
   type BuiltCartridgeArtifact,
-} from '../services/localCartridgeBuilder';
+} from '../surfaces/player/services/localCartridgeBuilder';
 import {
   activateAndDownloadNano,
   enableEcoMode,
@@ -41,8 +41,8 @@ import {
   LOW_LEVEL_SKILLS,
   getSkillTemplateByKind,
   type SkillTemplateDescriptor,
-} from '../services/skillTemplateRegistry';
-import { PRIMITIVE_CATALOG } from '../data/primitiveCatalogue';
+} from '../surfaces/player/services/skillTemplateRegistry';
+import { PRIMITIVE_CATALOG } from '../surfaces/player/data/primitiveCatalogue';
 
 function escapeHtml(raw: string): string {
   return String(raw || '')

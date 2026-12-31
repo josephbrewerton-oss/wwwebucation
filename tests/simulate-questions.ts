@@ -14,7 +14,7 @@
  */
 
 import { dispatch } from '../src/engine/hypercall';
-import { ALL_CURRICULUM_ROUTES, resolveCurriculumRoute } from '../src/curriculum/curriculumMesh';
+import { ALL_CURRICULUM_ROUTES, resolveCurriculumRoute } from '../src/surfaces/site/curriculum/curriculumMesh';
 import { MathQuestionGenerator } from '../src/engine/mathQuestionGenerator';
 
 interface TestCase {

@@ -17,7 +17,7 @@ import {
   getOfficialCartridgeRecord,
   isOfficialNativeCartridge,
   type CartridgeChecksumEntry,
-} from '../data/player/cartridgeChecksums';
+} from '../surfaces/player/data/cartridgeChecksums';
 
 export const CURRICULUM_AUTHORITY_NAME = OFFICIAL_AUTHORITY;
 export const AUTHORITY_SEAL_SALT = 'ST_JOSEPHS_CURRICULUM_SEAL_V1_2026_AGPL';

@@ -419,7 +419,7 @@ async function main() {
   // 10. Imported vs Built-in Cartridge Provenance Grounding
   console.log('\n10. Testing Nano Imported vs Built-in Cartridge Provenance Grounding:');
   const { parseAiActionTuples } = await import('../src/engine/aicaller');
-  const { getQuickQuestions } = await import('../src/components/player/NanoAiTutorDrawer');
+  const { getQuickQuestions } = await import('../src/surfaces/player/components/player/NanoAiTutorDrawer');
 
   const noCoilFallback = parseAiActionTuples('Watch how the custom board piece moves diagonally.');
   assert(

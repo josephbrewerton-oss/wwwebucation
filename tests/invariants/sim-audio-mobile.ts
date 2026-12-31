@@ -644,7 +644,7 @@ export async function runAudioMobileInvariants(): Promise<number> {
 
     // Verify BSL template keeps HUD telemetry in dedicated #bsl-telemetry-strip outside the avatar SVG overlay
     const bslTplSrc = fs.readFileSync(
-      path.join(process.cwd(), 'src', 'components', 'bsl', 'bslInterpreterTemplate.ts'),
+      path.join(process.cwd(), 'src', 'surfaces', 'bsl', 'components', 'bsl', 'bslInterpreterTemplate.ts'),
       'utf8'
     );
     assert.ok(bslTplSrc.includes('id="bsl-telemetry-strip"'), 'BSL template must render telemetry in dedicated non-overlapping #bsl-telemetry-strip');

@@ -13,9 +13,9 @@ import assert from 'assert';
 import { parseSExpr, stripSExprComments, tokenize, parseAstNode, AstParser } from '../src/utils/sexprParser';
 import { parseAstOrJson } from '../src/utils/astDataCodec';
 import { AstCompiler } from '../packages/edge-runtime/src/core/AstCompiler';
-import { VFS_CURRICULUM_SEEDS } from '../src/manifests/vfsSeedModules';
-import { SCHOOL_MANIFEST } from '../src/manifests/school';
-import { COMMUNION_MANIFEST } from '../src/manifests/communion';
+import { VFS_CURRICULUM_SEEDS } from '../src/surfaces/site/manifests/vfsSeedModules';
+import { SCHOOL_MANIFEST } from '../src/surfaces/site/manifests/school';
+import { COMMUNION_MANIFEST } from '../src/surfaces/site/manifests/communion';
 import { SExprAST, SExprNode } from '../src/types/sexpr';
 
 // ANSI styling for readable terminal output
@@ -187,8 +187,8 @@ try {
     'static/patterns/pair-sort.ast',
     'static/patterns/harmony.ast',
     'src/rules/quiz.rules.ast',
-    'src/curriculum/curriculumoutput.ast',
-    'src/curriculum/curriculum.ast',
+    'src/surfaces/site/curriculum/curriculumoutput.ast',
+    'src/surfaces/site/curriculum/curriculum.ast',
     'sys/views/cheat_sheet.lisp',
   ];
 
