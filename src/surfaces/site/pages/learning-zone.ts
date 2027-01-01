@@ -24,7 +24,7 @@ export function renderLearningZonePage(): HTMLElement {
   const base = getBaseUrl();
   const container = document.createElement('div');
   container.className = 'learning-zone-stage';
-  container.style.cssText = 'max-width: 1200px; margin: 0 auto; padding: 2rem 1rem 4rem; color: #0f172a;';
+  container.style.cssText = 'max-width: 1200px; margin: 0 auto; padding: 2rem 1.25rem 4rem; color: var(--stj-text, #0f172a);';
 
   // Read URL query params for initial filters (preserve custom/overseas stage names)
   const params = new URLSearchParams(window.location.search);
@@ -130,44 +130,43 @@ export function renderLearningZonePage(): HTMLElement {
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
-          <div style="max-width:760px;">
-            <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
-              <span style="font-size:1.6rem;">📚</span>
-              <span style="font-size:0.75rem; font-weight:800; color:#0369a1; text-transform:uppercase; letter-spacing:0.06em;">
+          <div style="max-width:var(--stj-measure, 68ch);">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+              <span style="font-size:0.75rem; font-weight:800; color:var(--stj-primary, #0369a1); text-transform:uppercase; letter-spacing:0.06em;">
                 Expandable Curriculum Library &bull; UK National Curriculum + Your Custom Packs
               </span>
             </div>
-            <h1 style="font-size:2.25rem; font-weight:800; color:#0f172a; margin:0 0 8px 0; letter-spacing:-0.02em;">
+            <h1 style="font-size:clamp(1.85rem, 3.2vw, 2.35rem); font-weight:800; color:var(--stj-text, #0f172a); margin:0 0 8px 0; letter-spacing:-0.025em; text-wrap:balance;">
               Curriculum Learning Zone
             </h1>
-            <p style="font-size:1rem; color:#475569; margin:0 0 12px 0; line-height:1.6;">
+            <p class="stj-prose" style="font-size:1rem; color:var(--stj-text-muted, #475569); margin:0 0 14px 0;">
               Browse pre-loaded Key Stage 1–4 units—or expand this library without limits by importing your own school CSV/JSON syllabus, overseas Ministry packs, or AI-authored lessons.
             </p>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <a href="${base}curriculum-studio?tab=overseas" style="padding:7px 14px; border-radius:8px; background:#0369a1; color:#ffffff; font-weight:800; font-size:0.82rem; text-decoration:none;">
+              <a href="${base}curriculum-studio?tab=overseas" style="padding:7px 14px; border-radius:8px; background:var(--stj-primary-solid, #0369a1); color:#ffffff; font-weight:800; font-size:0.82rem; text-decoration:none;">
                 + Add School / National Syllabus &rarr;
               </a>
-              <a href="${base}curriculum-studio" style="padding:7px 14px; border-radius:8px; background:#f0f9ff; border:1px solid #bae6fd; color:#0369a1; font-weight:700; font-size:0.82rem; text-decoration:none;">
+              <a href="${base}curriculum-studio" style="padding:7px 14px; border-radius:8px; background:var(--stj-primary-surface, #f0f9ff); border:1px solid var(--stj-primary-border, #bae6fd); color:var(--stj-primary, #0369a1); font-weight:700; font-size:0.82rem; text-decoration:none;">
                 ⚡ Draft New Lesson with AI
               </a>
             </div>
           </div>
 
           <!-- Stats Counter Card -->
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 18px; display:flex; gap:20px; align-items:center;">
+          <div style="background:var(--stj-surface, #ffffff); border:1px solid var(--stj-border, #e2e8f0); border-radius:12px; padding:12px 18px; display:flex; gap:20px; align-items:center; font-variant-numeric:tabular-nums;">
             <div>
-              <div style="font-size:1.35rem; font-weight:800; color:#0369a1; line-height:1;">${totalTopics}</div>
-              <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Curriculum Topics</div>
+              <div style="font-size:1.35rem; font-weight:800; color:var(--stj-primary, #0369a1); line-height:1;">${totalTopics}</div>
+              <div style="font-size:0.7rem; font-weight:700; color:var(--stj-text-muted, #64748b); text-transform:uppercase;">Curriculum Topics</div>
             </div>
-            <div style="width:1px; height:28px; background:#e2e8f0;"></div>
+            <div style="width:1px; height:28px; background:var(--stj-border, #e2e8f0);"></div>
             <div>
-              <div style="font-size:1.35rem; font-weight:800; color:#10b981; line-height:1;">${totalLessons}</div>
-              <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Oak Lessons</div>
+              <div style="font-size:1.35rem; font-weight:800; color:var(--stj-success, #047857); line-height:1;">${totalLessons}</div>
+              <div style="font-size:0.7rem; font-weight:700; color:var(--stj-text-muted, #64748b); text-transform:uppercase;">Oak Lessons</div>
             </div>
-            <div style="width:1px; height:28px; background:#e2e8f0;"></div>
+            <div style="width:1px; height:28px; background:var(--stj-border, #e2e8f0);"></div>
             <div>
-              <div style="font-size:1.35rem; font-weight:800; color:#f59e0b; line-height:1;">${totalSims}</div>
-              <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Interactive Labs</div>
+              <div style="font-size:1.35rem; font-weight:800; color:var(--stj-warning, #b45309); line-height:1;">${totalSims}</div>
+              <div style="font-size:0.7rem; font-weight:700; color:var(--stj-text-muted, #64748b); text-transform:uppercase;">Interactive Labs</div>
             </div>
           </div>
         </div>

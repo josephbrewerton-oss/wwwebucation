@@ -15,17 +15,17 @@ Live showcase: **[josephbrewerton-oss.github.io/wwwebucation](https://josephbrew
 
 ---
 
-## Three Decoupled Products
+## Three Distinct Layers
 
-This repository contains **three independent products** engineered to work together or standalone without cloud backends, external CDNs, or runtime npm dependencies:
+This repository maintains **three decoupled layers** engineered to work together or standalone without cloud backends, external CDNs, or runtime npm dependencies:
 
-| Product | Location | Role | Measured Footprint (gzipped) |
+| Layer | Location | Role | Measured Footprint (gzipped) |
 | --- | --- | --- | --- |
-| **1. The Site** *(St Joseph's Curriculum Portal)* | `src/` | Zero-framework Web Components SPA hosting 95 UK National Curriculum & Catholic Sanctuary cartridges, offline PWA cache, teacher tools, and an on-device PDF 1.4 worksheet/booklet generator. | **18.2 KiB** entry JS (**32.1 KiB** full boot shell: JS + CSS + HTML) |
-| **2. The Avatar** *(BSL & Makaton Interpreter)* | `src/components/NativeBslInterpreter.ts`, `static/lexicons/bsl-signs.ast` | Procedural, 3D-projected SVG skeletal interpreter for British Sign Language (BANZSL) and Makaton with Hermite spline co-articulation and Document PiP—replacing sign-language video streams with vector kinematics. | **138.4 KiB** lazy chunk + **50.2 KiB** lexicon (`0 B` on initial boot) |
-| **3. Lumina Player** *(AST Vector Cartridge Runtime)* | `static/player/`, `packages/lumina-player/` | Domain-agnostic interactive vector VM executing `.ast` + `.svg` pairs or compiled `.astb` binary bytecode (`:Sim`, `:Slide`, `:App`, `:Film`) with a declarative Gesture VM, fixed 448 KiB WASM pool, and lazy Flash `.swf` (AVM1/AVM2) & sandboxed Script VM extensions. | **34.4 KiB** engine + **31.4 KiB** parser + **11.3 KiB** `.astb` decoder (lazy extensions loaded only when used) |
+| **1. Lumina** *(Main Product & Runtime)* | `packages/lumina-player/`, `packages/edge-runtime/`, `static/player/`, `src/surfaces/player/`, `hypervisor.html`, `src/engine/` | Domain-agnostic interactive vector cartridge VM (`.ast` + `.svg` / compiled `.astb` binary bytecode), declarative Gesture VM, fixed 448 KiB WASM pool, Cartridge Studio, and lazy Flash/PICO-8/BBC/EPUB extensions. | **34.4 KiB** engine + **14.8 KiB** core parser + **11.3 KiB** `.astb` decoder + **4.05 KiB** Embed SDK (lazy extensions loaded on demand) |
+| **2. BSL Avatar** *(Accessibility & Signing Surface)* | `src/surfaces/bsl/`, `static/lexicons/bsl-signs.ast` | Isolated, 3D-projected SVG skeletal interpreter for British Sign Language (BANZSL), Makaton, and ASL with Hermite spline co-articulation, slow-motion review, and Document PiP—replacing sign-language video streams with vector kinematics. | **113.96 KiB** lazy chunk + **50.2 KiB** lexicon (`0 B` on initial boot) |
+| **3. St Joseph's Curriculum** *(Flagship Sample Deployment)* | `src/surfaces/site/`, `data/curriculum/`, `static/cartridges/` | Swappable `ContentPack` editorial deployment hosting 99 UK National Curriculum & Catholic Sanctuary cartridges, offline PWA cache, teacher tools, and an on-device PDF 1.4 worksheet/booklet generator. | **18.24 KiB** entry JS + **8.63 KiB** shared CSS (`< 20 KiB` JS / `< 12 KiB` CSS hard-enforced) |
 
-For system diagrams, product interfaces, and the compilation/versioning pipeline, see **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)**.
+For system diagrams, surface boundaries, and the compilation/versioning pipeline, see **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)**.
 
 ---
 
@@ -35,9 +35,9 @@ Conventional interactive EdTech platforms ship multi-megabyte framework bundles,
 
 WWWebucation replaces video and heavy client frameworks with **declarative SVG + S-expression cartridges** compiled into compact binary bytecode (`.astb`), paired with procedural Web Audio, procedural SVG sign language, and optional on-device AI via Chromium's Prompt API (Gemini Nano) with deterministic offline fallbacks.
 
-- **Complete 95-module sample library:** ~416 KiB gzipped `.astb` bytecode + ~418 KiB gzipped `.svg` stages (~8.8 KiB average per interactive simulation, game, or decodable storybook).
+- **Complete 99-module sample library:** Pre-compiled `.astb` bytecode + inline `.svg` stages (~4–9 KiB average per interactive simulation, game, or decodable storybook).
 - **Zero ongoing data use once cached:** The Service Worker (`static/sw.js`) pins assets to a content-addressed `MANIFEST_HASH`, enabling full offline operation with 0 bytes of cloud egress.
-- **Zero runtime npm dependencies:** `package.json` ships `"dependencies": {}` and enforces a strict `< 20 KiB` gzipped entry JS budget at build time.
+- **Zero runtime npm dependencies:** `package.json` ships `"dependencies": {}` and enforces strict `< 20 KiB` gzipped entry JS, `< 12 KiB` gzipped entry CSS, and `< 5 KiB` Embed SDK budgets at build time.
 
 ---
 
@@ -47,7 +47,7 @@ Cartridges are authored as declarative `.ast` + `.svg` pairs in `static/cartridg
 
 1. **Single Shared Parser:** Both the runtime player and the TypeScript bytecode compiler parse `.ast` sources through the same frontend (`static/player/ast-parser.js`).
 2. **Static Linting & Cross-Validation:** `npm run audit:cartridges` and the compiler verify SVG target IDs (across bindings, gestures, scopes, ledgers, motions, and all 19 shared vector primitives) and lint Safe Mini-JS `(:script ...)` blocks for syntax balance, sandboxed globals, and missing function calls.
-3. **Incremental Bytecode Compilation:** `scripts/compile-ast-bytecode.ts` emits 16-byte-header `ASTB v1` binaries with ranked string tables, T9000 expression bytecode, and ASI-safe script compaction—cached by SHA-256 fingerprint (~32 ms warm rebuilds across 95 cartridges).
+3. **Incremental Bytecode Compilation:** `scripts/compile-ast-bytecode.ts` emits 16-byte-header `ASTB v1` binaries with ranked string tables, T9000 expression bytecode, and ASI-safe script compaction—cached by SHA-256 fingerprint (~32 ms warm rebuilds across 99 cartridges).
 4. **Cryptographic Signing:** Every `.ast`, `.svg`, and `.astb` artifact is hashed into `static/cartridge-checksums.json` and sealed into the Service Worker manifest digest.
 
 ---
@@ -56,7 +56,7 @@ Cartridges are authored as declarative `.ast` + `.svg` pairs in `static/cartridg
 
 ### Prerequisites
 
-- **Node.js** `>= 20.0` (toolchain: **Vite `^8.4.4`**, **TypeScript `^5.6.3`**, **WABT**)
+- **Node.js** `>= 20.0` (toolchain: **Vite `8.4.6`**, **TypeScript `^5.6.3`**, **WABT**)
 - Optional for on-device AI tutoring: Chromium with built-in Prompt API flags enabled.
 
 ### Install & Run Locally
@@ -76,7 +76,7 @@ The development server listens on `http://localhost:3000`.
 # Recompile .astb bytecode, manifests, prompt specs, SHA-256 checksums, and SW digest
 npm run sync:cartridges
 
-# Static audit of all 95 cartridges (SVG targets, schemas, Safe Mini-JS scripts)
+# Static audit of all 99 cartridges (SVG targets, schemas, Safe Mini-JS scripts)
 npm run audit:cartridges
 
 # Type-check with TypeScript
@@ -88,7 +88,7 @@ npm test
 # Run extended parity & security suites
 npm run test:extended
 
-# Production build (runs full sync, WASM build, Vite bundle with <20 KiB entry JS guard, and sitemap)
+# Production build (runs full sync, WASM build, Vite bundle with <20 KiB JS / <12 KiB CSS guards, and sitemap)
 npm run build
 
 # Export clean-room static distribution
@@ -101,17 +101,28 @@ npm run export:dist
 
 ```text
 .
-├── src/                # Product 1 (Host Portal SPA) + Product 2 (BSL Avatar) + TS Bytecode Compiler
+├── hypervisor.html           # Lumina edge hypervisor / guest VM host entry
+├── packages/                 # Standalone packages (@wwwebucation/lumina-player, edge-runtime)
+├── src/
+│   ├── css/                  # Shared primitive tokens (tokens.css), shell styles, a11y/print, lazy route CSS
+│   ├── engine/               # Core hypervisor, cartridge verifier/linter, math/question & prompt engines
+│   ├── packs/                # Swappable ContentPack registry (lumina-core, st-josephs)
+│   ├── router.ts             # Domain-agnostic micro-router with three-layer surface classification
+│   ├── shared/               # Shared shell pages (home switcher, settings, news, governance)
+│   └── surfaces/
+│       ├── player/           # Layer 1: Lumina Player host workbench, drawers & Cartridge Studio
+│       ├── bsl/              # Layer 2: Isolated BSL/Makaton/ASL SVG skeletal interpreter & PiP
+│       └── site/             # Layer 3: St Joseph's Curriculum sample deployment pages & services
+├── data/curriculum/          # Layer 3: Oak National Academy & St Joseph's curriculum datasets
 ├── static/
-│   ├── player/         # Product 3 (Standalone Lumina Player runtime, Gesture VM, WASM kernels, schemas)
-│   ├── cartridges/     # 95 canonical source cartridges (.ast + .svg)
-│   ├── bytecode/       # Compiled binary cartridges (.astb)
-│   ├── lexicons/       # Procedural BSL / Makaton sign lexicon (bsl-signs.ast)
-│   └── sw.js           # Offline Service Worker bound to MANIFEST_HASH
-├── packages/           # Package manifests (@wwwebucation/lumina-player, edge-runtime)
-├── scripts/            # Build, bytecode compilation, manifest, checksum, and audit CLIs
-├── tests/              # Consolidated verification, invariant, bytecode, BSL, SWF, and game suites
-└── docs/               # Architecture, specifications, WASM contract, and licensing docs
+│   ├── player/               # Layer 1: Standalone Lumina Player runtime, Gesture VM, WASM kernels & schemas
+│   ├── cartridges/           # 99 canonical source cartridges (.ast + .svg)
+│   ├── bytecode/             # Compiled binary cartridges (.astb)
+│   ├── lexicons/             # Layer 2: Procedural BSL / Makaton sign lexicon (bsl-signs.ast)
+│   └── sw.js                 # Offline Service Worker bound to MANIFEST_HASH
+├── scripts/                  # Build, bytecode compilation, manifest, checksum, and audit CLIs
+├── tests/                    # Verification, invariant, bytecode, pack, BSL, SWF, and game suites
+└── docs/                     # Architecture, specifications, WASM contract, and licensing docs
 ```
 
 ---
@@ -143,6 +154,6 @@ Contact: `joseph.brewerton@gmail.com` · Full terms: **[`LICENSE.md`](./LICENSE.
    - Open format specifications and starter templates are MIT-licensed for frictionless third-party and AI authoring.
 3. **User-Authored Cartridges (`100% Author-Owned`)**
    - Authoring, compiling, or running your own cartridges with Lumina Player does not place your content under AGPLv3.
-4. **Bundled 95-Module St Joseph's Sample Library (`CC-BY-SA 4.0 OR Commercial` + `OGL v3.0`)**
+4. **Bundled 99-Module St Joseph's Sample Library (`CC-BY-SA 4.0 OR Commercial` + `OGL v3.0`)**
    - Original cartridges in `static/cartridges/` are licensed under **CC-BY-SA 4.0** (or Track B Commercial).
    - Curriculum structures incorporate public-sector educational datasets from Oak National Academy under the **Open Government Licence v3.0 (OGL v3.0)**; this project is independent and not endorsed by Oak National Academy or the UK Department for Education.

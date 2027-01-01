@@ -371,12 +371,19 @@
 
     _ensureAudioContext() {
       const eng = this.engine;
-      let ctx = (eng && eng.audioCtx) || (eng && eng.gestureController && eng.gestureController.audioCtx) || this._audioCtx;
+      const shared = (typeof window !== 'undefined' && window.__astSharedAudioCtx && window.__astSharedAudioCtx.state !== 'closed')
+        ? window.__astSharedAudioCtx
+        : null;
+      let ctx = (eng && eng.audioCtx && eng.audioCtx.state !== 'closed' ? eng.audioCtx : null)
+        || (eng && eng.gestureController && eng.gestureController.audioCtx && eng.gestureController.audioCtx.state !== 'closed' ? eng.gestureController.audioCtx : null)
+        || shared
+        || (this._audioCtx && this._audioCtx.state !== 'closed' ? this._audioCtx : null);
       if (!ctx && typeof window !== 'undefined') {
         const Ctor = window.AudioContext || window.webkitAudioContext;
         if (typeof Ctor === 'function') {
           try {
             ctx = new Ctor();
+            window.__astSharedAudioCtx = ctx;
           } catch (_) {
             ctx = null;
           }
@@ -635,10 +642,17 @@
       this.playing = true;
       const ctx = this._ensureAudioContext();
       if (ctx) {
-        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-          ctx.resume().catch(() => {});
-        }
         this.nextNoteTime = ctx.currentTime + 0.02;
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          ctx.resume().then(() => {
+            if (this.playing) {
+              this.nextNoteTime = ctx.currentTime + 0.02;
+              this.scheduleLookahead();
+            }
+          }).catch(() => {});
+        } else if (ctx.state === 'running') {
+          this.scheduleLookahead();
+        }
       }
       this._attachGestureUnlock();
       if (this._timerId === null && typeof setInterval === 'function' && typeof window !== 'undefined') {
@@ -720,25 +734,34 @@
     const Sub = global.ASTDirectGestureSubsystem || (typeof window !== 'undefined' ? window.ASTDirectGestureSubsystem : null);
     if (!Sub || typeof Sub.registerAction !== 'function') return false;
 
-    const getTrk = (host) => (host && host.engine && host.engine.audioTracker) || null;
-    Sub.registerAction('tracker-play', (host, g) => {
-      const tr = getTrk(host);
+    const resolveHostAndGesture = (ctxThis, arg0, arg1, arg2) => {
+      // site-gestures-actions invokes customHandler.call(subsystem, g, scene, subsystem, el, attrVal),
+      // while direct unit tests may call handler(host, g). Support both cleanly.
+      const host = (ctxThis && ctxThis.engine)
+        ? ctxThis
+        : ((arg2 && arg2.engine) ? arg2 : ((arg0 && arg0.engine) ? arg0 : null));
+      const g = (arg0 && arg0.engine) ? (arg1 || {}) : (arg0 || {});
+      return { tr: (host && host.engine && host.engine.audioTracker) || null, g };
+    };
+
+    Sub.registerAction('tracker-play', function (arg0, arg1, arg2) {
+      const { tr, g } = resolveHostAndGesture(this, arg0, arg1, arg2);
       return tr ? tr.play(g && (g.track || g.id)) : false;
     });
-    Sub.registerAction('tracker-pause', (host) => {
-      const tr = getTrk(host);
+    Sub.registerAction('tracker-pause', function (arg0, arg1, arg2) {
+      const { tr } = resolveHostAndGesture(this, arg0, arg1, arg2);
       return tr ? tr.pause() : false;
     });
-    Sub.registerAction('tracker-toggle', (host, g) => {
-      const tr = getTrk(host);
+    Sub.registerAction('tracker-toggle', function (arg0, arg1, arg2) {
+      const { tr, g } = resolveHostAndGesture(this, arg0, arg1, arg2);
       return tr ? (tr.toggle(g && (g.track || g.id)), true) : false;
     });
-    Sub.registerAction('tracker-pattern', (host, g) => {
-      const tr = getTrk(host);
+    Sub.registerAction('tracker-pattern', function (arg0, arg1, arg2) {
+      const { tr, g } = resolveHostAndGesture(this, arg0, arg1, arg2);
       return tr && g && g.pattern ? tr.setPattern(g.pattern) : false;
     });
-    Sub.registerAction('tracker-mute', (host, g) => {
-      const tr = getTrk(host);
+    Sub.registerAction('tracker-mute', function (arg0, arg1, arg2) {
+      const { tr, g } = resolveHostAndGesture(this, arg0, arg1, arg2);
       if (!tr) return false;
       const next = (g && g.val !== undefined) ? Boolean(Number(g.val)) : !tr.userMuted;
       tr.setMuted(next);

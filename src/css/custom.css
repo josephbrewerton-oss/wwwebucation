@@ -1,101 +1,10 @@
 /**
  * Copyright (c) 2026 Joseph Brewerton
  * Licensed under the MIT License.
+ *
+ * src/css/custom.css — Shared Portal Shell, Cards & Surface Layout Primitives
+ * Semantic tokens live in ./tokens.css; WCAG modes & print live in ./accessibility-and-print.css.
  */
-/**
- * Copyright (c) 2026 Joseph Brewerton
- * Licensed under the MIT License.
- */
-
-:root {
-  /* --- Zero-Download Native System Font Stack (0 KB Payload / Instant Offline Execution) --- */
-  --stj-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --stj-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-
-  /* Primary Accent (Sapphire Royal) */
-  --stj-primary: #2563eb;
-  --stj-primary-hover: #1d4ed8;
-  --stj-primary-surface: rgba(37, 99, 235, 0.05);
-  --stj-primary-border: rgba(37, 99, 235, 0.18);
-
-  /* Semantic Feedback */
-  --stj-success: #047857;
-  --stj-success-hover: #065f46;
-  --stj-success-surface: rgba(4, 120, 87, 0.06);
-  --stj-success-border: rgba(4, 120, 87, 0.18);
-
-  --stj-warning: #b45309;
-  --stj-warning-hover: #92400e;
-  --stj-warning-surface: rgba(180, 83, 9, 0.06);
-  --stj-warning-border: rgba(180, 83, 9, 0.18);
-
-  --stj-danger: #be123c;
-  --stj-danger-hover: #9f1239;
-  --stj-danger-surface: rgba(190, 18, 60, 0.06);
-  --stj-danger-border: rgba(190, 18, 60, 0.18);
-
-  /* Surfaces & Structural Neutrals (60-30-10 Canvas Distribution) */
-  --stj-canvas: #f8fafc;
-  --stj-surface: #ffffff;
-  --stj-surface-raised: #ffffff;
-  --stj-border: rgba(15, 23, 42, 0.08);
-  --stj-border-subtle: rgba(15, 23, 42, 0.04);
-  --stj-text: #0f172a;
-  --stj-text-muted: #475569;
-  --stj-text-subtle: #475569;
-
-  /* Spatial Geometry & Radii */
-  --stj-radius-xs: 4px;
-  --stj-radius-sm: 6px;
-  --stj-radius-md: 8px;
-  --stj-radius-lg: 12px;
-  --stj-radius-xl: 16px;
-  --stj-radius-2xl: 20px;
-
-  /* Refined Ambient Diffused Shadows (Zero Artificial Halos) */
-  --stj-shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
-  --stj-shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.05);
-  --stj-shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.05), 0 2px 4px -2px rgba(15, 23, 42, 0.03);
-  --stj-shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.06), 0 4px 6px -4px rgba(15, 23, 42, 0.03);
-  --stj-shadow-xl: 0 20px 25px -5px rgba(15, 23, 42, 0.07), 0 8px 10px -6px rgba(15, 23, 42, 0.03);
-}
-
-[data-theme='dark'] {
-  --stj-primary: #3b82f6;
-  --stj-primary-hover: #60a5fa;
-  --stj-primary-surface: rgba(59, 130, 246, 0.12);
-  --stj-primary-border: rgba(59, 130, 246, 0.28);
-
-  --stj-success: #34d399;
-  --stj-success-hover: #10b981;
-  --stj-success-surface: rgba(52, 211, 153, 0.12);
-  --stj-success-border: rgba(52, 211, 153, 0.28);
-
-  --stj-warning: #fbbf24;
-  --stj-warning-hover: #f59e0b;
-  --stj-warning-surface: rgba(251, 191, 36, 0.12);
-  --stj-warning-border: rgba(251, 191, 36, 0.28);
-
-  --stj-danger: #fb7185;
-  --stj-danger-hover: #f43f5e;
-  --stj-danger-surface: rgba(251, 113, 133, 0.12);
-  --stj-danger-border: rgba(251, 113, 133, 0.28);
-
-  --stj-canvas: #0b0f19;
-  --stj-surface: #111827;
-  --stj-surface-raised: #182234;
-  --stj-border: rgba(255, 255, 255, 0.08);
-  --stj-border-subtle: rgba(255, 255, 255, 0.04);
-  --stj-text: #f8fafc;
-  --stj-text-muted: #cbd5e1;
-  --stj-text-subtle: #94a3b8;
-
-  --stj-shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --stj-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.45);
-  --stj-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
-  --stj-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.55);
-  --stj-shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.65);
-}
 
 html {
   scrollbar-gutter: stable;
@@ -117,7 +26,7 @@ body {
 
 /* Subtle Modern Selection */
 ::selection {
-  background-color: rgba(37, 99, 235, 0.18);
+  background-color: var(--stj-primary-border);
   color: inherit;
 }
 
@@ -851,14 +760,9 @@ html[data-high-contrast="true"][data-theme='dark'] #shell-brand-powered-by {
 
 [data-theme="dark"] #nav-btn-access-bar[aria-expanded="true"],
 [data-theme="dark"] #nav-btn-access-bar[data-active-count]:not([data-active-count="0"]) {
-  background: #0369a1;
+  background: var(--stj-primary);
   color: #ffffff;
-  border-color: #38bdf8;
-}
-
-#nav-btn-access-bar:focus-visible {
-  outline: 2px solid #0284c7;
-  outline-offset: 2px;
+  border-color: var(--lumina-accent);
 }
 
 .stj-access-bar-track {
@@ -966,9 +870,7 @@ body.lumina-stage-only-mode #player-iframe-wrapper {
 #player-exit-stage-only:hover,
 #player-exit-stage-only:focus-visible {
   opacity: 1;
-  background: #0f172a;
-  outline: 2px solid #38bdf8;
-  outline-offset: 2px;
+  background: var(--lumina-surface);
 }
 
 body.lumina-stage-only-mode #player-exit-stage-only {
@@ -1169,12 +1071,7 @@ iframe {
   }
 }
 
-/* Accessible Keyboard Navigation Focus Visible */
-#persistent-site-navbar a:focus-visible,
-#persistent-site-navbar button:focus-visible {
-  outline: 2px solid var(--stj-primary);
-  outline-offset: 2px;
-}
+/* Focus rings are unified in src/css/accessibility-and-print.css via --stj-focus-ring */
 
 /* Google Translate Widget Clean Integration */
 .goog-te-banner-frame.skiptranslate,
@@ -1695,4 +1592,79 @@ body {
 .player-mobile-tools-btn {
   display: none;
 }
+
+/* ==========================================================================
+   THREE-LAYER SURFACE BOUNDARIES (Site / Lumina Workbench / BSL Avatar)
+   ========================================================================== */
+
+/* Pillar 3 (St Joseph's Sample Site): restrain engine/hypervisor chrome on default editorial pages */
+#app-root-shell[data-surface="site"][data-access-bar="inline"] #top-bar-nano-eco-btn {
+  display: none;
+}
+
+#app-root-shell[data-surface="site"] #shell-brand-powered-by {
+  color: var(--stj-text-muted);
+  font-weight: 600;
+}
+
+/* Pillar 1 (Lumina Player): canvas-first workbench geometry & collapsible drawers without scroll traps */
+.ast-media-player-container {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 3rem;
+  box-sizing: border-box;
+}
+
+#player-stage-shell {
+  background: var(--lumina-bg);
+  border: 1px solid var(--lumina-border);
+  border-radius: var(--stj-radius-xl);
+  overflow: hidden;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
+  margin-bottom: 1.75rem;
+}
+
+#player-iframe-wrapper {
+  position: relative;
+  width: 100%;
+  height: clamp(440px, 64vh, 680px);
+  background: #000000;
+}
+
+#player-drawer-mount-point {
+  background: var(--lumina-surface);
+  border-bottom: 1px solid var(--lumina-border-strong);
+  overscroll-behavior: contain;
+}
+
+.lumina-stage-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--lumina-text-muted);
+  letter-spacing: 0.02em;
+}
+
+.lumina-stage-brand {
+  color: var(--lumina-accent);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lumina-stage-sep {
+  color: #475569;
+  user-select: none;
+}
+
+/* Pillar 2 (BSL Avatar): align floating viewport to shared BSL tokens */
+.bsl-interpreter-dock {
+  font-family: var(--stj-font-sans);
+  background: var(--bsl-bg);
+  border-color: var(--bsl-border);
+}
+
 

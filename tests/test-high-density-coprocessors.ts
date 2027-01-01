@@ -169,11 +169,16 @@ function run() {
   assert.strictEqual(rt.mount(gpuScene), true, 'TrackerRuntime must mount gpu-wave-particle-lab tracker');
   assert.strictEqual(rt.playing, false, 'autoplay: false must start paused');
 
-  // Register gesture actions & toggle via declarative action
+  // Register gesture actions & toggle via declarative action (both legacy direct & live site-gestures-actions call signatures)
   assert.strictEqual(Tracker.registerWithGestures(), true);
   assert.strictEqual(typeof registeredActions['tracker-toggle'], 'function');
+  const mockSubsystem = { engine: mockEngine };
+  registeredActions['tracker-toggle'].call(mockSubsystem, { action: 'tracker-toggle' }, gpuScene, mockSubsystem);
+  assert.strictEqual(rt.playing, true, 'tracker-toggle invoked with site-gestures-actions signature must start playback');
+  registeredActions['tracker-toggle'].call(mockSubsystem, { action: 'tracker-toggle' }, gpuScene, mockSubsystem);
+  assert.strictEqual(rt.playing, false, 'second tracker-toggle call must pause playback');
   registeredActions['tracker-toggle']({ engine: mockEngine }, {});
-  assert.strictEqual(rt.playing, true, 'tracker-toggle action must start playback');
+  assert.strictEqual(rt.playing, true, 'tracker-toggle legacy (host, g) signature must still start playback');
 
   const stepTicks = (count: number) => {
     rt.lastEvents.length = 0;
@@ -290,8 +295,9 @@ function run() {
     assert.ok(finite, `Particle preset "${preset}" must produce finite coordinates`);
   }
 
-  // Mount gpu-wave-particle-lab raster layer in Canvas2D fallback mode & switch shader -> 8,000-particle galaxy
+  // Mount gpu-wave-particle-lab with live browser DOM shape: container = <g id="scene-root"> inside <svg> inside <main id="player-stage">
   const gpuEngine: any = {
+    scene: gpuScene,
     renderQuality: 'HIGH',
     vars: {
       gpuPreset: 'wave-interference',
@@ -302,12 +308,27 @@ function run() {
       particleCount: 8000,
     },
   };
+  const mockSceneRootG: any = {
+    tagName: 'g',
+    namespaceURI: 'http://www.w3.org/2000/svg',
+    ownerSVGElement: mockStageSvg,
+    style: {},
+    children: [] as any[],
+    appendChild(el: any) { this.children.push(el); return el; },
+  };
+  mockStageSvg.tagName = 'svg';
+  mockStageSvg.namespaceURI = 'http://www.w3.org/2000/svg';
+  mockStageSvg.parentElement = mockContainer;
+
   const rRt = new Raster.RasterLayerRuntime(gpuEngine);
-  assert.strictEqual(rRt.mount(gpuScene, mockContainer), true, 'RasterLayerRuntime must mount gpu-wave-particle-lab');
-  assert.strictEqual(mockContainer.children[0].style.pointerEvents, 'none', 'Raster canvas must have pointer-events: none so SVG stays interactive');
+  assert.strictEqual(rRt.mount(gpuScene, mockSceneRootG, mockStageSvg), true, 'RasterLayerRuntime must mount gpu-wave-particle-lab');
+  assert.strictEqual(mockSceneRootG.children.length, 0, 'Canvas must NOT be appended inside SVG <g id="scene-root">');
+  assert.strictEqual(mockContainer.children[0].style.pointerEvents, 'none', 'Raster canvas must mount in HTML stage host before <svg> with pointer-events: none');
+  assert.strictEqual(mockContainer.children[1], mockStageSvg, 'Stage SVG must sit above under-layer raster canvas');
+  assert.strictEqual(mockStageSvg.style.zIndex, '2', 'Stage SVG must keep z-index 2 above z-index 1 under-canvas');
   assert.ok(putImageDataCalls >= 1, 'Shader fallback must paint via Canvas2D putImageData');
 
-  // Switch dynamically to 8,000-star GPU galaxy preset
+  // Switch dynamically to 8,000-star GPU galaxy preset, then scale up to 12,000 particles
   gpuEngine.vars.gpuPreset = 'orbit-galaxy';
   rRt.render(0.016);
   const statsHigh = rRt.getStats();
@@ -315,8 +336,13 @@ function run() {
   assert.strictEqual(statsHigh.activeParticles, 8000, 'HIGH quality must render full 8,000 particles');
   assert.ok(fillRectCalls >= 100, 'Canvas2D particle fallback must draw particles');
 
+  gpuEngine.vars.particleCount = 12000;
+  rRt.render(0.016);
+  assert.strictEqual(rRt.getStats().activeParticles, 12000, 'countVar max (12,000) must unlock full 12,000 GPU particles');
+
   // Quality scaling LOW reduces particle load automatically for low-spec hardware
   gpuEngine.renderQuality = 'LOW';
+  gpuEngine.vars.particleCount = 8000;
   rRt.render(0.016);
   const statsLow = rRt.getStats();
   assert.ok(statsLow.activeParticles <= 2800, `LOW quality must scale down active particles (got ${statsLow.activeParticles})`);

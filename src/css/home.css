@@ -34,9 +34,9 @@
 }
 .home-hero-lead {
   font-size: 1.04rem;
-  line-height: 1.56;
+  line-height: 1.62;
   color: var(--stj-text-muted, #475569);
-  max-width: 760px;
+  max-width: var(--stj-measure, 68ch);
   margin: 0 auto 1.25rem;
 }
 .home-cta-row {
@@ -62,12 +62,12 @@
   transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.16s ease, border-color 0.16s ease;
 }
 .home-btn-primary {
-  background: #0369a1;
+  background: var(--stj-primary-solid, #0369a1);
   color: #ffffff;
-  border: 1px solid #0369a1;
+  border: 1px solid var(--stj-primary-solid, #0369a1);
 }
 .home-btn-primary:hover {
-  background: #075985;
+  background: var(--stj-primary-solid-hover, #075985);
   transform: translateY(-1px);
 }
 .home-btn-dark {
@@ -89,7 +89,7 @@
   border: 1px solid var(--stj-border, rgba(15, 23, 42, 0.16));
 }
 .home-btn-outline:hover {
-  border-color: #0284c7;
+  border-color: var(--stj-primary, #0369a1);
   transform: translateY(-1px);
 }
 .home-secondary-links {
@@ -170,11 +170,11 @@
   font-weight: 600;
 }
 .home-student-tab:hover {
-  border-color: #0369a1;
+  border-color: var(--stj-primary, #0369a1);
 }
 .home-student-tab[aria-pressed='true'] {
-  background: #0369a1;
-  border-color: #0369a1;
+  background: var(--stj-primary-solid, #0369a1);
+  border-color: var(--stj-primary-solid, #0369a1);
   color: #ffffff;
 }
 .home-student-tab[aria-pressed='true'] span {
@@ -189,9 +189,10 @@
 }
 .home-student-summary {
   margin: 0;
+  max-width: var(--stj-measure-wide, 74ch);
   font-size: 0.88rem;
   color: var(--stj-text-muted, #475569);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .home-student-actions {
   display: flex;
@@ -296,9 +297,9 @@
 }
 .home-section-head p {
   margin: 0;
-  max-width: 660px;
+  max-width: var(--stj-measure, 68ch);
   font-size: 0.96rem;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--stj-text-muted, #475569);
 }
 .home-grid-3 {
@@ -474,23 +475,11 @@
   color: var(--stj-text-muted, #475569);
   margin: 0;
 }
-.home-btn-primary:focus-visible,
-.home-btn-dark:focus-visible,
-.home-btn-outline:focus-visible,
-.home-pack-tab:focus-visible,
-.home-sim-btn:focus-visible,
-.home-card-link:focus-visible {
-  outline: 2px solid #38bdf8;
-  outline-offset: 2px;
-}
 @media (prefers-reduced-motion: reduce) {
   .home-btn-primary,
   .home-btn-dark,
   .home-btn-outline,
-  .home-card,
-  .studio-btn,
-  .studio-tab-btn,
-  .studio-pin-marker {
+  .home-card {
     transition: none;
     transform: none;
   }

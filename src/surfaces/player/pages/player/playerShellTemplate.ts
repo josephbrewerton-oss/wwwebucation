@@ -69,24 +69,24 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
 
   return `
     <!-- Top Breadcrumbs -->
-    <div id="player-breadcrumbs-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem; flex-wrap:wrap; gap:0.75rem;">
+    <div id="player-breadcrumbs-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.15rem; flex-wrap:wrap; gap:0.75rem;">
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <a href="${safeBase}" style="font-size:0.84rem; color:#64748b; text-decoration:none; font-weight:600;">&larr; Home</a>
-        <span style="color:#cbd5e1;">/</span>
-        <button type="button" id="player-breadcrumb-labs" style="background:none; border:none; padding:0; font-size:0.84rem; color:#0284c7; font-weight:700; cursor:${isStageOpen ? 'pointer' : 'default'};">
+        <a href="${safeBase}" style="font-size:0.84rem; color:var(--stj-text-muted, #475569); text-decoration:none; font-weight:600;">&larr; Home</a>
+        <span style="color:var(--stj-border, #cbd5e1);">/</span>
+        <button type="button" id="player-breadcrumb-labs" style="background:none; border:none; padding:0; font-size:0.84rem; color:var(--stj-primary, #0369a1); font-weight:700; cursor:${isStageOpen ? 'pointer' : 'default'};">
           🔬 Interactive Labs
         </button>
-        <span id="player-breadcrumb-sep" style="display:${isStageOpen ? 'inline' : 'none'}; color:#cbd5e1;">/</span>
-        <span id="player-breadcrumb-active" style="display:${isStageOpen ? 'inline' : 'none'}; font-size:0.84rem; color:#0f172a; font-weight:700;">
+        <span id="player-breadcrumb-sep" style="display:${isStageOpen ? 'inline' : 'none'}; color:var(--stj-border, #cbd5e1);">/</span>
+        <span id="player-breadcrumb-active" style="display:${isStageOpen ? 'inline' : 'none'}; font-size:0.84rem; color:var(--stj-text, #0f172a); font-weight:700;">
           ${safeLabel}
         </span>
       </div>
 
       <div class="player-breadcrumb-actions" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <button type="button" id="player-breadcrumb-create" style="padding:6px 12px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; color:#0f172a; font-size:0.8rem; font-weight:700; cursor:pointer;" title="Open the pure-SVG / AST Code &amp; Remix Studio">
+        <button type="button" id="player-breadcrumb-create" style="padding:6px 12px; border-radius:8px; background:var(--stj-surface, #ffffff); border:1px solid var(--stj-border, #cbd5e1); color:var(--stj-text, #0f172a); font-size:0.8rem; font-weight:700; cursor:pointer;" title="Open the pure-SVG / AST Code &amp; Remix Studio">
           ✎ Author / Remix (.ast)
         </button>
-        <button type="button" id="player-breadcrumb-swf" style="padding:6px 12px; border-radius:8px; background:#eff6ff; border:1px solid #93c5fd; color:#1d4ed8; font-size:0.8rem; font-weight:700; cursor:pointer;" title="Lift a legacy Flash (.swf) file into pure SVG / AST">
+        <button type="button" id="player-breadcrumb-swf" style="padding:6px 12px; border-radius:8px; background:var(--stj-primary-surface, rgba(3,105,161,0.06)); border:1px solid var(--stj-primary-border, rgba(3,105,161,0.22)); color:var(--stj-primary, #0369a1); font-size:0.8rem; font-weight:700; cursor:pointer;" title="Lift a legacy Flash (.swf) file into pure SVG / AST">
           ⚡ Lift Flash (.swf)
         </button>
       </div>
@@ -99,37 +99,40 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
     </div>
 
     <!-- Main Interactive Stage Frame (Mounted on demand when a lab is launched or deep-linked) -->
-    <div id="player-stage-shell" style="display:${isStageOpen ? 'block' : 'none'}; background:#090d16; border-radius:16px; border:1px solid #1e293b; overflow:hidden; box-shadow:0 12px 36px rgba(0,0,0,0.35); margin-bottom:2rem;">
+    <div id="player-stage-shell" style="display:${isStageOpen ? 'block' : 'none'};">
       <!-- Stage Toolbar: Row 1 (Header & Primary Simulation Controls) -->
-      <div id="player-toolbar-row-1" style="padding:10px 18px; background:linear-gradient(90deg, #0f172a 0%, #1e293b 100%); border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center; min-height:48px; box-sizing:border-box; flex-wrap:wrap; gap:8px;">
+      <div id="player-toolbar-row-1" style="padding:10px 18px; background:linear-gradient(90deg, var(--lumina-surface, #0f172a) 0%, var(--lumina-surface-2, #1e293b) 100%); border-bottom:1px solid var(--lumina-border-strong, #334155); display:flex; justify-content:space-between; align-items:center; min-height:48px; box-sizing:border-box; flex-wrap:wrap; gap:8px;">
         <div class="player-row-1-left" style="display:flex; align-items:center; gap:10px; min-width:0;">
           <button
             type="button"
             id="player-btn-back-to-grid"
             title="Close activity and return to the Interactive Labs grid"
-            style="padding:5px 11px; border-radius:7px; background:#0f172a; color:#e2e8f0; border:1px solid #475569; font-size:0.76rem; font-weight:800; cursor:pointer; white-space:nowrap; flex-shrink:0; min-height:28px;">
+            style="padding:5px 11px; border-radius:7px; background:var(--lumina-surface, #0f172a); color:#e2e8f0; border:1px solid #475569; font-size:0.76rem; font-weight:800; cursor:pointer; white-space:nowrap; flex-shrink:0; min-height:28px;">
             &larr; All Labs
           </button>
           <div style="min-width:0;">
-            <div class="player-header-badges" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <span title="Running on the Lumina Interactive Vector Cartridge Player" style="font-size:0.66rem; font-weight:800; padding:2px 7px; border-radius:4px; background:rgba(14,165,233,0.18); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); letter-spacing:0.06em; text-transform:uppercase; white-space:nowrap;">
-                ✦ LUMINA
+            <div class="player-header-badges lumina-stage-meta">
+              <span class="lumina-stage-brand" title="Running on the Lumina Interactive Vector Cartridge Player">
+                Lumina
               </span>
-              <span id="player-active-stage-badge" style="font-size:0.7rem; font-weight:800; padding:2px 7px; border-radius:9999px; background:#0369a1; color:#ffffff; letter-spacing:0.04em; white-space:nowrap;">
+              <span class="lumina-stage-sep" aria-hidden="true">&middot;</span>
+              <span id="player-active-stage-badge" style="color:#e2e8f0; white-space:nowrap;">
                 ${safeStage}
               </span>
-              <span id="player-active-type-badge" style="font-size:0.68rem; font-weight:800; padding:2px 7px; border-radius:4px; background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.35); font-family:monospace; white-space:nowrap;">
+              <span class="lumina-stage-sep" aria-hidden="true">&middot;</span>
+              <span id="player-active-type-badge" style="color:var(--lumina-accent, #38bdf8); font-family:var(--stj-font-mono, monospace); white-space:nowrap;">
                 ${safeType}
               </span>
+              <span class="lumina-stage-sep" aria-hidden="true">&middot;</span>
               <button
                 type="button"
                 id="player-integrity-badge"
                 title="${escapeHtml(initialSealTitle)}"
-                style="font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:4px; background:${initialRecord ? 'rgba(16,185,129,0.16)' : 'rgba(148,163,184,0.16)'}; color:${initialRecord ? '#34d399' : '#cbd5e1'}; border:1px solid ${initialRecord ? 'rgba(16,185,129,0.45)' : 'rgba(148,163,184,0.4)'}; font-family:monospace; white-space:nowrap; cursor:pointer; line-height:1.3;">
+                style="font-size:0.68rem; font-weight:700; padding:1px 7px; border-radius:4px; background:${initialRecord ? 'rgba(16,185,129,0.14)' : 'rgba(148,163,184,0.14)'}; color:${initialRecord ? '#34d399' : '#cbd5e1'}; border:1px solid ${initialRecord ? 'rgba(16,185,129,0.4)' : 'rgba(148,163,184,0.35)'}; font-family:var(--stj-font-mono, monospace); white-space:nowrap; cursor:pointer; line-height:1.3; min-height:22px;">
                 ${escapeHtml(initialSealLabel)}
               </button>
             </div>
-            <h2 id="player-active-title" style="font-size:1.1rem; font-weight:800; color:#f8fafc; margin:2px 0 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            <h2 id="player-active-title" style="font-size:1.08rem; font-weight:800; color:var(--lumina-text, #f8fafc); margin:2px 0 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
               ${safeLabel}
             </h2>
           </div>
@@ -233,10 +236,10 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
       </div>
 
       <!-- In-Page Drawer & Modal Mount Point -->
-      <div id="player-drawer-mount-point" style="display:none; background:#0f172a; border-bottom:1px solid #334155;"></div>
+      <div id="player-drawer-mount-point" style="display:none;"></div>
 
       <!-- Live Stage iFrame -->
-      <div id="player-iframe-wrapper" style="position:relative; width:100%; height:540px; background:#000000;">
+      <div id="player-iframe-wrapper">
         <iframe
           id="ast-player-iframe"
           src="${safePlayerSrc}"
@@ -276,14 +279,14 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
     </div>
 
     <!-- Interactive Labs Grid Launcher & Multi-Facet Filter -->
-    <section id="labs-catalog-section" style="display:${isStageOpen ? 'none' : 'block'}; background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:1.35rem; margin-bottom:1.75rem; box-shadow:0 4px 18px rgba(15,23,42,0.04);">
+    <section id="labs-catalog-section" style="display:${isStageOpen ? 'none' : 'block'}; background:var(--stj-surface, #ffffff); border:1px solid var(--stj-border, #e2e8f0); border-radius:14px; padding:1.35rem; margin-bottom:1.75rem; box-shadow:var(--stj-shadow-sm);">
       <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
         <div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <h1 style="margin:0; font-size:1.35rem; font-weight:800; color:#0f172a; letter-spacing:-0.01em;">Lumina Player</h1>
-            <span style="font-size:0.74rem; font-weight:700; color:#0369a1;">Bring your media to life, your way.</span>
+            <h1 style="margin:0; font-size:1.35rem; font-weight:800; color:var(--stj-text, #0f172a); letter-spacing:-0.015em;">Lumina Player</h1>
+            <span style="font-size:0.76rem; font-weight:700; color:var(--stj-primary, #0369a1);">Bring your media to life, your way.</span>
           </div>
-          <p id="catalog-results-summary" style="margin:3px 0 0; font-size:0.82rem; color:#64748b; font-variant-numeric:tabular-nums;">
+          <p id="catalog-results-summary" style="margin:3px 0 0; max-width:var(--stj-measure-wide, 74ch); font-size:0.84rem; color:var(--stj-text-muted, #475569); font-variant-numeric:tabular-nums;">
             Explore the pre-loaded educational sample set below, or drop/import your own SVG, EPUB book (.epub), BBC Micro (.ssd/.bas), video, Flash (.swf), or PICO-8 (.p8.png) media
           </p>
         </div>
@@ -295,29 +298,29 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
             class="player-catalog-search"
             aria-label="Search interactive labs and lessons"
             placeholder="Search by title, topic, stage, or ID (e.g. titration, altar, ks2)..."
-            style="padding:7px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.84rem; min-width:260px; outline:none; color:#0f172a; background:#ffffff;"
+            style="padding:7px 12px; border-radius:8px; border:1px solid var(--stj-border, #cbd5e1); font-size:0.84rem; min-width:260px; color:var(--stj-text, #0f172a); background:var(--stj-surface, #ffffff);"
           />
-          <select id="stage-filter-select" aria-label="Filter by Key Stage" style="padding:7px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.82rem; font-weight:600; color:#334155; background:#f8fafc; cursor:pointer;">
+          <select id="stage-filter-select" aria-label="Filter by Key Stage" style="padding:7px 10px; border-radius:8px; border:1px solid var(--stj-border, #cbd5e1); font-size:0.82rem; font-weight:600; color:var(--stj-text, #334155); background:var(--stj-canvas, #f8fafc); cursor:pointer;">
             <option value="All">All Key Stages</option>
             <option value="KS1">EYFS &amp; KS1</option>
             <option value="KS2">Key Stage 2</option>
             <option value="KS3">Key Stage 3</option>
             <option value="KS4">KS4 / GCSE &amp; A-Level</option>
           </select>
-          <button type="button" id="launcher-btn-import" aria-expanded="false" style="padding:7px 14px; border-radius:8px; border:1px solid #0284c7; background:#0284c7; color:#ffffff; font-size:0.8rem; font-weight:800; cursor:pointer; white-space:nowrap;" title="Import any local lab, book, or retro media (.astb, .ast, .svg, EPUB .epub, BBC Micro .ssd/.dsd/.bas, Flash .swf, PICO-8 .p8/.p8.png, or .json) — auto-detected offline">
+          <button type="button" id="launcher-btn-import" aria-expanded="false" style="padding:7px 14px; border-radius:8px; border:1px solid var(--stj-primary-solid, #0369a1); background:var(--stj-primary-solid, #0369a1); color:#ffffff; font-size:0.8rem; font-weight:800; cursor:pointer; white-space:nowrap;" title="Import any local lab, book, or retro media (.astb, .ast, .svg, EPUB .epub, BBC Micro .ssd/.dsd/.bas, Flash .swf, PICO-8 .p8/.p8.png, or .json) — auto-detected offline">
             📥 Import Any Lab
           </button>
-          <button type="button" id="btn-clear-catalog-filters" style="display:none; padding:7px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#475569; font-size:0.8rem; font-weight:600; cursor:pointer; white-space:nowrap;">
+          <button type="button" id="btn-clear-catalog-filters" style="display:none; padding:7px 12px; border-radius:8px; border:1px solid var(--stj-border, #cbd5e1); background:var(--stj-surface, #ffffff); color:var(--stj-text-muted, #475569); font-size:0.8rem; font-weight:600; cursor:pointer; white-space:nowrap;">
             Reset Filters
           </button>
         </div>
       </div>
 
       <!-- On-Demand Unified Multi-Format Importer Panel (Launcher Mode) -->
-      <div id="launcher-swf-mount-point" style="display:none; background:#0f172a; border:1px solid #334155; border-radius:12px; padding:16px; margin-bottom:14px; color:#f8fafc;"></div>
+      <div id="launcher-swf-mount-point" style="display:none; background:var(--lumina-surface, #0f172a); border:1px solid var(--lumina-border-strong, #334155); border-radius:12px; padding:16px; margin-bottom:14px; color:var(--lumina-text, #f8fafc);"></div>
 
       <!-- Subject Tabs -->
-      <div style="display:flex; gap:4px; flex-wrap:wrap; padding:4px; background:#f1f5f9; border-radius:10px; margin-bottom:10px;" id="subject-filter-buttons">
+      <div style="display:flex; gap:4px; flex-wrap:wrap; padding:4px; background:var(--stj-surface-alt, #f1f5f9); border-radius:10px; margin-bottom:10px;" id="subject-filter-buttons">
         ${([
           { id: 'All', label: 'All Labs' },
           { id: 'Games', label: '🎮 Educational Games' },

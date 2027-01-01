@@ -45,6 +45,36 @@ function syncFromSiteConfig(): void {
 syncFromSiteConfig();
 subscribeSiteConfig(syncFromSiteConfig);
 
+export type NavSurfaceScope = 'lumina' | 'bsl' | 'site' | 'shared';
+
+export function classifyNavPathSurface(path?: string): NavSurfaceScope {
+  const clean = (path || '').trim().toLowerCase();
+  if (!clean || clean === '/' || clean === '/settings' || clean === '/about' || clean === '/news') return 'shared';
+  if (clean.startsWith('/bsl')) return 'bsl';
+  if (
+    clean.startsWith('/player') ||
+    clean.startsWith('/media-player') ||
+    clean.startsWith('/studio') ||
+    clean.startsWith('/creator') ||
+    clean.startsWith('/embed') ||
+    clean.startsWith('/developer') ||
+    clean.startsWith('/architecture') ||
+    clean.startsWith('/c/')
+  ) {
+    return 'lumina';
+  }
+  return 'site';
+}
+
+export function getNavGroupSurface(group: NavGroup): NavSurfaceScope {
+  const items = group.items || [];
+  if (items.length === 0) return 'shared';
+  const scopes = new Set(items.map((item) => classifyNavPathSurface(item.path)));
+  scopes.delete('shared');
+  if (scopes.size === 1) return [...scopes][0];
+  return 'shared';
+}
+
 export function getNavGroups(): NavGroup[] {
   return getSiteConfig().navigation.groups || [];
 }

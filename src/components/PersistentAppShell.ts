@@ -16,12 +16,12 @@ import {
 } from '../surfaces/bsl/store/bslGlobalStore';
 import { isDataSaverActive, setDataSaverMode, listenToDataSaverChanges } from '../services/dataSaverStore';
 import { recoverFromStaleChunk } from '../registerServiceWorker';
-import { navigate } from '../router';
+import { navigate, normalizePath, resolveRouteSurface } from '../router';
 import { getBaseUrl } from '../utils/url';
 import { getLocalState, setLocalState, subscribeLocalState } from '../services/localStateStore';
 import { subscribeToPlayerCalls } from '../surfaces/player/services/playerLauncher';
 import { NAV_GROUPS, getDesktopMenus, type ResolvedDesktopMenu, type NavGroup } from '../data/navigationManifest';
-import { getSiteConfig, subscribeSiteConfig, type SiteBrandConfig } from '../services/siteConfigStore';
+import { getSiteConfig, subscribeSiteConfig, getActiveSiteSkin, type SiteBrandConfig } from '../services/siteConfigStore';
 
 const PORTAL_LANG_KEY = 'portal_language';
 const RTL_LANG_CODES = new Set(['ar', 'fa', 'ps', 'ur']);
@@ -233,7 +233,22 @@ export class PersistentAppShellElement extends HTMLElement {
     return count;
   }
 
+  private syncSurfaceAttributes(explicitPath?: string) {
+    if (typeof window === 'undefined') return;
+    const path = explicitPath || normalizePath(window.location.pathname || '/');
+    const skin = getActiveSiteSkin();
+    const surface = resolveRouteSurface(path, skin);
+    document.documentElement.setAttribute('data-skin', skin);
+    document.documentElement.setAttribute('data-surface', surface);
+    const shell = this.querySelector<HTMLDivElement>('#app-root-shell');
+    if (shell) {
+      shell.setAttribute('data-skin', skin);
+      shell.setAttribute('data-surface', surface);
+    }
+  }
+
   private syncAccessBarState() {
+    this.syncSurfaceAttributes();
     const shell = this.querySelector<HTMLDivElement>('#app-root-shell');
     const mode: 'pinned' | 'drawer' | 'collapsed' | 'inline' = this.accessBarPinned
       ? 'pinned'
@@ -293,7 +308,9 @@ export class PersistentAppShellElement extends HTMLElement {
     }
   }
 
-  private handleRouteRendered = () => {
+  private handleRouteRendered = (ev?: Event) => {
+    const detailPath = (ev as CustomEvent<{ path?: string }> | undefined)?.detail?.path;
+    this.syncSurfaceAttributes(detailPath);
     const activeLang = getSavedLangFast();
     this.syncIframesLanguage(activeLang);
     if (activeLang && activeLang !== 'en') {
@@ -1274,6 +1291,7 @@ export class PersistentAppShellElement extends HTMLElement {
       if (footerGrid && footerLegal) {
         this.renderFooterContent(footerGrid, footerLegal, base, brand, visibleGroups);
       }
+      this.syncSurfaceAttributes();
     });
 
     // Attach global click to bound method

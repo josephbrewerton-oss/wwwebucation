@@ -144,20 +144,19 @@ export function renderCatholicLifePage(): HTMLElement {
       <section style="background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #1e293b 100%); border-radius: 16px; border: 1.5px solid #ca8a04; padding: 2.25rem 2rem; color: #ffffff; margin-bottom: 2rem; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:0.75rem;">
           <div style="display:flex; align-items:center; gap:8px;">
-            <span style="font-size:1.6rem;">⛪</span>
-            <span style="font-size:0.8rem; font-weight:800; color:#fde047; text-transform:uppercase; letter-spacing:0.06em;">
+            <span style="font-size:0.78rem; font-weight:800; color:#fde047; text-transform:uppercase; letter-spacing:0.06em;">
               Catholic Sanctuary Pack &bull; All Key Stages
             </span>
           </div>
-          <span style="font-size:0.76rem; background:rgba(250, 204, 21, 0.15); color:#fde047; border:1px solid rgba(250, 204, 21, 0.35); padding:3px 10px; border-radius:999px; font-weight:700;">
+          <span style="font-size:0.76rem; color:#fde68a; font-style:italic; font-weight:600; letter-spacing:0.02em;">
             Ad Majorem Dei Gloriam (AMDG)
           </span>
         </div>
 
-        <h1 style="font-size:2.2rem; font-weight:800; margin:0 0 0.75rem 0; color:#ffffff; letter-spacing:-0.02em;">
+        <h1 style="font-size:clamp(1.85rem, 3.2vw, 2.25rem); font-weight:800; margin:0 0 0.75rem 0; color:#ffffff; letter-spacing:-0.025em; text-wrap:balance;">
           Catholic Life, Liturgy &amp; Faith Sanctuary
         </h1>
-        <p style="font-size:1.05rem; color:#cbd5e1; max-width:840px; margin:0 0 1.5rem 0; line-height:1.6;">
+        <p class="stj-prose" style="font-size:1.02rem; color:#cbd5e1; max-width:var(--stj-measure, 68ch); margin:0 0 1.5rem 0; line-height:1.65;">
           Explore the sacred heart of Catholic education: the Interactive High Altar &amp; Sanctuary, Latin Mass Prayers Chapel, 3D Church Tour, the Holy Mass step-by-step, the Seven Sacraments, the Holy Rosary, and Catholic Social Teaching (CST).
         </p>
 

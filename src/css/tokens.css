@@ -1,0 +1,143 @@
+/**
+ * Copyright (c) 2026 Joseph Brewerton
+ * Licensed under the MIT License.
+ *
+ * src/css/tokens.css — Shared Primitive Token Layer
+ * Single source of truth for semantic colors, contrast, focus rings,
+ * reading measure, and surface-scoped palettes (Site, Lumina, BSL).
+ */
+
+:root {
+  /* Zero-Download Native System Font Stack (0 KB Payload) */
+  --stj-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --stj-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  /* Unified Primary Accent (Deep Cerulean — 5.9:1 WCAG AA on #ffffff) */
+  --stj-primary: #0369a1;
+  --stj-primary-hover: #075985;
+  --stj-primary-solid: #0369a1;
+  --stj-primary-solid-hover: #075985;
+  --stj-primary-surface: rgba(3, 105, 161, 0.06);
+  --stj-primary-border: rgba(3, 105, 161, 0.22);
+
+  /* Canonical Keyboard / TV D-Pad Focus Ring */
+  --stj-focus-ring: #0284c7;
+
+  /* Semantic Feedback */
+  --stj-success: #047857;
+  --stj-success-hover: #065f46;
+  --stj-success-surface: rgba(4, 120, 87, 0.06);
+  --stj-success-border: rgba(4, 120, 87, 0.18);
+
+  --stj-warning: #b45309;
+  --stj-warning-hover: #92400e;
+  --stj-warning-surface: rgba(180, 83, 9, 0.06);
+  --stj-warning-border: rgba(180, 83, 9, 0.18);
+
+  --stj-danger: #be123c;
+  --stj-danger-hover: #9f1239;
+  --stj-danger-surface: rgba(190, 18, 60, 0.06);
+  --stj-danger-border: rgba(190, 18, 60, 0.18);
+
+  /* Editorial & Portal Neutrals */
+  --stj-canvas: #f8fafc;
+  --stj-surface: #ffffff;
+  --stj-surface-alt: #f1f5f9;
+  --stj-surface-raised: #ffffff;
+  --stj-border: rgba(15, 23, 42, 0.1);
+  --stj-border-subtle: rgba(15, 23, 42, 0.05);
+  --stj-text: #0f172a;
+  --stj-text-muted: #475569;
+  --stj-text-subtle: #475569;
+
+  /* Editorial Reading Measure (65-75ch) */
+  --stj-measure: 68ch;
+  --stj-measure-wide: 74ch;
+
+  /* Spatial Geometry & Radii */
+  --stj-radius-xs: 4px;
+  --stj-radius-sm: 6px;
+  --stj-radius-md: 8px;
+  --stj-radius-lg: 12px;
+  --stj-radius-xl: 16px;
+  --stj-radius-2xl: 20px;
+
+  /* Diffused Ambient Shadows */
+  --stj-shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --stj-shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.05);
+  --stj-shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.05), 0 2px 4px -2px rgba(15, 23, 42, 0.03);
+  --stj-shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.06), 0 4px 6px -4px rgba(15, 23, 42, 0.03);
+  --stj-shadow-xl: 0 20px 25px -5px rgba(15, 23, 42, 0.07), 0 8px 10px -6px rgba(15, 23, 42, 0.03);
+
+  /* Pillar 1: Lumina Workbench Surface Tokens (Canvas-First Dark Chrome) */
+  --lumina-bg: #090d16;
+  --lumina-surface: #0f172a;
+  --lumina-surface-2: #1e293b;
+  --lumina-border: #1e293b;
+  --lumina-border-strong: #334155;
+  --lumina-text: #f8fafc;
+  --lumina-text-muted: #94a3b8;
+  --lumina-accent: #38bdf8;
+
+  /* Pillar 2: BSL Avatar Viewport & PiP Surface Tokens */
+  --bsl-bg: #020617;
+  --bsl-surface: #0f172a;
+  --bsl-surface-2: #1e293b;
+  --bsl-strip: #090d16;
+  --bsl-border: #1e293b;
+  --bsl-border-strong: #334155;
+  --bsl-text: #f8fafc;
+  --bsl-text-muted: #94a3b8;
+  --bsl-accent: #38bdf8;
+}
+
+[data-theme='dark'] {
+  --stj-primary: #38bdf8;
+  --stj-primary-hover: #7dd3fc;
+  --stj-primary-surface: rgba(56, 189, 248, 0.12);
+  --stj-primary-border: rgba(56, 189, 248, 0.3);
+  --stj-focus-ring: #38bdf8;
+
+  --stj-success: #34d399;
+  --stj-success-hover: #10b981;
+  --stj-success-surface: rgba(52, 211, 153, 0.12);
+  --stj-success-border: rgba(52, 211, 153, 0.28);
+
+  --stj-warning: #fbbf24;
+  --stj-warning-hover: #f59e0b;
+  --stj-warning-surface: rgba(251, 191, 36, 0.12);
+  --stj-warning-border: rgba(251, 191, 36, 0.28);
+
+  --stj-danger: #fb7185;
+  --stj-danger-hover: #f43f5e;
+  --stj-danger-surface: rgba(251, 113, 133, 0.12);
+  --stj-danger-border: rgba(251, 113, 133, 0.28);
+
+  --stj-canvas: #0b0f19;
+  --stj-surface: #111827;
+  --stj-surface-alt: #0f172a;
+  --stj-surface-raised: #182234;
+  --stj-border: rgba(255, 255, 255, 0.1);
+  --stj-border-subtle: rgba(255, 255, 255, 0.05);
+  --stj-text: #f8fafc;
+  --stj-text-muted: #cbd5e1;
+  --stj-text-subtle: #94a3b8;
+
+  --stj-shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --stj-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.45);
+  --stj-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+  --stj-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.55);
+  --stj-shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.65);
+}
+
+/* Shared Editorial Reading Measure Primitive (65-75ch) */
+.stj-prose {
+  max-width: var(--stj-measure);
+  line-height: 1.65;
+}
+
+.stj-prose p,
+.stj-prose li {
+  max-width: var(--stj-measure);
+  line-height: 1.65;
+}

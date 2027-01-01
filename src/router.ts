@@ -11,6 +11,33 @@ import {
 
 export type { RouteView, RouteHandler };
 
+/**
+ * Three-layer surface classification (domain-agnostic):
+ * - 'lumina': Lumina workbench, player stage, studio & platform runtime routes
+ * - 'bsl': BSL/Makaton/ASL interpreter showcase & lexicon routes
+ * - 'site': Mounted ContentPack editorial/curriculum deployment routes
+ */
+export type AppSurface = 'lumina' | 'bsl' | 'site';
+
+export function resolveRouteSurface(normalizedPath: string, activeSkinId?: string): AppSurface {
+  const path = (normalizedPath || '/').toLowerCase();
+  if (path === '/bsl' || path.startsWith('/bsl/')) return 'bsl';
+  if (
+    path === '/player' ||
+    path === '/media-player' ||
+    path === '/studio' ||
+    path === '/creator' ||
+    path === '/embed' ||
+    path === '/developer' ||
+    path === '/architecture' ||
+    path.startsWith('/c/')
+  ) {
+    return 'lumina';
+  }
+  if (path === '/' && activeSkinId === 'lumina') return 'lumina';
+  return 'site';
+}
+
 let isInitialBoot = true;
 
 export function normalizePath(rawPath: string): string {
@@ -134,8 +161,12 @@ export async function handleRouteChange() {
       }
     } catch (_) {}
 
-    // Notify PersistentAppShell (universal translator, iframe language sync, etc.)
-    window.dispatchEvent(new CustomEvent('spa:route-rendered', { detail: { path: (launcherCartridge || pathCartridgeId) ? '/player' : normalized } }));
+    // Notify PersistentAppShell (universal translator, surface chrome boundary, iframe language sync)
+    const effectivePath = (launcherCartridge || pathCartridgeId) ? '/player' : normalized;
+    const activeSkin = document.documentElement.getAttribute('data-skin') || undefined;
+    const surface = resolveRouteSurface(effectivePath, activeSkin);
+    document.documentElement.setAttribute('data-surface', surface);
+    window.dispatchEvent(new CustomEvent('spa:route-rendered', { detail: { path: effectivePath, surface } }));
 
     // Zero-Forced-Reflow Guarantee:
     // Avoid synchronous layout queries (querySelector + scrollIntoView / scrollTo) immediately after mutating outlet DOM.

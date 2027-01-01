@@ -65,7 +65,6 @@ export function renderPlayerPage(): HTMLElement {
   const base = getBaseUrl();
   const container = document.createElement('div');
   container.className = 'ast-media-player-container';
-  container.style.cssText = 'max-width: 1200px; margin: 0 auto; padding: 1.5rem 1rem 3rem;';
 
   // Read initial preset (?preset=, ?app=, or /c/<id>/) or external ?src= from URL
   const params = new URLSearchParams(window.location.search);

@@ -483,7 +483,53 @@
       return QUALITY_SCALE[q] ? q : 'HIGH';
     }
 
-    _createLayerInstance(spec, container) {
+    _resolvePoolCapacity(spec) {
+      let cap = spec.count;
+      const sceneVars = (this.engine && this.engine.scene && this.engine.scene.vars) || {};
+      if (spec.countVar && sceneVars[spec.countVar] && typeof sceneVars[spec.countVar] === 'object') {
+        const metaMax = Number(sceneVars[spec.countVar].max);
+        if (Number.isFinite(metaMax) && metaMax > cap) {
+          cap = Math.round(clamp(metaMax, 64, MAX_PARTICLES));
+        }
+      }
+      return cap;
+    }
+
+    _resolveHtmlHost(container, stageSvg) {
+      const isSvgNode = (node) => Boolean(
+        node && (
+          node.namespaceURI === 'http://www.w3.org/2000/svg' ||
+          (typeof node.tagName === 'string' && /^(?:svg|g)$/i.test(node.tagName))
+        )
+      );
+
+      let svgEl = stageSvg || null;
+      if (!svgEl && container) {
+        if (isSvgNode(container)) {
+          if (typeof container.tagName === 'string' && container.tagName.toLowerCase() === 'svg') {
+            svgEl = container;
+          } else {
+            svgEl = container.ownerSVGElement || (typeof container.closest === 'function' ? container.closest('svg') : null);
+          }
+        } else if (typeof container.querySelector === 'function') {
+          svgEl = container.querySelector('svg');
+        }
+      }
+
+      let host = container || null;
+      if (isSvgNode(host)) {
+        host = (svgEl && (svgEl.parentElement || svgEl.parentNode))
+          || (host.parentElement && !isSvgNode(host.parentElement) ? host.parentElement : null)
+          || (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('player-stage') : null);
+      } else if (!host && svgEl) {
+        host = svgEl.parentElement || svgEl.parentNode || null;
+      }
+
+      return { host, svgEl };
+    }
+
+    _createLayerInstance(spec, container, stageSvg) {
+      const poolCap = this._resolvePoolCapacity(spec);
       const inst = {
         spec,
         canvas: null,
@@ -493,7 +539,7 @@
         shaderPrograms: new Map(),
         particleProg: null,
         particleVbo: null,
-        pool: createParticlePool(spec.count),
+        pool: createParticlePool(poolCap),
         imgData: null,
         imgU32: null,
         lastActiveCount: 0,
@@ -502,9 +548,11 @@
         lastMapKey: '',
       };
 
-      if (container && typeof document !== 'undefined' && typeof document.createElement === 'function') {
-        if (container.style && (!container.style.position || container.style.position === 'static')) {
-          container.style.position = 'relative';
+      const { host, svgEl } = this._resolveHtmlHost(container, stageSvg);
+
+      if (host && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        if (host.style && (!host.style.position || host.style.position === 'static')) {
+          host.style.position = 'relative';
         }
         const canvas = document.createElement('canvas');
         canvas.setAttribute('data-ast-raster-layer', spec.id);
@@ -517,18 +565,18 @@
         canvas.style.objectFit = 'contain';
         canvas.style.pointerEvents = 'none';
         canvas.style.opacity = String(spec.opacity);
-        canvas.style.zIndex = spec.z === 'over' ? '3' : '0';
+        canvas.style.zIndex = spec.z === 'over' ? '3' : '1';
         if (spec.mode === 'tilemap') canvas.style.imageRendering = 'pixelated';
 
-        const svgEl = container.querySelector ? container.querySelector('svg') : null;
         if (svgEl && svgEl.style) {
           svgEl.style.position = 'relative';
-          svgEl.style.zIndex = '1';
+          svgEl.style.zIndex = '2';
+          svgEl.style.background = 'transparent';
         }
-        if (spec.z === 'under' && svgEl && svgEl.parentNode === container) {
-          container.insertBefore(canvas, svgEl);
+        if (spec.z === 'under' && svgEl && svgEl.parentNode === host) {
+          host.insertBefore(canvas, svgEl);
         } else {
-          container.appendChild(canvas);
+          host.appendChild(canvas);
         }
         inst.canvas = canvas;
 
@@ -615,6 +663,37 @@
               g = Math.round((0.5 + 0.48 * Math.cos(h + 1.8)) * 255);
               b = Math.round((0.5 + 0.48 * Math.cos(h + 3.6)) * 255);
             }
+          } else if (preset === 'magnetic-field') {
+            const ang = (u[1] - 0.5) * Math.PI + t * (u[3] * 1.2);
+            const dx = Math.cos(ang) * 0.22;
+            const dy = Math.sin(ang) * 0.22;
+            const rNx = nx - dx; const rNy = ny - dy;
+            const rSx = nx + dx; const rSy = ny + dy;
+            const dN = Math.max(0.035, Math.hypot(rNx, rNy));
+            const dS = Math.max(0.035, Math.hypot(rSx, rSy));
+            const invN = 1 / (dN * dN * dN);
+            const invS = 1 / (dS * dS * dS);
+            const bx = rNx * invN - rSx * invS;
+            const by = rNy * invN - rSy * invS;
+            const mag = Math.hypot(bx, by);
+            const flux = Math.atan2(by, bx);
+            const lines = 0.5 + 0.5 * Math.sin(flux * (8 + u[0] * 14) + Math.log(mag + 1) * 5 - t * 2);
+            const glow = Math.min(1, Math.log(mag * (0.02 + u[2] * 0.12) + 1) * 0.42);
+            const lineBoost = Math.pow(lines, 5) * glow * 0.85;
+            r = Math.min(255, Math.round((0.03 + 0.12 * glow + 0.95 * lineBoost) * 255));
+            g = Math.min(255, Math.round((0.05 + 0.67 * glow + 0.78 * lineBoost) * 255));
+            b = Math.min(255, Math.round((0.12 + 0.86 * glow + 0.28 * lineBoost) * 255));
+            if (dN < 0.05) { r = 245; g = 64; b = 92; }
+            else if (dS < 0.05) { r = 56; g = 140; b = 250; }
+          } else if (preset === 'plasma-field') {
+            const px = (x / sw) * (3 + u[0] * 6);
+            const py = (y / sh) * (3 + u[0] * 6);
+            const spd = 0.4 + u[3] * 2.4;
+            const v = Math.sin(px + t * spd) + Math.sin(py * 1.3 - t * spd * 0.8) + Math.sin((px + py) * 0.9 + t * spd * 0.6);
+            const n = 0.5 + 0.5 * Math.sin(v * 1.2 + u[1] * 4);
+            r = Math.round((0.45 + 0.45 * Math.cos(n * 4.2 + u[2] * 2.5)) * 217);
+            g = Math.round((0.45 + 0.45 * Math.cos(2.1 + n * 4.2 + u[2] * 2.5)) * 217);
+            b = Math.round((0.45 + 0.45 * Math.cos(4.2 + n * 4.2 + u[2] * 2.5)) * 217);
           } else {
             const d1 = Math.hypot(nx + sep, ny);
             const d2 = Math.hypot(nx - sep, ny);
@@ -682,7 +761,7 @@
       }
     }
 
-    mount(scene, container) {
+    mount(scene, container, stageSvg) {
       this.unmount();
       if (!scene || !Array.isArray(scene.rasterLayers) || scene.rasterLayers.length === 0) {
         return false;
@@ -692,7 +771,7 @@
       for (let i = 0; i < scene.rasterLayers.length; i++) {
         const spec = normalizeLayerSpec(scene.rasterLayers[i], i);
         if (!spec) continue;
-        this.layers.push(this._createLayerInstance(spec, container));
+        this.layers.push(this._createLayerInstance(spec, container, stageSvg));
       }
       if (this.layers.length > 0) {
         this.render(0.016);
@@ -741,7 +820,7 @@
 
         if (mode === 'particles') {
           const reqCount = spec.countVar && Number.isFinite(Number(vars[spec.countVar]))
-            ? Math.round(clamp(vars[spec.countVar], 64, spec.count))
+            ? Math.round(clamp(vars[spec.countVar], 64, inst.pool.cap))
             : spec.count;
           const activeCount = Math.max(64, Math.min(inst.pool.cap, Math.round(reqCount * qPartCap)));
           inst.lastActiveCount = stepParticlePool(inst.pool, preset, activeCount, dt, u[0], u[1], u[2], u[3], spec.paletteRgb);
@@ -840,7 +919,7 @@
     reset() {
       this.elapsedSec = 0;
       for (let i = 0; i < this.layers.length; i++) {
-        this.layers[i].pool = createParticlePool(this.layers[i].spec.count);
+        this.layers[i].pool = createParticlePool(this.layers[i].pool.cap);
       }
       return this.render(0.016);
     }

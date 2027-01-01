@@ -140,9 +140,11 @@
   background: #0f172a;
   border-color: #1e293b;
 }
-.studio-preview-pane {
-  position: sticky;
-  top: 6.75rem;
+@media (min-width: 1081px) and (min-height: 700px) {
+  .studio-preview-pane {
+    position: sticky;
+    top: 4.5rem;
+  }
 }
 .studio-pane-toolbar {
   display: flex;
@@ -195,12 +197,12 @@
   cursor: not-allowed;
 }
 .studio-btn-primary {
-  background: #0369a1;
+  background: var(--stj-primary-solid, #0369a1);
   color: #ffffff;
-  border-color: #0369a1;
+  border-color: var(--stj-primary-solid, #0369a1);
 }
 .studio-btn-primary:hover:not(:disabled) {
-  background: #075985;
+  background: var(--stj-primary-solid-hover, #075985);
   transform: translateY(-1px);
 }
 .studio-btn-secondary {
@@ -444,16 +446,7 @@
   color: #f8fafc;
   border-color: #334155;
 }
-.studio-input:focus-visible,
-.studio-select:focus-visible,
-.studio-textarea:focus-visible,
-.studio-btn:focus-visible,
-.studio-tab-btn:focus-visible,
-.studio-mini-btn:focus-visible,
-.studio-pin-marker:focus-visible {
-  outline: 2px solid #38bdf8;
-  outline-offset: 2px;
-}
+/* Focus rings are unified in src/css/accessibility-and-print.css via --stj-focus-ring */
 .studio-input-subtle {
   font-size: 0.8rem;
   color: var(--stj-text-muted, #475569);
@@ -859,5 +852,14 @@
   .studio-crossword-row,
   .studio-option-row {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-btn,
+  .studio-tab-btn,
+  .studio-pin-marker {
+    transition: none;
+    transform: none;
   }
 }

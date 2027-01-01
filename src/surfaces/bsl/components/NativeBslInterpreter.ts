@@ -512,8 +512,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
       const zoomed = this.focusMode !== 'full';
       btnFocus.textContent = `🔍 ${focusPreset.shortLabel}`;
       btnFocus.title = `Focus Zoom: ${focusPreset.label} (click to cycle Full / Face / Hands)`;
-      btnFocus.style.background = zoomed ? '#0369a1' : '#1e293b';
-      btnFocus.style.borderColor = zoomed ? '#38bdf8' : '#334155';
+      btnFocus.style.background = zoomed ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)';
+      btnFocus.style.borderColor = zoomed ? 'var(--bsl-accent, #38bdf8)' : 'var(--bsl-border-strong, #334155)';
       btnFocus.style.color = zoomed ? '#ffffff' : '#cbd5e1';
       btnFocus.setAttribute('aria-pressed', zoomed ? 'true' : 'false');
     }
@@ -523,8 +523,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
       const filtered = this.contrastMode !== 'none';
       btnContrast.textContent = `◐ ${contrastPreset.shortLabel}`;
       btnContrast.title = `Optical Clarity: ${contrastPreset.label} — ${contrastPreset.description}`;
-      btnContrast.style.background = filtered ? '#065f46' : '#1e293b';
-      btnContrast.style.borderColor = filtered ? '#34d399' : '#334155';
+      btnContrast.style.background = filtered ? '#065f46' : 'var(--bsl-surface-2, #1e293b)';
+      btnContrast.style.borderColor = filtered ? '#34d399' : 'var(--bsl-border-strong, #334155)';
       btnContrast.style.color = filtered ? '#ecfdf5' : '#cbd5e1';
       btnContrast.setAttribute('aria-pressed', filtered ? 'true' : 'false');
     }
@@ -532,8 +532,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const deckRoot = this.queryAvatarElement<HTMLElement>('#bsl-interactive-deck') || this;
     deckRoot.querySelectorAll<HTMLButtonElement>('.bsl-focus-btn').forEach((btn) => {
       const active = btn.getAttribute('data-focus') === this.focusMode;
-      btn.style.background = active ? '#0369a1' : '#1e293b';
-      btn.style.borderColor = active ? '#38bdf8' : '#334155';
+      btn.style.background = active ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)';
+      btn.style.borderColor = active ? 'var(--bsl-accent, #38bdf8)' : 'var(--bsl-border-strong, #334155)';
       btn.style.color = active ? '#ffffff' : '#cbd5e1';
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
@@ -884,8 +884,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
           : this.pip.layoutState.compact
             ? '🔇'
             : '🔇 Mute';
-        btnVoice.style.background = enabled ? '#0284c7' : '#1e293b';
-        btnVoice.style.borderColor = enabled ? '#38bdf8' : '#334155';
+        btnVoice.style.background = enabled ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)';
+        btnVoice.style.borderColor = enabled ? 'var(--bsl-accent, #38bdf8)' : 'var(--bsl-border-strong, #334155)';
       }
       this.pip.syncPipHeaderControls();
     });

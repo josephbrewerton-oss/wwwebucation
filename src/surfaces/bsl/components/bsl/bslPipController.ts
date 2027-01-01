@@ -65,6 +65,7 @@ export class BslPipController {
   };
 
   private pipWatchdogId: number | null = null;
+  private pipThemeObserver: MutationObserver | null = null;
   private isPointerDownHeader = false;
   private isDraggingCard = false;
   private activeDragPointerId: number | null = null;
@@ -75,6 +76,25 @@ export class BslPipController {
   private boundPointerMove?: (e: PointerEvent) => void;
   private boundPointerUp?: (e: PointerEvent) => void;
   private boundWindowResize?: () => void;
+
+  private static readonly PIP_SYNCED_TOKENS: readonly string[] = [
+    '--stj-primary',
+    '--stj-primary-hover',
+    '--stj-primary-solid',
+    '--stj-primary-solid-hover',
+    '--stj-focus-ring',
+    '--stj-font-sans',
+    '--stj-radius-lg',
+    '--bsl-bg',
+    '--bsl-surface',
+    '--bsl-surface-2',
+    '--bsl-strip',
+    '--bsl-border',
+    '--bsl-border-strong',
+    '--bsl-text',
+    '--bsl-text-muted',
+    '--bsl-accent',
+  ];
 
   constructor(private readonly bridge: BslPipHostBridge) {}
 
@@ -271,16 +291,16 @@ export class BslPipController {
     const pipBtn = host.querySelector<HTMLButtonElement>('#bsl-btn-pip');
     if (pipBtn) {
       const activePopout = isPoppedOut || (this.isFloatingPopout && this.layoutState.mode === 'floating');
-      pipBtn.style.background = activePopout ? '#0284c7' : '#1e293b';
-      pipBtn.style.color = activePopout ? '#ffffff' : '#38bdf8';
+      pipBtn.style.background = activePopout ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)';
+      pipBtn.style.color = activePopout ? '#ffffff' : 'var(--bsl-accent, #38bdf8)';
       pipBtn.title = activePopout ? 'Dock BSL Avatar Back to Corner' : 'Pop-out / Undock BSL Window';
     }
 
     host.querySelectorAll<HTMLButtonElement>('.bsl-corner-btn').forEach((btn) => {
       const c = btn.getAttribute('data-corner');
       const isActive = this.layoutState.mode === 'docked' && c === this.layoutState.corner;
-      btn.style.background = isActive ? '#0369a1' : '#1e293b';
-      btn.style.borderColor = isActive ? '#38bdf8' : '#334155';
+      btn.style.background = isActive ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)';
+      btn.style.borderColor = isActive ? 'var(--bsl-accent, #38bdf8)' : 'var(--bsl-border-strong, #334155)';
       btn.style.color = isActive ? '#ffffff' : '#cbd5e1';
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
@@ -440,8 +460,8 @@ export class BslPipController {
     if (pipVoice) {
       const voiceEnabled = this.bridge.getVoiceEnabled();
       pipVoice.textContent = voiceEnabled ? '🔊' : '🔇';
-      pipVoice.style.background = voiceEnabled ? '#0284c7' : '#1e293b';
-      pipVoice.style.borderColor = voiceEnabled ? '#38bdf8' : '#334155';
+      pipVoice.style.background = voiceEnabled ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)';
+      pipVoice.style.borderColor = voiceEnabled ? 'var(--bsl-accent, #38bdf8)' : 'var(--bsl-border-strong, #334155)';
     }
   }
 
@@ -469,9 +489,41 @@ export class BslPipController {
     }, 800);
   }
 
+  private stopPipThemeSync() {
+    if (this.pipThemeObserver) {
+      this.pipThemeObserver.disconnect();
+      this.pipThemeObserver = null;
+    }
+  }
+
+  private syncPipThemeTokens(pipWin: Window) {
+    if (!pipWin || pipWin.closed || !pipWin.document?.documentElement) return;
+    const srcRoot = document.documentElement;
+    const dstRoot = pipWin.document.documentElement;
+
+    const theme = srcRoot.getAttribute('data-theme');
+    if (theme) dstRoot.setAttribute('data-theme', theme);
+    else dstRoot.removeAttribute('data-theme');
+
+    const contrast = srcRoot.getAttribute('data-contrast');
+    if (contrast) dstRoot.setAttribute('data-contrast', contrast);
+    else dstRoot.removeAttribute('data-contrast');
+
+    dstRoot.setAttribute('data-surface', 'bsl');
+
+    try {
+      const computed = window.getComputedStyle(srcRoot);
+      for (const token of BslPipController.PIP_SYNCED_TOKENS) {
+        const val = computed.getPropertyValue(token).trim();
+        if (val) dstRoot.style.setProperty(token, val);
+      }
+    } catch (_) {}
+  }
+
   public dockBackFromPiP(closeWindow = false) {
     const pipWin = this.pipWindow;
     this.stopPipWatchdog();
+    this.stopPipThemeSync();
     this.bridge.onStopAnimationLoop();
     this.pipWindow = null;
 
@@ -495,8 +547,8 @@ export class BslPipController {
 
     const pipBtn = this.bridge.host.querySelector<HTMLButtonElement>('#bsl-btn-pip');
     if (pipBtn) {
-      pipBtn.style.background = '#1e293b';
-      pipBtn.style.color = '#38bdf8';
+      pipBtn.style.background = 'var(--bsl-surface-2, #1e293b)';
+      pipBtn.style.color = 'var(--bsl-accent, #38bdf8)';
       pipBtn.title = 'Pop-out / Undock BSL Window';
     }
 
@@ -584,23 +636,42 @@ export class BslPipController {
         }
       });
 
+      this.syncPipThemeTokens(pipWin);
+      this.stopPipThemeSync();
+      if (typeof MutationObserver !== 'undefined') {
+        this.pipThemeObserver = new MutationObserver(() => {
+          if (this.pipWindow === pipWin && !pipWin.closed) {
+            this.syncPipThemeTokens(pipWin);
+          }
+        });
+        this.pipThemeObserver.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-theme', 'data-contrast', 'style'],
+        });
+      }
+
+      const pipFocusStyle = pipWin.document.createElement('style');
+      pipFocusStyle.textContent =
+        'button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--stj-focus-ring, #38bdf8); outline-offset: 2px; }';
+      pipWin.document.head.appendChild(pipFocusStyle);
+
       pipWin.document.title = 'BSL In-Vision Interpreter (Live)';
       pipWin.document.body.style.cssText =
-        'margin:0; padding:0; width:100vw; height:100vh; display:flex; flex-direction:column; background:#020617; color:#f8fafc; font-family:system-ui, -apple-system, sans-serif; overflow:hidden;';
+        'margin:0; padding:0; width:100vw; height:100vh; display:flex; flex-direction:column; background:var(--bsl-bg, #020617); color:var(--bsl-text, #f8fafc); font-family:var(--stj-font-sans, system-ui, -apple-system, sans-serif); overflow:hidden;';
 
       const voiceEnabled = this.bridge.getVoiceEnabled();
       const pipHeader = pipWin.document.createElement('div');
       pipHeader.style.cssText =
-        'background:#0f172a; padding:6px 10px; border-bottom:1px solid #1e293b; display:flex; align-items:center; justify-content:space-between; gap:6px; user-select:none; flex-shrink:0;';
+        'background:var(--bsl-surface, #0f172a); padding:6px 10px; border-bottom:1px solid var(--bsl-border, #1e293b); display:flex; align-items:center; justify-content:space-between; gap:6px; user-select:none; flex-shrink:0;';
       pipHeader.innerHTML = `
         <div style="display:flex; align-items:center; gap:6px; min-width:0;">
-          <button type="button" id="pip-header-title" style="background:rgba(15,23,42,0.9); border:1px solid rgba(56,189,248,0.45); border-radius:4px; padding:2px 6px; font-size:0.68rem; font-weight:800; color:#38bdf8; cursor:pointer; white-space:nowrap;" title="Switch BSL / Makaton">🇬🇧 BSL L6</button>
+          <button type="button" id="pip-header-title" style="background:rgba(15,23,42,0.9); border:1px solid rgba(56,189,248,0.45); border-radius:4px; padding:2px 6px; font-size:0.68rem; font-weight:800; color:var(--bsl-accent, #38bdf8); cursor:pointer; white-space:nowrap;" title="Switch BSL / Makaton">🇬🇧 BSL L6</button>
           <span id="pip-live-badge" style="font-size:0.62rem; font-weight:800; color:#4ade80; letter-spacing:0.3px; white-space:nowrap;">● LIVE</span>
         </div>
         <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-          <button type="button" id="pip-btn-pov" style="background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:4px; font-size:0.66rem; font-weight:700; padding:2px 6px; cursor:pointer;" title="Toggle Front / Signer POV">POV</button>
-          <button type="button" id="pip-btn-voice" style="background:${voiceEnabled ? '#0284c7' : '#1e293b'}; border:1px solid ${voiceEnabled ? '#38bdf8' : '#334155'}; color:#f8fafc; border-radius:4px; font-size:0.66rem; font-weight:700; padding:2px 6px; cursor:pointer;" title="Toggle Voice Narration">${voiceEnabled ? '🔊' : '🔇'}</button>
-          <button type="button" id="pip-btn-redock" style="background:#0284c7; border:none; color:#ffffff; border-radius:4px; font-size:0.68rem; font-weight:700; padding:2px 8px; cursor:pointer;" title="Dock back to webpage">⚓ Dock</button>
+          <button type="button" id="pip-btn-pov" style="background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:#cbd5e1; border-radius:4px; font-size:0.66rem; font-weight:700; padding:2px 6px; cursor:pointer;" title="Toggle Front / Signer POV">POV</button>
+          <button type="button" id="pip-btn-voice" style="background:${voiceEnabled ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)'}; border:1px solid ${voiceEnabled ? 'var(--bsl-accent, #38bdf8)' : 'var(--bsl-border-strong, #334155)'}; color:var(--bsl-text, #f8fafc); border-radius:4px; font-size:0.66rem; font-weight:700; padding:2px 6px; cursor:pointer;" title="Toggle Voice Narration">${voiceEnabled ? '🔊' : '🔇'}</button>
+          <button type="button" id="pip-btn-redock" style="background:var(--stj-primary-solid, #0369a1); border:none; color:#ffffff; border-radius:4px; font-size:0.68rem; font-weight:700; padding:2px 8px; cursor:pointer;" title="Dock back to webpage">⚓ Dock</button>
         </div>
       `;
       pipWin.document.body.appendChild(pipHeader);
@@ -652,6 +723,7 @@ export class BslPipController {
 
   public dispose() {
     this.stopPipWatchdog();
+    this.stopPipThemeSync();
     if (this.boundPointerMove) {
       window.removeEventListener('pointermove', this.boundPointerMove);
       this.boundPointerMove = undefined;

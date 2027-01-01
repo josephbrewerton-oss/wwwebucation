@@ -12,11 +12,11 @@
   margin-left: auto;
   margin-right: auto;
   padding: 1.5rem 1rem 4rem; /* px-4 py-6 pb-16 */
-  color: #0f172a; /* text-slate-900 */
+  color: var(--stj-text, #0f172a);
 }
 
 :is([data-theme='dark'], .dark) .phonics-suite-stage {
-  color: #f1f5f9; /* dark:text-slate-100 */
+  color: var(--stj-text, #f1f5f9);
 }
 
 @media (min-width: 640px) {
@@ -31,7 +31,7 @@
   box-sizing: border-box;
   border-width: 0;
   border-style: solid;
-  border-color: #e2e8f0;
+  border-color: var(--stj-border, #e2e8f0);
 }
 
 .phonics-suite-stage :where(h1, h2, h3, h4, p, figure, blockquote) {
@@ -360,7 +360,7 @@
 
 .phonics-suite-stage .focus-visible\:outline-2:focus-visible { outline-width: 2px; outline-style: solid; }
 .phonics-suite-stage .focus-visible\:outline-offset-2:focus-visible { outline-offset: 2px; }
-.phonics-suite-stage .focus-visible\:outline-sky-600:focus-visible { outline-color: #0284c7; }
+.phonics-suite-stage .focus-visible\:outline-sky-600:focus-visible { outline-color: var(--stj-focus-ring, #0284c7); }
 
 .phonics-suite-stage .active\:scale-95:active {
   --ph-scale: 0.95;

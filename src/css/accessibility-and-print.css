@@ -21,10 +21,12 @@ html[data-high-contrast="true"] {
   --stj-text-muted: #262626;
   --stj-canvas: #ffffff;
   --stj-surface: #ffffff;
+  --stj-surface-alt: #f5f5f5;
   --stj-surface-raised: #f5f5f5;
   --stj-primary: #0000c8;
   --stj-primary-hover: #000088;
   --stj-primary-surface: #edf2ff;
+  --stj-focus-ring: #facc15;
   --stj-success: #006600;
   --stj-success-hover: #004d00;
   --stj-success-surface: #e6ffe6;
@@ -44,10 +46,12 @@ html[data-high-contrast="true"][data-theme='dark'] {
   --stj-text-muted: #e5e5e5;
   --stj-canvas: #000000;
   --stj-surface: #0a0a0a;
+  --stj-surface-alt: #171717;
   --stj-surface-raised: #171717;
   --stj-primary: #38bdf8;
   --stj-primary-hover: #7dd3fc;
   --stj-primary-surface: #002233;
+  --stj-focus-ring: #facc15;
   --stj-success: #22c55e;
   --stj-success-hover: #4ade80;
   --stj-success-surface: #002a10;
@@ -86,7 +90,7 @@ html[data-high-contrast="true"] .stj-card {
   left: 12px;
   z-index: 10050;
   padding: 10px 18px;
-  background: #0369a1;
+  background: var(--stj-primary, #0369a1);
   color: #ffffff;
   font-weight: 800;
   font-size: 0.92rem;
@@ -104,7 +108,7 @@ html[data-high-contrast="true"] .stj-card {
   outline-offset: 2px;
 }
 
-/* Accessibility: Universal High-Visibility Keyboard & TV D-Pad Focus Rings (WCAG 2.4.7 / 2.4.11, CLS = 0) */
+/* Accessibility: Canonical High-Visibility Keyboard & TV D-Pad Focus Rings (WCAG 2.4.7 / 2.4.11, CLS = 0) */
 a:focus-visible,
 button:focus-visible,
 select:focus-visible,
@@ -118,35 +122,22 @@ summary:focus-visible,
 [role="option"]:focus-visible,
 [tabindex]:not([tabindex="-1"]):focus-visible,
 svg [role="button"]:focus-visible,
-svg [tabindex="0"]:focus-visible {
-  outline: 3px solid #0284c7;
+svg [tabindex="0"]:focus-visible,
+svg g:focus-visible {
+  outline: 3px solid var(--stj-focus-ring, #0284c7);
   outline-offset: 2px;
 }
 
-[data-theme='dark'] a:focus-visible,
-[data-theme='dark'] button:focus-visible,
-[data-theme='dark'] select:focus-visible,
-[data-theme='dark'] input:focus-visible,
-[data-theme='dark'] textarea:focus-visible,
-[data-theme='dark'] [role="button"]:focus-visible,
-[data-theme='dark'] [role="tab"]:focus-visible,
-[data-theme='dark'] [role="slider"]:focus-visible,
-[data-theme='dark'] [role="menuitem"]:focus-visible,
-[data-theme='dark'] [role="option"]:focus-visible,
-[data-theme='dark'] [tabindex]:not([tabindex="-1"]):focus-visible,
-[data-theme='dark'] svg [role="button"]:focus-visible,
-[data-theme='dark'] svg [tabindex="0"]:focus-visible,
 #stj-universal-translator-bar button:focus-visible,
 #stj-universal-translator-bar select:focus-visible,
-#bsl-floating-card button:focus-visible,
-#bsl-floating-card select:focus-visible,
-#bsl-floating-card input:focus-visible {
-  outline: 3px solid #38bdf8;
+#player-stage-shell :focus-visible,
+#bsl-floating-card :focus-visible {
+  outline: 3px solid var(--lumina-accent, #38bdf8);
   outline-offset: 2px;
 }
 
 html[data-high-contrast="true"] :focus-visible {
-  outline: 3px solid #facc15 !important;
+  outline: 3px solid var(--stj-focus-ring, #facc15) !important;
   outline-offset: 2px !important;
 }
 
@@ -267,12 +258,7 @@ html[data-reading-tint="rose"]:not([data-high-contrast="true"]) #stj-reading-tin
   z-index: 100;
 }
 
-/* Accessible focus styling for SVG interactive elements */
-svg [role="button"]:focus-visible,
-svg g:focus-visible {
-  outline: 2px solid var(--stj-primary);
-  outline-offset: 4px;
-}
+
 
 
 /* Classroom Print-Off Stylesheet (@media print) */
