@@ -41,6 +41,7 @@ import {
   buildBslQuickPillsMarkup,
 } from './bsl/bslInterpreterTemplate';
 import { BslRetainedSvgRig } from './bsl/bslRetainedSvgRig';
+import { normalizeHandSegmentPoints } from './bsl/bslRigTypes';
 import {
   BslContrastMode,
   BslFocusMode,
@@ -1456,7 +1457,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
       fov: cam.fov,
     };
 
-    const rightArmIk = solveBslArmIk3D('right', wrist, this.rightArmIkOut);
+    const normDom = normalizeHandSegmentPoints(wrist, knuckle, tip);
+    const rightArmIk = solveBslArmIk3D('right', normDom.wrist, this.rightArmIkOut);
     const leftArmIk = solveBslArmIk3D('left', this.liveBaseWrist, this.leftArmIkOut);
 
     const targetFacialMorph = buildFacialMorphStateFromNmf(activeNmf, this.currentAnimProgress, this.isIdle);

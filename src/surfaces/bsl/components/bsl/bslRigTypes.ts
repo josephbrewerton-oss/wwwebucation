@@ -241,3 +241,139 @@ export function buildCapsulePathD(
   const bRy = by - ny * rB;
   return `M ${f1(aLx)} ${f1(aLy)} L ${f1(bLx)} ${f1(bLy)} A ${f1(rB)} ${f1(rB)} 0 0 0 ${f1(bRx)} ${f1(bRy)} L ${f1(aRx)} ${f1(aRy)} A ${f1(rA)} ${f1(rA)} 0 0 0 ${f1(aLx)} ${f1(aLy)} Z`;
 }
+
+/**
+ * Normalizes wrist -> knuckle (palm) and knuckle -> tip (index finger) lengths into
+ * anatomically consistent human proportions relative to the avatar head (~42px),
+ * anchoring the calibrated fingertip landmark (`tip`) so face/chest contact remains exact
+ * while preventing oversized stretched paddles on wide-span lexicon keyframes.
+ */
+export function normalizeHandSegmentPoints(
+  wrist: Point3D,
+  knuckle: Point3D,
+  tip: Point3D
+): { wrist: Point3D; knuckle: Point3D; tip: Point3D } {
+  const MIN_FINGER_LEN = 12.5;
+  const MAX_FINGER_LEN = 18.0;
+  const MIN_PALM_LEN = 13.5;
+  const MAX_PALM_LEN = 19.0;
+
+  const fx = tip.x - knuckle.x;
+  const fy = tip.y - knuckle.y;
+  const fz = tip.z - knuckle.z;
+  const rawFLen = Math.hypot(fx, fy, fz);
+
+  let nKnuckle: Point3D = knuckle;
+  if (rawFLen > 0.01 && (rawFLen > MAX_FINGER_LEN || rawFLen < MIN_FINGER_LEN)) {
+    const targetFLen = Math.max(MIN_FINGER_LEN, Math.min(MAX_FINGER_LEN, rawFLen));
+    const scaleF = targetFLen / rawFLen;
+    nKnuckle = {
+      x: tip.x - fx * scaleF,
+      y: tip.y - fy * scaleF,
+      z: tip.z - fz * scaleF,
+    };
+  }
+
+  const px = knuckle.x - wrist.x;
+  const py = knuckle.y - wrist.y;
+  const pz = knuckle.z - wrist.z;
+  const rawPLen = Math.hypot(px, py, pz);
+
+  let nWrist: Point3D = wrist;
+  if (rawPLen > 0.01) {
+    const targetPLen = Math.max(MIN_PALM_LEN, Math.min(MAX_PALM_LEN, rawPLen));
+    const scaleP = targetPLen / rawPLen;
+    nWrist = {
+      x: nKnuckle.x - px * scaleP,
+      y: nKnuckle.y - py * scaleP,
+      z: nKnuckle.z - pz * scaleP,
+    };
+  }
+
+  return { wrist: nWrist, knuckle: nKnuckle, tip };
+}
+
+/**
+ * Builds a single continuous, organically tapered 2-phalanx SVG finger contour
+ * (eliminating harsh sausage-like double-capsule outlines across the PIP joint).
+ * Falls back gracefully to a foreshortened capsule when pointing straight at the camera.
+ */
+export function buildTaperedFingerPathD(
+  pBase: Projected2D,
+  pMid: Projected2D,
+  pTip: Projected2D,
+  rBase: number,
+  rMid: number,
+  rTip: number,
+  isPalmFacing = false,
+  isCurled = false
+): string {
+  const dx1 = pMid.x - pBase.x;
+  const dy1 = pMid.y - pBase.y;
+  const len1 = Math.hypot(dx1, dy1);
+  const dx2 = pTip.x - pMid.x;
+  const dy2 = pTip.y - pMid.y;
+  const len2 = Math.hypot(dx2, dy2);
+
+  // Fully curled fingers fold back cleanly: show rounded folded finger pads over the palm
+  // when facing the palm, or neat proximal knuckle contours when viewing the back of the hand.
+  if (isCurled) {
+    if (isPalmFacing) {
+      return buildCapsulePathD(pMid.x, pMid.y, rMid * 0.96, pTip.x, pTip.y, rTip * 1.02);
+    }
+    return buildCapsulePathD(pBase.x, pBase.y, rBase * 0.98, pMid.x, pMid.y, rMid * 0.95);
+  }
+
+  if (len1 + len2 <= Math.max(rBase, rTip) * 1.15) {
+    return buildCapsulePathD(pBase.x, pBase.y, rBase, pTip.x, pTip.y, rTip);
+  }
+
+  const u1x = len1 > 0.35 ? dx1 / len1 : dx2 / (len2 || 1);
+  const u1y = len1 > 0.35 ? dy1 / len1 : dy2 / (len2 || 1);
+  const u2x = len2 > 0.35 ? dx2 / len2 : u1x;
+  const u2y = len2 > 0.35 ? dy2 / len2 : u1y;
+
+  // Sharp fold-back (heavily bent/foreshortened fingertip): smooth capsule fallback
+  if (u1x * u2x + u1y * u2y < -0.25) {
+    return isPalmFacing
+      ? buildCapsulePathD(pMid.x, pMid.y, rMid, pTip.x, pTip.y, rTip)
+      : buildCapsulePathD(pBase.x, pBase.y, rBase, pMid.x, pMid.y, rMid);
+  }
+
+  const n1x = -u1y;
+  const n1y = u1x;
+  const n2x = -u2y;
+  const n2y = u2x;
+  let nMx = n1x + n2x;
+  let nMy = n1y + n2y;
+  const nMLen = Math.hypot(nMx, nMy) || 1;
+  nMx /= nMLen;
+  nMy /= nMLen;
+
+  const bLx = pBase.x + n1x * rBase;
+  const bLy = pBase.y + n1y * rBase;
+  const bRx = pBase.x - n1x * rBase;
+  const bRy = pBase.y - n1y * rBase;
+
+  const mLx = pMid.x + nMx * rMid;
+  const mLy = pMid.y + nMy * rMid;
+  const mRx = pMid.x - nMx * rMid;
+  const mRy = pMid.y - nMy * rMid;
+
+  const tLx = pTip.x + n2x * rTip;
+  const tLy = pTip.y + n2y * rTip;
+  const tRx = pTip.x - n2x * rTip;
+  const tRy = pTip.y - n2y * rTip;
+
+  const p12Lx = bLx + (mLx - bLx) * 0.55;
+  const p12Ly = bLy + (mLy - bLy) * 0.55;
+  const p23Lx = mLx + (tLx - mLx) * 0.45;
+  const p23Ly = mLy + (tLy - mLy) * 0.45;
+
+  const p23Rx = tRx + (mRx - tRx) * 0.55;
+  const p23Ry = tRy + (mRy - tRy) * 0.55;
+  const p12Rx = mRx + (bRx - mRx) * 0.45;
+  const p12Ry = mRy + (bRy - mRy) * 0.45;
+
+  return `M ${f1(bLx)} ${f1(bLy)} L ${f1(p12Lx)} ${f1(p12Ly)} Q ${f1(mLx)} ${f1(mLy)} ${f1(p23Lx)} ${f1(p23Ly)} L ${f1(tLx)} ${f1(tLy)} A ${f1(rTip)} ${f1(rTip)} 0 0 0 ${f1(tRx)} ${f1(tRy)} L ${f1(p23Rx)} ${f1(p23Ry)} Q ${f1(mRx)} ${f1(mRy)} ${f1(p12Rx)} ${f1(p12Ry)} L ${f1(bRx)} ${f1(bRy)} A ${f1(rBase)} ${f1(rBase)} 0 0 0 ${f1(bLx)} ${f1(bLy)} Z`;
+}

@@ -228,45 +228,45 @@ export function createHandPool(
   dom.setAttr(root, 'filter', handFilterUrl);
 
   const forearm = dom.createEl(doc, 'path', {
-    fill: 'url(#bsl-skin-base)',
-    stroke: '#c27a4b',
+    fill: 'url(#bsl-sleeve-grad)',
+    stroke: '#1e293b',
     'stroke-width': '1.05',
     'stroke-linejoin': 'round',
     'shape-rendering': 'optimizeSpeed',
   });
   const cuff = dom.createEl(doc, 'line', {
-    stroke: '#1e293b',
+    stroke: '#334155',
     'stroke-linecap': 'round',
-    opacity: '0.65',
+    opacity: '0.82',
   });
 
   const backDigits = dom.createEl(doc, 'g', { 'data-role': 'back-digits' });
   const palmGroup = dom.createEl(doc, 'g', { 'data-role': 'palm' });
   const palmPath = dom.createEl(doc, 'path', {
-    'stroke-width': '1.05',
+    'stroke-width': '0.85',
     'stroke-linejoin': 'round',
     'shape-rendering': 'optimizeSpeed',
   });
   const crease1 = dom.createEl(doc, 'path', {
     fill: 'none',
-    'stroke-width': '0.8',
+    'stroke-width': '0.7',
     'stroke-linecap': 'round',
     'shape-rendering': 'optimizeSpeed',
-    opacity: '0.42',
+    opacity: '0.28',
   });
   const crease2 = dom.createEl(doc, 'path', {
     fill: 'none',
-    'stroke-width': '0.8',
+    'stroke-width': '0.7',
     'stroke-linecap': 'round',
     'shape-rendering': 'optimizeSpeed',
-    opacity: '0.38',
+    opacity: '0.24',
   });
   palmGroup.appendChild(palmPath);
   palmGroup.appendChild(crease1);
   palmGroup.appendChild(crease2);
 
   const knuckles: SVGCircleElement[] = [];
-  const knOpacities = ['0.38', '0.35', '0.32', '0.28'];
+  const knOpacities = ['0.32', '0.28', '0.25', '0.22'];
   for (let i = 0; i < 4; i++) {
     const k = dom.createEl(doc, 'circle', {
       fill: '#fff3e6',
@@ -282,15 +282,15 @@ export function createHandPool(
   const digits: RetainedDigitNodes[] = [];
   for (let i = 0; i < 5; i++) {
     const group = dom.createEl(doc, 'g', { 'data-digit': String(i) });
-    const prox = dom.createEl(doc, 'path', { 'stroke-width': '0.85', 'stroke-linejoin': 'round', 'shape-rendering': 'optimizeSpeed' });
-    const dist = dom.createEl(doc, 'path', { 'stroke-width': '0.85', 'stroke-linejoin': 'round', 'shape-rendering': 'optimizeSpeed' });
-    const joint = dom.createEl(doc, 'circle');
-    const crease = dom.createEl(doc, 'line', { 'stroke-width': '0.65', 'stroke-linecap': 'round' });
+    const prox = dom.createEl(doc, 'path', { 'stroke-width': '0.72', 'stroke-linejoin': 'round', 'shape-rendering': 'optimizeSpeed' });
+    const dist = dom.createEl(doc, 'path', { 'stroke-width': '0.72', 'stroke-linejoin': 'round', 'shape-rendering': 'optimizeSpeed', display: 'none' });
+    const joint = dom.createEl(doc, 'circle', { display: 'none' });
+    const crease = dom.createEl(doc, 'line', { 'stroke-width': '0.55', 'stroke-linecap': 'round' });
     const nail = dom.createEl(doc, 'ellipse', {
       fill: '#fff7ed',
-      'fill-opacity': '0.62',
-      'stroke-opacity': '0.32',
-      'stroke-width': '0.45',
+      'fill-opacity': '0.52',
+      'stroke-opacity': '0.26',
+      'stroke-width': '0.4',
       display: 'none',
     });
     const pad = dom.createEl(doc, 'circle', {

@@ -212,10 +212,10 @@ export const BSL_BASE_REST_HAND = {
   ],
 };
 
-// Dominant pointer hand neutral rest position (chest-height interpreter ready posture)
-export const DOMINANT_REST_POSE: Point3D = { x: 14, y: 46, z: 20 };
-export const DOMINANT_REST_KNUCKLE: Point3D = { x: 30, y: 50, z: 16 };
-export const DOMINANT_REST_WRIST: Point3D = { x: 48, y: 58, z: 10 };
+// Dominant hand neutral rest position (calm, naturally sloped broadcast interpreter ready posture)
+export const DOMINANT_REST_POSE: Point3D = { x: 14, y: 74, z: 22 };
+export const DOMINANT_REST_KNUCKLE: Point3D = { x: 27, y: 69, z: 18 };
+export const DOMINANT_REST_WRIST: Point3D = { x: 42, y: 62, z: 13 };
 
 /**
  * Anatomical 3D Target Coordinates for the BSL 2-Handed Manual Alphabet
@@ -761,17 +761,18 @@ export function solveHandKinematics(
       unormY = projY / projLen;
       unormZ = projZ / projLen;
 
-      // Recompute lateral vector as cross product: uLateral = uArm x uNormal
-      const crossX = ufy * unormZ - ufz * unormY;
-      const crossY = ufz * unormX - ufx * unormZ;
-      const crossZ = ufx * unormY - ufy * unormX;
+      // Recompute lateral vector (index -> pinky) with true right-hand chirality in (+X right, +Y down, +Z forward):
+      // uLateral = uNormal x uArm (so palm-out fingers-up puts pinky on +X and thumb on -X, and palm-in across chest puts thumb on top)
+      const crossX = unormY * ufz - unormZ * ufy;
+      const crossY = unormZ * ufx - unormX * ufz;
+      const crossZ = unormX * ufy - unormY * ufx;
       const crossLen = Math.hypot(crossX, crossY, crossZ) || 1;
       ulx = crossX / crossLen;
       uly = crossY / crossLen;
       ulz = crossZ / crossLen;
     }
   } else {
-    // Reference normal = uf x ul
+    // Reference normal = uf x ul (consistent with ul = unorm x uf)
     const unx = ufy * ulz - ufz * uly;
     const uny = ufz * ulx - ufx * ulz;
     const unz = ufx * uly - ufy * ulx;
@@ -805,33 +806,33 @@ export function solveHandKinematics(
     z: k.z + ulz * 35 - ufz * 12,
   };
 
-  // Passive curled fingertips tucked into palm
+  // Passive curled fingertips tucked onto the palmar surface (+unorm) inside the palm crease
   const tipMidCurled: Point3D = {
-    x: palm.x + ulx * 6 - ufx * 4,
-    y: palm.y + uly * 6 - ufy * 4,
-    z: palm.z + 8,
+    x: palm.x + ulx * 4 - ufx * 4 + unormX * 6,
+    y: palm.y + uly * 4 - ufy * 4 + unormY * 6,
+    z: palm.z + ulz * 4 - ufz * 4 + unormZ * 6,
   };
   const tipRingCurled: Point3D = {
-    x: palm.x + ulx * 16 - ufx * 6,
-    y: palm.y + uly * 16 - ufy * 6,
-    z: palm.z + 6,
+    x: palm.x + ulx * 12 - ufx * 6 + unormX * 5.5,
+    y: palm.y + uly * 12 - ufy * 6 + unormY * 5.5,
+    z: palm.z + ulz * 12 - ufz * 6 + unormZ * 5.5,
   };
   const tipPinkyCurled: Point3D = {
-    x: palm.x + ulx * 24 - ufx * 8,
-    y: palm.y + uly * 24 - ufy * 8,
-    z: palm.z + 4,
+    x: palm.x + ulx * 19 - ufx * 8 + unormX * 5,
+    y: palm.y + uly * 19 - ufy * 8 + unormY * 5,
+    z: palm.z + ulz * 19 - ufz * 8 + unormZ * 5,
   };
 
-  // Thumb base & knuckle
+  // Thumb base & knuckle along radial palm edge (palmar bias +unorm instead of world +Z)
   const thumbBase: Point3D = {
-    x: w.x * 0.65 + k.x * 0.35 - ulx * 10,
-    y: w.y * 0.65 + k.y * 0.35 - uly * 10,
-    z: w.z * 0.65 + k.z * 0.35 + 4,
+    x: w.x * 0.68 + k.x * 0.32 - ulx * 8 + unormX * 2.5,
+    y: w.y * 0.68 + k.y * 0.32 - uly * 8 + unormY * 2.5,
+    z: w.z * 0.68 + k.z * 0.32 - ulz * 8 + unormZ * 2.5,
   };
   const thumbKnuckle: Point3D = {
-    x: thumbBase.x + ufx * 12 - ulx * 5,
-    y: thumbBase.y + ufy * 12 - uly * 5,
-    z: thumbBase.z + 6,
+    x: thumbBase.x + ufx * 10 - ulx * 4 + unormX * 4,
+    y: thumbBase.y + ufy * 10 - uly * 4 + unormY * 4,
+    z: thumbBase.z + ufz * 10 - ulz * 4 + unormZ * 4,
   };
 
   // Forearm entry point
@@ -847,12 +848,26 @@ export function solveHandKinematics(
   let tipRing: Point3D = tipRingCurled;
   let tipPinky: Point3D = tipPinkyCurled;
   let thumbTip: Point3D = {
-    x: k.x * 0.6 + kMid.x * 0.4 - ufx * 4,
-    y: k.y * 0.6 + kMid.y * 0.4 - ufy * 4,
-    z: k.z + 8,
+    x: k.x * 0.55 + kMid.x * 0.45 - ufx * 3 + unormX * 6.5,
+    y: k.y * 0.55 + kMid.y * 0.45 - ufy * 3 + unormY * 6.5,
+    z: k.z * 0.55 + kMid.z * 0.45 - ufz * 3 + unormZ * 6.5,
   };
 
   switch (shape) {
+    case 'point':
+      // Classic BSL/Makaton index point: index straight along target, middle/ring/pinky curled,
+      // thumb tucked smoothly across the palmar side of the curled middle finger
+      tipIndex = t;
+      tipMid = tipMidCurled;
+      tipRing = tipRingCurled;
+      tipPinky = tipPinkyCurled;
+      thumbTip = {
+        x: k.x * 0.45 + kMid.x * 0.55 - ufx * 3.5 + unormX * 6.8,
+        y: k.y * 0.45 + kMid.y * 0.55 - ufy * 3.5 + unormY * 6.8,
+        z: k.z * 0.45 + kMid.z * 0.55 - ufz * 3.5 + unormZ * 6.8,
+      };
+      break;
+
     case 'pinch': {
       // Index and thumb meet together at a localized forward pinch point
       const pinchPoint: Point3D = {

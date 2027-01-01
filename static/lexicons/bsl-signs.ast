@@ -21,15 +21,15 @@
   (sign :id "pray" :word "PRAY" :cat "faith" :gloss "PRAY"
     :label "Pray / Prayer"
     :desc "Both flat palms join together at chest level in prayer steeple, bowing slightly." :aliases ("PRAYER" "PRAYING" "PRAYS" "AMEN")
-    (kf :idx 1 :label "Palms Together at Chest" :rule "Both flat hands press palms together pointing upward in front of heart" :tip [-15 -15 25] :knuckle [20 20 12] :wrist [55 65 0] :shape :flat-closed :palm :side :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "pray"))
-    (kf :idx 2 :label "Reverent Dip" :rule "Prayer steeple hands dip forward in reverent contemplation" :tip [-15 5 30] :knuckle [20 35 18] :wrist [55 75 5] :shape :flat-closed :palm :side :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "Amen" :tilt "nod"))
+    (kf :idx 1 :label "Palms Together at Chest" :rule "Both flat hands press palms together pointing upward in front of heart" :tip [3.5 4 28] :knuckle [7 20 24] :wrist [11 37 19] :shape :flat-closed :palm :side :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "pray"))
+    (kf :idx 2 :label "Reverent Dip" :rule "Prayer steeple hands dip forward in reverent contemplation" :tip [3.5 14 34] :knuckle [7 29 29] :wrist [11 45 22] :shape :flat-closed :palm :side :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "Amen" :tilt "nod"))
   )
 
   (sign :id "church" :word "CHURCH" :cat "faith" :gloss "CHURCH"
     :label "Church / Cathedral"
     :desc "Both hands form a peaked steeple/roof above chest, tapping together twice." :aliases ("CHAPEL" "CATHEDRAL" "SANCTUARY" "BASILICA")
-    (kf :idx 1 :label "Form Steeples" :rule "Fingertips join in a triangular church roof spire" :tip [-5 -40 22] :knuckle [35 -5 12] :wrist [75 45 0] :shape :flat-closed :palm :down :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "church"))
-    (kf :idx 2 :label "Steeple Tap" :rule "Roof tap confirms the consecrated sacred architecture" :tip [-5 -30 22] :knuckle [35 5 12] :wrist [75 55 0] :shape :flat-closed :palm :down :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "church"))
+    (kf :idx 1 :label "Form Steeples" :rule "Fingertips join in a triangular church roof spire" :tip [3 -16 26] :knuckle [15 -4 20] :wrist [27 10 14] :shape :flat-closed :palm :down :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "church"))
+    (kf :idx 2 :label "Steeple Tap" :rule "Roof tap confirms the consecrated sacred architecture" :tip [3 -8 26] :knuckle [15 4 20] :wrist [27 18 14] :shape :flat-closed :palm :down :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "church"))
   )
 
   (sign :id "cross" :word "CROSS" :cat "faith" :gloss "CROSS"
@@ -44,7 +44,7 @@
   (sign :id "bible" :word "BIBLE" :cat "faith" :gloss "HOLY BOOK"
     :label "Bible / Holy Scripture"
     :desc "Hands join together and open like a book, indicating Sacred Scripture." :aliases ("SCRIPTURE" "GOSPEL" "TESTAMENT")
-    (kf :idx 1 :label "Closed Book" :rule "Palms pressed together vertically" :tip [-10 15 20] :knuckle [25 45 10] :wrist [65 80 0] :shape :flat-closed :palm :side :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "holy"))
+    (kf :idx 1 :label "Closed Book" :rule "Palms pressed together vertically" :tip [3.5 18 26] :knuckle [8 34 22] :wrist [13 51 16] :shape :flat-closed :palm :side :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "holy"))
     (kf :idx 2 :label "Open Scripture Book" :rule "Palms open upward side by side like pages of the Bible" :tip [25 20 15] :knuckle [55 50 10] :wrist [95 85 0] :shape :flat-closed :palm :up :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "book"))
   )
 
@@ -65,7 +65,7 @@
   (sign :id "peace" :word "PEACE" :cat "faith" :gloss "PEACE"
     :label "Peace / Pax"
     :desc "Both palms touch center then glide smoothly outward and downward." :aliases ("PAX" "CALM" "SERENITY")
-    (kf :idx 1 :label "Joined Center" :rule "Open hands touch palms together in center" :tip [-10 5 20] :knuckle [25 35 10] :wrist [65 70 0] :shape :flat :palm :down :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "peace"))
+    (kf :idx 1 :label "Joined Center" :rule "Open hands touch palms together in center" :tip [4 10 24] :knuckle [17 22 18] :wrist [30 34 12] :shape :flat :palm :down :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "peace"))
     (kf :idx 2 :label "Glide Outward" :rule "Hands smooth outward into serene open space" :tip [55 30 20] :knuckle [85 55 10] :wrist [120 85 0] :shape :flat :palm :down :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "peace"))
   )
 
@@ -136,7 +136,7 @@
   (sign :id "book" :word "BOOK" :cat "school" :gloss "BOOK"
     :label "Book / Text"
     :desc "Palms pressed together vertically then opened like a book." :aliases ("TEXTBOOK" "READER" "PAGES")
-    (kf :idx 1 :label "Closed Book" :rule "Palms pressed together" :tip [-10 15 20] :knuckle [25 45 10] :wrist [65 80 0] :shape :flat-closed :palm :side :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "book"))
+    (kf :idx 1 :label "Closed Book" :rule "Palms pressed together" :tip [3.5 18 26] :knuckle [8 34 22] :wrist [13 51 16] :shape :flat-closed :palm :side :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "book"))
     (kf :idx 2 :label "Open Pages" :rule "Palms swing open upward" :tip [25 20 15] :knuckle [55 50 10] :wrist [95 85 0] :shape :flat-closed :palm :up :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "book"))
   )
 
@@ -856,8 +856,8 @@
   (sign :id "me" :word "ME" :cat "grammar" :gloss "ME"
     :label "Me / I"
     :desc "Dominant index points directly to the center of own chest." :aliases ("I" "MYSELF")
-    (kf :idx 1 :label "Approach Chest" :rule "Dominant index points towards heart" :tip [10 0 15] :knuckle [40 20 10] :wrist [75 55 0] :shape :point :palm :in :nmf (nmf :brows "neutral" :mouth "me"))
-    (kf :idx 2 :label "Touch Center Chest" :rule "Index touches center of own chest establishing 1st person locus" :tip [0 10 8] :knuckle [30 25 5] :wrist [70 60 -5] :shape :point :palm :in :nmf (nmf :brows "neutral" :mouth "me"))
+    (kf :idx 1 :label "Approach Chest" :rule "Dominant index points towards heart" :tip [10 10 22] :knuckle [25 17 25] :wrist [40 26 26] :shape :point :palm :in :nmf (nmf :brows "neutral" :mouth "me"))
+    (kf :idx 2 :label "Touch Center Chest" :rule "Index touches center of own chest establishing 1st person locus" :tip [2 12 14] :knuckle [17 20 20] :wrist [32 29 24] :shape :point :palm :in :nmf (nmf :brows "neutral" :mouth "me"))
   )
 
   (sign :id "you" :word "YOU" :cat "grammar" :gloss "YOU"

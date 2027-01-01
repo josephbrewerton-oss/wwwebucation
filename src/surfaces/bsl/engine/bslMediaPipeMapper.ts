@@ -565,8 +565,8 @@ export function inferHandShapeFromWorld21(pts: Point3D[]): BslHandShape {
 
 /**
  * Infers canonical `BslPalmOrientation` from 21 MediaPipe hand landmarks (in world space),
- * using the exact inverse cross-product convention of `solveHandKinematics`:
- *   uNormal = normalize((PINKY_MCP - INDEX_MCP) x (INDEX_MCP - WRIST))
+ * using the exact inverse cross-product convention of `solveHandKinematics` (uLat = uNormal x uArm):
+ *   uNormal = normalize((INDEX_MCP - WRIST) x (PINKY_MCP - INDEX_MCP))
  */
 export function inferPalmOrientationFromWorld21(pts: Point3D[]): BslPalmOrientation {
   if (!pts || pts.length < 21) return 'in';
@@ -576,7 +576,7 @@ export function inferPalmOrientationFromWorld21(pts: Point3D[]): BslPalmOrientat
 
   const uArm = norm3(sub3(idxMcp, wrist));
   const uLat = norm3(sub3(pnkMcp, idxMcp));
-  const n = norm3(cross3(uLat, uArm));
+  const n = norm3(cross3(uArm, uLat));
 
   const ax = Math.abs(n.x);
   const ay = Math.abs(n.y);

@@ -115,13 +115,14 @@ export function buildBslInterpreterShellHtml(
                     <stop offset="100%" stop-color="#141110" />
                   </linearGradient>
                   <linearGradient id="bsl-shirt-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#273549" />
-                    <stop offset="50%" stop-color="#1e293b" />
-                    <stop offset="100%" stop-color="#0f172a" />
+                    <stop offset="0%" stop-color="#223047" />
+                    <stop offset="52%" stop-color="#172234" />
+                    <stop offset="100%" stop-color="#0d1525" />
                   </linearGradient>
                   <linearGradient id="bsl-sleeve-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#1d2a3d" />
-                    <stop offset="100%" stop-color="#0f172a" />
+                    <stop offset="0%" stop-color="#1e2b40" />
+                    <stop offset="55%" stop-color="#152033" />
+                    <stop offset="100%" stop-color="#0d1525" />
                   </linearGradient>
                   <linearGradient id="bsl-lip-grad" x1="0%" y1="0%" x2="0%" y2="100%">
                     <stop offset="0%" stop-color="#e27c73" />
@@ -133,24 +134,24 @@ export function buildBslInterpreterShellHtml(
                     <stop offset="100%" stop-color="#0c4a6e" />
                   </radialGradient>
                   <linearGradient id="bsl-hand-dominant" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#ffedd5" />
-                    <stop offset="60%" stop-color="#fed7aa" />
-                    <stop offset="100%" stop-color="#fba66c" />
+                    <stop offset="0%" stop-color="#fee7d4" />
+                    <stop offset="58%" stop-color="#f8c59e" />
+                    <stop offset="100%" stop-color="#e59e6d" />
                   </linearGradient>
                   <linearGradient id="bsl-hand-base" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#ffedd5" />
-                    <stop offset="60%" stop-color="#fed7aa" />
-                    <stop offset="100%" stop-color="#fba66c" />
+                    <stop offset="0%" stop-color="#fee7d4" />
+                    <stop offset="58%" stop-color="#f8c59e" />
+                    <stop offset="100%" stop-color="#e59e6d" />
                   </linearGradient>
                   <linearGradient id="bsl-hand-palm" x1="15%" y1="0%" x2="85%" y2="100%">
-                    <stop offset="0%" stop-color="#fff5eb" />
-                    <stop offset="52%" stop-color="#fedcc0" />
-                    <stop offset="100%" stop-color="#efa774" />
+                    <stop offset="0%" stop-color="#fff1e5" />
+                    <stop offset="55%" stop-color="#fbd2b0" />
+                    <stop offset="100%" stop-color="#e7a577" />
                   </linearGradient>
                   <linearGradient id="bsl-hand-back" x1="10%" y1="0%" x2="90%" y2="100%">
-                    <stop offset="0%" stop-color="#fce0c5" />
-                    <stop offset="55%" stop-color="#f2b587" />
-                    <stop offset="100%" stop-color="#d6854f" />
+                    <stop offset="0%" stop-color="#fce0c8" />
+                    <stop offset="58%" stop-color="#f2b88d" />
+                    <stop offset="100%" stop-color="#da8f5c" />
                   </linearGradient>
                   <filter id="bsl-glow" x="-14%" y="-14%" width="128%" height="128%" color-interpolation-filters="sRGB">
                     <feGaussianBlur stdDeviation="1.4" result="blur" />

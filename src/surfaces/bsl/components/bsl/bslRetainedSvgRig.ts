@@ -26,6 +26,7 @@ import {
   clampScale,
   f1,
   f2,
+  normalizeHandSegmentPoints,
   type BaseHandLayerResult,
   type BslDomMutator,
   type BslRetainedFrameParams,
@@ -330,25 +331,29 @@ export class BslRetainedSvgRig {
     const sLE = clampScale(pLeftElbow.scale);
     const sRE = clampScale(pRightElbow.scale);
 
-    const torsoPath = `M ${f1(pLeftShoulder.x)} ${f1(pLeftShoulder.y)} Q ${f1(pNeckBase.x)} ${f1(pNeckBase.y + 4)} ${f1(pRightShoulder.x)} ${f1(pRightShoulder.y)} L ${f1(pRightShoulder.x - 2)} ${f1(pRightShoulder.y + 28)} L ${f1(pWaistRight.x)} ${f1(pWaistRight.y)} L ${f1(pWaistLeft.x)} ${f1(pWaistLeft.y)} L ${f1(pLeftShoulder.x + 2)} ${f1(pLeftShoulder.y + 28)} Z`;
-    const collarPath = `M ${f1(pNeckBase.x - 14)} ${f1(pNeckBase.y - 7)} Q ${f1(pNeckBase.x)} ${f1(pNeckBase.y + 9)} ${f1(pNeckBase.x + 14)} ${f1(pNeckBase.y - 7)}`;
-    const clavicleLeft = `M ${f1(pNeckBase.x - 3)} ${f1(pNeckBase.y + 11)} Q ${f1(pLeftShoulder.x + 26)} ${f1(pLeftShoulder.y + 4)} ${f1(pLeftShoulder.x + 10)} ${f1(pLeftShoulder.y + 6)}`;
-    const clavicleRight = `M ${f1(pNeckBase.x + 3)} ${f1(pNeckBase.y + 11)} Q ${f1(pRightShoulder.x - 26)} ${f1(pRightShoulder.y + 4)} ${f1(pRightShoulder.x - 10)} ${f1(pRightShoulder.y + 6)}`;
+    // Soft organic trapezius-to-deltoid shoulder curve + tailored torso silhouette (no boxy corners)
+    const shL = pLeftShoulder;
+    const shR = pRightShoulder;
+    const neck = pNeckBase;
+    const torsoPath = `M ${f1(neck.x - 13 * sLS)} ${f1(neck.y - 2)} C ${f1(neck.x - 24 * sLS)} ${f1(neck.y + 4)} ${f1(shL.x + 8 * sLS)} ${f1(shL.y - 3)} ${f1(shL.x - 2 * sLS)} ${f1(shL.y + 7 * sLS)} C ${f1(shL.x - 5 * sLS)} ${f1(shL.y + 18 * sLS)} ${f1(shL.x + 2 * sLS)} ${f1(shL.y + 32 * sLS)} ${f1(pWaistLeft.x)} ${f1(pWaistLeft.y)} L ${f1(pWaistRight.x)} ${f1(pWaistRight.y)} C ${f1(shR.x - 2 * sRS)} ${f1(shR.y + 32 * sRS)} ${f1(shR.x + 5 * sRS)} ${f1(shR.y + 18 * sRS)} ${f1(shR.x + 2 * sRS)} ${f1(shR.y + 7 * sRS)} C ${f1(shR.x - 8 * sRS)} ${f1(shR.y - 3)} ${f1(neck.x + 24 * sRS)} ${f1(neck.y + 4)} ${f1(neck.x + 13 * sRS)} ${f1(neck.y - 2)} Q ${f1(neck.x)} ${f1(neck.y + 8)} ${f1(neck.x - 13 * sLS)} ${f1(neck.y - 2)} Z`;
+    const collarPath = `M ${f1(neck.x - 13.5 * sLS)} ${f1(neck.y - 5)} Q ${f1(neck.x)} ${f1(neck.y + 9)} ${f1(neck.x + 13.5 * sRS)} ${f1(neck.y - 5)}`;
+    const clavicleLeft = `M ${f1(neck.x - 3)} ${f1(neck.y + 11)} Q ${f1(shL.x + 26)} ${f1(shL.y + 4)} ${f1(shL.x + 10)} ${f1(shL.y + 7)}`;
+    const clavicleRight = `M ${f1(neck.x + 3)} ${f1(neck.y + 11)} Q ${f1(shR.x - 26)} ${f1(shR.y + 4)} ${f1(shR.x - 10)} ${f1(shR.y + 7)}`;
     const leftSleeve = buildCapsulePathD(
-      pLeftShoulder.x + 2.5 * sLS,
-      pLeftShoulder.y + 7.5 * sLS,
-      9.6 * sLS,
+      shL.x + 3.5 * sLS,
+      shL.y + 8.5 * sLS,
+      9.4 * sLS,
       pLeftElbow.x,
       pLeftElbow.y,
-      6.6 * sLE
+      6.7 * sLE
     );
     const rightSleeve = buildCapsulePathD(
-      pRightShoulder.x - 2.5 * sRS,
-      pRightShoulder.y + 7.5 * sRS,
-      9.6 * sRS,
+      shR.x - 3.5 * sRS,
+      shR.y + 8.5 * sRS,
+      9.4 * sRS,
       pRightElbow.x,
       pRightElbow.y,
-      6.6 * sRE
+      6.7 * sRE
     );
 
     this.setAttr(this.bodyNodes.leftSleeve, 'd', leftSleeve);
@@ -670,10 +675,11 @@ export class BslRetainedSvgRig {
       return this.lastDomHandDepth;
     }
     this.lastDomHandKey = domKey;
+    const normDom = normalizeHandSegmentPoints(wrist, knuckle, tip);
     const solved = solveBlendedHandKinematics(
-      wrist,
-      knuckle,
-      tip,
+      normDom.wrist,
+      normDom.knuckle,
+      normDom.tip,
       prevShape,
       activeShape,
       prevPalm,

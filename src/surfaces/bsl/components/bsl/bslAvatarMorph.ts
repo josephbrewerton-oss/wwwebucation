@@ -217,11 +217,11 @@ export function solveBslArmIk3D(
     uz = vz * invD;
   }
 
-  // 3. Project anatomical elbow pole vector (outward, downward +Y, slightly behind -Z)
-  //    orthogonal to the shoulder->wrist axis.
-  const px = 0.44 * signX;
-  const py = 0.74;
-  const pz = -0.51;
+  // 3. Project anatomical elbow pole vector (gently outward, mostly downward +Y, naturally behind -Z)
+  //    orthogonal to the shoulder->wrist axis so elbows hang relaxed beside the ribs.
+  const px = 0.28 * signX;
+  const py = 0.78;
+  const pz = -0.56;
   const dotPU = px * ux + py * uy + pz * uz;
   let nx = px - dotPU * ux;
   let ny = py - dotPU * uy;
