@@ -34,6 +34,7 @@ export const LUMINA_CORE_PACK: ContentPack = {
   cartridgeCatalogManifest: 'manifests/cartridge-catalog.ast',
   defaultPreset: 'welcome',
   skinAliases: ['lumina', 'showcase', 'pitch', 'wwwebucation'],
+  quickSignWords: ['HELLO', 'THANK YOU', 'HELP', 'SCIENCE', 'WHAT', 'EQUAL'],
   capabilities: {
     playerStage: true,
     cartridgeStudio: true,

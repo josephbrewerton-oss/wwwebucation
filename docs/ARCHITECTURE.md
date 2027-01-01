@@ -3,10 +3,10 @@
 WWWebucation is structured around **three strictly separated layers** that run entirely client-side with zero runtime npm dependencies and zero cloud data egress:
 
 1. **Lumina (Main Product & Interactive Runtime)** — Domain-agnostic pure-SVG vector cartridge VM, Gesture VM, Cartridge Studio, compiler toolchain, and edge hypervisor (`packages/lumina-player/`, `packages/edge-runtime/`, `static/player/`, `src/surfaces/player/`, `hypervisor.html`, `src/engine/`, `src/utils/bytecode/`).
-2. **BSL Avatar (Accessibility & Signing Surface)** — Isolated, zero-video 3D-projected SVG skeletal sign-language interpreter and Document PiP viewport (`src/surfaces/bsl/`, `static/lexicons/bsl-signs.ast`).
+2. **Lumina Sign (Procedural BSL, Makaton & ASL Interpreter)** — Isolated, zero-video 3D-projected SVG skeletal sign-language interpreter and Document PiP viewport (`src/surfaces/bsl/`, `static/lexicons/bsl-signs.ast`).
 3. **St Joseph's Curriculum (Flagship Sample Deployment)** — Swappable `ContentPack` editorial site, UK National Curriculum & Catholic Sanctuary routes, offline PWA shell, and on-device authoring/PDF tools (`src/surfaces/site/`, `data/curriculum/`, `src/packs/`).
 
-All three layers share a thin primitive foundation (`src/css/tokens.css`, `src/css/accessibility-and-print.css`, `src/router.ts`, `src/components/PersistentAppShell.ts`, `src/data/navigationManifest.ts`) and communicate strictly across explicit boundaries (`postMessage` bridges, `data-surface` scoping, and reactive stores) so **Lumina** and **BSL Avatar** operate independently of the sample site—inside third-party websites, LMS iframes, or air-gapped offline bundles.
+All three layers share a thin primitive foundation (`src/css/tokens.css`, `src/css/accessibility-and-print.css`, `src/router.ts`, `src/components/PersistentAppShell.ts`, `src/data/navigationManifest.ts`) and communicate strictly across explicit boundaries (`postMessage` bridges, `data-surface` scoping, and reactive stores) so **Lumina Player** and **Lumina Sign** operate independently of the sample site—inside third-party websites, LMS iframes, or air-gapped offline bundles.
 
 ```text
 +-----------------------------------------------------------------------------+
@@ -21,14 +21,14 @@ All three layers share a thin primitive foundation (`src/css/tokens.css`, `src/c
                          |  SET_GESTURE_POLICY)          |  SPEECH_BOUNDARY)
                          v                               v
 +----------------------------------------+  +---------------------------------+
-|  1. LUMINA (packages/ + static/player/ |  |  2. BSL AVATAR                  |
-|             + src/surfaces/player/)    |  |     (src/surfaces/bsl/)         |
+|  1. LUMINA PLAYER (packages/ + static/ |  |  2. LUMINA SIGN                 |
+|     player/ + src/surfaces/player/)    |  |     (src/surfaces/bsl/)         |
 |  - Canvas-first workbench & drawers    |  |  - <native-bsl-interpreter>     |
 |  - Standalone sandboxed iframe runtime |  |  - Isolated SVG rig & viewport  |
 |  - Shared AST parser + .astb decoder   |  |  - BANZSL, Makaton & ASL modes  |
 |  - Declarative Gesture VM & 27 skills  |  |  - Hermite spline articulation  |
 |  - Fixed 448 KiB WASM math/physics pool|  |  - W3C Document PiP pop-out     |
-|  - Lazy: primitives, Script VM, SWF VM |  |  - Shared --bsl-* token chrome  |
+|  - Lazy: primitives, Script VM, SWF VM |  |  - Lazy lumina-sign.css tokens  |
 +----------------------------------------+  +---------------------------------+
 ```
 
@@ -41,7 +41,7 @@ All sizes below are measured directly against the production build (`gzip` compr
 | Layer / Surface | Entry / Source | Measured Footprint (gzipped) | Loading Strategy |
 | --- | --- | --- | --- |
 | **Shared Boot Shell & Sample Site** | `src/main.ts`, `src/css/tokens.css`, `custom.css`, `accessibility-and-print.css`, `mobile-ergonomics.css` | **18.24 KiB** entry JS + **8.63 KiB** shared CSS (`< 20 KiB` JS / `< 12 KiB` CSS hard-enforced) | Loaded on initial navigation; route CSS (`home.css`, `studio.css`, `phonics-suite.css`) and KS1–KS4 knowledge chunks load lazily |
-| **BSL Avatar (Signing Surface)** | `src/surfaces/bsl/` (`bsl-engine` chunk) + `static/lexicons/bsl-signs.ast` | **113.96 KiB** engine + **50.2 KiB** lexicon | Strictly lazy-loaded on demand (`0 B` on initial boot; zero video assets) |
+| **Lumina Sign (Signing Surface)** | `src/surfaces/bsl/` (`bsl-engine` chunk + lazy `lumina-sign.css`) + `static/lexicons/bsl-signs.ast` | **113.96 KiB** engine + **50.2 KiB** lexicon | Strictly lazy-loaded on demand (`0 B` on initial boot; zero video assets) |
 | **Lumina Player (Core Runtime & SDK)** | `static/player/ast-engine.js`, `ast-parser*.js`, `ast-bytecode-decoder.js`, `site-gestures*.js`, `packages/lumina-player/` | **34.4 KiB** engine + **14.8 KiB** core parser + **11.3 KiB** `.astb` decoder + **4.05 KiB** Embed SDK | Loaded when the player iframe mounts; map, whiteboard, primitives, Script VM, SWF, PICO-8, EPUB, and BBC stacks load strictly on demand |
 | **Sample Curriculum Library** | 99 cartridges (`static/cartridges/*.svg` + `static/bytecode/*.astb`) | **~4–9 KiB** avg/cartridge | Fetched per cartridge on demand and cached locally via `static/sw.js` |
 
@@ -60,12 +60,12 @@ All sizes below are measured directly against the production build (`gzip` compr
   - **Sandboxed Script VM** (`ast-script-vm.js`): Step-budgeted Mini-JS subset with no `eval` and no DOM access for stateful board/strategy games.
   - **Pure-SVG Compatibility Runtimes:** Lazy-loaded Flash AVM1/AVM2, PICO-8 Lua, EPUB storybook, and BBC Micro BASIC/6502 runtimes (`0 B` on native `.astb` loads).
 
-### 2. BSL Avatar (`src/surfaces/bsl/`)
+### 2. Lumina Sign (`src/surfaces/bsl/`)
 
 - **Vector Signing Instead of Video:** Renders an articulated upper-body and dual-hand SVG rig (`bslRetainedSvgRig.ts`) driven by declarative sign kinematics in `static/lexicons/bsl-signs.ast`, replacing hundreds of megabytes of sign-language video streams with vector kinematics.
-- **Isolated Viewport & PiP:** Runs in a self-contained floating dock or W3C Document Picture-in-Picture window (`bslPipController.ts`) styled via shared `--bsl-*` tokens with inline fallbacks for standalone pop-out documents.
-- **Spatial Grammar & Accessibility:** Includes BSL/ASL fingerspelling, Makaton symbol pairing, Hermite spline co-articulation, non-manual markers, 0.5×/0.75×/1× slow-motion review, focus zoom (Full / Face NMF / Hands), and optical contrast filters.
-- **Decoupled Sync:** Listens to `SPEECH_BOUNDARY`, `SUBTITLE_UPDATE`, and `TOGGLE_BSL` messages via `src/surfaces/bsl/contract.ts` and `bslGlobalStore`.
+- **Isolated Viewport, Lazy Styles & PiP:** Runs in a self-contained floating dock or W3C Document Picture-in-Picture window (`bslPipController.ts`) styled via a dedicated lazy-loaded stylesheet (`lumina-sign.css`, `0 B` on initial boot) backed by `--bsl-*` and `--stj-*` tokens cloned automatically into PiP documents.
+- **Streamlined Controls & Accessibility:** Single-row header bar with a collapsible `Options` tray (0.5×/0.75×/1× slow-motion review, Receiver/Signer POV, 4-corner docking, Full / Face NMF / Hands focus zoom, and optical contrast filters), maximizing vertical avatar viewport height.
+- **Pack-Agnostic Decoupled Sync:** Listens to `SPEECH_BOUNDARY`, `SUBTITLE_UPDATE`, `TOGGLE_BSL`, and optional per-pack `quickSignWords` via `src/surfaces/bsl/contract.ts` and `bslGlobalStore`—keeping Layer 2 completely independent of Layer 3.
 
 ### 3. St Joseph's Curriculum (`src/surfaces/site/` & `data/curriculum/`)
 

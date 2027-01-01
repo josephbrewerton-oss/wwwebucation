@@ -4,14 +4,14 @@
  *
  * Separates the platform cleanly into three independent layers:
  *   1. Lumina Player Runtime   (`static/player/`, `packages/lumina-player/`)
- *   2. Procedural BSL Avatar   (`src/components/bsl/`, `src/components/NativeBslInterpreter.ts`)
+ *   2. Lumina Sign             (`src/surfaces/bsl/`) — Procedural BSL, Makaton & ASL Interpreter
  *   3. Portal Host Shell       (`src/main.ts`, `src/router.ts`, `src/components/PersistentAppShell.ts`)
- *      + Swappable ContentPacks (`src/packs/lumina-core/`, `src/packs/st-josephs/`, or any custom pack)
+ *      + Swappable ContentPacks (`src/surfaces/player/pack.ts`, `src/surfaces/site/pack.ts`, or any custom pack)
  *
- * Any school, ministry, charity, or enterprise can clone `src/packs/st-josephs/`,
+ * Any school, ministry, charity, or enterprise can clone `src/surfaces/site/pack.ts`,
  * point `siteConfigManifest` and `cartridgeCatalogManifest` at their own `.ast`/`.json`
- * manifests, and register their pack in `src/packs/index.ts` without modifying Lumina Player
- * or the Portal Shell.
+ * manifests, and register their pack in `src/packs/index.ts` without modifying Lumina Player,
+ * Lumina Sign, or the Portal Shell.
  */
 
 export type RouteView = HTMLElement | string;
@@ -49,6 +49,8 @@ export interface ContentPack {
   defaultPreset: string;
   /** Query-string `?skin=` / `?demo=` aliases that activate this pack's manifest */
   skinAliases: string[];
+  /** Optional domain-specific quick-sign vocabulary pills passed to Lumina Sign (Layer 2) */
+  quickSignWords?: readonly string[];
   /** Lazy dynamic-import route handlers contributed by this pack */
   routes: Record<string, RouteHandler>;
   /** Feature flags advertised by this pack */

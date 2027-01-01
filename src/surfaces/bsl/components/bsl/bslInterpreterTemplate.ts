@@ -1,29 +1,55 @@
 /**
- * src/components/bsl/bslInterpreterTemplate.ts
+ * src/surfaces/bsl/components/bsl/bslInterpreterTemplate.ts
  *
- * Extracted shell HTML template, quick-sign pills markup, and Makaton SEN
- * line-art concept symbol pictograms for NativeBslInterpreterElement.
+ * Lumina Sign shell HTML template & pack-agnostic quick-sign pills markup for
+ * NativeBslInterpreterElement (Layer 2: Procedural BSL, Makaton & ASL Interpreter).
  */
 
 import type { BslGrammarMode } from '../../engine/bslSpatialMaps';
 import { getBslModePresentation } from './bslModePresentation';
 
-export function buildBslQuickPillsMarkup(grammarMode: BslGrammarMode): string {
+export const DEFAULT_BSL_QUICK_SIGN_WORDS: readonly string[] = [
+  'HELLO',
+  'THANK YOU',
+  'HELP',
+  'SCIENCE',
+  'WHAT',
+  'EQUAL',
+];
+
+function escapeAttr(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function buildBslQuickPillsMarkup(
+  grammarMode: BslGrammarMode,
+  customBslWords?: readonly string[] | null
+): string {
   const { isMakaton, isAnyAsl, accentColor } = getBslModePresentation(grammarMode);
   const words = isMakaton
     ? ['EAT', 'DRINK', 'HELP', 'PLEASE', 'THANK YOU', 'MORE']
     : isAnyAsl
-    ? ['HELLO', 'THANK YOU', 'PLEASE', 'SCIENCE', 'FRIEND', 'LOVE']
-    : ['PRAY', 'CHURCH', 'SCIENCE', 'WHAT', 'EQUAL'];
+      ? ['HELLO', 'THANK YOU', 'PLEASE', 'SCIENCE', 'FRIEND', 'LOVE']
+      : customBslWords && customBslWords.length > 0
+        ? customBslWords
+        : DEFAULT_BSL_QUICK_SIGN_WORDS;
   return words
-    .map(
-      (w) =>
-        `<button type="button" class="bsl-pill-btn" data-word="${w}" style="background:#1e293b; border:1px solid #334155; color:${accentColor}; font-size:0.6rem; min-height:24px; padding:2px 7px; border-radius:4px; cursor:pointer; white-space:nowrap; touch-action:manipulation;">${w}</button>`
-    )
+    .map((w) => {
+      const safe = escapeAttr(w);
+      return `<button type="button" class="bsl-pill-btn" data-word="${safe}" style="color:${accentColor};">${safe}</button>`;
+    })
     .join('');
 }
 
-export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode: BslGrammarMode): string {
+export function buildBslInterpreterShellHtml(
+  voiceEnabled: boolean,
+  grammarMode: BslGrammarMode,
+  customBslWords?: readonly string[] | null
+): string {
   const pres = getBslModePresentation(grammarMode);
   const accentColor = pres.accentColor;
   const accentBorder = pres.accentBorder;
@@ -32,55 +58,47 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
   const modeBadge = pres.modeBadge;
   const clBadge = pres.standbyClassifier;
   return `
-      <div id="bsl-floating-card" class="bsl-interpreter-dock" data-dock-corner="bottom-right" style="position:fixed; bottom:12px; right:12px; width:248px; background:var(--bsl-bg, #020617); border:1.5px solid var(--bsl-border, #1e293b); border-radius:var(--stj-radius-lg, 12px); box-shadow:0 20px 40px -8px rgba(0,0,0,0.7); z-index:9995; overflow:hidden; font-family:var(--stj-font-sans, system-ui, -apple-system, sans-serif); display:flex; flex-direction:column; user-select:none; pointer-events:auto;">
-        
-        <!-- Header Bar / Drag Handle -->
-        <div id="bsl-header-bar" style="background:var(--bsl-surface, #0f172a); padding:6px 8px; border-bottom:1px solid var(--bsl-border, #1e293b); display:flex; align-items:center; justify-content:space-between; gap:4px; cursor:grab; touch-action:none;">
-          <div style="display:flex; align-items:center; gap:4px; min-width:0;">
-            <button type="button" id="bsl-header-title" style="background:rgba(15,23,42,0.9); border:1px solid ${accentBorder}; border-radius:4px; min-height:24px; padding:2px 6px; font-size:0.66rem; font-weight:800; color:${accentColor}; letter-spacing:0.35px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;" title="Click to switch between BSL Level 6, Makaton Key Word Signing, and ASL (American Sign Language)" aria-label="Switch sign language mode">${headerBadge}</button>
+      <div id="bsl-floating-card" class="bsl-interpreter-dock" data-dock-corner="bottom-right" data-compact="true" role="region" aria-label="Lumina Sign Live Vector Interpreter">
+
+        <!-- Clean Single-Row Header Bar / Drag Handle (Zero Crowding) -->
+        <div id="bsl-header-bar" class="bsl-header-bar">
+          <div class="bsl-header-brand">
+            <span class="bsl-brand-wordmark">Lumina Sign</span>
+            <button type="button" id="bsl-header-title" class="bsl-mode-pill" style="border-color:${accentBorder}; color:${accentColor};" title="Click to switch between BSL Level 6, Makaton Key Word Signing, and ASL" aria-label="Switch sign language mode">${headerBadge}</button>
           </div>
-          <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
-            <button type="button" id="bsl-btn-redock" style="display:none; align-items:center; justify-content:center; min-width:24px; min-height:24px; background:var(--stj-primary-solid, #0369a1); border:1px solid var(--bsl-accent, #38bdf8); color:#ffffff; border-radius:4px; font-size:0.68rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Return to docked corner" aria-label="Return interpreter to docked corner">
+          <div class="bsl-header-actions">
+            <button type="button" id="bsl-btn-redock" class="bsl-icon-btn is-primary" style="display:none;" title="Return to docked corner" aria-label="Return Lumina Sign to docked corner">
               ⚓
             </button>
-            <button type="button" id="bsl-btn-speed" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:#fde047; border-radius:4px; font-size:0.62rem; font-weight:800; font-variant-numeric:tabular-nums; padding:0 4px; cursor:pointer;" title="Sign Review Speed (1.0x / 0.75x / 0.5x slow-motion)" aria-label="Cycle sign review playback speed">
-              1×
-            </button>
-            <button type="button" id="bsl-btn-pov" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:#cbd5e1; border-radius:4px; font-size:0.65rem; font-weight:700; padding:0 5px; cursor:pointer;" title="Toggle Camera POV (Receiver Front / Signer 1P)" aria-label="Toggle camera perspective">
-              POV
-            </button>
-            <button type="button" id="bsl-btn-voice" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:${voiceEnabled ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)'}; border:1px solid ${voiceEnabled ? 'var(--bsl-accent, #38bdf8)' : 'var(--bsl-border-strong, #334155)'}; color:var(--bsl-text, #f8fafc); border-radius:4px; font-size:0.68rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Speech Narration Audio Toggle" aria-label="Toggle interpreter speech narration">
+            <button type="button" id="bsl-btn-voice" class="bsl-icon-btn${voiceEnabled ? ' is-primary' : ''}" title="Speech Narration Audio Toggle" aria-label="Toggle speech narration">
               ${voiceEnabled ? '🔊' : '🔇'}
             </button>
-            <button type="button" id="bsl-btn-compact" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:#cbd5e1; border-radius:4px; font-size:0.74rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Expand signing deck" aria-label="Expand signing deck">
+            <button type="button" id="bsl-btn-compact" class="bsl-icon-btn" title="Expand Lumina Sign deck" aria-label="Expand Lumina Sign deck">
               ⊞
             </button>
-            <button type="button" id="bsl-btn-corner-cycle" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:var(--bsl-accent, #38bdf8); border-radius:4px; font-size:0.74rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Move interpreter to next screen corner" aria-label="Move interpreter to next screen corner">
-              ◰
-            </button>
-            <button type="button" id="bsl-btn-pip" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:var(--bsl-accent, #38bdf8); border-radius:4px; font-size:0.74rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Pop-out Window (Document Picture-in-Picture)" aria-label="Pop out interpreter window">
+            <button type="button" id="bsl-btn-pip" class="bsl-icon-btn is-accent" title="Pop-out Lumina Sign Window (Document Picture-in-Picture)" aria-label="Pop out Lumina Sign window">
               ⧉
             </button>
-            <button type="button" id="bsl-btn-close" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:var(--bsl-text-muted, #94a3b8); border-radius:4px; font-size:0.74rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Close Sign Interpreter" aria-label="Close sign interpreter">
+            <button type="button" id="bsl-btn-close" class="bsl-icon-btn" title="Close Lumina Sign" aria-label="Close Lumina Sign">
               ✕
             </button>
           </div>
         </div>
 
         <!-- Compact Pop-out Notice When Avatar is Undocked in Document PiP -->
-        <div id="bsl-pip-docked-notice" style="display:none; padding:8px 10px; background:var(--bsl-strip, #090d16); align-items:center; justify-content:space-between; gap:8px; font-size:0.7rem; color:var(--bsl-text-muted, #94a3b8);">
-          <span>Popped out in window</span>
-          <button type="button" id="bsl-pip-notice-return" style="background:var(--stj-primary-solid, #0369a1); border:none; color:#ffffff; border-radius:4px; font-size:0.68rem; font-weight:700; padding:2px 7px; cursor:pointer;">⚓ Return</button>
+        <div id="bsl-pip-docked-notice" class="bsl-pip-notice">
+          <span>Lumina Sign popped out</span>
+          <button type="button" id="bsl-pip-notice-return" class="bsl-pip-return-btn">⚓ Return</button>
         </div>
 
         <!-- Stage Container Hosting Live Avatar Wrapper -->
-        <div id="bsl-stage-container" style="background:var(--bsl-bg, #020617); position:relative; width:100%; height:248px; display:flex; flex-direction:column; overflow:hidden;">
-          
-          <div id="bsl-avatar-wrapper" style="width:100%; height:100%; display:flex; flex-direction:column; position:relative;">
-            
-            <!-- SVG Avatar 60 FPS Viewport (100% unobstructed face & signing box) -->
-            <div style="flex:1; min-height:0; width:100%; position:relative; overflow:hidden; background:radial-gradient(circle at 50% 42%, #0f172a 0%, #020617 100%);">
-              <svg id="bsl-avatar-svg" viewBox="0 -8 240 248" preserveAspectRatio="xMidYMid meet" style="width:100%; height:100%; display:block; shape-rendering:auto; text-rendering:optimizeSpeed; touch-action:none;">
+        <div id="bsl-stage-container" class="bsl-stage-container">
+
+          <div id="bsl-avatar-wrapper" class="bsl-avatar-wrapper">
+
+            <!-- SVG Avatar 60 FPS Viewport (Generous, Unobstructed Face & Signing Space) -->
+            <div class="bsl-viewport-box">
+              <svg id="bsl-avatar-svg" class="bsl-avatar-svg" viewBox="0 -8 240 248" preserveAspectRatio="xMidYMid meet">
                 <defs>
                   <linearGradient id="bsl-skin-base" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color="#fee2cd" />
@@ -180,106 +198,117 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
               </svg>
 
               <!-- Makaton High-Contrast Pictographic Concept Symbol Card (Active Exclusively in Makaton Mode) -->
-              <div id="bsl-makaton-symbol-card" style="display:none; position:absolute; bottom:6px; left:6px; width:56px; background:#ffffff; border:2px solid #059669; border-radius:7px; box-shadow:0 6px 14px rgba(0,0,0,0.45); padding:3px 3px 2px; flex-direction:column; align-items:center; justify-content:center; pointer-events:none;">
-                <div id="bsl-makaton-symbol-svg" style="width:34px; height:34px; display:flex; align-items:center; justify-content:center;"></div>
-                <span id="bsl-makaton-symbol-word" style="font-size:0.58rem; font-weight:800; color:#0f172a; line-height:1.1; text-align:center; text-transform:lowercase; max-width:50px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+              <div id="bsl-makaton-symbol-card" class="bsl-makaton-card">
+                <div id="bsl-makaton-symbol-svg" class="bsl-makaton-svg"></div>
+                <span id="bsl-makaton-symbol-word" class="bsl-makaton-word"></span>
               </div>
             </div>
 
-            <!-- Dedicated Non-Overlapping Gloss, NMF & Accessibility Strip (keeps face & eyebrows 100% clear) -->
-            <div id="bsl-telemetry-strip" style="flex-shrink:0; background:var(--bsl-strip, #090d16); border-top:1px solid var(--bsl-border, #1e293b); padding:4px 7px; display:flex; flex-direction:column; gap:2px; contain:layout style; text-rendering:optimizeSpeed;">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
-                <span id="bsl-hud-gloss" style="flex:1; min-width:0; background:${glossBg}; color:#ffffff; font-size:0.61rem; font-weight:800; padding:1px 5px; border-radius:3px; letter-spacing:0.35px; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            <!-- Dedicated Non-Overlapping Gloss, NMF & 1-Tap View Strip -->
+            <div id="bsl-telemetry-strip" class="bsl-telemetry-strip">
+              <div class="bsl-telemetry-row">
+                <span id="bsl-hud-gloss" class="bsl-hud-gloss" style="background:${glossBg};">
                   ${pres.standbyGloss}
                 </span>
-                <span id="bsl-hud-mode" style="flex-shrink:0; background:rgba(15,23,42,0.9); border:1px solid var(--bsl-border, #1e293b); color:${accentColor}; font-size:0.55rem; font-weight:800; padding:1px 4px; border-radius:3px;">
+                <span id="bsl-hud-mode" class="bsl-hud-badge" style="color:${accentColor};">
                   ${modeBadge}
                 </span>
-                <span id="bsl-hud-cl" style="flex-shrink:0; background:rgba(15,23,42,0.9); border:1px solid var(--bsl-border-strong, #334155); color:${pres.classifierColor}; font-size:0.54rem; font-weight:700; padding:1px 4px; border-radius:3px;">
+                <span id="bsl-hud-cl" class="bsl-hud-badge" style="color:${pres.classifierColor};">
                   ${clBadge}
                 </span>
               </div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
-                <span id="bsl-hud-nmf" style="flex:1; min-width:0; color:var(--bsl-text-muted, #94a3b8); font-size:0.55rem; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              <div class="bsl-telemetry-row">
+                <span id="bsl-hud-nmf" class="bsl-hud-nmf">
                   ${pres.standbyNmf}
                 </span>
-                <span id="bsl-hud-regional" style="display:none; flex-shrink:0; background:rgba(180,83,9,0.28); border:1px solid rgba(251,191,36,0.55); color:#fde68a; font-size:0.52rem; font-weight:800; padding:0px 4px; border-radius:3px; white-space:nowrap;" title="UK BSL varies across regions (e.g. London, Scotland, Manchester, Northern England). Check local sign preference with your Deaf tutor.">
+                <span id="bsl-hud-regional" class="bsl-hud-regional" title="UK BSL varies across regions (e.g. London, Scotland, Manchester, Northern England). Check local sign preference with your Deaf tutor.">
                   UK Regional Variant
                 </span>
-                <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-                  <button type="button" id="bsl-btn-focus" class="bsl-touch-chip" style="pointer-events:auto; min-height:24px; background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:#cbd5e1; border-radius:4px; font-size:0.55rem; font-weight:800; padding:0 6px; cursor:pointer; white-space:nowrap; touch-action:manipulation;" title="Cycle Avatar Focus Zoom (Full / Face NMF / Hands)" aria-label="Cycle avatar focus zoom">
+                <div class="bsl-strip-chips">
+                  <button type="button" id="bsl-btn-focus" class="bsl-touch-chip" title="Cycle Avatar Focus Zoom (Full / Face NMF / Hands)" aria-label="Cycle avatar focus zoom">
                     🔍 Full
                   </button>
-                  <button type="button" id="bsl-btn-contrast" class="bsl-touch-chip" style="pointer-events:auto; min-height:24px; background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:#cbd5e1; border-radius:4px; font-size:0.55rem; font-weight:800; padding:0 6px; cursor:pointer; white-space:nowrap; touch-action:manipulation;" title="Cycle Optical Contrast Filter (Standard / High Contrast / Hand Glow / Colour-Blind Safe / Invert)" aria-label="Cycle optical contrast filter">
+                  <button type="button" id="bsl-btn-contrast" class="bsl-touch-chip" title="Cycle Optical Contrast Filter (Standard / High Contrast / Hand Glow / Colour-Blind Safe / Invert)" aria-label="Cycle optical contrast filter">
                     ◐ Std
                   </button>
                 </div>
               </div>
             </div>
 
-            <!-- Bottom Interactive Deck -->
-            <div id="bsl-interactive-deck" style="background:var(--bsl-strip, #090d16); border-top:1px solid var(--bsl-border, #1e293b); padding:8px 10px; display:flex; flex-direction:column; gap:6px;">
-              <!-- Mode selector & Quick Pills -->
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                <select id="bsl-select-mode" style="background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:var(--bsl-text, #f8fafc); font-size:0.68rem; padding:3px 6px; border-radius:4px; cursor:pointer;">
+            <!-- Streamlined Interactive Deck (Zero Duplicate Controls; Secondary Display Options Collapsible) -->
+            <div id="bsl-interactive-deck" class="bsl-interactive-deck">
+              <div class="bsl-deck-top-row">
+                <select id="bsl-select-mode" class="bsl-select-mode" aria-label="Select sign language mode">
                   <option value="bsl-natural" ${grammarMode === 'bsl-natural' ? 'selected' : ''}>BSL L6 (UK OSV)</option>
                   <option value="makaton" ${grammarMode === 'makaton' ? 'selected' : ''}>Makaton (Key Word)</option>
                   <option value="fingerspell" ${grammarMode === 'fingerspell' ? 'selected' : ''}>BSL Fingerspelling (2-Hand)</option>
                   <option value="asl-natural" ${grammarMode === 'asl-natural' ? 'selected' : ''}>ASL (American OSV)</option>
                   <option value="asl-fingerspell" ${grammarMode === 'asl-fingerspell' ? 'selected' : ''}>ASL Fingerspelling (1-Hand)</option>
                 </select>
-
-                <div id="bsl-quick-pills" style="display:flex; gap:3px; overflow-x:auto; padding-bottom:2px; max-width:180px;">
-                  ${buildBslQuickPillsMarkup(grammarMode)}
-                </div>
+                <button type="button" id="bsl-btn-options" class="bsl-options-toggle" aria-expanded="false" aria-controls="bsl-options-tray" title="Speed, Camera POV, Dock Corner, Focus & Clarity Options">
+                  ⚙️ Options
+                </button>
               </div>
 
               <!-- Live Text Input -->
-              <form id="bsl-text-form" style="display:flex; gap:4px; margin:0;">
-                <input type="text" id="bsl-text-input" placeholder="Type words or sign sentence..." style="flex:1; background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:var(--bsl-text, #f8fafc); font-size:0.75rem; padding:4px 8px; border-radius:4px;" />
-                <button type="submit" style="background:var(--stj-primary-solid, #0369a1); border:none; color:#ffffff; font-size:0.72rem; font-weight:700; padding:4px 10px; border-radius:4px; cursor:pointer;">
+              <form id="bsl-text-form" class="bsl-text-form">
+                <input type="text" id="bsl-text-input" class="bsl-text-input" placeholder="Type words or sign sentence..." aria-label="Type words or sentence to sign" />
+                <button type="submit" class="bsl-text-submit">
                   Sign
                 </button>
               </form>
 
-              <!-- Slow-Motion Sign Review Speed & Accessible 4-Corner Dock Presets -->
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
-                <div id="bsl-speed-group" role="group" aria-label="Sign review playback speed" style="display:flex; align-items:center; gap:4px;">
-                  <span style="font-size:0.6rem; color:var(--bsl-text-muted, #94a3b8); font-weight:700;">Speed:</span>
-                  <button type="button" class="bsl-speed-btn" data-speed="0.5" title="0.5x Slow-Motion Sign Review" aria-label="0.5x slow motion" style="min-width:26px; min-height:24px; padding:0 5px; border:1px solid var(--bsl-border-strong, #334155); border-radius:4px; cursor:pointer; background:var(--bsl-surface-2, #1e293b); color:#cbd5e1; font-size:0.58rem; font-weight:800; font-variant-numeric:tabular-nums; touch-action:manipulation;">0.5×</button>
-                  <button type="button" class="bsl-speed-btn" data-speed="0.75" title="0.75x Learning Pace" aria-label="0.75x learning pace" style="min-width:26px; min-height:24px; padding:0 5px; border:1px solid var(--bsl-border-strong, #334155); border-radius:4px; cursor:pointer; background:var(--bsl-surface-2, #1e293b); color:#cbd5e1; font-size:0.58rem; font-weight:800; font-variant-numeric:tabular-nums; touch-action:manipulation;">0.75×</button>
-                  <button type="button" class="bsl-speed-btn" data-speed="1" title="1.0x Normal Signing Pace" aria-label="1.0x normal pace" style="min-width:26px; min-height:24px; padding:0 5px; border:1px solid #facc15; border-radius:4px; cursor:pointer; background:#854d0e; color:#fef9c3; font-size:0.58rem; font-weight:800; font-variant-numeric:tabular-nums; touch-action:manipulation;">1×</button>
-                </div>
-                <div id="bsl-corner-grid" role="group" aria-label="Dock corner presets" style="display:flex; align-items:center; gap:4px;">
-                  <span style="font-size:0.6rem; color:var(--bsl-text-muted, #94a3b8); font-weight:700;">Dock:</span>
-                  <button type="button" class="bsl-corner-btn" data-corner="top-left" title="Dock Top-Left" aria-label="Dock Top-Left" style="min-width:24px; min-height:24px; padding:0 4px; border:1px solid var(--bsl-border-strong, #334155); border-radius:4px; cursor:pointer; background:var(--bsl-surface-2, #1e293b); color:#e2e8f0; font-size:0.6rem; font-weight:700; touch-action:manipulation;">↖</button>
-                  <button type="button" class="bsl-corner-btn" data-corner="top-right" title="Dock Top-Right" aria-label="Dock Top-Right" style="min-width:24px; min-height:24px; padding:0 4px; border:1px solid var(--bsl-border-strong, #334155); border-radius:4px; cursor:pointer; background:var(--bsl-surface-2, #1e293b); color:#e2e8f0; font-size:0.6rem; font-weight:700; touch-action:manipulation;">↗</button>
-                  <button type="button" class="bsl-corner-btn" data-corner="bottom-left" title="Dock Bottom-Left" aria-label="Dock Bottom-Left" style="min-width:24px; min-height:24px; padding:0 4px; border:1px solid var(--bsl-border-strong, #334155); border-radius:4px; cursor:pointer; background:var(--bsl-surface-2, #1e293b); color:#e2e8f0; font-size:0.6rem; font-weight:700; touch-action:manipulation;">↙</button>
-                  <button type="button" class="bsl-corner-btn" data-corner="bottom-right" title="Dock Bottom-Right" aria-label="Dock Bottom-Right" style="min-width:24px; min-height:24px; padding:0 4px; border:1px solid var(--bsl-accent, #38bdf8); border-radius:4px; cursor:pointer; background:var(--stj-primary-solid, #0369a1); color:#ffffff; font-size:0.6rem; font-weight:700; touch-action:manipulation;">↘</button>
-                </div>
+              <!-- Quick-Sign Word Pills (Pack-Agnostic Default, Optionally Extended by Active ContentPack) -->
+              <div id="bsl-quick-pills" class="bsl-quick-pills">
+                ${buildBslQuickPillsMarkup(grammarMode, customBslWords)}
               </div>
 
-              <!-- Focus Zoom (Full / Face NMF / Hands) & Optical Contrast Accessibility Bar -->
-              <div style="display:flex; flex-direction:column; gap:4px; padding-top:4px; border-top:1px solid var(--bsl-border, #1e293b);">
-                <div id="bsl-focus-group" role="group" aria-label="Avatar focus zoom presets" style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-                  <span style="font-size:0.6rem; color:var(--bsl-text-muted, #94a3b8); font-weight:700;">Focus:</span>
-                  <button type="button" class="bsl-focus-btn" data-focus="full" aria-pressed="true" title="Full Signing Space" style="min-height:24px; padding:0 7px; border:1px solid var(--bsl-accent, #38bdf8); border-radius:4px; cursor:pointer; background:var(--stj-primary-solid, #0369a1); color:#ffffff; font-size:0.58rem; font-weight:800; touch-action:manipulation;">Full</button>
-                  <button type="button" class="bsl-focus-btn" data-focus="face" aria-pressed="false" title="Face & Facial NMF Close-Up" style="min-height:24px; padding:0 7px; border:1px solid var(--bsl-border-strong, #334155); border-radius:4px; cursor:pointer; background:var(--bsl-surface-2, #1e293b); color:#cbd5e1; font-size:0.58rem; font-weight:800; touch-action:manipulation;">Face / NMF</button>
-                  <button type="button" class="bsl-focus-btn" data-focus="hands" aria-pressed="false" title="Hands & Fingerspelling Focus" style="min-height:24px; padding:0 7px; border:1px solid var(--bsl-border-strong, #334155); border-radius:4px; cursor:pointer; background:var(--bsl-surface-2, #1e293b); color:#cbd5e1; font-size:0.58rem; font-weight:800; touch-action:manipulation;">Hands</button>
+              <!-- Collapsible Options Tray (Speed, POV, Dock, Focus, Clarity & Disclaimer) -->
+              <div id="bsl-options-tray" class="bsl-options-tray" hidden>
+                <div class="bsl-options-row">
+                  <div id="bsl-speed-group" class="bsl-control-group" role="group" aria-label="Sign review playback speed">
+                    <span class="bsl-control-label">Speed:</span>
+                    <button type="button" class="bsl-opt-btn bsl-speed-btn" data-speed="0.5" title="0.5x Slow-Motion Sign Review" aria-label="0.5x slow motion">0.5×</button>
+                    <button type="button" class="bsl-opt-btn bsl-speed-btn" data-speed="0.75" title="0.75x Learning Pace" aria-label="0.75x learning pace">0.75×</button>
+                    <button type="button" class="bsl-opt-btn bsl-speed-btn" data-speed="1" title="1.0x Normal Signing Pace" aria-label="1.0x normal pace" style="border-color:#facc15; background:#854d0e; color:#fef9c3;">1×</button>
+                  </div>
+                  <div class="bsl-control-group">
+                    <button type="button" id="bsl-btn-pov" class="bsl-opt-btn" title="Toggle Camera POV (Receiver Front / Signer 1P)" aria-label="Toggle camera perspective">
+                      POV: Front
+                    </button>
+                  </div>
                 </div>
-                <div id="bsl-contrast-group" role="group" aria-label="Optical contrast accessibility filters" style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-                  <span style="font-size:0.6rem; color:var(--bsl-text-muted, #94a3b8); font-weight:700;">Clarity:</span>
-                  <button type="button" class="bsl-contrast-btn" data-contrast="none" aria-pressed="true" title="Standard stage lighting" style="min-height:24px; padding:0 6px; border:1px solid var(--bsl-accent, #38bdf8); border-radius:4px; cursor:pointer; background:var(--stj-primary-solid, #0369a1); color:#ffffff; font-size:0.57rem; font-weight:800; touch-action:manipulation;">Std</button>
-                  <button type="button" class="bsl-contrast-btn" data-contrast="high-contrast" aria-pressed="false" title="High-contrast luminance boost" style="min-height:24px; padding:0 6px; border:1px solid var(--bsl-border-strong, #334155); border-radius:4px; cursor:pointer; background:var(--bsl-surface-2, #1e293b); color:#cbd5e1; font-size:0.57rem; font-weight:800; touch-action:manipulation;">Hi-Con</button>
-                  <button type="button" class="bsl-contrast-btn" data-contrast="hand-glow" aria-pressed="false" title="Hand edge halo with dimmed torso (DeafBlind / Usher)" style="min-height:24px; padding:0 6px; border:1px solid var(--bsl-border-strong, #334155); border-radius:4px; cursor:pointer; background:var(--bsl-surface-2, #1e293b); color:#cbd5e1; font-size:0.57rem; font-weight:800; touch-action:manipulation;">Hands+</button>
-                  <button type="button" class="bsl-contrast-btn" data-contrast="deuteranopia" aria-pressed="false" title="Colour-blind safe palette" style="min-height:24px; padding:0 6px; border:1px solid var(--bsl-border-strong, #334155); border-radius:4px; cursor:pointer; background:var(--bsl-surface-2, #1e293b); color:#cbd5e1; font-size:0.57rem; font-weight:800; touch-action:manipulation;">CB-Safe</button>
-                  <button type="button" class="bsl-contrast-btn" data-contrast="invert" aria-pressed="false" title="Inverted high-visibility contrast" style="min-height:24px; padding:0 6px; border:1px solid var(--bsl-border-strong, #334155); border-radius:4px; cursor:pointer; background:var(--bsl-surface-2, #1e293b); color:#cbd5e1; font-size:0.57rem; font-weight:800; touch-action:manipulation;">Invert</button>
-                </div>
-              </div>
 
-              <p style="margin:0; font-size:0.62rem; color:var(--bsl-text-muted, #94a3b8); line-height:1.35;">
-                Educational training &amp; practice aid (with 0.5× slow-motion review) — supports learning and does not replace a qualified human sign language interpreter or Deaf tutor.
-              </p>
+                <div class="bsl-options-row">
+                  <div id="bsl-corner-grid" class="bsl-control-group" role="group" aria-label="Dock corner presets">
+                    <span class="bsl-control-label">Dock:</span>
+                    <button type="button" class="bsl-opt-btn bsl-corner-btn" data-corner="top-left" title="Dock Top-Left" aria-label="Dock Top-Left">↖</button>
+                    <button type="button" class="bsl-opt-btn bsl-corner-btn" data-corner="top-right" title="Dock Top-Right" aria-label="Dock Top-Right">↗</button>
+                    <button type="button" class="bsl-opt-btn bsl-corner-btn" data-corner="bottom-left" title="Dock Bottom-Left" aria-label="Dock Bottom-Left">↙</button>
+                    <button type="button" class="bsl-opt-btn bsl-corner-btn" data-corner="bottom-right" title="Dock Bottom-Right" aria-label="Dock Bottom-Right" style="border-color:var(--bsl-accent, #38bdf8); background:var(--stj-primary-solid, #0369a1); color:#ffffff;">↘</button>
+                  </div>
+                </div>
+
+                <div id="bsl-focus-group" class="bsl-control-group" role="group" aria-label="Avatar focus zoom presets">
+                  <span class="bsl-control-label">Focus:</span>
+                  <button type="button" class="bsl-opt-btn bsl-focus-btn" data-focus="full" aria-pressed="true" title="Full Signing Space" style="border-color:var(--bsl-accent, #38bdf8); background:var(--stj-primary-solid, #0369a1); color:#ffffff;">Full</button>
+                  <button type="button" class="bsl-opt-btn bsl-focus-btn" data-focus="face" aria-pressed="false" title="Face & Facial NMF Close-Up">Face / NMF</button>
+                  <button type="button" class="bsl-opt-btn bsl-focus-btn" data-focus="hands" aria-pressed="false" title="Hands & Fingerspelling Focus">Hands</button>
+                </div>
+
+                <div id="bsl-contrast-group" class="bsl-control-group" role="group" aria-label="Optical contrast accessibility filters">
+                  <span class="bsl-control-label">Clarity:</span>
+                  <button type="button" class="bsl-opt-btn bsl-contrast-btn" data-contrast="none" aria-pressed="true" title="Standard stage lighting" style="border-color:var(--bsl-accent, #38bdf8); background:var(--stj-primary-solid, #0369a1); color:#ffffff;">Std</button>
+                  <button type="button" class="bsl-opt-btn bsl-contrast-btn" data-contrast="high-contrast" aria-pressed="false" title="High-contrast luminance boost">Hi-Con</button>
+                  <button type="button" class="bsl-opt-btn bsl-contrast-btn" data-contrast="hand-glow" aria-pressed="false" title="Hand edge halo with dimmed torso (DeafBlind / Usher)">Hands+</button>
+                  <button type="button" class="bsl-opt-btn bsl-contrast-btn" data-contrast="deuteranopia" aria-pressed="false" title="Colour-blind safe palette">CB-Safe</button>
+                  <button type="button" class="bsl-opt-btn bsl-contrast-btn" data-contrast="invert" aria-pressed="false" title="Inverted high-visibility contrast">Invert</button>
+                </div>
+
+                <p class="bsl-disclaimer">
+                  Lumina Sign is an educational training &amp; practice aid (with 0.5× slow-motion review) — it supports learning and does not replace a qualified human sign language interpreter or Deaf tutor.
+                </p>
+              </div>
             </div>
 
           </div>
@@ -288,4 +317,3 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
       </div>
     `;
 }
-

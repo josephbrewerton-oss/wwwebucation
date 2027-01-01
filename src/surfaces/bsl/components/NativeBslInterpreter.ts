@@ -19,6 +19,7 @@
  * 6. Integrated Speech Synthesis audio toggle with userActivation guard & bslGlobalStore sync.
  */
 
+import './bsl/lumina-sign.css';
 import {
   Point3D,
   BslHandPose,
@@ -81,6 +82,8 @@ import {
   toggleVoice,
   subscribeVoice,
   broadcastBslSigningState,
+  getBslQuickSignWords,
+  subscribeBslQuickSignWords,
   BslSpeechPayload,
 } from '../store/bslGlobalStore';
 import { isSoundEnabled } from '../../../services/soundHaptics';
@@ -201,6 +204,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
   private unsubscribeSpeech?: () => void;
   private unsubscribeVoice?: () => void;
   private unsubscribeSignLang?: () => void;
+  private unsubscribeQuickSignWords?: () => void;
   private boundSpeechUnlock?: () => void;
   private boundRouteChange?: () => void;
 
@@ -333,6 +337,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.unsubscribeSpeech?.();
     this.unsubscribeVoice?.();
     this.unsubscribeSignLang?.();
+    this.unsubscribeQuickSignWords?.();
     if (this.boundRouteChange) {
       window.removeEventListener('spa:route-rendered', this.boundRouteChange);
       window.removeEventListener('popstate', this.boundRouteChange);
@@ -391,15 +396,16 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const headerSpeedBtn = this.querySelector<HTMLButtonElement>('#bsl-btn-speed');
     if (headerSpeedBtn) {
       headerSpeedBtn.textContent = label;
-      headerSpeedBtn.style.background = this.reviewSpeed < 1 ? '#854d0e' : '#1e293b';
-      headerSpeedBtn.style.borderColor = this.reviewSpeed < 1 ? '#facc15' : '#334155';
+      headerSpeedBtn.style.background = this.reviewSpeed < 1 ? '#854d0e' : 'var(--bsl-surface-2, #1e293b)';
+      headerSpeedBtn.style.borderColor = this.reviewSpeed < 1 ? '#facc15' : 'var(--bsl-border-strong, #334155)';
       headerSpeedBtn.style.color = this.reviewSpeed < 1 ? '#fef9c3' : '#fde047';
     }
-    this.querySelectorAll<HTMLButtonElement>('.bsl-speed-btn').forEach((btn) => {
+    const deckRoot = this.queryAvatarElement<HTMLElement>('#bsl-interactive-deck') || this;
+    deckRoot.querySelectorAll<HTMLButtonElement>('.bsl-speed-btn').forEach((btn) => {
       const val = Number(btn.getAttribute('data-speed'));
       const active = val === this.reviewSpeed;
-      btn.style.background = active ? '#854d0e' : '#1e293b';
-      btn.style.borderColor = active ? '#facc15' : '#334155';
+      btn.style.background = active ? '#854d0e' : 'var(--bsl-surface-2, #1e293b)';
+      btn.style.borderColor = active ? '#facc15' : 'var(--bsl-border-strong, #334155)';
       btn.style.color = active ? '#fef9c3' : '#cbd5e1';
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
@@ -573,7 +579,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
   }
 
   private render() {
-    this.innerHTML = buildBslInterpreterShellHtml(this.voiceEnabled, this.grammarMode);
+    this.innerHTML = buildBslInterpreterShellHtml(this.voiceEnabled, this.grammarMode, getBslQuickSignWords());
     this.stageHostContainer = this.querySelector('#bsl-stage-container');
     this.avatarWrapper = this.querySelector('#bsl-avatar-wrapper');
     this.lastHudGlossText = '';
@@ -677,10 +683,9 @@ export class NativeBslInterpreterElement extends HTMLElement {
       void this.ensureMakatonSymbolsLoaded().catch(() => {});
     }
 
-    const isCompact = this.pip.layoutState.compact && !this.pip.isPoppedOut();
     const titleEl = this.querySelector<HTMLElement>('#bsl-header-title');
     if (titleEl) {
-      titleEl.textContent = isCompact ? pres.headerBadgeCompact : pres.headerBadgeFull;
+      titleEl.textContent = pres.headerBadgeCompact;
       titleEl.style.color = pres.accentColor;
       titleEl.style.borderColor = pres.accentBorder;
     }
@@ -698,7 +703,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     }
     const pillsRoot = this.queryAvatarElement<HTMLElement>('#bsl-quick-pills');
     if (pillsRoot) {
-      pillsRoot.innerHTML = buildBslQuickPillsMarkup(this.grammarMode);
+      pillsRoot.innerHTML = buildBslQuickPillsMarkup(this.grammarMode, getBslQuickSignWords());
       this.bindQuickPillListeners();
     }
 
@@ -848,6 +853,15 @@ export class NativeBslInterpreterElement extends HTMLElement {
       }
     });
 
+    this.querySelector<HTMLButtonElement>('#bsl-btn-options')?.addEventListener('click', () => {
+      const btn = this.queryAvatarElement<HTMLButtonElement>('#bsl-btn-options');
+      const tray = this.queryAvatarElement<HTMLElement>('#bsl-options-tray');
+      if (!btn || !tray) return;
+      const isOpen = !tray.hidden;
+      tray.hidden = isOpen;
+      btn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+    });
+
     this.bindQuickPillListeners();
 
     const textForm = this.querySelector<HTMLFormElement>('#bsl-text-form');
@@ -877,17 +891,20 @@ export class NativeBslInterpreterElement extends HTMLElement {
       if (!enabled) this.clearPendingSpeech();
       const btnVoice = this.querySelector<HTMLButtonElement>('#bsl-btn-voice');
       if (btnVoice) {
-        btnVoice.textContent = enabled
-          ? this.pip.layoutState.compact
-            ? '🔊'
-            : '🔊 Audio'
-          : this.pip.layoutState.compact
-            ? '🔇'
-            : '🔇 Mute';
-        btnVoice.style.background = enabled ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)';
-        btnVoice.style.borderColor = enabled ? 'var(--bsl-accent, #38bdf8)' : 'var(--bsl-border-strong, #334155)';
+        btnVoice.textContent = enabled ? '🔊' : '🔇';
+        btnVoice.classList.toggle('is-primary', enabled);
+        btnVoice.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+        btnVoice.title = enabled ? 'Speech Narration: ON (click to mute)' : 'Speech Narration: Muted (click to enable)';
       }
       this.pip.syncPipHeaderControls();
+    });
+
+    this.unsubscribeQuickSignWords = subscribeBslQuickSignWords((words) => {
+      const pillsRoot = this.queryAvatarElement<HTMLElement>('#bsl-quick-pills');
+      if (pillsRoot) {
+        pillsRoot.innerHTML = buildBslQuickPillsMarkup(this.grammarMode, words);
+        this.bindQuickPillListeners();
+      }
     });
 
     this.unsubscribeSignLang = subscribeSignLanguage((code) => {
@@ -942,16 +959,9 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.cameraMode = this.cameraMode === 'receiver' ? 'signer' : 'receiver';
     this.orbitYawOffset = 0;
     this.orbitPitchOffset = 0;
-    const btnPov = this.querySelector<HTMLButtonElement>('#bsl-btn-pov');
+    const btnPov = this.queryAvatarElement<HTMLButtonElement>('#bsl-btn-pov');
     if (btnPov) {
-      btnPov.textContent =
-        this.cameraMode === 'receiver'
-          ? this.pip.layoutState.compact
-            ? 'POV'
-            : 'POV: Front'
-          : this.pip.layoutState.compact
-            ? '1P'
-            : 'POV: Signer';
+      btnPov.textContent = this.cameraMode === 'receiver' ? 'POV: Front' : 'POV: Signer';
     }
     this.pip.syncPipHeaderControls();
   }

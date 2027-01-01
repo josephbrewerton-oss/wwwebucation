@@ -227,8 +227,8 @@ export function renderHomePage(): HTMLElement {
             id="home-hero-one-touch-demo"
             class="home-btn-primary"
             style="cursor: pointer; border: none;"
-            title="Launch the 150-in-1 Lab inside Lumina Player with the live 60 FPS BSL vector avatar in one click">
-            ⚡ 1-Touch Live Demo (Player + BSL)
+            title="Launch the 150-in-1 Lab inside Lumina Player with Lumina Sign (live 60 FPS BSL vector interpreter) in one click">
+            ⚡ 1-Touch Live Demo (Lumina Player + Sign)
           </button>
           ${(home.heroCtas || []).map((cta) => `
             <a href="${base}${esc(cta.path)}" class="${ctaClassFor(cta.variant === 'primary' ? 'dark' : cta.variant)}">${esc(cta.label)}</a>
@@ -267,7 +267,7 @@ export function renderHomePage(): HTMLElement {
       </section>
       ` : ''}
 
-      <!-- 2. Live Engine Stage with 1-Touch Demo, Live BSL Avatar & Pack Switcher -->
+      <!-- 2. Live Engine Stage with 1-Touch Demo, Lumina Sign & Pack Switcher -->
       <section id="featured-simulations" class="home-stage-shell" aria-label="Live Lumina Engine Demo">
         <div class="home-stage-header">
           <div>
@@ -282,9 +282,9 @@ export function renderHomePage(): HTMLElement {
               type="button"
               id="home-btn-stage-bsl"
               aria-pressed="${String(bslOn)}"
-              title="Toggle the ~64 KB 60 FPS procedural BSL / Makaton / ASL vector avatar live on stage"
+              title="Toggle Lumina Sign (~64 KB 60 FPS procedural BSL / Makaton / ASL interpreter) live on stage"
               style="padding: 8px 13px; font-size: 0.82rem; background: ${bslOn ? '#0284c7' : '#111827'}; color: #ffffff; border: 1px solid ${bslOn ? '#38bdf8' : '#334155'}; border-radius: 8px; font-weight: 700; cursor: pointer; white-space: nowrap;">
-              🖐️ Live BSL Avatar: ${bslOn ? 'ON' : 'OFF'}
+              🖐️ Lumina Sign: ${bslOn ? 'ON' : 'OFF'}
             </button>
             <select id="sim-selector" aria-label="Select Pre-Loaded Cartridge" style="padding: 8px 12px; border-radius: 8px; background: #111827; color: #f8fafc; border: 1px solid #334155; font-weight: 600; font-size: 0.84rem; cursor: pointer; max-width: 240px;">
             </select>
@@ -526,7 +526,7 @@ export function renderHomePage(): HTMLElement {
       stageBslBtn.setAttribute('aria-pressed', String(enabled));
       stageBslBtn.style.background = enabled ? '#0284c7' : '#111827';
       stageBslBtn.style.borderColor = enabled ? '#38bdf8' : '#334155';
-      stageBslBtn.textContent = `🖐️ Live BSL Avatar: ${enabled ? 'ON' : 'OFF'}`;
+      stageBslBtn.textContent = `🖐️ Lumina Sign: ${enabled ? 'ON' : 'OFF'}`;
     }
 
     unsubBsl = subscribeBsl((enabled) => {
@@ -581,8 +581,8 @@ export function renderHomePage(): HTMLElement {
       runOneTouchDemo(
         'electronic-project-lab',
         true,
-        'Welcome to Lumina. This live electronics lab is twelve kilobytes and runs offline with British Sign Language.',
-        'Live Demo Active · 150-in-1 Lab (~12 KB) + 60 FPS Vector BSL Avatar',
+        'Welcome to Lumina. This live electronics lab is twelve kilobytes and runs offline with Lumina Sign in British Sign Language.',
+        'Live Demo Active · 150-in-1 Lab (~12 KB) + Lumina Sign (60 FPS Vector BSL)',
         true
       );
     });
@@ -596,7 +596,7 @@ export function renderHomePage(): HTMLElement {
         'electronic-project-lab',
         true,
         'Welcome to Lumina. Drag wires on the 150 in 1 electronics lab, running completely offline.',
-        'Beat 1 · 150-in-1 Electronics Lab (~12 KB) + Live BSL Avatar'
+        'Beat 1 · 150-in-1 Electronics Lab (~12 KB) + Lumina Sign'
       );
     });
 
@@ -604,8 +604,8 @@ export function renderHomePage(): HTMLElement {
       runOneTouchDemo(
         'bsl-fingerspelling',
         true,
-        'Hello! This procedural British Sign Language avatar runs at sixty frames per second in sixty four kilobytes with zero video.',
-        'Beat 2 · Procedural BSL Avatar (~64 KB) + Interactive Signing Lab'
+        'Hello! Lumina Sign renders British Sign Language at sixty frames per second in sixty four kilobytes with zero video.',
+        'Beat 2 · Lumina Sign (~64 KB) + Interactive Signing Lab'
       );
     });
 
@@ -626,8 +626,8 @@ export function renderHomePage(): HTMLElement {
       const next = toggleBsl();
       if (next) {
         const label = activeCartridge?.title || 'Lumina interactive vector lab';
-        triggerBslSigningPhrase(`Now signing live for ${label}. Powered by Lumina.`);
-        if (demoStatusEl) demoStatusEl.textContent = `BSL Avatar active · Signing "${label.split(':')[0]}"`;
+        triggerBslSigningPhrase(`Now signing live for ${label}. Powered by Lumina Sign.`);
+        if (demoStatusEl) demoStatusEl.textContent = `Lumina Sign active · Signing "${label.split(':')[0]}"`;
       }
     });
 

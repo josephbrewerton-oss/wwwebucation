@@ -1,9 +1,9 @@
 // src/surfaces/bsl/contract.ts
 /**
- * BSL Avatar / Interpreter Surface — Public Lightweight Contract
+ * Lumina Sign (Procedural BSL, Makaton & ASL Interpreter Surface) — Public Lightweight Contract
  *
- * All Lumina Player and Site surfaces communicate with the BSL/Makaton
- * subsystem through this thin contract (keeping heavy lexicon, rig, and
+ * All Lumina Player and Site surfaces communicate with Lumina Sign
+ * through this thin contract (keeping heavy lexicon, rig, and
  * MediaPipe modules strictly lazy-loaded on demand).
  */
 

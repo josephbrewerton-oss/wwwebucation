@@ -92,6 +92,40 @@ const SPEECH_EVENT = 'stj_bsl_speech';
 const SIGNING_STATE_EVENT = 'stj_bsl_signing_state';
 const STUDIO_EVENT = 'stj_bsl_studio_toggle';
 const VOICE_CHANGE_EVENT = 'stj_voice_change';
+const QUICK_SIGN_EVENT = 'lumina_sign_quick_words_change';
+
+let customQuickSignWords: readonly string[] | null = null;
+
+export function getBslQuickSignWords(): readonly string[] | null {
+  return customQuickSignWords;
+}
+
+export function setBslQuickSignWords(words: readonly string[] | null): void {
+  const normalized =
+    Array.isArray(words) && words.length > 0
+      ? words.map((w) => String(w || '').trim().toUpperCase()).filter(Boolean)
+      : null;
+  const next = normalized && normalized.length > 0 ? normalized : null;
+  const prevKey = customQuickSignWords ? customQuickSignWords.join('|') : '';
+  const nextKey = next ? next.join('|') : '';
+  if (prevKey === nextKey) return;
+  customQuickSignWords = next;
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent<{ words: readonly string[] | null }>(QUICK_SIGN_EVENT, { detail: { words: next } }));
+    } catch (_) {}
+  }
+}
+
+export function subscribeBslQuickSignWords(callback: (words: readonly string[] | null) => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = (e: Event) => {
+    const custom = e as CustomEvent<{ words: readonly string[] | null }>;
+    callback(custom.detail ? custom.detail.words : customQuickSignWords);
+  };
+  window.addEventListener(QUICK_SIGN_EVENT, handler);
+  return () => window.removeEventListener(QUICK_SIGN_EVENT, handler);
+}
 
 export interface BslSpeechPayload {
   word?: string;

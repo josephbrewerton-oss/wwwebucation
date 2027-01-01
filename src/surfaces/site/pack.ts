@@ -37,6 +37,7 @@ export const ST_JOSEPHS_CONTENT_PACK: ContentPack = {
   cartridgeCatalogManifest: 'manifests/cartridge-catalog.ast',
   defaultPreset: 'fractions',
   skinAliases: ['stjosephs', 'school', 'st-josephs'],
+  quickSignWords: ['HELLO', 'SCIENCE', 'PRAY', 'CHURCH', 'WHAT', 'EQUAL'],
   capabilities: {
     curriculumSuites: true,
     faithSanctuary: true,

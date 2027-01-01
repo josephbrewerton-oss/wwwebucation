@@ -13,6 +13,7 @@ import {
   getBslSigningState,
   setVoiceEnabled,
   subscribeVoice,
+  setBslQuickSignWords,
 } from '../surfaces/bsl/store/bslGlobalStore';
 import { isDataSaverActive, setDataSaverMode, listenToDataSaverChanges } from '../services/dataSaverStore';
 import { recoverFromStaleChunk } from '../registerServiceWorker';
@@ -22,6 +23,7 @@ import { getLocalState, setLocalState, subscribeLocalState } from '../services/l
 import { subscribeToPlayerCalls } from '../surfaces/player/services/playerLauncher';
 import { NAV_GROUPS, getDesktopMenus, type ResolvedDesktopMenu, type NavGroup } from '../data/navigationManifest';
 import { getSiteConfig, subscribeSiteConfig, getActiveSiteSkin, type SiteBrandConfig } from '../services/siteConfigStore';
+import { getContentPackBySkin } from '../packs/registry';
 
 const PORTAL_LANG_KEY = 'portal_language';
 const RTL_LANG_CODES = new Set(['ar', 'fa', 'ps', 'ur']);
@@ -1250,8 +1252,15 @@ export class PersistentAppShellElement extends HTMLElement {
     // 1. Bind all manifest-driven desktop dropdown menus generically
     this.bindDesktopDropdowns();
 
+    const syncPackQuickSignWords = () => {
+      const activePack = getContentPackBySkin(getActiveSiteSkin());
+      setBslQuickSignWords(activePack?.quickSignWords ?? null);
+    };
+    syncPackQuickSignWords();
+
     // Live-refresh shell branding, nav menus, mobile drawer, and footer on live skin switch or external ?siteConfig=
     this.unsubscribeSiteConfig = subscribeSiteConfig(() => {
+      syncPackQuickSignWords();
       const cfg = getSiteConfig();
       const brand = cfg.brand;
       const visibleGroups = NAV_GROUPS.filter((g) => g.items && g.items.length > 0);

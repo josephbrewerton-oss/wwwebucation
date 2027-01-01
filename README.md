@@ -22,7 +22,7 @@ This repository maintains **three decoupled layers** engineered to work together
 | Layer | Location | Role | Measured Footprint (gzipped) |
 | --- | --- | --- | --- |
 | **1. Lumina** *(Main Product & Runtime)* | `packages/lumina-player/`, `packages/edge-runtime/`, `static/player/`, `src/surfaces/player/`, `hypervisor.html`, `src/engine/` | Domain-agnostic interactive vector cartridge VM (`.ast` + `.svg` / compiled `.astb` binary bytecode), declarative Gesture VM, fixed 448 KiB WASM pool, Cartridge Studio, and lazy Flash/PICO-8/BBC/EPUB extensions. | **34.4 KiB** engine + **14.8 KiB** core parser + **11.3 KiB** `.astb` decoder + **4.05 KiB** Embed SDK (lazy extensions loaded on demand) |
-| **2. BSL Avatar** *(Accessibility & Signing Surface)* | `src/surfaces/bsl/`, `static/lexicons/bsl-signs.ast` | Isolated, 3D-projected SVG skeletal interpreter for British Sign Language (BANZSL), Makaton, and ASL with Hermite spline co-articulation, slow-motion review, and Document PiP—replacing sign-language video streams with vector kinematics. | **113.96 KiB** lazy chunk + **50.2 KiB** lexicon (`0 B` on initial boot) |
+| **2. Lumina Sign** *(Procedural BSL, Makaton & ASL Interpreter)* | `src/surfaces/bsl/`, `static/lexicons/bsl-signs.ast` | Isolated, 3D-projected SVG skeletal interpreter for British Sign Language (BANZSL), Makaton, and ASL with Hermite spline co-articulation, slow-motion review, collapsible options tray, and Document PiP—replacing sign-language video streams with vector kinematics. | **113.96 KiB** lazy chunk + **50.2 KiB** lexicon (`0 B` on initial boot) |
 | **3. St Joseph's Curriculum** *(Flagship Sample Deployment)* | `src/surfaces/site/`, `data/curriculum/`, `static/cartridges/` | Swappable `ContentPack` editorial deployment hosting 99 UK National Curriculum & Catholic Sanctuary cartridges, offline PWA cache, teacher tools, and an on-device PDF 1.4 worksheet/booklet generator. | **18.24 KiB** entry JS + **8.63 KiB** shared CSS (`< 20 KiB` JS / `< 12 KiB` CSS hard-enforced) |
 
 For system diagrams, surface boundaries, and the compilation/versioning pipeline, see **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)**.
@@ -147,7 +147,7 @@ npm run export:dist
 
 Contact: `joseph.brewerton@gmail.com` · Full terms: **[`LICENSE.md`](./LICENSE.md)**
 
-1. **Engine, Lumina Player, BSL Avatar & SDKs (`AGPL-3.0-or-later OR Commercial`)**
+1. **Engine, Lumina Player, Lumina Sign & SDKs (`AGPL-3.0-or-later OR Commercial`)**
    - **Track A (GNU AGPLv3):** Free in perpetuity for state schools, Catholic dioceses, parishes, prison education units, charities, and open-source use.
    - **Track B (Commercial Licence):** Available for proprietary LMS embedding, white-label redistribution, DOOH/kiosk fleets, and custom SLAs.
 2. **`.ast` / `.astb` Format Spec, JSON Schema & Starter Templates (`MIT License`)**

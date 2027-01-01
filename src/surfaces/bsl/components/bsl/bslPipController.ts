@@ -165,8 +165,8 @@ export class BslPipController {
     const isCompact = this.layoutState.compact;
     const floatingCard = this.bridge.host.querySelector<HTMLElement>('#bsl-floating-card');
     const minTop = this.getHeaderClearancePx();
-    const cardW = isCompact ? 248 : 300;
-    const estimatedCardH = isCompact ? 286 : 454;
+    const cardW = isCompact ? 256 : 308;
+    const estimatedCardH = isCompact ? 298 : 464;
     const measuredH = floatingCard && floatingCard.offsetHeight > 40 ? floatingCard.offsetHeight : estimatedCardH;
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
@@ -187,7 +187,7 @@ export class BslPipController {
     const pipDockedNotice = host.querySelector<HTMLElement>('#bsl-pip-docked-notice');
     const deck = this.bridge.queryAvatarElement<HTMLElement>('#bsl-interactive-deck');
     const titleEl = host.querySelector<HTMLElement>('#bsl-header-title');
-    const povBtn = host.querySelector<HTMLButtonElement>('#bsl-btn-pov');
+    const povBtn = this.bridge.queryAvatarElement<HTMLButtonElement>('#bsl-btn-pov');
     const voiceBtn = host.querySelector<HTMLButtonElement>('#bsl-btn-voice');
     const compactBtn = host.querySelector<HTMLButtonElement>('#bsl-btn-compact');
     const redockBtn = host.querySelector<HTMLButtonElement>('#bsl-btn-redock');
@@ -195,12 +195,13 @@ export class BslPipController {
     const isCompact = this.layoutState.compact;
     const isPoppedOut = this.isPoppedOut();
     const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
-    const cardW = isCompact ? 248 : 300;
-    const maxAllowedStageH = Math.max(185, vh - (isCompact ? 110 : 140));
-    const stageH = Math.min(isCompact ? 248 : 396, maxAllowedStageH);
+    const cardW = isCompact ? 256 : 308;
+    const maxAllowedStageH = Math.max(195, vh - (isCompact ? 110 : 132));
+    const stageH = Math.min(isCompact ? 256 : 412, maxAllowedStageH);
 
     if (floatingCard) {
       floatingCard.style.width = `${cardW}px`;
+      floatingCard.setAttribute('data-compact', isCompact ? 'true' : 'false');
       floatingCard.setAttribute(
         'data-dock-corner',
         this.layoutState.mode === 'floating' ? 'floating' : this.layoutState.corner
@@ -257,32 +258,23 @@ export class BslPipController {
     }
     if (titleEl) {
       const pres = getBslModePresentation(this.bridge.getGrammarMode());
-      titleEl.textContent = isCompact ? pres.headerBadgeCompact : pres.headerBadgeFull;
+      titleEl.textContent = pres.headerBadgeCompact;
       titleEl.style.color = pres.accentColor;
       titleEl.style.borderColor = pres.accentBorder;
     }
     if (povBtn) {
-      povBtn.textContent =
-        this.bridge.getCameraMode() === 'receiver'
-          ? isCompact
-            ? 'POV'
-            : 'POV: Front'
-          : isCompact
-            ? '1P'
-            : 'POV: Signer';
+      povBtn.textContent = this.bridge.getCameraMode() === 'receiver' ? 'POV: Front' : 'POV: Signer';
     }
     if (voiceBtn) {
-      voiceBtn.textContent = this.bridge.getVoiceEnabled()
-        ? isCompact
-          ? '🔊'
-          : '🔊 Audio'
-        : isCompact
-          ? '🔇'
-          : '🔇 Mute';
+      const voiceEnabled = this.bridge.getVoiceEnabled();
+      voiceBtn.textContent = voiceEnabled ? '🔊' : '🔇';
+      voiceBtn.classList.toggle('is-primary', voiceEnabled);
+      voiceBtn.setAttribute('aria-pressed', voiceEnabled ? 'true' : 'false');
+      voiceBtn.title = voiceEnabled ? 'Speech Narration: ON (click to mute)' : 'Speech Narration: Muted (click to enable)';
     }
     if (compactBtn) {
       compactBtn.textContent = isCompact ? '⊞' : '⊟';
-      compactBtn.title = isCompact ? 'Expand signing deck' : 'Compact In-Vision mode';
+      compactBtn.title = isCompact ? 'Expand Lumina Sign deck' : 'Compact Lumina Sign mode';
       compactBtn.setAttribute('aria-label', compactBtn.title);
     }
     if (redockBtn) {
@@ -291,12 +283,12 @@ export class BslPipController {
     const pipBtn = host.querySelector<HTMLButtonElement>('#bsl-btn-pip');
     if (pipBtn) {
       const activePopout = isPoppedOut || (this.isFloatingPopout && this.layoutState.mode === 'floating');
-      pipBtn.style.background = activePopout ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)';
-      pipBtn.style.color = activePopout ? '#ffffff' : 'var(--bsl-accent, #38bdf8)';
-      pipBtn.title = activePopout ? 'Dock BSL Avatar Back to Corner' : 'Pop-out / Undock BSL Window';
+      pipBtn.classList.toggle('is-primary', activePopout);
+      pipBtn.classList.toggle('is-accent', !activePopout);
+      pipBtn.title = activePopout ? 'Dock Lumina Sign Back to Corner' : 'Pop-out Lumina Sign Window';
     }
 
-    host.querySelectorAll<HTMLButtonElement>('.bsl-corner-btn').forEach((btn) => {
+    (deck || host).querySelectorAll<HTMLButtonElement>('.bsl-corner-btn').forEach((btn) => {
       const c = btn.getAttribute('data-corner');
       const isActive = this.layoutState.mode === 'docked' && c === this.layoutState.corner;
       btn.style.background = isActive ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)';
@@ -460,8 +452,8 @@ export class BslPipController {
     if (pipVoice) {
       const voiceEnabled = this.bridge.getVoiceEnabled();
       pipVoice.textContent = voiceEnabled ? '🔊' : '🔇';
-      pipVoice.style.background = voiceEnabled ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)';
-      pipVoice.style.borderColor = voiceEnabled ? 'var(--bsl-accent, #38bdf8)' : 'var(--bsl-border-strong, #334155)';
+      pipVoice.classList.toggle('is-primary', voiceEnabled);
+      pipVoice.setAttribute('aria-pressed', voiceEnabled ? 'true' : 'false');
     }
   }
 
@@ -547,9 +539,9 @@ export class BslPipController {
 
     const pipBtn = this.bridge.host.querySelector<HTMLButtonElement>('#bsl-btn-pip');
     if (pipBtn) {
-      pipBtn.style.background = 'var(--bsl-surface-2, #1e293b)';
-      pipBtn.style.color = 'var(--bsl-accent, #38bdf8)';
-      pipBtn.title = 'Pop-out / Undock BSL Window';
+      pipBtn.classList.remove('is-primary');
+      pipBtn.classList.add('is-accent');
+      pipBtn.title = 'Pop-out Lumina Sign Window';
     }
 
     this.applyPipLayout();
@@ -655,23 +647,23 @@ export class BslPipController {
         'button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--stj-focus-ring, #38bdf8); outline-offset: 2px; }';
       pipWin.document.head.appendChild(pipFocusStyle);
 
-      pipWin.document.title = 'BSL In-Vision Interpreter (Live)';
+      pipWin.document.title = 'Lumina Sign — Live In-Vision Interpreter';
       pipWin.document.body.style.cssText =
         'margin:0; padding:0; width:100vw; height:100vh; display:flex; flex-direction:column; background:var(--bsl-bg, #020617); color:var(--bsl-text, #f8fafc); font-family:var(--stj-font-sans, system-ui, -apple-system, sans-serif); overflow:hidden;';
 
       const voiceEnabled = this.bridge.getVoiceEnabled();
       const pipHeader = pipWin.document.createElement('div');
-      pipHeader.style.cssText =
-        'background:var(--bsl-surface, #0f172a); padding:6px 10px; border-bottom:1px solid var(--bsl-border, #1e293b); display:flex; align-items:center; justify-content:space-between; gap:6px; user-select:none; flex-shrink:0;';
+      pipHeader.className = 'bsl-pip-header';
       pipHeader.innerHTML = `
-        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
-          <button type="button" id="pip-header-title" style="background:rgba(15,23,42,0.9); border:1px solid rgba(56,189,248,0.45); border-radius:4px; padding:2px 6px; font-size:0.68rem; font-weight:800; color:var(--bsl-accent, #38bdf8); cursor:pointer; white-space:nowrap;" title="Switch BSL / Makaton">🇬🇧 BSL L6</button>
-          <span id="pip-live-badge" style="font-size:0.62rem; font-weight:800; color:#4ade80; letter-spacing:0.3px; white-space:nowrap;">● LIVE</span>
+        <div class="bsl-header-brand">
+          <span class="bsl-brand-wordmark">Lumina Sign</span>
+          <button type="button" id="pip-header-title" class="bsl-mode-pill" title="Switch BSL / Makaton / ASL">🇬🇧 BSL L6</button>
+          <span id="pip-live-badge" class="bsl-pip-live-badge">● LIVE</span>
         </div>
-        <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-          <button type="button" id="pip-btn-pov" style="background:var(--bsl-surface-2, #1e293b); border:1px solid var(--bsl-border-strong, #334155); color:#cbd5e1; border-radius:4px; font-size:0.66rem; font-weight:700; padding:2px 6px; cursor:pointer;" title="Toggle Front / Signer POV">POV</button>
-          <button type="button" id="pip-btn-voice" style="background:${voiceEnabled ? 'var(--stj-primary-solid, #0369a1)' : 'var(--bsl-surface-2, #1e293b)'}; border:1px solid ${voiceEnabled ? 'var(--bsl-accent, #38bdf8)' : 'var(--bsl-border-strong, #334155)'}; color:var(--bsl-text, #f8fafc); border-radius:4px; font-size:0.66rem; font-weight:700; padding:2px 6px; cursor:pointer;" title="Toggle Voice Narration">${voiceEnabled ? '🔊' : '🔇'}</button>
-          <button type="button" id="pip-btn-redock" style="background:var(--stj-primary-solid, #0369a1); border:none; color:#ffffff; border-radius:4px; font-size:0.68rem; font-weight:700; padding:2px 8px; cursor:pointer;" title="Dock back to webpage">⚓ Dock</button>
+        <div class="bsl-header-actions">
+          <button type="button" id="pip-btn-pov" class="bsl-icon-btn" title="Toggle Front / Signer POV">POV</button>
+          <button type="button" id="pip-btn-voice" class="bsl-icon-btn${voiceEnabled ? ' is-primary' : ''}" title="Toggle Voice Narration">${voiceEnabled ? '🔊' : '🔇'}</button>
+          <button type="button" id="pip-btn-redock" class="bsl-pip-return-btn" title="Dock Lumina Sign back to webpage">⚓ Dock</button>
         </div>
       `;
       pipWin.document.body.appendChild(pipHeader);
