@@ -26,7 +26,7 @@ export function renderLicensingPage(): HTMLElement {
         Dual-Licensing Charter &amp; Open Standard Terms
       </h1>
       <p style="color: #64748b; font-size: 1rem; margin: 0; line-height: 1.6;">
-        <strong>Lumina Player — Bring your media to life, your way.</strong> Our runtime, format specification, and 91-module educational sample library use a clean four-layer licensing model: an <strong>MIT-licensed open format</strong> with <strong>100% author ownership of user cartridges</strong>, a <strong>GNU AGPLv3 / Commercial</strong> engine and BSL avatar SDK, and a <strong>CC-BY-SA 4.0 / Commercial</strong> reference curriculum library.
+        <strong>Lumina Player &amp; Lumina Sign &mdash; Bring your media to life, your way.</strong> Our runtime, sign-language interpreter, format specification, and 99-module educational sample library use a clean four-layer licensing model: an <strong>MIT-licensed open format</strong> with <strong>100% author ownership of user cartridges</strong>, a <strong>GNU AGPLv3 / Commercial</strong> engine and <strong>Lumina Sign</strong> SDK, and a <strong>CC-BY-SA 4.0 / Commercial</strong> reference curriculum library.
       </p>
     </div>
 
@@ -38,9 +38,9 @@ export function renderLicensingPage(): HTMLElement {
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
         <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 1.15rem;">
           <span style="font-size: 0.7rem; font-weight: 800; background: #f3e8ff; color: #6b21a8; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px;">AGPLv3 OR COMMERCIAL</span>
-          <h2 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 6px 0;">Engine, Player &amp; SDKs</h2>
+          <h2 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 6px 0;">Engine, Player, Sign &amp; SDKs</h2>
           <p style="font-size: 0.82rem; color: #475569; line-height: 1.5; margin: 0;">
-            Lumina Player, Gesture VM, <code>.astb</code> compiler, SWF runtime, WASM BIOS, BSL Avatar &amp; Host SPA. Free under AGPLv3; Track B licence for closed commercial embedding.
+            Lumina Player, <strong>Lumina Sign</strong> (BSL/Makaton/ASL), Gesture VM, <code>.astb</code> compiler, clean-room SWF/PICO-8/6502 runtimes, WASM BIOS &amp; Host SPA. Free under AGPLv3; Track B licence for closed commercial embedding.
           </p>
         </div>
 
@@ -62,7 +62,7 @@ export function renderLicensingPage(): HTMLElement {
 
         <div style="background: #ffffff; border: 1.5px solid #f59e0b; border-radius: 12px; padding: 1.15rem;">
           <span style="font-size: 0.7rem; font-weight: 800; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px;">CC-BY-SA 4.0 / COMMERCIAL</span>
-          <h2 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 6px 0;">91-Module Sample Pack</h2>
+          <h2 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 6px 0;">99-Module Sample Pack</h2>
           <p style="font-size: 0.82rem; color: #475569; line-height: 1.5; margin: 0;">
             The bundled St Joseph's sample curriculum cartridges (maps, 150-in-1 lab, phonics, STEM &amp; humanities) are CC-BY-SA 4.0 (with OGL v3.0 where applicable), or Track B Commercial.
           </p>
@@ -133,9 +133,9 @@ export function renderLicensingPage(): HTMLElement {
         </div>
         <div style="background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; padding: 1rem;">
           <div style="font-size: 0.72rem; font-weight: 800; color: #4ade80; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">Module 3 &bull; Standalone SDK</div>
-          <div style="font-size: 0.95rem; font-weight: 800; color: #ffffff; margin-bottom: 6px;">Procedural Sign-Language Avatar</div>
+          <div style="font-size: 0.95rem; font-weight: 800; color: #ffffff; margin-bottom: 6px;">Lumina Sign (BSL, Makaton &amp; ASL)</div>
           <p style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; margin: 0;">
-            Drop the zero-video, 60 FPS procedural BSL, Makaton, and ASL signing widget into public-sector portals, healthcare sites, transit displays, or third-party web apps with instant offline execution.
+            Drop the zero-video, 60 FPS procedural <strong>Lumina Sign</strong> interpreter into public-sector portals, healthcare sites, transit displays, or third-party web apps with instant offline execution and Document PiP.
           </p>
         </div>
       </div>
@@ -153,7 +153,7 @@ export function renderLicensingPage(): HTMLElement {
     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1.75rem; margin-bottom: 2.5rem;">
       <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 0 0 0.75rem 0;">Dual-Licensing Framework &amp; Upstream Licences</h2>
       <p style="font-size: 0.92rem; color: #334155; line-height: 1.6; margin: 0 0 1rem 0;">
-        The client-side Single Page Application, Lumina interactive cartridge player, binary bytecode compiler, and procedural sign-language runtime are dual-licensed (<code style="color: #0f172a;">AGPL-3.0-or-later OR Commercial-License</code>), while the <code style="color: #0f172a;">.ast</code> format specification &amp; starter templates are MIT-licensed and user-authored cartridges remain 100% owned by their authors:
+        The client-side Single Page Application, Lumina Player, <strong>Lumina Sign</strong>, and the binary bytecode compiler are dual-licensed (<code style="color: #0f172a;">AGPL-3.0-or-later OR Commercial-License</code>), while the <code style="color: #0f172a;">.ast</code> format specification &amp; starter templates are MIT-licensed and user-authored cartridges remain 100% owned by their authors:
       </p>
       <ul style="font-size: 0.88rem; color: #475569; line-height: 1.8; margin: 0; padding-left: 1.25rem;">
         <li>
@@ -170,7 +170,7 @@ export function renderLicensingPage(): HTMLElement {
           Creating, compiling, hosting, or playing your own <code style="color: #0f172a;">.ast</code>, <code style="color: #0f172a;">.svg</code>, or <code style="color: #0f172a;">.astb</code> media with Lumina Player does <em>not</em> place your content under AGPLv3. Authors and publishers retain full copyright and licensing control over their own cartridges.
         </li>
         <li>
-          <strong>Bundled 91-Module Sample Library (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" style="color: #0284c7; text-decoration: underline;">CC-BY-SA 4.0</a> OR Track B Commercial):</strong>
+          <strong>Bundled 99-Module Sample Library (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" style="color: #0284c7; text-decoration: underline;">CC-BY-SA 4.0</a> OR Track B Commercial):</strong>
           Original interactive modules in the bundled St Joseph's educational sample set are shared under Creative Commons Attribution-ShareAlike 4.0 International for open educational use, or available under Track B commercial terms for proprietary courseware redistribution.
         </li>
         <li>
@@ -197,16 +197,16 @@ export function renderLicensingPage(): HTMLElement {
       <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 0 0 0.75rem 0;">Legacy Format Conversion, User Rights &amp; Trademarks</h2>
       <ul style="font-size: 0.88rem; color: #475569; line-height: 1.75; margin: 0; padding-left: 1.25rem;">
         <li>
-          <strong>100% Local On-Device Conversion:</strong> The Flash (<code style="color: #0f172a;">.swf</code>) and syllabus import tools run entirely inside your browser using clean-room code. User-supplied files are never uploaded to, stored on, or redistributed by our servers.
+          <strong>100% Local On-Device Clean-Room Runtimes:</strong> The Flash (<code style="color: #0f172a;">.swf</code>), PICO-8 (<code style="color: #0f172a;">.p8</code>), BBC Micro / 6502 (<code style="color: #0f172a;">.ssd</code>/<code style="color: #0f172a;">.bas</code>), EPUB, and syllabus import tools run entirely inside your browser using clean-room code with zero bundled third-party ROMs or BIOS binaries. User-supplied files remain strictly local and are never uploaded to or redistributed by our servers.
         </li>
         <li>
-          <strong>User Content Responsibility:</strong> Teachers, schools, and learners are responsible for ensuring they own, authored, or hold the appropriate licence or permission to convert, update, or reuse any third-party <code style="color: #0f172a;">.swf</code> or curriculum file they load locally.
+          <strong>User Content Responsibility:</strong> Teachers, schools, and learners are responsible for ensuring they own, authored, or hold the appropriate licence or permission to convert, update, or reuse any third-party <code style="color: #0f172a;">.swf</code>, ROM, disc image, or curriculum file they load locally.
         </li>
         <li>
-          <strong>Sign Language Learning &amp; Training Aid:</strong> The procedural BSL, ASL, and Makaton-style signing avatar is an assistive educational and practice tool to help pupils and staff learn and reinforce signs. It is not an alternative to or replacement for a qualified human BSL/ASL interpreter, Deaf tutor, or accredited Makaton training.
+          <strong>Lumina Sign &mdash; Learning &amp; Training Aid:</strong> <strong>Lumina Sign</strong> (our procedural BSL, ASL, and Makaton-style signing interpreter) is an assistive educational and practice tool to help pupils and staff learn and reinforce signs. It is not an alternative to or replacement for a qualified human BSL/ASL interpreter, Deaf tutor, or accredited Makaton training.
         </li>
         <li>
-          <strong>Independent Tooling &amp; Trademark Notice:</strong> References to third-party formats, curricula, and communication systems are descriptive only. Adobe and Flash are trademarks of Adobe Inc.; Makaton is a registered trademark of The Makaton Charity; AQA, Edexcel, and OCR are trademarks of their respective awarding bodies. ${portalFullName} (WWWebucation / Lumina) is an independent dual-licensed project and is not affiliated with or endorsed by any of those organisations.
+          <strong>Independent Tooling &amp; Trademark Notice:</strong> References to third-party formats, hardware, curricula, and communication systems are descriptive only. Adobe and Flash are trademarks of Adobe Inc.; BBC and Acorn are trademarks of their respective owners; PICO-8 is a trademark of Lexaloffle Games; Makaton is a registered trademark of The Makaton Charity; AQA, Edexcel, and OCR are trademarks of their respective awarding bodies. ${portalFullName} (WWWebucation / Lumina Player / Lumina Sign) is an independent dual-licensed project and is not affiliated with or endorsed by any of those organisations.
         </li>
       </ul>
     </div>
