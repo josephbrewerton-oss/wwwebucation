@@ -704,7 +704,8 @@
     const explicitInputs = controls.filter((c) => c && c.source !== 'var');
     const internalVars = controls.filter((c) => c && c.source === 'var');
     const hasMixedControls = explicitInputs.length > 0 && internalVars.length > 0;
-    const startCollapsed = sceneTypeLower === 'app' || controls.length > 4;
+    const isHostedWorkbench = typeof document !== 'undefined' && Boolean(document.body && document.body.classList && document.body.classList.contains('ast-host-controls'));
+    const startCollapsed = isHostedWorkbench || sceneTypeLower === 'app' || controls.length > 4;
 
     const body = this._h('div', { className: startCollapsed ? 'cartridge-controls-body collapsed' : 'cartridge-controls-body' });
     const minBtn = this._h('button', {

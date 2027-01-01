@@ -28,7 +28,6 @@
   :navigation (
     :primaryLink (:label "Lumina Player" :path "media-player" :title "Launch Lumina Interactive Vector Player")
     :desktopMenus [
-      (:id "player" :label "Lumina Player" :path "media-player" :title "Launch Lumina Interactive Vector Player")
       (:id "engine" :label "Build & Lift" :groupIds ["engine"] :showDescriptions true :width 310 :align "left")
       (:id "learning" :label "Sample Site (Education)" :groupIds ["curriculum" "catholic"] :columnHeadings (:curriculum "Sample Set · UK Curriculum" :catholic "Sample Set · Faith Pack") :width 540 :align "center")
       (:id "admin" :label "Commercial & Governance" :groupIds ["school"] :width 270 :align "right")

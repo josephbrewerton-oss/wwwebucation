@@ -219,6 +219,12 @@ export function renderPlayerPage(): HTMLElement {
     diagnosticsBtn: container.querySelector<HTMLButtonElement>('#player-btn-diagnostics'),
     teacherToolsBtn: container.querySelector<HTMLButtonElement>('#player-btn-teacher-tools'),
     teacherToolsGroup: container.querySelector<HTMLDivElement>('#player-teacher-tools-group'),
+    moreToolsBtn: container.querySelector<HTMLButtonElement>('#player-btn-more-tools'),
+    moreToolsTray: container.querySelector<HTMLDivElement>('#player-more-tools-tray'),
+    stageMarkerBtn: container.querySelector<HTMLButtonElement>('#player-btn-stage-marker'),
+    stageStepBtn: container.querySelector<HTMLButtonElement>('#player-btn-stage-step'),
+    stageParamsBtn: container.querySelector<HTMLButtonElement>('#player-btn-stage-params'),
+    stageStudioBtn: container.querySelector<HTMLButtonElement>('#player-btn-stage-studio'),
     logCsvBtn: container.querySelector<HTMLButtonElement>('#player-btn-log-csv'),
     labSheetBtn: container.querySelector<HTMLButtonElement>('#player-btn-lab-sheet'),
     shareStateBtn: container.querySelector<HTMLButtonElement>('#player-btn-share-state'),
@@ -298,6 +304,13 @@ export function renderPlayerPage(): HTMLElement {
     if (next && state.activeDrawer) {
       state.activeDrawer = null;
       drawers.renderActiveDrawer();
+    }
+    if (next && dom.moreToolsTray && dom.moreToolsBtn) {
+      dom.moreToolsTray.hidden = true;
+      dom.moreToolsBtn.setAttribute('aria-expanded', 'false');
+      dom.moreToolsBtn.textContent = '⋯ More Tools ▾';
+      dom.moreToolsBtn.style.background = '#0f172a';
+      dom.moreToolsBtn.style.borderColor = '#475569';
     }
     if (dom.integrityReadoutEl && next) {
       dom.integrityReadoutEl.style.display = 'none';
@@ -424,6 +437,13 @@ export function renderPlayerPage(): HTMLElement {
   const mobileToolsBtn = container.querySelector<HTMLButtonElement>('#player-btn-mobile-tools');
   function setMobileToolsOpen(open: boolean) {
     if (dom.stageShell) dom.stageShell.classList.toggle('is-mobile-tools-open', open);
+    if (!open && dom.moreToolsTray && dom.moreToolsBtn) {
+      dom.moreToolsTray.hidden = true;
+      dom.moreToolsBtn.setAttribute('aria-expanded', 'false');
+      dom.moreToolsBtn.textContent = '⋯ More Tools ▾';
+      dom.moreToolsBtn.style.background = '#0f172a';
+      dom.moreToolsBtn.style.borderColor = '#475569';
+    }
     if (mobileToolsBtn) {
       mobileToolsBtn.setAttribute('aria-expanded', String(open));
       mobileToolsBtn.textContent = open ? '🧰 Tools ▴' : '🧰 Tools ▾';
@@ -483,7 +503,10 @@ export function renderPlayerPage(): HTMLElement {
     recordRecentPreset(safePresetId);
     const item = getPresetMeta(safePresetId);
     if (dom.titleEl) dom.titleEl.textContent = item.label;
-    if (dom.stageBadgeEl) dom.stageBadgeEl.textContent = item.stage;
+    if (dom.stageBadgeEl) {
+      dom.stageBadgeEl.textContent = item.stage;
+      dom.stageBadgeEl.title = item.stage;
+    }
     if (dom.typeBadgeEl) dom.typeBadgeEl.textContent = item.type || 'Sim';
     updateHostIntegrityBadge(safePresetId, null);
     if (dom.select) {
@@ -1028,13 +1051,43 @@ export function renderPlayerPage(): HTMLElement {
     drawers.renderActiveDrawer();
   });
 
+  dom.moreToolsBtn?.addEventListener('click', () => {
+    if (!dom.moreToolsTray || !dom.moreToolsBtn) return;
+    const willOpen = dom.moreToolsTray.hidden;
+    dom.moreToolsTray.hidden = !willOpen;
+    dom.moreToolsBtn.setAttribute('aria-expanded', String(willOpen));
+    dom.moreToolsBtn.style.background = willOpen ? '#1e293b' : '#0f172a';
+    dom.moreToolsBtn.style.borderColor = willOpen ? '#38bdf8' : '#475569';
+    dom.moreToolsBtn.textContent = willOpen ? '⋯ More Tools ▴' : '⋯ More Tools ▾';
+  });
+
+  dom.stageParamsBtn?.addEventListener('click', () => {
+    transport.postToPlayer({ type: 'TOGGLE_PARAMS_OVERLAY' });
+    transport.focusPlayerStage();
+  });
+
+  dom.stageMarkerBtn?.addEventListener('click', () => {
+    transport.postToPlayer({ type: 'TOGGLE_PEN' });
+    transport.focusPlayerStage();
+  });
+
+  dom.stageStepBtn?.addEventListener('click', () => {
+    transport.postToPlayer({ type: 'TOGGLE_STEP_MODE' });
+    transport.focusPlayerStage();
+  });
+
+  dom.stageStudioBtn?.addEventListener('click', () => {
+    transport.postToPlayer({ type: 'TOGGLE_STUDIO_PANEL' });
+    transport.focusPlayerStage();
+  });
+
   dom.teacherToolsBtn?.addEventListener('click', () => {
     if (!dom.teacherToolsGroup || !dom.teacherToolsBtn) return;
     const isOpen = dom.teacherToolsGroup.style.display === 'inline-flex';
     dom.teacherToolsGroup.style.display = isOpen ? 'none' : 'inline-flex';
     dom.teacherToolsBtn.setAttribute('aria-expanded', String(!isOpen));
     dom.teacherToolsBtn.style.background = isOpen ? '#0f172a' : '#1e293b';
-    dom.teacherToolsBtn.style.color = isOpen ? '#94a3b8' : '#f8fafc';
+    dom.teacherToolsBtn.style.color = isOpen ? '#cbd5e1' : '#f8fafc';
     dom.teacherToolsBtn.textContent = isOpen ? '🧰 Teacher Tools ▾' : '🧰 Teacher Tools ▴';
   });
 

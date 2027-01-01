@@ -179,13 +179,25 @@ main {
   flex: 1 1 0%;
   position: relative;
   display: flex;
-  align-items: center;
+  flex-direction: row;
+  align-items: stretch;
   justify-content: center;
   background: radial-gradient(circle at center, rgba(30, 41, 59, 0.6) 0%, var(--bg) 100%);
   overflow: hidden;
   min-height: 0;
   min-width: 0;
   width: 100%;
+}
+
+.stage-canvas-frame {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
 }
 
 #ast-backdrop-video {
@@ -964,8 +976,35 @@ header,
     overflow-y: auto !important;
   }
   .cartridge-controls-overlay {
+    position: absolute !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 8px !important;
+    top: auto !important;
+    width: auto !important;
     max-width: calc(100vw - 16px) !important;
-    max-height: 44dvh !important;
+    height: auto !important;
+    max-height: 46dvh !important;
+    border: 1px solid rgba(56, 189, 248, 0.4) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52) !important;
+  }
+  body.ast-host-controls .cartridge-controls-overlay.is-collapsed {
+    display: none !important;
+  }
+  .cartridge-controls-overlay.is-collapsed {
+    left: auto !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+  .cartridge-controls-overlay.is-collapsed .cartridge-controls-header {
+    flex-direction: row !important;
+    padding: 5px 10px !important;
+    gap: 6px !important;
+  }
+  .cartridge-controls-overlay.is-collapsed .cartridge-controls-title {
+    writing-mode: horizontal-tb !important;
+    transform: none !important;
   }
   .btn-restore-menu {
     top: calc(10px + env(safe-area-inset-top, 0px));
@@ -1399,6 +1438,30 @@ body.ast-host-controls #btn-header-play {
   display: none !important;
 }
 
+/* Hosted inside Lumina workbench (/media-player): eliminate redundant inner header row while keeping Studio popover accessible via postMessage */
+body.ast-host-controls > header {
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  border-bottom: none;
+  overflow: visible;
+  position: relative;
+  z-index: 70;
+}
+
+body.ast-host-controls > header .header-left,
+body.ast-host-controls > header .header-actions > :not(.studio-panel-container),
+body.ast-host-controls > header .btn-studio-toggle {
+  display: none !important;
+}
+
+body.ast-host-controls .studio-control-panel {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 90;
+}
+
 /* ============================================================================
    STRICT CHROMELESS COMMERCIAL EMBED MODE (?embed=1 / ?chromeless=1)
    Strips all portal/educational chrome down to the pure interactive SVG stage.
@@ -1426,9 +1489,11 @@ body.ast-chromeless-mode #whiteboard-toolbar {
 
 body.ast-chromeless-mode:not(.ast-embed-controls) #ast-param-dock,
 body.ast-chromeless-mode:not(.ast-embed-controls) .ast-param-dock,
+body.ast-chromeless-mode:not(.ast-embed-controls) #cartridge-controls-overlay,
 body.ast-hide-controls #camera-controls-bar,
 body.ast-hide-controls #ast-param-dock,
-body.ast-hide-controls .ast-param-dock {
+body.ast-hide-controls .ast-param-dock,
+body.ast-hide-controls #cartridge-controls-overlay {
   display: none !important;
 }
 
@@ -1647,27 +1712,29 @@ body.ast-reduced-motion *::after {
 }
 
 /* ==========================================================================
-   Fantasy Console / Lisp Machine AST Control Projection Overlay
+   Fantasy Console / Lisp Machine AST Control Projection Rail
+   Docked cleanly outside #stage-canvas-frame so it never overlaps canvas HUDs
    ========================================================================== */
 .cartridge-controls-overlay {
-  position: absolute;
-  top: clamp(58px, 11.5%, 76px);
-  right: 12px;
-  max-width: min(270px, calc(100% - 24px));
-  width: calc(100% - 24px);
-  max-height: calc(100% - 136px);
-  background: rgba(15, 23, 42, 0.88);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  border-radius: 10px;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  position: relative;
+  top: auto;
+  right: auto;
+  flex: 0 0 264px;
+  width: 264px;
+  max-width: 264px;
+  height: 100%;
+  max-height: 100%;
+  background: rgba(11, 17, 32, 0.96);
+  border: none;
+  border-left: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 0;
+  box-shadow: -6px 0 20px rgba(0, 0, 0, 0.32);
   z-index: 45;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   user-select: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: width 0.18s ease, flex-basis 0.18s ease;
 }
 
 .cartridge-controls-overlay.hidden {
@@ -1675,14 +1742,35 @@ body.ast-reduced-motion *::after {
 }
 
 .cartridge-controls-overlay.is-collapsed {
-  width: auto;
-  max-width: none;
+  flex: 0 0 36px;
+  width: 36px;
+  max-width: 36px;
+  background: rgba(11, 17, 32, 0.94);
+  border-left: 1px solid rgba(51, 65, 85, 0.85);
+  box-shadow: none;
 }
 
 .cartridge-controls-overlay.is-collapsed .cartridge-controls-header {
-  padding: 5px 9px;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  padding: 12px 4px;
   border-bottom: none;
-  gap: 6px;
+  gap: 10px;
+  background: transparent;
+}
+
+.cartridge-controls-overlay.is-collapsed .cartridge-controls-title {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  gap: 4px;
+}
+
+.cartridge-controls-overlay.is-collapsed .cartridge-controls-chip {
+  padding: 5px 3px;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
 }
 
 .cartridge-controls-overlay.is-collapsed .cartridge-controls-name {

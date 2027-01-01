@@ -95,6 +95,12 @@ export interface PlayerDomRefs {
   diagnosticsBtn: HTMLButtonElement | null;
   teacherToolsBtn: HTMLButtonElement | null;
   teacherToolsGroup: HTMLDivElement | null;
+  moreToolsBtn: HTMLButtonElement | null;
+  moreToolsTray: HTMLDivElement | null;
+  stageMarkerBtn: HTMLButtonElement | null;
+  stageStepBtn: HTMLButtonElement | null;
+  stageParamsBtn: HTMLButtonElement | null;
+  stageStudioBtn: HTMLButtonElement | null;
   logCsvBtn: HTMLButtonElement | null;
   labSheetBtn: HTMLButtonElement | null;
   shareStateBtn: HTMLButtonElement | null;

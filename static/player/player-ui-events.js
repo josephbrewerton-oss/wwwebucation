@@ -733,6 +733,20 @@
       } else if (data.type === 'OPEN_STUDIO') {
         const requestedTab = typeof data.tab === 'string' ? data.tab : 'ast';
         this.openDevStudio(requestedTab, { openSaveAs: Boolean(data.openSaveAs) });
+      } else if (data.type === 'TOGGLE_STEP_MODE') {
+        this.toggleStepMode();
+      } else if (data.type === 'TOGGLE_STUDIO_PANEL') {
+        if (typeof this.toggleStudioPanel === 'function') {
+          this.toggleStudioPanel();
+        }
+      } else if (data.type === 'TOGGLE_PARAMS_OVERLAY') {
+        const overlay = document.getElementById('cartridge-controls-overlay');
+        if (overlay && !overlay.classList.contains('hidden')) {
+          const minBtn = overlay.querySelector('.cartridge-controls-min-btn');
+          if (minBtn) minBtn.click();
+        } else {
+          this.showToast('⚡ This activity has no extra parameter sliders.');
+        }
       } else if (data.type === 'SET_VISUAL_STAGE_MODE') {
         if (typeof this.setVisualStageMode === 'function') {
           this.setVisualStageMode(Boolean(data.enabled));

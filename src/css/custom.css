@@ -722,9 +722,12 @@ html[data-high-contrast="true"][data-theme='dark'] #shell-brand-powered-by {
 #nav-btn-access-bar {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   border-radius: 6px;
-  padding: 0.35rem 0.6rem;
+  padding: 0.35rem 0.65rem;
+  min-height: 32px;
+  line-height: 1.2;
+  box-sizing: border-box;
   font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
@@ -734,6 +737,14 @@ html[data-high-contrast="true"][data-theme='dark'] #shell-brand-powered-by {
   color: #0f172a;
   border: 1px solid #cbd5e1;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.shell-nav-action-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.2;
+  min-height: 32px;
+  box-sizing: border-box;
 }
 
 #nav-btn-access-bar:hover {
@@ -815,6 +826,7 @@ body.lumina-stage-only-mode #persistent-footer,
 body.lumina-stage-only-mode #player-breadcrumbs-row,
 body.lumina-stage-only-mode #player-toolbar-row-1,
 body.lumina-stage-only-mode #player-toolbar-row-2,
+body.lumina-stage-only-mode #player-more-tools-tray,
 body.lumina-stage-only-mode #player-integrity-readout,
 body.lumina-stage-only-mode #player-drawer-mount-point,
 body.lumina-stage-only-mode #player-swf-distiller-strip,
@@ -1637,11 +1649,140 @@ body {
   overscroll-behavior: contain;
 }
 
+.ast-media-player-container.is-stage-open #player-breadcrumbs-row {
+  margin-bottom: 0.65rem !important;
+}
+
+.ast-media-player-container.is-stage-open .player-breadcrumb-actions {
+  display: none !important;
+}
+
+.lumina-toolbar-row-1 {
+  padding: 9px 16px;
+  background: linear-gradient(90deg, var(--lumina-surface, #0f172a) 0%, var(--lumina-surface-2, #1e293b) 100%);
+  border-bottom: 1px solid var(--lumina-border-strong, #334155);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 52px;
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+
+.player-row-1-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.lumina-title-stack {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.player-primary-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.lumina-toolbar-row-2 {
+  padding: 7px 16px;
+  background: #0b1120;
+  border-bottom: 1px solid #1e293b;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+}
+
+.player-row-2-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.player-row-2-tools-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.lumina-more-tools-tray {
+  padding: 9px 16px;
+  background: #07101f;
+  border-bottom: 1px solid #1e293b;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  box-sizing: border-box;
+}
+
+.lumina-more-tools-tray[hidden] {
+  display: none !important;
+}
+
+.lumina-more-tools-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lumina-more-tools-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+.lumina-tray-btn {
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  min-height: 30px;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.lumina-tray-btn:hover {
+  background: #273549;
+  border-color: #64748b;
+}
+
 .lumina-stage-meta {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   font-size: 0.7rem;
   font-weight: 700;
   color: var(--lumina-text-muted);
@@ -1653,11 +1794,32 @@ body {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.lumina-stage-eyebrow-text {
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .lumina-stage-sep {
   color: #475569;
   user-select: none;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1120px) and (min-width: 769px) {
+  .lumina-toolbar-row-1 {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .player-row-1-left {
+    flex: 1 1 100%;
+  }
 }
 
 /* Pillar 2 (BSL Avatar): align floating viewport to shared BSL tokens */

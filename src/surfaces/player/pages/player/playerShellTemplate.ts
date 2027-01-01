@@ -100,27 +100,27 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
 
     <!-- Main Interactive Stage Frame (Mounted on demand when a lab is launched or deep-linked) -->
     <div id="player-stage-shell" style="display:${isStageOpen ? 'block' : 'none'};">
-      <!-- Stage Toolbar: Row 1 (Header & Primary Simulation Controls) -->
-      <div id="player-toolbar-row-1" style="padding:10px 18px; background:linear-gradient(90deg, var(--lumina-surface, #0f172a) 0%, var(--lumina-surface-2, #1e293b) 100%); border-bottom:1px solid var(--lumina-border-strong, #334155); display:flex; justify-content:space-between; align-items:center; min-height:48px; box-sizing:border-box; flex-wrap:wrap; gap:8px;">
-        <div class="player-row-1-left" style="display:flex; align-items:center; gap:10px; min-width:0;">
+      <!-- Stage Toolbar: Row 1 (Navigation, Non-Clipping Eyebrow & Title, Primary Transport) -->
+      <div id="player-toolbar-row-1" class="lumina-toolbar-row-1">
+        <div class="player-row-1-left">
           <button
             type="button"
             id="player-btn-back-to-grid"
             title="Close activity and return to the Interactive Labs grid"
-            style="padding:5px 11px; border-radius:7px; background:var(--lumina-surface, #0f172a); color:#e2e8f0; border:1px solid #475569; font-size:0.76rem; font-weight:800; cursor:pointer; white-space:nowrap; flex-shrink:0; min-height:28px;">
+            style="padding:5px 11px; border-radius:7px; background:var(--lumina-surface, #0f172a); color:#e2e8f0; border:1px solid #475569; font-size:0.76rem; font-weight:800; cursor:pointer; white-space:nowrap; flex-shrink:0; min-height:30px;">
             &larr; All Labs
           </button>
-          <div style="min-width:0;">
+          <div class="lumina-title-stack">
             <div class="player-header-badges lumina-stage-meta">
               <span class="lumina-stage-brand" title="Running on the Lumina Interactive Vector Cartridge Player">
                 Lumina
               </span>
               <span class="lumina-stage-sep" aria-hidden="true">&middot;</span>
-              <span id="player-active-stage-badge" style="color:#e2e8f0; white-space:nowrap;">
+              <span id="player-active-stage-badge" class="lumina-stage-eyebrow-text" title="${safeStage}">
                 ${safeStage}
               </span>
               <span class="lumina-stage-sep" aria-hidden="true">&middot;</span>
-              <span id="player-active-type-badge" style="color:var(--lumina-accent, #38bdf8); font-family:var(--stj-font-mono, monospace); white-space:nowrap;">
+              <span id="player-active-type-badge" style="color:var(--lumina-accent, #38bdf8); font-family:var(--stj-font-mono, monospace); white-space:nowrap; flex-shrink:0;">
                 ${safeType}
               </span>
               <span class="lumina-stage-sep" aria-hidden="true">&middot;</span>
@@ -128,39 +128,39 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
                 type="button"
                 id="player-integrity-badge"
                 title="${escapeHtml(initialSealTitle)}"
-                style="font-size:0.68rem; font-weight:700; padding:1px 7px; border-radius:4px; background:${initialRecord ? 'rgba(16,185,129,0.14)' : 'rgba(148,163,184,0.14)'}; color:${initialRecord ? '#34d399' : '#cbd5e1'}; border:1px solid ${initialRecord ? 'rgba(16,185,129,0.4)' : 'rgba(148,163,184,0.35)'}; font-family:var(--stj-font-mono, monospace); white-space:nowrap; cursor:pointer; line-height:1.3; min-height:22px;">
+                style="font-size:0.68rem; font-weight:700; padding:1px 7px; border-radius:4px; background:${initialRecord ? 'rgba(16,185,129,0.14)' : 'rgba(148,163,184,0.14)'}; color:${initialRecord ? '#34d399' : '#cbd5e1'}; border:1px solid ${initialRecord ? 'rgba(16,185,129,0.4)' : 'rgba(148,163,184,0.35)'}; font-family:var(--stj-font-mono, monospace); white-space:nowrap; cursor:pointer; line-height:1.3; min-height:22px; flex-shrink:0; max-width:230px; overflow:hidden; text-overflow:ellipsis;">
                 ${escapeHtml(initialSealLabel)}
               </button>
             </div>
-            <h2 id="player-active-title" style="font-size:1.08rem; font-weight:800; color:var(--lumina-text, #f8fafc); margin:2px 0 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            <h2 id="player-active-title" style="font-size:1.05rem; font-weight:800; color:var(--lumina-text, #f8fafc); margin:2px 0 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
               ${safeLabel}
             </h2>
           </div>
         </div>
 
-        <!-- Primary Execution Actions (Locked Dimensions to Eliminate Any Layout Shift) -->
-        <div class="player-primary-actions" style="display:flex; align-items:center; gap:8px; flex-shrink:0; flex-wrap:wrap;">
-          <button type="button" id="player-btn-play" style="padding:5px 14px; border-radius:6px; background:#16a34a; color:#ffffff; border:1px solid #22c55e; font-size:0.78rem; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; min-height:28px;" title="Play / Pause activity (Spacebar)">
+        <!-- Primary Execution Actions (Single-Line Desktop Transport) -->
+        <div class="player-primary-actions">
+          <button type="button" id="player-btn-play" style="padding:5px 13px; border-radius:6px; background:#16a34a; color:#ffffff; border:1px solid #22c55e; font-size:0.78rem; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; min-height:30px; flex-shrink:0;" title="Play / Pause activity (Spacebar)">
             <span id="player-play-icon">▶</span>
             <span id="player-play-text">Play</span>
           </button>
-          <button type="button" id="player-btn-reset" style="padding:5px 12px; border-radius:6px; background:#1e293b; color:#cbd5e1; border:1px solid #334155; font-size:0.78rem; font-weight:700; cursor:pointer; min-height:28px;" title="Reset activity to starting position">
+          <button type="button" id="player-btn-reset" style="padding:5px 11px; border-radius:6px; background:#1e293b; color:#cbd5e1; border:1px solid #334155; font-size:0.78rem; font-weight:700; cursor:pointer; min-height:30px; white-space:nowrap; flex-shrink:0;" title="Reset activity to starting position">
             ↺ Reset
           </button>
-          <button type="button" id="player-btn-mute" style="padding:5px 12px; border-radius:6px; background:${isMuted ? '#451a03' : '#1e293b'}; color:#ffffff; border:1px solid ${isMuted ? '#d97706' : '#334155'}; font-size:0.78rem; font-weight:700; cursor:pointer; min-height:28px; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;" title="Mute / Unmute simulation audio and voice narration (M)">
+          <button type="button" id="player-btn-mute" style="padding:5px 11px; border-radius:6px; background:${isMuted ? '#451a03' : '#1e293b'}; color:#ffffff; border:1px solid ${isMuted ? '#d97706' : '#334155'}; font-size:0.78rem; font-weight:700; cursor:pointer; min-height:30px; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; flex-shrink:0;" title="Mute / Unmute simulation audio and voice narration (M)">
             <span id="player-mute-icon">${isMuted ? '🔇' : '🔊'}</span>
             <span id="player-mute-text">${isMuted ? 'Muted' : 'Audio ON'}</span>
           </button>
-          <button type="button" id="player-btn-bsl" style="padding:5px 12px; border-radius:6px; background:${bslActive ? '#0284c7' : '#1e293b'}; color:#ffffff; border:1px solid ${bslActive ? '#38bdf8' : '#334155'}; font-size:0.78rem; font-weight:700; cursor:pointer; width:142px; text-align:center; flex-shrink:0; min-height:28px;" title="Toggle British Sign Language In-Vision Interpreter (Shift+B)">
+          <button type="button" id="player-btn-bsl" style="padding:5px 11px; border-radius:6px; background:${bslActive ? '#0284c7' : '#1e293b'}; color:#ffffff; border:1px solid ${bslActive ? '#38bdf8' : '#334155'}; font-size:0.78rem; font-weight:700; cursor:pointer; min-width:128px; text-align:center; flex-shrink:0; min-height:30px; white-space:nowrap;" title="Toggle British Sign Language In-Vision Interpreter (Shift+B)">
             🖐️ BSL Signing: ${bslActive ? 'ON' : 'OFF'}
           </button>
-          <button type="button" id="player-btn-stage-only" aria-pressed="false" style="padding:5px 12px; border-radius:6px; background:#1e293b; color:#e2e8f0; border:1px solid #38bdf8; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap; min-height:28px;" title="No-Menu Stage Only mode — hide all menus and expand the stage (Shift+H)">
+          <button type="button" id="player-btn-stage-only" aria-pressed="false" style="padding:5px 11px; border-radius:6px; background:#1e293b; color:#e2e8f0; border:1px solid #38bdf8; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap; min-height:30px; flex-shrink:0;" title="No-Menu Stage Only mode — hide all menus and expand the stage (Shift+H)">
             ▭ Stage Only
           </button>
-          <button type="button" id="player-btn-fullscreen" style="padding:5px 12px; border-radius:6px; background:#0284c7; color:#ffffff; border:none; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap; min-height:28px;" title="Toggle Fullscreen">
+          <button type="button" id="player-btn-fullscreen" style="padding:5px 11px; border-radius:6px; background:#0284c7; color:#ffffff; border:none; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap; min-height:30px; flex-shrink:0;" title="Toggle Fullscreen">
             ⛶ Fullscreen
           </button>
-          <button type="button" id="player-btn-mobile-tools" class="player-mobile-tools-btn" aria-expanded="false" aria-controls="player-toolbar-row-2" style="padding:5px 11px; border-radius:6px; background:#1e293b; color:#e2e8f0; border:1px solid #475569; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap; min-height:28px;" title="Show or hide activity switcher, Nano tutor, Lab Controls, and export tools">
+          <button type="button" id="player-btn-mobile-tools" class="player-mobile-tools-btn" aria-expanded="false" aria-controls="player-toolbar-row-2" style="padding:5px 11px; border-radius:6px; background:#1e293b; color:#e2e8f0; border:1px solid #475569; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap; min-height:30px; flex-shrink:0;" title="Show or hide activity switcher, Nano tutor, Lab Controls, and export tools">
             🧰 Tools ▾
           </button>
         </div>
@@ -172,63 +172,88 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
         <button type="button" id="player-integrity-readout-close" style="background:transparent; border:1px solid #334155; color:#94a3b8; border-radius:4px; padding:1px 7px; font-size:0.7rem; cursor:pointer;">Close &times;</button>
       </div>
 
-      <!-- Stage Toolbar: Row 2 (Activity Selector, Pupil Study Tools & Collapsible Teacher Tools) -->
-      <div id="player-toolbar-row-2" style="padding:8px 18px; background:#0b1120; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:42px; box-sizing:border-box; overflow-x:auto; flex-wrap:wrap;">
-        <div class="player-row-2-select-wrap" style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0;">
+      <!-- Stage Toolbar: Row 2 (Activity Selector, Primary Lab Actions & Overflow Drawer Toggle) -->
+      <div id="player-toolbar-row-2" class="lumina-toolbar-row-2">
+        <div class="player-row-2-select-wrap">
           <label for="player-sim-selector" style="font-size:0.76rem; font-weight:800; color:#94a3b8; white-space:nowrap;">
             📚 Activity:
           </label>
-          <select id="player-sim-selector" style="padding:4px 10px; border-radius:6px; background:#0f172a; color:#ffffff; border:1px solid #0284c7; font-size:0.8rem; font-weight:700; cursor:pointer; outline:none; max-width:280px;"></select>
+          <select id="player-sim-selector" style="padding:5px 10px; border-radius:6px; background:#0f172a; color:#ffffff; border:1px solid #0284c7; font-size:0.8rem; font-weight:700; cursor:pointer; outline:none; max-width:290px; min-width:0;"></select>
         </div>
 
-        <div class="player-row-2-tools-wrap" style="display:inline-flex; align-items:center; gap:8px; flex-shrink:0; flex-wrap:wrap;">
-          <button type="button" id="player-btn-ai-tutor" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#c084fc; border:1px solid #9333ea; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Ask your on-device study tutor for hints, worked steps, and explanations">
-            🤖 Ask Nano
-          </button>
-
-          <button type="button" id="player-btn-lab-drawer" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Adjust activity sliders, values, and experiment controls">
+        <div class="player-row-2-tools-wrap">
+          <button type="button" id="player-btn-lab-drawer" style="padding:5px 11px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; min-height:30px;" title="Adjust activity sliders, values, and experiment controls">
             🎛️ Lab Controls
           </button>
 
-          <button type="button" id="player-btn-remix-code" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#86efac; border:1px solid #16a34a; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Open Code &amp; Remix Studio: inspect SVG shapes, edit AST/SlideScript, auto-match IDs, and Save As a new file">
+          <button type="button" id="player-btn-ai-tutor" style="padding:5px 11px; border-radius:6px; background:#1e293b; color:#c084fc; border:1px solid #9333ea; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; min-height:30px;" title="Ask your on-device study tutor for hints, worked steps, and explanations">
+            🤖 Ask Nano
+          </button>
+
+          <button type="button" id="player-btn-more-tools" aria-expanded="false" aria-controls="player-more-tools-tray" style="padding:5px 11px; border-radius:6px; background:#0f172a; color:#e2e8f0; border:1px solid #475569; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; min-height:30px;" title="Open authoring, stage tools, export, and teacher tools">
+            ⋯ More Tools ▾
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Secondary & Authoring Tools Tray (keeps default desktop chrome strictly 2 tiers) -->
+      <div id="player-more-tools-tray" class="lumina-more-tools-tray" hidden>
+        <div class="lumina-more-tools-group">
+          <span class="lumina-more-tools-label">Stage</span>
+          <button type="button" id="player-btn-stage-params" class="lumina-tray-btn" title="Expand or collapse the cartridge Parameters inspector rail">
+            ⚡ Parameters
+          </button>
+          <button type="button" id="player-btn-stage-marker" class="lumina-tray-btn" title="Toggle Smartboard Whiteboard Pen &amp; Marker (W)">
+            🖊️ Marker
+          </button>
+          <button type="button" id="player-btn-stage-step" class="lumina-tray-btn" title="Toggle Clicker / Step-by-Step Lesson Mode (S)">
+            👣 Step Mode
+          </button>
+          <button type="button" id="player-btn-stage-studio" class="lumina-tray-btn" title="Toggle Studio &amp; Broadcast Controls (OBS, P2P Mesh, Inspector, Export)">
+            🎛️ Studio Tools
+          </button>
+        </div>
+
+        <div class="lumina-more-tools-group">
+          <span class="lumina-more-tools-label">Author &amp; Export</span>
+          <button type="button" id="player-btn-remix-code" class="lumina-tray-btn" style="color:#86efac; border-color:#16a34a;" title="Open Code &amp; Remix Studio: inspect SVG shapes, edit AST/SlideScript, auto-match IDs, and Save As a new file">
             💻 Remix &amp; Code
           </button>
-
-          <button type="button" id="player-btn-film-studio" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Open Film Overlay Studio: stamp synchronized pure-SVG callouts, subtitles/BSL cues &amp; quiz checkpoints onto MP4/WebM video">
+          <button type="button" id="player-btn-film-studio" class="lumina-tray-btn" style="color:#38bdf8; border-color:#0284c7;" title="Open Film Overlay Studio: stamp synchronized pure-SVG callouts, subtitles/BSL cues &amp; quiz checkpoints onto MP4/WebM video">
             🎬 Film Studio
           </button>
-
-          <button type="button" id="player-btn-log-csv" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Save your lab results table to your local Jotter • Shift+Click to download as CSV">
+          <button type="button" id="player-btn-log-csv" class="lumina-tray-btn" style="color:#38bdf8; border-color:#0284c7;" title="Save your lab results table to your local Jotter • Shift+Click to download as CSV">
             📊 Save Results to Jotter
           </button>
-
-          <button type="button" id="player-btn-lab-sheet" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#fde68a; border:1px solid #d97706; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Generate an offline A4 Lab Sheet, Wiring Manual &amp; Answer Key from AST source and print or save as PDF">
+          <button type="button" id="player-btn-lab-sheet" class="lumina-tray-btn" style="color:#fde68a; border-color:#d97706;" title="Generate an offline A4 Lab Sheet, Wiring Manual &amp; Answer Key from AST source and print or save as PDF">
             📄 Lab Sheet / PDF
           </button>
-
-          <button type="button" id="player-btn-share-state" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#7dd3fc; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Share this exact board position or lab setup via compact URL hash and offline QR code">
-            Share State
+          <button type="button" id="player-btn-share-state" class="lumina-tray-btn" style="color:#7dd3fc; border-color:#0284c7;" title="Share this exact board position or lab setup via compact URL hash and offline QR code">
+            🔗 Share State
           </button>
+        </div>
 
-          <button type="button" id="player-btn-teacher-tools" aria-expanded="false" style="padding:4px 10px; border-radius:6px; background:#0f172a; color:#94a3b8; border:1px solid #334155; font-size:0.74rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Show or hide teacher &amp; technical authoring tools">
+        <div class="lumina-more-tools-group">
+          <span class="lumina-more-tools-label">Teacher</span>
+          <button type="button" id="player-btn-teacher-tools" aria-expanded="false" class="lumina-tray-btn" style="background:#0f172a; color:#cbd5e1; border-color:#334155;" title="Show or hide teacher &amp; technical authoring tools">
             🧰 Teacher Tools ▾
           </button>
 
-          <div id="player-teacher-tools-group" style="display:none; align-items:center; gap:8px; flex-wrap:wrap; padding-left:6px; border-left:1px solid #334155;">
-            <button type="button" id="player-btn-open" aria-expanded="false" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Import any teaching object (.astbs, .astb, .ast, .svg, EPUB .epub, BBC Micro .ssd/.dsd/.bas, Video .mp4/.webm, Flash .swf, PICO-8 .p8/.p8.png, or .json) — auto-detected offline">
+          <div id="player-teacher-tools-group" style="display:none; align-items:center; gap:6px; flex-wrap:wrap; padding-left:6px; border-left:1px solid #334155;">
+            <button type="button" id="player-btn-open" aria-expanded="false" class="lumina-tray-btn" style="color:#38bdf8; border-color:#0284c7;" title="Import any teaching object (.astbs, .astb, .ast, .svg, EPUB .epub, BBC Micro .ssd/.dsd/.bas, Video .mp4/.webm, Flash .swf, PICO-8 .p8/.p8.png, or .json) — auto-detected offline">
               📥 Import Any Lab
             </button>
             <input type="file" id="media-player-file-input" accept=".astbs,.astb,.ast,.ast.svg,.svg,.epub,.ssd,.dsd,.bas,.bbc,.mp4,.webm,.swf,.p8,.p8.png,.png,.json" multiple style="display:none;" />
 
-            <button type="button" id="player-btn-embed" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#34d399; border:1px solid #059669; font-size:0.76rem; font-weight:700; cursor:pointer; white-space:nowrap;" title="Get Responsive LMS Embed Snippet (Canvas, Moodle, Google Classroom)">
+            <button type="button" id="player-btn-embed" class="lumina-tray-btn" style="color:#34d399; border-color:#059669;" title="Get Responsive LMS Embed Snippet (Canvas, Moodle, Google Classroom)">
               🔗 Embed in Class
             </button>
 
-            <button type="button" id="player-btn-export-airgap" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#fde047; border:1px solid #ca8a04; font-size:0.76rem; font-weight:700; cursor:pointer; white-space:nowrap;" title="Save a standalone single-file HTML lesson that runs completely offline">
+            <button type="button" id="player-btn-export-airgap" class="lumina-tray-btn" style="color:#fde047; border-color:#ca8a04;" title="Save a standalone single-file HTML lesson that runs completely offline">
               💾 Offline HTML
             </button>
 
-            <button type="button" id="player-btn-diagnostics" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#4ade80; border:1px solid #16a34a; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Inspect Engine Telemetry, FPS, 16.6ms Budget &amp; Vector HUD">
+            <button type="button" id="player-btn-diagnostics" class="lumina-tray-btn" style="color:#4ade80; border-color:#16a34a;" title="Inspect Engine Telemetry, FPS, 16.6ms Budget &amp; Vector HUD">
               ⚡ Diagnostics
             </button>
           </div>

@@ -1032,7 +1032,7 @@ export class PersistentAppShellElement extends HTMLElement {
         <header id="persistent-header-group">
           <!-- Main Navigation Bar (53px inner + 1px border = 54px exact match with .critical-nav) -->
           <nav id="persistent-site-navbar" role="navigation" aria-label="Main Navigation" style="background:var(--stj-canvas, #ffffff); border-bottom:1px solid var(--stj-border, #e2e8f0); width:100%;">
-            <div class="shell-nav-inner" style="max-width:1360px; margin:0 auto; padding:0 1rem; height:53px; min-height:53px; max-height:53px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; gap:0.5rem;">
+            <div class="shell-nav-inner" style="max-width:1360px; margin:0 auto; padding:0 1rem; height:53px; min-height:53px; max-height:53px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; gap:0.75rem;">
               
               <!-- Brand -->
               <div class="shell-brand-wrap" style="display:flex; align-items:center; gap:0.75rem; min-width:0; flex:0 1 auto;">
@@ -1046,7 +1046,7 @@ export class PersistentAppShellElement extends HTMLElement {
               </div>
 
               <!-- Desktop Navigation Links (100% Manifest-Driven from site-config.ast / .json) -->
-              <div id="desktop-nav-items" class="desktop-nav-items" style="display:flex; align-items:center; gap:0.25rem;"></div>
+              <div id="desktop-nav-items" class="desktop-nav-items" style="display:flex; align-items:center; gap:0.35rem; min-width:0; flex:0 1 auto;"></div>
 
               <!-- Right Actions -->
               <div class="shell-nav-right" style="display:flex; align-items:center; gap:0.5rem; flex-shrink:0;">
@@ -1056,17 +1056,17 @@ export class PersistentAppShellElement extends HTMLElement {
                   <span class="nav-access-count" style="display:none;"></span>
                 </button>
 
-                <button type="button" id="nav-btn-offline-sync" aria-pressed="false" class="navbar-action-desktop-only" style="display:inline-flex; align-items:center; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Sync Curriculum for 100% Zero-Data Offline Operation" aria-label="Sync Curriculum for Zero Data Offline Operation"></button>
+                <button type="button" id="nav-btn-offline-sync" aria-pressed="false" class="navbar-action-desktop-only shell-nav-action-btn" style="display:inline-flex; align-items:center; gap:5px; border-radius:6px; padding:0.35rem 0.65rem; min-height:32px; line-height:1.2; font-size:0.78rem; font-weight:700; white-space:nowrap; flex-shrink:0; box-sizing:border-box; cursor:pointer;" title="Sync Curriculum for 100% Zero-Data Offline Operation" aria-label="Sync Curriculum for Zero Data Offline Operation"></button>
 
-                <button type="button" id="nav-btn-data-saver" aria-pressed="false" class="navbar-action-desktop-only" style="display:inline-flex; align-items:center; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Low Bandwidth Data Saver" aria-label="Toggle Low Bandwidth Data Saver Mode"></button>
+                <button type="button" id="nav-btn-data-saver" aria-pressed="false" class="navbar-action-desktop-only shell-nav-action-btn" style="display:inline-flex; align-items:center; gap:5px; border-radius:6px; padding:0.35rem 0.65rem; min-height:32px; line-height:1.2; font-size:0.78rem; font-weight:700; white-space:nowrap; flex-shrink:0; box-sizing:border-box; cursor:pointer;" title="Low Bandwidth Data Saver" aria-label="Toggle Low Bandwidth Data Saver Mode"></button>
 
-                <a href="./settings" id="nav-btn-settings" class="navbar-action-desktop-only" style="display:inline-flex; padding:0.35rem 0.6rem; font-size:0.8rem; font-weight:700; color:#475569; border:1px solid #cbd5e1; border-radius:6px; text-decoration:none; align-items:center; gap:4px;" title="Accessibility &amp; System Settings" aria-label="Accessibility and System Settings">
-                  <span>⚙️</span> <span>Settings</span>
+                <a href="./settings" id="nav-btn-settings" class="navbar-action-desktop-only shell-nav-action-btn" style="display:inline-flex; align-items:center; gap:5px; padding:0.35rem 0.65rem; min-height:32px; line-height:1.2; font-size:0.78rem; font-weight:700; color:#475569; border:1px solid #cbd5e1; border-radius:6px; text-decoration:none; white-space:nowrap; flex-shrink:0; box-sizing:border-box;" title="Accessibility &amp; System Settings" aria-label="Accessibility and System Settings">
+                  <span aria-hidden="true">⚙️</span><span>Settings</span>
                 </a>
 
-                <button type="button" id="nav-btn-theme" style="background:transparent; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; padding:0.35rem 0.55rem; font-size:0.9rem;" title="Toggle Dark/Light Mode" aria-label="Toggle Dark or Light Mode"></button>
+                <button type="button" id="nav-btn-theme" style="display:inline-flex; align-items:center; justify-content:center; background:transparent; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; padding:0.35rem 0.55rem; min-height:32px; min-width:34px; line-height:1; font-size:0.9rem; flex-shrink:0; box-sizing:border-box;" title="Toggle Dark/Light Mode" aria-label="Toggle Dark or Light Mode"></button>
 
-                <button type="button" id="nav-btn-mobile" class="mobile-menu-button" aria-expanded="false" aria-controls="nav-mobile-drawer" style="background:transparent; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; padding:0.35rem 0.55rem; font-size:1rem;" aria-label="Toggle Navigation Menu">
+                <button type="button" id="nav-btn-mobile" class="mobile-menu-button" aria-expanded="false" aria-controls="nav-mobile-drawer" style="background:transparent; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; padding:0.35rem 0.55rem; min-height:32px; min-width:34px; line-height:1; font-size:1rem; flex-shrink:0; box-sizing:border-box;" aria-label="Toggle Navigation Menu">
                   ☰
                 </button>
               </div>

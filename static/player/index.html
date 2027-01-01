@@ -107,30 +107,32 @@
 
   <!-- Main Vector Canvas Stage -->
   <main id="player-stage">
-    <svg id="stage-svg" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <!-- Gradients & Glow Filters -->
-        <linearGradient id="grad-sun" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#fef08a" />
-          <stop offset="100%" stop-color="#f59e0b" />
-        </linearGradient>
-        <linearGradient id="grad-leaf" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#15803d" />
-          <stop offset="100%" stop-color="#166534" />
-        </linearGradient>
-        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="3" result="blur" />
-          <feComposite in="SourceGraphic" in2="blur" operator="over" />
-        </filter>
-      </defs>
-      <!-- Dynamic Vector Layer is generated here -->
-      <g id="scene-root"></g>
-      <!-- Interactive SVG Developer Overlay Layer -->
-      <g id="dev-overlay-root">
-        <rect id="dev-hover-box" class="dev-overlay-box hover hidden" x="0" y="0" width="0" height="0" />
-        <rect id="dev-select-box" class="dev-overlay-box select hidden" x="0" y="0" width="0" height="0" />
-      </g>
-    </svg>
+    <div id="stage-canvas-frame" class="stage-canvas-frame">
+      <svg id="stage-svg" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <!-- Gradients & Glow Filters -->
+          <linearGradient id="grad-sun" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fef08a" />
+            <stop offset="100%" stop-color="#f59e0b" />
+          </linearGradient>
+          <linearGradient id="grad-leaf" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#15803d" />
+            <stop offset="100%" stop-color="#166534" />
+          </linearGradient>
+          <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+          </filter>
+        </defs>
+        <!-- Dynamic Vector Layer is generated here -->
+        <g id="scene-root"></g>
+        <!-- Interactive SVG Developer Overlay Layer -->
+        <g id="dev-overlay-root">
+          <rect id="dev-hover-box" class="dev-overlay-box hover hidden" x="0" y="0" width="0" height="0" />
+          <rect id="dev-select-box" class="dev-overlay-box select hidden" x="0" y="0" width="0" height="0" />
+        </g>
+      </svg>
+    </div>
 
     <button type="button" id="btn-restore-menu" class="btn-restore-menu" title="Show player menus (Esc or Shift+H)" aria-label="Exit Stage Only mode and show player menus">✕ Show Menu</button>
 
