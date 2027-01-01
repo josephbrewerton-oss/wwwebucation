@@ -42,6 +42,9 @@ export interface BbcBasicProgramData {
   discTitle: string;
   entryFile: string;
   entryBinary?: string;
+  entryRawB64?: string;
+  entryLoadAddr?: number;
+  osId?: number;
   needs6502?: boolean;
   basicSource: string;
   lineCount: number;
@@ -176,15 +179,18 @@ export function detokeniseBbcBasic(bytes: Uint8Array): string {
           lineStr += tok;
           if (b === 0xf4) {
             inRem = true; // REM consumes rest of line verbatim
+          } else if (b === 0xb8 && i + 1 < end && bytes[i + 1] === 0x50 && !(i + 2 < end && /[A-Za-z0-9_$%]/.test(String.fromCharCode(bytes[i + 2])))) {
+            // Acorn BBC BASIC II encodes TOP as token 0xB8 (TO) + ASCII 'P' — keep intact as TOP
           } else if (b !== 0xa4 && b !== 0xf2 && !tok.endsWith('(') && i + 1 < end) {
-            // Separate packed Acorn tokens (e.g. MODE7, CALL&FFF7, REPEATUNTILGET, PRINTTAB) without affecting FN/PROC/TAB(
+            // Separate packed Acorn tokens (e.g. MODE7, CALL&FFF7, REPEATUNTILGET, DATA"...", CHAIN"PYR") without affecting FN/PROC/TAB(
             const nxt = bytes[i + 1];
             const nxtNeedsSpace =
               nxt >= 0x80 ||
               (nxt >= 0x30 && nxt <= 0x39) ||
               (nxt >= 0x41 && nxt <= 0x5a) ||
               (nxt >= 0x61 && nxt <= 0x7a) ||
-              nxt === 0x5f || nxt === 0x26 || nxt === 0x24 || nxt === 0x3f || nxt === 0x21;
+              nxt === 0x5f || nxt === 0x26 || nxt === 0x24 || nxt === 0x3f || nxt === 0x21 ||
+              (b === 0xdc && nxt !== 0x20);
             if (nxtNeedsSpace) lineStr += ' ';
           }
         }
@@ -211,14 +217,26 @@ function readDfsSideSectors(raw: Uint8Array, isDsd: boolean, side: number): Uint
   return out;
 }
 
+function detectMasterOsId(sources: string[], fileName = ''): number {
+  const joined = sources.join('\n').toUpperCase();
+  if (
+    /INKEY\s*\(?\s*-256\s*\)?[^\n]*(?:&FD|&F5|\b253\b|\b245\b)/.test(joined) ||
+    /\b(?:MODE\s+12[89]|MODE\s+13[0-5]|VDU\s+22\s*,\s*12[89]|VDU\s+22\s*,\s*13[0-5])\b/.test(joined) ||
+    /^M128/i.test(fileName)
+  ) {
+    return 0xfd; // BBC Master 128 (MOS 3.20)
+  }
+  return 0; // BBC Model B compatible
+}
+
 function extractTitleAuthorFromBasic(source: string, fallbackTitle: string): { title: string; author: string } {
   const lines = source.split(/\r?\n/).slice(0, 8);
   let title = '';
   let author = 'BBC Micro · Acorn BASIC';
   for (const raw of lines) {
-    const m = raw.match(/^\s*\d*\s*REM\s*[:\-\*!]?\s*(.+)$/i);
+    const m = raw.match(/^\s*\d*\s*REM\s*[:\-\*!>=<]*\s*(.+)$/i);
     if (!m) continue;
-    const text = m[1].trim();
+    const text = m[1].replace(/[\s:\-\*!>=<]+$/g, '').trim();
     if (!text) continue;
     if (!title) {
       title = text.slice(0, 48);
@@ -417,7 +435,11 @@ export function decodeBbcDfsDisc(
   const stemTitle = discTitle || fileName.replace(/\.(ssd|dsd)$/i, '').replace(/[-_]+/g, ' ').trim();
   const meta = extractTitleAuthorFromBasic(basicSource, stemTitle);
   const lineCount = basicSource.split('\n').filter((l) => l.trim().length > 0).length;
-  const needs6502 = Boolean(entryBinary || hasInline6502Code(basicSource) || Object.keys(binaryFiles).length > 0);
+  const allSources = Object.values(allBasicFiles);
+  const needs6502 = Boolean(entryBinary || allSources.some(hasInline6502Code) || hasInline6502Code(basicSource) || Object.keys(binaryFiles).length > 0);
+  const osId = detectMasterOsId(allSources.length ? allSources : [basicSource], fileName);
+  const entryRawB64 = chosenEntry && chosenEntry.data.length > 0 ? encodeBytesToBase64(chosenEntry.data) : undefined;
+  const entryLoadAddr = chosenEntry ? ((chosenEntry.loadAddr & 0xffff) || 0x1900) : undefined;
 
   return {
     format: isDsd ? 'dsd' : 'ssd',
@@ -427,6 +449,8 @@ export function decodeBbcDfsDisc(
     discTitle,
     entryFile,
     ...(entryBinary ? { entryBinary } : {}),
+    ...(entryRawB64 ? { entryRawB64, entryLoadAddr } : {}),
+    ...(osId ? { osId } : {}),
     needs6502,
     basicSource,
     lineCount,
@@ -469,6 +493,7 @@ export function parseBbcBasicFile(
   const meta = extractTitleAuthorFromBasic(basicSource, stem);
   const lineCount = basicSource.split('\n').filter((l) => l.trim().length > 0).length;
   const needs6502 = hasInline6502Code(basicSource);
+  const osId = detectMasterOsId([basicSource], fileName);
 
   return {
     format,
@@ -477,6 +502,7 @@ export function parseBbcBasicFile(
     author: dialect === 'classic-basic' && meta.author === 'BBC Micro · Acorn BASIC' ? 'Classic BASIC (.bas)' : meta.author,
     discTitle: stem,
     entryFile: fileName,
+    ...(osId ? { osId } : {}),
     needs6502,
     basicSource,
     lineCount,

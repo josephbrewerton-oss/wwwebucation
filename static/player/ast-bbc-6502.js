@@ -146,9 +146,10 @@
       this.PC = addr & 0xffff;
       this.halted = false;
       this._execReplaced = false;
+      this._vsyncHit = false;
       this._push((SENTINEL_RET - 1) >> 8);
       this._push((SENTINEL_RET - 1) & 0xff);
-      this.stepBudget(maxCycles || 25000);
+      this.stepBudget(maxCycles || 120000);
       const retVal = (this.A | (this.X << 8) | (this.Y << 16) | (this.P << 24)) | 0;
       if (!this._execReplaced) {
         this.PC = savedPC;
@@ -427,7 +428,7 @@
       switch (this.A) {
         case 0: this.X = 1; break; // OS 1.20 compatible
         case 15: case 21: if (rt) rt._keyQueue = []; break;
-        case 19: this._waitingVsync = true; break; // Wait for exact 50 Hz PAL VSync
+        case 19: this._waitingVsync = true; this._vsyncHit = true; break; // Wait for exact 50 Hz PAL VSync
         case 121: { // Keyboard scan
           const code = this.X & 0x7f;
           const pressed = rt && rt._pressedInkeys && rt._pressedInkeys.has(-(code + 1));
@@ -436,10 +437,15 @@
         }
         case 129: { // INKEY(X, Y)
           if (this.Y === 0xff) {
-            const negKey = -((256 - this.X) & 0xff);
-            const pressed = rt && rt._pressedInkeys && rt._pressedInkeys.has(negKey);
-            this.X = pressed ? 0xff : 0x00;
-            this.Y = pressed ? 0xff : 0x00;
+            if (this.X === 0) {
+              this.X = (rt && rt.program && rt.program.osId) || 1;
+              this.Y = 0;
+            } else {
+              const negKey = -((256 - this.X) & 0xff);
+              const pressed = rt && rt._pressedInkeys && rt._pressedInkeys.has(negKey);
+              this.X = pressed ? 0xff : 0x00;
+              this.Y = pressed ? 0xff : 0x00;
+            }
           } else if (rt && rt._keyQueue && rt._keyQueue.length > 0) {
             this.X = rt._keyQueue.shift() & 0xff;
             this.Y = 0;

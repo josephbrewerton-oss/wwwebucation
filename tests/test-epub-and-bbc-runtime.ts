@@ -677,6 +677,73 @@ async function run() {
     rtBasic.destroy();
   });
 
+  await test('Real-world Acorn BBC BASIC II & Master 128 compatibility: TOP detok, case-sensitive + resident &0400 ints, packed VDU/PRINT/IF, ON ERROR, GCOL 3 XOR, VDU 24, Teletext mosaic & POINT readback', () => {
+    const { ASTBbcRuntime } = loadBbcVmStack();
+
+    // 1. Tokenised TOP (0xB8 + 'P'), packed DATA@, and Master 128 OS ID detection (MODE 129 / INKEY(-256))
+    const rawTopLine = new Uint8Array([
+      0x0d, 0x00, 0x0a, 0x10, // line 10, len 16
+      0xd2, 0x3d, 0xb8, 0x50, 0x3a, 0xdc, 0x40, 0x31, 0x32, 0x33, 0x3a, 0xe0, // LOMEM=TOP:DATA@123:END
+      0x0d, 0xff,
+    ]);
+    const detokTop = detokeniseBbcBasic(rawTopLine);
+    assert.ok(detokTop.includes('LOMEM=TOP'), `Expected TOP preserved (not TO P), got: ${detokTop}`);
+    assert.ok(detokTop.includes('DATA @123'), `Expected space after DATA before @, got: ${detokTop}`);
+
+    const masterSsd = encodeSsdWithBasic('MASTER', [
+      { name: 'GAME', data: encodeTokenisedBbcBasic('10 MODE 129\n20 IF INKEY(-256)=&FD THEN PRINT "M128"\n30 END') },
+    ]);
+    const masterDec = decodeBbcDfsDisc(masterSsd, 'M128-game.ssd');
+    assert.equal(masterDec.osId, 0xfd, 'Master 128 disc (MODE 129 / INKEY(-256)=&FD) must detect osId=&FD');
+
+    // 2. Syntax + VDU + Graphics + Resident Int + Teletext + POINT regression suite
+    const compatProg = [
+      '10 ON ERROR MODE 7:REPORT:PRINT" at ";ERL:END',
+      '20 MODE 1:VDU 23,224,255,255,255,255,255,255,255,255',
+      '30 s%=11:S%=22:A%=305419896',
+      '40 IF s%<S% X%=1',
+      '50 PRINT TAB(2,2)CHR$(224)',
+      '60 PT%=POINT(80,940)',
+      '70 VDU 31,4,4,65',
+      '80 VDU 24,100;100;400;400;:GCOL 0,129:CLG',
+      '90 GCOL 3,3:MOVE 200,200:DRAW 500,500:MOVE 200,200:DRAW 500,500',
+      '100 VDU 5:MOVE 300,600:PRINT CHR$(224);CHR$(8);CHR$(10);CHR$(224):VDU 4',
+      '110 PROCfall(5):RES=FNpick(1)',
+      '120 END',
+      '200 DEF PROCfall(n%):LOCAL A%:A%=99:F1%=n%',
+      '210 DEF PROCfall2:F2%=F1%*2:ENDPROC',
+      '220 DEF FNpick(i%):=i%+41',
+    ].join('\n');
+
+    const m1 = createMockDoc();
+    const rt1 = new ASTBbcRuntime({ v: 2, dialect: 'bbc-basic', osId: 0xfd, basic: compatProg, files: {} }, { doc: m1.doc, stageSvg: m1.stageSvg });
+    rt1.mount(m1.stageSvg, m1.stageSvg);
+    assert.equal(rt1._lastError, null, 'ON ERROR + syntax compat program must run with zero errors');
+    assert.equal(rt1.basicVm.vars['s%'], 11, 'Case-sensitive s% must remain distinct from S%');
+    assert.equal(rt1.basicVm.vars['S%'], 22, 'Case-sensitive S% must remain distinct from s%');
+    assert.equal(rt1.basicVm.vars['X%'], 1, 'IF cond stmt (without THEN) must execute');
+    assert.equal(rt1.basicVm._getVar('A%'), 305419896, 'LOCAL A% must restore resident integer A%');
+    assert.equal(rt1.ram[0x0404], 0x78, 'Resident integer A% low byte must sync to 6502 RAM &0404');
+    assert.equal(rt1.ram[0x0407], 0x12, 'Resident integer A% high byte must sync to 6502 RAM &0407');
+    assert.equal(rt1.basicVm.vars['F2%'], 10, 'Fallthrough DEF PROCfall -> DEF PROCfall2 must execute');
+    assert.equal(rt1.basicVm.vars['RES'], 42, 'DEF FN returning expression must evaluate cleanly');
+    assert.ok(rt1.basicVm.vars['PT%'] > 0, `POINT() must read back text/UDG foreground colour (got ${rt1.basicVm.vars['PT%']})`);
+    assert.equal(m1.gfxRoot.collectByTag('line').length, 0, 'GCOL 3 XOR drawing the same line twice must cleanly toggle/erase it');
+    assert.ok(m1.gfxRoot.collectByTag('rect').length >= 1, 'VDU 24 + CLG must fill sub-viewport rect');
+    assert.ok(m1.gfxRoot.collectByTag('path').length >= 2, 'VDU 5 + CHR$(8)/CHR$(10) must render both UDG paths');
+    rt1.destroy();
+
+    // 3. Mode 7 Teletext 2x3 sixel mosaic rendering
+    const ttProg = '10 MODE 7\n20 PRINT CHR$(145);CHR$(255);CHR$(165)\n30 END';
+    const m2 = createMockDoc();
+    const rt2 = new ASTBbcRuntime({ v: 2, dialect: 'bbc-basic', basic: ttProg, files: {} }, { doc: m2.doc, stageSvg: m2.stageSvg });
+    rt2.mount(m2.stageSvg, m2.stageSvg);
+    const mosaicPaths = m2.textRoot.collectByTag('path');
+    assert.equal(mosaicPaths.length, 2, 'Teletext CHR$(145) + mosaic bytes must render 2 Pure-SVG sixel <path> elements');
+    assert.equal(mosaicPaths[0].attrs.fill, '#ff0000', 'Teletext CHR$(145) red graphics must colour mosaic #ff0000');
+    rt2.destroy();
+  });
+
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);
   if (failed > 0) process.exit(1);
 }

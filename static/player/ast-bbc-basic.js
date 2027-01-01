@@ -7,15 +7,10 @@
 (function (global) {
   'use strict';
 
-  const TWO_ARG_KW = new Set(['GOTO', 'GOSUB', 'THEN', 'ELSE', 'STEP', 'TO', 'UNTIL']);
-
   function splitStatements(lineText) {
     const out = [];
-    let cur = '';
-    let inStr = false;
-    let i = 0;
+    let cur = '', inStr = false, i = 0;
     const n = lineText.length;
-
     while (i < n) {
       const ch = lineText[i];
       if (inStr) {
@@ -24,34 +19,19 @@
           if (i + 1 < n && lineText[i + 1] === '"') { cur += '"'; i += 2; continue; }
           inStr = false;
         }
-        i++;
-        continue;
+        i++; continue;
       }
       if (ch === '"') { inStr = true; cur += ch; i++; continue; }
-
-      // Check REM / DATA / IF at statement start (consumes rest of line)
-      const trimmed = cur.trim();
-      if (trimmed.length === 0) {
+      if (cur.trim().length === 0) {
         const rest = lineText.slice(i);
-        const remM = /^REM\b/i.exec(rest);
-        if (remM) { out.push(rest.trim()); return out; }
-        const dataM = /^DATA\b/i.exec(rest);
-        if (dataM) { out.push(rest.trim()); return out; }
-        const starM = /^\*/.exec(rest);
-        if (starM) { out.push(rest.trim()); return out; }
-        const ifM = /^IF\b/i.exec(rest);
-        if (ifM) { out.push(rest.trim()); return out; }
+        if (/^(?:REM\b|DATA\b|IF\b|ON\s+ERROR\b|\*)/i.test(rest)) { out.push(rest.trim()); return out; }
       }
-
       if (ch === ':') {
         const s = cur.trim();
         if (s) out.push(s);
-        cur = '';
-        i++;
-        continue;
+        cur = ''; i++; continue;
       }
-      cur += ch;
-      i++;
+      cur += ch; i++;
     }
     const tail = cur.trim();
     if (tail) out.push(tail);
@@ -59,28 +39,40 @@
   }
 
   function findTopLevelKeyword(str, kw) {
-    const upperKw = kw.toUpperCase();
-    const len = upperKw.length;
-    let inStr = false;
-    let depth = 0;
+    const up = kw.toUpperCase(), len = up.length;
+    let inStr = false, depth = 0;
     for (let i = 0; i < str.length; i++) {
       const ch = str[i];
-      if (inStr) {
-        if (ch === '"') {
-          if (str[i + 1] === '"') { i++; continue; }
-          inStr = false;
-        }
-        continue;
-      }
+      if (inStr) { if (ch === '"') { if (str[i + 1] === '"') i++; else inStr = false; } continue; }
       if (ch === '"') { inStr = true; continue; }
       if (ch === '(') { depth++; continue; }
       if (ch === ')') { if (depth > 0) depth--; continue; }
-      if (depth === 0 && str.slice(i, i + len).toUpperCase() === upperKw) {
+      if (depth === 0 && str.slice(i, i + len).toUpperCase() === up) {
         const prev = i > 0 ? str[i - 1] : ' ';
         const next = i + len < str.length ? str[i + len] : ' ';
-        if (!/[A-Za-z0-9_$%]/.test(prev) && !/[A-Za-z0-9_$%]/.test(next)) {
-          return i;
-        }
+        if (!/[A-Za-z0-9_$%]/.test(prev) && !/[A-Za-z0-9_$%]/.test(next)) return i;
+      }
+    }
+    return -1;
+  }
+
+  function findMatchingElse(str) {
+    let inStr = false, depth = 0, ifDepth = 0;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (inStr) { if (ch === '"') { if (str[i + 1] === '"') i++; else inStr = false; } continue; }
+      if (ch === '"') { inStr = true; continue; }
+      if (ch === '(') { depth++; continue; }
+      if (ch === ')') { if (depth > 0) depth--; continue; }
+      if (depth !== 0) continue;
+      const prev = i > 0 ? str[i - 1] : ' ';
+      if (/[A-Za-z0-9_$%]/.test(prev)) continue;
+      const sub2 = str.slice(i, i + 2).toUpperCase();
+      if (sub2 === 'IF' && !/[A-Za-z0-9_$%]/.test(str[i + 2] || ' ')) { ifDepth++; i++; continue; }
+      const sub4 = str.slice(i, i + 4).toUpperCase();
+      if (sub4 === 'ELSE' && !/[A-Za-z0-9_$%]/.test(str[i + 4] || ' ')) {
+        if (ifDepth === 0) return i;
+        ifDepth--; i += 3;
       }
     }
     return -1;
@@ -88,27 +80,18 @@
 
   function splitTopLevelCommas(str) {
     const parts = [];
-    let cur = '';
-    let inStr = false;
-    let depth = 0;
+    let cur = '', inStr = false, depth = 0;
     for (let i = 0; i < str.length; i++) {
       const ch = str[i];
       if (inStr) {
         cur += ch;
-        if (ch === '"') {
-          if (str[i + 1] === '"') { cur += '"'; i++; continue; }
-          inStr = false;
-        }
+        if (ch === '"') { if (str[i + 1] === '"') { cur += '"'; i++; } else inStr = false; }
         continue;
       }
       if (ch === '"') { inStr = true; cur += ch; continue; }
       if (ch === '(') { depth++; cur += ch; continue; }
       if (ch === ')') { if (depth > 0) depth--; cur += ch; continue; }
-      if (ch === ',' && depth === 0) {
-        parts.push(cur.trim());
-        cur = '';
-        continue;
-      }
+      if (ch === ',' && depth === 0) { parts.push(cur.trim()); cur = ''; continue; }
       cur += ch;
     }
     if (cur.trim().length > 0 || parts.length > 0) parts.push(cur.trim());
@@ -122,19 +105,19 @@
     while (i < n) {
       const ch = src[i];
       if (ch <= ' ') { i++; continue; }
+      const s = i;
 
       if (ch === '"') {
-        let s = '';
+        let str = '';
         i++;
         while (i < n) {
           if (src[i] === '"') {
-            if (src[i + 1] === '"') { s += '"'; i += 2; continue; }
-            i++;
-            break;
+            if (src[i + 1] === '"') { str += '"'; i += 2; continue; }
+            i++; break;
           }
-          s += src[i++];
+          str += src[i++];
         }
-        tokens.push({ t: 'str', v: s });
+        tokens.push({ t: 'str', v: str, s, e: i });
         continue;
       }
 
@@ -142,19 +125,25 @@
         i++;
         let hex = '';
         while (i < n && /[0-9A-Fa-f]/.test(src[i])) hex += src[i++];
-        tokens.push({ t: 'num', v: parseInt(hex || '0', 16) | 0 });
+        tokens.push({ t: 'num', v: parseInt(hex || '0', 16) | 0, s, e: i });
+        continue;
+      }
+
+      if (ch === '@' && src[i + 1] === '%') {
+        i += 2;
+        tokens.push({ t: 'id', v: '@%', u: '@%', s, e: i });
         continue;
       }
 
       if ((ch >= '0' && ch <= '9') || (ch === '.' && i + 1 < n && src[i + 1] >= '0' && src[i + 1] <= '9')) {
         let num = '';
         while (i < n && /[0-9.]/.test(src[i])) num += src[i++];
-        if (i < n && (src[i] === 'E' || src[i] === 'e')) {
+        if (i < n && /^[Ee][+-]?\d/.test(src.slice(i))) {
           num += src[i++];
-          if (i < n && (src[i] === '+' || src[i] === '-')) num += src[i++];
+          if (src[i] === '+' || src[i] === '-') num += src[i++];
           while (i < n && /[0-9]/.test(src[i])) num += src[i++];
         }
-        tokens.push({ t: 'num', v: parseFloat(num) || 0 });
+        tokens.push({ t: 'num', v: parseFloat(num) || 0, s, e: i });
         continue;
       }
 
@@ -164,22 +153,23 @@
         if (i < n && (src[i] === '$' || src[i] === '%')) id += src[i++];
         const up = id.toUpperCase();
         if (up === 'AND' || up === 'OR' || up === 'EOR' || up === 'NOT' || up === 'DIV' || up === 'MOD') {
-          tokens.push({ t: 'op', v: up });
+          tokens.push({ t: 'op', v: up, s, e: i });
         } else {
-          tokens.push({ t: 'id', v: id, u: up });
+          tokens.push({ t: 'id', v: id, u: up, s, e: i });
         }
         continue;
       }
 
       const two = src.slice(i, i + 2);
       if (two === '<>' || two === '<=' || two === '>=' || two === '<<' || two === '>>') {
-        tokens.push({ t: 'op', v: two });
         i += 2;
+        tokens.push({ t: 'op', v: two, s, e: i });
         continue;
       }
-      if ('+-*/^=<>(),;~?!$#'.indexOf(ch) !== -1) {
-        tokens.push({ t: ch === '(' || ch === ')' || ch === ',' || ch === ';' ? ch : 'op', v: ch });
+      if ("+-*/^=<>(),;~?!$#':".indexOf(ch) !== -1) {
+        const isPunct = "(),;':".indexOf(ch) !== -1;
         i++;
+        tokens.push({ t: isPunct ? ch : 'op', v: ch, s, e: i });
         continue;
       }
       i++;
@@ -187,10 +177,40 @@
     return tokens;
   }
 
+  function parseDefHeader(st) {
+    const m = /^DEF\s+(PROC|FN)([A-Za-z0-9_$%]+)\s*(.*)$/i.exec(st);
+    if (!m) return null;
+    const kind = m[1].toUpperCase(), name = m[2];
+    let rest = (m[3] || '').trim(), params = [];
+    if (rest.startsWith('(')) {
+      let depth = 0, endIdx = -1;
+      for (let i = 0; i < rest.length; i++) {
+        if (rest[i] === '(') depth++;
+        else if (rest[i] === ')') { depth--; if (depth === 0) { endIdx = i; break; } }
+      }
+      if (endIdx > 0) {
+        params = splitTopLevelCommas(rest.slice(1, endIdx)).map((s) => s.trim()).filter(Boolean);
+        rest = rest.slice(endIdx + 1).trim();
+      }
+    }
+    return { kind, name, params, inlineRet: kind === 'FN' && rest.startsWith('=') ? rest.slice(1) : null };
+  }
+
+  const BUILTIN_FNS = new Set([
+    'ABS', 'SGN', 'INT', 'SQR', 'SIN', 'COS', 'TAN', 'ASN', 'ACS', 'ATN',
+    'RAD', 'DEG', 'LN', 'LOG', 'EXP', 'RND', 'LEN', 'ASC', 'CHR$', 'STR$',
+    'VAL', 'LEFT$', 'RIGHT$', 'MID$', 'INSTR', 'STRING$', 'INKEY', 'INKEY$',
+    'POINT', 'ADVAL', 'EVAL', 'USR', 'OPENIN', 'OPENOUT', 'OPENUP'
+  ]);
+
   class BbcBasicVM {
     constructor(host, options = {}) {
       this.host = host || {};
       this.maxStepsPerTick = Math.max(200, options.maxStepsPerTick || 3500);
+      this.caseSensitive = options.caseSensitive !== false;
+      this.pageAddr = options.pageAddr || 0x1900;
+      this.lomemAddr = 0x2000;
+      this.himemAddr = 0x7c00;
       this.budgetHits = 0;
       this.resetAll();
     }
@@ -222,8 +242,24 @@
       this.lastRnd = 0.5;
       this.timeBaseMs = Date.now();
       this.timeOffsetCs = 0;
-      this.printHex = false;
       this.totalSteps = 0;
+    }
+
+    _restartProgram() {
+      this.vars = Object.create(null);
+      this.arrays = Object.create(null);
+      this.forStack = [];
+      this.repeatStack = [];
+      this.whileStack = [];
+      this.gosubStack = [];
+      this.procStack = [];
+      this.inlineQueue = [];
+      this.dataPtr = 0;
+      this.waiting = null;
+      this.pcLine = 0;
+      this.pcStmt = 0;
+      this.running = this.lines.length > 0;
+      this.halted = !this.running;
     }
 
     load(source) {
@@ -242,23 +278,16 @@
           body = m[2].trim();
           autoNum = Math.max(autoNum, num + 10);
         } else {
-          num = autoNum;
-          body = line;
-          autoNum += 10;
+          num = autoNum; body = line; autoNum += 10;
         }
-        const stmts = splitStatements(body);
-        parsed.push({ num, text: body, stmts });
+        parsed.push({ num, text: body, stmts: splitStatements(body) });
       }
 
       parsed.sort((a, b) => a.num - b.num);
-      // Deduplicate same line number (last wins, matching BBC BASIC editor)
       const dedup = [];
       for (let i = 0; i < parsed.length; i++) {
-        if (dedup.length && dedup[dedup.length - 1].num === parsed[i].num) {
-          dedup[dedup.length - 1] = parsed[i];
-        } else {
-          dedup.push(parsed[i]);
-        }
+        if (dedup.length && dedup[dedup.length - 1].num === parsed[i].num) dedup[dedup.length - 1] = parsed[i];
+        else dedup.push(parsed[i]);
       }
       this.lines = dedup;
 
@@ -268,7 +297,7 @@
         this.dataLineOffsets.set(ln.num, this.dataItems.length);
         for (let si = 0; si < ln.stmts.length; si++) {
           const st = ln.stmts[si];
-          const dm = /^DATA\s+(.*)$/i.exec(st);
+          const dm = /^DATA\b\s*(.*)$/i.exec(st);
           if (dm) {
             const parts = splitTopLevelCommas(dm[1]);
             for (let k = 0; k < parts.length; k++) {
@@ -279,18 +308,13 @@
               this.dataItems.push(item);
             }
           }
-          const pm = /^DEF\s+(PROC|FN)([A-Za-z0-9_$%]+)\s*(?:\(([^)]*)\))?(.*)$/i.exec(st);
-          if (pm) {
-            const kind = pm[1].toUpperCase();
-            const name = pm[2].toUpperCase();
-            const params = pm[3]
-              ? pm[3].split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)
-              : [];
-            const tail = (pm[4] || '').trim();
-            const inlineRet = kind === 'FN' && tail.startsWith('=') ? tail.slice(1) : null;
-            const entry = { lineIdx: li, stmtIdx: si, params, inlineRet };
-            if (kind === 'PROC') this.procMap.set(name, entry);
-            else this.fnMap.set(name, entry);
+          const ph = parseDefHeader(st);
+          if (ph) {
+            const entry = { lineIdx: li, stmtIdx: si, params: ph.params, inlineRet: ph.inlineRet };
+            const map = ph.kind === 'PROC' ? this.procMap : this.fnMap;
+            map.set(ph.name, entry);
+            const up = ph.name.toUpperCase();
+            if (!map.has(up)) map.set(up, entry);
           }
         }
       }
@@ -301,33 +325,45 @@
       this.halted = !this.running;
     }
 
-    getCurrentLineNumber() {
-      return this.lines[this.pcLine] ? this.lines[this.pcLine].num : 0;
-    }
+    getCurrentLineNumber() { return this.lines[this.pcLine] ? this.lines[this.pcLine].num : 0; }
 
     _getTimeCs() {
       const base = this.host && this.host.getTimeCs ? this.host.getTimeCs() : Math.floor((Date.now() - this.timeBaseMs) / 10);
       return base + this.timeOffsetCs;
     }
 
-    _defaultVarVal(name) {
-      return name.endsWith('$') ? '' : 0;
+    _defaultVarVal(name) { return name.endsWith('$') ? '' : 0; }
+    _varKey(name) { return this.caseSensitive ? name : name.toUpperCase(); }
+
+    _resIntAddr(name) {
+      if (name === '@%') return 0x0400;
+      if (name.length === 2 && name[1] === '%') {
+        const c = name.charCodeAt(0);
+        if (c >= 65 && c <= 90) return 0x0404 + (c - 65) * 4;
+      }
+      return -1;
     }
 
     _getVar(name) {
-      const k = name.toUpperCase();
+      const ra = this._resIntAddr(name);
+      if (ra >= 0 && this.host.readWord) return this.host.readWord(ra);
+      const k = this._varKey(name);
       return k in this.vars ? this.vars[k] : this._defaultVarVal(k);
     }
 
     _setVar(name, val) {
-      const k = name.toUpperCase();
-      if (k.endsWith('$')) this.vars[k] = String(val ?? '');
-      else if (k.endsWith('%')) this.vars[k] = (Number(val) || 0) | 0;
-      else this.vars[k] = Number(val) || 0;
+      const k = this._varKey(name);
+      let v;
+      if (k.endsWith('$')) v = String(val ?? '');
+      else if (k.endsWith('%')) v = (Number(val) || 0) | 0;
+      else v = Number(val) || 0;
+      this.vars[k] = v;
+      const ra = this._resIntAddr(name);
+      if (ra >= 0 && this.host.writeWord) this.host.writeWord(ra, v);
     }
 
     _getArrayEl(name, indices) {
-      const k = name.toUpperCase();
+      const k = this._varKey(name);
       const arr = this.arrays[k];
       if (!arr) return this._defaultVarVal(k);
       const flat = this._flatIndex(arr.dims, indices);
@@ -335,20 +371,16 @@
     }
 
     _setArrayEl(name, indices, val) {
-      const k = name.toUpperCase();
+      const k = this._varKey(name);
       let arr = this.arrays[k];
       if (!arr) {
-        // Auto-dim default 10 per axis if un-DIMmed
         const dims = indices.map(() => 11);
-        const total = dims.reduce((a, b) => a * b, 1);
-        arr = { dims, data: new Array(total).fill(this._defaultVarVal(k)) };
+        arr = { dims, data: new Array(dims.reduce((a, b) => a * b, 1)).fill(this._defaultVarVal(k)) };
         this.arrays[k] = arr;
       }
       const flat = this._flatIndex(arr.dims, indices);
       if (flat >= 0 && flat < arr.data.length) {
-        if (k.endsWith('$')) arr.data[flat] = String(val ?? '');
-        else if (k.endsWith('%')) arr.data[flat] = (Number(val) || 0) | 0;
-        else arr.data[flat] = Number(val) || 0;
+        arr.data[flat] = k.endsWith('$') ? String(val ?? '') : k.endsWith('%') ? ((Number(val) || 0) | 0) : (Number(val) || 0);
       }
     }
 
@@ -365,8 +397,7 @@
     evalExpr(src) {
       const tokens = tokenizeExpr(String(src || ''));
       if (!tokens.length) return 0;
-      const p = { toks: tokens, pos: 0 };
-      return this._parseOr(p);
+      return this._parseOr({ toks: tokens, pos: 0 });
     }
 
     _peek(p) { return p.toks[p.pos] || null; }
@@ -400,20 +431,13 @@
       let left = this._parseAdd(p);
       while (true) {
         const t = this._peek(p);
-        if (!t || t.t !== 'op' || !['=', '<>', '<', '<=', '>', '>='].includes(t.v)) break;
+        if (!t || t.t !== 'op' || (t.v !== '=' && t.v !== '<>' && t.v !== '<' && t.v !== '<=' && t.v !== '>' && t.v !== '>=')) break;
         this._next(p);
         const right = this._parseAdd(p);
         const isStr = typeof left === 'string' && typeof right === 'string';
-        const a = isStr ? left : (Number(left) || 0);
-        const b = isStr ? right : (Number(right) || 0);
-        let ok = false;
-        if (t.v === '=') ok = a === b;
-        else if (t.v === '<>') ok = a !== b;
-        else if (t.v === '<') ok = a < b;
-        else if (t.v === '<=') ok = a <= b;
-        else if (t.v === '>') ok = a > b;
-        else if (t.v === '>=') ok = a >= b;
-        left = ok ? -1 : 0; // BBC BASIC TRUE = -1, FALSE = 0
+        const a = isStr ? left : (Number(left) || 0), b = isStr ? right : (Number(right) || 0);
+        const ok = t.v === '=' ? a === b : t.v === '<>' ? a !== b : t.v === '<' ? a < b : t.v === '<=' ? a <= b : t.v === '>' ? a > b : a >= b;
+        left = ok ? -1 : 0;
       }
       return left;
     }
@@ -425,13 +449,9 @@
         if (!t || t.t !== 'op' || (t.v !== '+' && t.v !== '-')) break;
         this._next(p);
         const right = this._parseMul(p);
-        if (t.v === '+') {
-          left = (typeof left === 'string' || typeof right === 'string')
-            ? String(left ?? '') + String(right ?? '')
-            : (Number(left) || 0) + (Number(right) || 0);
-        } else {
-          left = (Number(left) || 0) - (Number(right) || 0);
-        }
+        left = t.v === '+'
+          ? ((typeof left === 'string' || typeof right === 'string') ? String(left ?? '') + String(right ?? '') : (Number(left) || 0) + (Number(right) || 0))
+          : (Number(left) || 0) - (Number(right) || 0);
       }
       return left;
     }
@@ -440,25 +460,21 @@
       let left = this._parsePow(p);
       while (true) {
         const t = this._peek(p);
-        if (!t || t.t !== 'op' || !['*', '/', 'DIV', 'MOD'].includes(t.v)) break;
+        if (!t || t.t !== 'op' || (t.v !== '*' && t.v !== '/' && t.v !== 'DIV' && t.v !== 'MOD')) break;
         this._next(p);
         const right = this._parsePow(p);
         const a = Number(left) || 0, b = Number(right) || 0;
-        if (t.v === '*') left = a * b;
-        else if (t.v === '/') left = b === 0 ? 0 : a / b;
-        else if (t.v === 'DIV') left = b === 0 ? 0 : Math.trunc(a / b);
-        else left = b === 0 ? 0 : (a | 0) % (b | 0);
+        left = t.v === '*' ? a * b : b === 0 ? 0 : t.v === '/' ? a / b : t.v === 'DIV' ? Math.trunc(a / b) : ((a | 0) % (b | 0));
       }
       return left;
     }
 
     _parsePow(p) {
-      let left = this._parseUnary(p);
+      const left = this._parseUnary(p);
       const t = this._peek(p);
       if (t && t.t === 'op' && t.v === '^') {
         this._next(p);
-        const right = this._parsePow(p);
-        return Math.pow(Number(left) || 0, Number(right) || 0);
+        return Math.pow(Number(left) || 0, Number(this._parsePow(p)) || 0);
       }
       return left;
     }
@@ -469,15 +485,14 @@
         if (t.v === '-') { this._next(p); return -(Number(this._parseUnary(p)) || 0); }
         if (t.v === '+') { this._next(p); return Number(this._parseUnary(p)) || 0; }
         if (t.v === 'NOT') { this._next(p); return ~(Number(this._parseUnary(p)) | 0); }
-        if (t.v === '?') { this._next(p); const a = Number(this._parseUnary(p)) | 0; return this.host.readByte ? this.host.readByte(a) : 0; }
-        if (t.v === '!') { this._next(p); const a = Number(this._parseUnary(p)) | 0; return this.host.readWord ? this.host.readWord(a) : 0; }
-        if (t.v === '$') { this._next(p); const a = Number(this._parseUnary(p)) | 0; return this.host.readStr ? this.host.readStr(a) : ''; }
+        if (t.v === '?') { this._next(p); return this.host.readByte ? this.host.readByte(Number(this._parseUnary(p)) | 0) : 0; }
+        if (t.v === '!') { this._next(p); return this.host.readWord ? this.host.readWord(Number(this._parseUnary(p)) | 0) : 0; }
+        if (t.v === '$') { this._next(p); return this.host.readStr ? this.host.readStr(Number(this._parseUnary(p)) | 0) : ''; }
       }
       let val = this._parsePrimary(p);
       while (this._peek(p) && this._peek(p).t === 'op' && (this._peek(p).v === '?' || this._peek(p).v === '!')) {
         const op = this._next(p).v;
-        const off = Number(this._parsePrimary(p)) | 0;
-        const addr = ((Number(val) | 0) + off) & 0xffff;
+        const addr = ((Number(val) | 0) + (Number(this._parsePrimary(p)) | 0)) & 0xffff;
         val = op === '?' ? (this.host.readByte ? this.host.readByte(addr) : 0) : (this.host.readWord ? this.host.readWord(addr) : 0);
       }
       return val;
@@ -486,7 +501,7 @@
     _parseArgList(p) {
       const args = [];
       if (!this._peek(p) || this._peek(p).t !== '(') return args;
-      this._next(p); // '('
+      this._next(p);
       if (this._peek(p) && this._peek(p).t === ')') { this._next(p); return args; }
       while (this._peek(p)) {
         args.push(this._parseOr(p));
@@ -517,10 +532,11 @@
         if (u === 'COUNT') return this.host.getCount ? this.host.getCount() : 0;
         if (u === 'GET') return this.host.readKeyChar ? this.host.readKeyChar() : 0;
         if (u === 'GET$') return String.fromCharCode(this.host.readKeyChar ? this.host.readKeyChar() : 0);
-        if (u === 'PAGE') return 0x1900;
-        if (u === 'LOMEM') return 0x2000;
-        if (u === 'HIMEM') return 0x7c00;
-        if (u === 'TOP') return 0x1d00;
+        if (u === 'PAGE') return this.pageAddr;
+        if (u === 'LOMEM') return this.lomemAddr;
+        if (u === 'HIMEM') return this.himemAddr;
+        if (u === 'TOP') return this.host.getTop ? this.host.getTop(this.pageAddr) : (this.pageAddr + 0x400);
+        if (u === 'ERR' || u === 'ERL') return 0;
         if (u === 'INKEY$' && (!this._peek(p) || this._peek(p).t !== '(')) {
           const code = this.host.inkey ? this.host.inkey(0) : -1;
           return code >= 0 ? String.fromCharCode(code) : '';
@@ -528,60 +544,36 @@
         if (u === 'BGET' || u === 'EOF' || u === 'EXT') {
           if (this._peek(p) && this._peek(p).t === 'op' && this._peek(p).v === '#') this._next(p);
           const ch = Math.floor(Number(this._parseUnary(p)) || 0);
-          if (u === 'BGET') return this.host.bget ? this.host.bget(ch) : 0;
-          if (u === 'EOF') return this.host.eof && this.host.eof(ch) ? -1 : 0;
-          return this.host.ext ? this.host.ext(ch) : 0;
+          return u === 'BGET' ? (this.host.bget ? this.host.bget(ch) : 0) : u === 'EOF' ? (this.host.eof && this.host.eof(ch) ? -1 : 0) : (this.host.ext ? this.host.ext(ch) : 0);
         }
-        if (u === 'RND' && (!this._peek(p) || this._peek(p).t !== '(')) {
-          return (Math.random() * 0x7fffffff) | 0;
-        }
+        if (u === 'RND' && (!this._peek(p) || this._peek(p).t !== '(')) return (Math.random() * 0x7fffffff) | 0;
 
-        // User-defined FNname(...)
         if (u.startsWith('FN') && u.length > 2) {
-          const fnName = u.slice(2);
+          const fnName = t.v.slice(2);
           const args = (this._peek(p) && this._peek(p).t === '(') ? this._parseArgList(p) : [];
           return this._callUserFn(fnName, args);
         }
 
-        // Built-in functions (BBC BASIC allows unary functions with or without parens, e.g. RND(6), SIN X, CHR$ 65, STR$~X)
-        if (this._isBuiltinFn(u)) {
+        if (BUILTIN_FNS.has(u)) {
           if (u === 'STR$' && this._peek(p) && this._peek(p).t === 'op' && this._peek(p).v === '~') {
             this._next(p);
             return ((Number(this._parseUnary(p)) >>> 0).toString(16).toUpperCase());
           }
-          let args;
-          if (this._peek(p) && this._peek(p).t === '(') {
-            args = this._parseArgList(p);
-          } else {
-            args = [this._parseUnary(p)];
-          }
+          const args = (this._peek(p) && this._peek(p).t === '(') ? this._parseArgList(p) : [this._parseUnary(p)];
           return this._callBuiltin(u, args);
         }
 
-        // Array access
         if (this._peek(p) && this._peek(p).t === '(') {
-          const indices = this._parseArgList(p);
-          return this._getArrayEl(u, indices);
+          return this._getArrayEl(t.v, this._parseArgList(p));
         }
 
-        return this._getVar(u);
+        return this._getVar(t.v);
       }
       return 0;
     }
 
-    _isBuiltinFn(u) {
-      return [
-        'ABS', 'SGN', 'INT', 'SQR', 'SIN', 'COS', 'TAN', 'ASN', 'ACS', 'ATN',
-        'RAD', 'DEG', 'LN', 'LOG', 'EXP', 'RND', 'LEN', 'ASC', 'CHR$', 'STR$',
-        'VAL', 'LEFT$', 'RIGHT$', 'MID$', 'INSTR', 'STRING$', 'INKEY', 'INKEY$',
-        'POINT', 'ADVAL', 'EVAL', 'USR', 'OPENIN', 'OPENOUT', 'OPENUP'
-      ].includes(u);
-    }
-
     _callBuiltin(u, args) {
-      const n0 = Number(args[0]) || 0;
-      const n1 = Number(args[1]) || 0;
-      const s0 = String(args[0] ?? '');
+      const n0 = Number(args[0]) || 0, n1 = Number(args[1]) || 0, s0 = String(args[0] ?? '');
       switch (u) {
         case 'ABS': return Math.abs(n0);
         case 'SGN': return n0 > 0 ? 1 : (n0 < 0 ? -1 : 0);
@@ -618,15 +610,11 @@
           return s0.slice(start, start + count);
         }
         case 'INSTR': {
-          const needle = String(args[1] ?? '');
           const start = args.length >= 3 ? Math.max(0, Math.floor(Number(args[2]) || 1) - 1) : 0;
-          const idx = s0.indexOf(needle, start);
+          const idx = s0.indexOf(String(args[1] ?? ''), start);
           return idx >= 0 ? idx + 1 : 0;
         }
-        case 'STRING$': {
-          const count = Math.max(0, Math.min(255, Math.floor(n0)));
-          return String(args[1] ?? '').repeat(count);
-        }
+        case 'STRING$': return String(args[1] ?? '').repeat(Math.max(0, Math.min(255, Math.floor(n0))));
         case 'INKEY': return this.host.inkey ? this.host.inkey(Math.floor(n0)) : -1;
         case 'INKEY$': {
           const code = this.host.inkey ? this.host.inkey(Math.floor(n0)) : -1;
@@ -643,20 +631,41 @@
       }
     }
 
-    _callUserFn(name, args) {
-      const def = this.fnMap.get(name.toUpperCase());
-      if (!def) return 0;
-      const savedPcLine = this.pcLine;
-      const savedPcStmt = this.pcStmt;
-      const savedQueue = this.inlineQueue;
-      const savedLocals = new Map();
-
-      for (let i = 0; i < def.params.length; i++) {
-        const pn = def.params[i];
-        savedLocals.set(pn, pn in this.vars ? this.vars[pn] : undefined);
-        this._setVar(pn, args[i] !== undefined ? args[i] : this._defaultVarVal(pn));
+    _bindParams(params, argVals) {
+      const savedLocals = [];
+      for (let i = 0; i < params.length; i++) {
+        const pn = params[i];
+        const val = argVals[i] !== undefined ? argVals[i] : this._defaultVarVal(pn);
+        if (pn.startsWith('$') || pn.startsWith('?') || pn.startsWith('!')) {
+          this._assignTarget(pn, val);
+        } else if (pn.includes('(')) {
+          savedLocals.push({ target: pn, val: this.evalExpr(pn) });
+          this._assignTarget(pn, val);
+        } else {
+          const k = this._varKey(pn);
+          const ra = this._resIntAddr(pn);
+          const prev = ra >= 0 ? this._getVar(pn) : (k in this.vars ? this.vars[k] : undefined);
+          savedLocals.push({ name: pn, k, val: prev, isRes: ra >= 0 });
+          this._setVar(pn, val);
+        }
       }
+      return savedLocals;
+    }
 
+    _restoreLocals(saved) {
+      for (let i = saved.length - 1; i >= 0; i--) {
+        const s = saved[i];
+        if (s.target) this._assignTarget(s.target, s.val);
+        else if (s.val === undefined && !s.isRes) delete this.vars[s.k];
+        else this._setVar(s.name, s.val);
+      }
+    }
+
+    _callUserFn(name, args) {
+      const def = this.fnMap.get(name) || this.fnMap.get(name.toUpperCase());
+      if (!def) return 0;
+      const savedPcLine = this.pcLine, savedPcStmt = this.pcStmt, savedQueue = this.inlineQueue;
+      const savedLocals = this._bindParams(def.params, args);
       const frame = { kind: 'FN', savedLocals, returnVal: 0, done: false };
       this.procStack.push(frame);
       this.inlineQueue = [];
@@ -666,46 +675,28 @@
       } else {
         this.pcLine = def.lineIdx;
         this.pcStmt = def.stmtIdx + 1;
-        let guard = 600;
-        while (!frame.done && guard-- > 0 && this.pcLine < this.lines.length) {
-          this._stepOneStatement();
-        }
+        let guard = 2000;
+        while (!frame.done && guard-- > 0 && this.pcLine < this.lines.length) this._stepOneStatement();
       }
-      // Restore locals & caller PC
       this._restoreLocals(frame.savedLocals);
       const idx = this.procStack.lastIndexOf(frame);
       if (idx >= 0) this.procStack.splice(idx, 1);
-      this.pcLine = savedPcLine;
-      this.pcStmt = savedPcStmt;
-      this.inlineQueue = savedQueue;
+      this.pcLine = savedPcLine; this.pcStmt = savedPcStmt; this.inlineQueue = savedQueue;
       return frame.returnVal;
-    }
-
-    _restoreLocals(savedMap) {
-      savedMap.forEach((val, key) => {
-        if (val === undefined) delete this.vars[key];
-        else this.vars[key] = val;
-      });
     }
 
     runStepBudget(budget) {
       if (!this.running || this.halted) return;
       const limit = budget || this.maxStepsPerTick;
-
-      // Handle non-blocking INPUT / GET / INKEY wait states
-      if (this.waiting) {
-        if (!this._pollWaitState()) return;
-      }
-
+      if (this.waiting && !this._pollWaitState()) return;
       let steps = 0;
       while (this.running && !this.halted && !this.waiting && steps < limit) {
         this._stepOneStatement();
         steps++;
         this.totalSteps++;
+        if (this.host.consumeYield && this.host.consumeYield()) break;
       }
-      if (steps >= limit && this.running && !this.halted && !this.waiting) {
-        this.budgetHits++;
-      }
+      if (steps >= limit && this.running && !this.halted && !this.waiting) this.budgetHits++;
     }
 
     _pollWaitState() {
@@ -718,7 +709,7 @@
         const rawVals = w.targets.length === 1 ? [line] : line.split(',');
         for (let i = 0; i < w.targets.length; i++) {
           const val = rawVals[i] !== undefined ? rawVals[i].trim() : '';
-          this._assignTarget(w.targets[i], w.targets[i].endsWith('$') ? val : (parseFloat(val) || 0));
+          this._assignTarget(w.targets[i], /\$\s*(?:\(|$)/.test(w.targets[i]) ? val : (parseFloat(val) || 0));
         }
         this.waiting = null;
         return true;
@@ -729,6 +720,20 @@
         this._assignTarget(w.target, w.isStr ? String.fromCharCode(ch) : ch);
         this.waiting = null;
         return true;
+      }
+      if (w.type === 'inkey') {
+        const ch = this.host.pollKeyChar ? this.host.pollKeyChar() : -1;
+        if (ch >= 0) {
+          this._assignTarget(w.target, w.isStr ? String.fromCharCode(ch) : ch);
+          this.waiting = null;
+          return true;
+        }
+        if (this._getTimeCs() >= w.untilCs) {
+          this._assignTarget(w.target, w.isStr ? '' : -1);
+          this.waiting = null;
+          return true;
+        }
+        return false;
       }
       if (w.type === 'sleep') {
         if (this._getTimeCs() < w.untilCs) return false;
@@ -743,24 +748,14 @@
       const ln = this.lines[this.pcLine];
       if (!ln) return;
       this.pcStmt++;
-      if (this.pcStmt >= ln.stmts.length) {
-        this.pcLine++;
-        this.pcStmt = 0;
-      }
+      if (this.pcStmt >= ln.stmts.length) { this.pcLine++; this.pcStmt = 0; }
     }
 
     _jumpToLine(lineNum) {
       const target = Math.floor(Number(lineNum) || 0);
       let idx = this.lineIdxByNum.get(target);
-      if (idx === undefined) {
-        // Jump to next line >= target if exact line absent
-        idx = this.lines.findIndex((l) => l.num >= target);
-      }
-      if (idx < 0 || idx >= this.lines.length) {
-        this.running = false;
-        this.halted = true;
-        return;
-      }
+      if (idx === undefined) idx = this.lines.findIndex((l) => l.num >= target);
+      if (idx < 0 || idx >= this.lines.length) { this.running = false; this.halted = true; return; }
       this.inlineQueue = [];
       this.pcLine = idx;
       this.pcStmt = 0;
@@ -768,34 +763,47 @@
 
     _stepOneStatement() {
       let stmt;
-      let fromInline = false;
       if (this.inlineQueue.length > 0) {
         stmt = this.inlineQueue.shift();
-        fromInline = true;
       } else {
         const ln = this.lines[this.pcLine];
         if (!ln) { this.running = false; this.halted = true; return; }
-        if (this.pcStmt >= ln.stmts.length) {
-          this.pcLine++;
-          this.pcStmt = 0;
-          return;
-        }
+        if (this.pcStmt >= ln.stmts.length) { this.pcLine++; this.pcStmt = 0; return; }
         stmt = ln.stmts[this.pcStmt];
         this._advancePc();
       }
-      if (!stmt) return;
-      this._execStatement(stmt, fromInline);
+      if (stmt) this._execStatement(stmt);
+    }
+
+    _execIf(body) {
+      const toks = tokenizeExpr(body);
+      if (!toks.length) return;
+      const p = { toks, pos: 0 };
+      const cond = Number(this._parseOr(p)) !== 0;
+      const nextTok = this._peek(p);
+      if (!nextTok) return;
+      let rest;
+      if (nextTok.t === 'id' && nextTok.u === 'THEN') {
+        rest = body.slice(nextTok.e).trim();
+      } else if (nextTok.t === ':') {
+        rest = body.slice(nextTok.e).trim();
+      } else {
+        rest = body.slice(nextTok.s).trim();
+      }
+      const elseIdx = findMatchingElse(rest);
+      const thenPart = elseIdx >= 0 ? rest.slice(0, elseIdx).replace(/:$/, '').trim() : rest;
+      const elsePart = elseIdx >= 0 ? rest.slice(elseIdx + 4).trim() : '';
+      const chosen = cond ? thenPart : elsePart;
+      if (!chosen) return;
+      if (/^\d+$/.test(chosen)) this._jumpToLine(parseInt(chosen, 10));
+      else this.inlineQueue = splitStatements(chosen).concat(this.inlineQueue);
     }
 
     _execStatement(stmt) {
       const s = stmt.trim();
-      if (!s || /^REM\b/i.test(s) || /^DATA\b/i.test(s)) return;
-      if (s.startsWith('*')) {
-        if (this.host.oscli) this.host.oscli(s.slice(1).trim());
-        return;
-      }
+      if (!s || /^REM\b/i.test(s) || /^DATA\b/i.test(s) || /^ELSE\b/i.test(s)) return;
+      if (s.startsWith('*')) { if (this.host.oscli) this.host.oscli(s.slice(1).trim()); return; }
 
-      // Return from DEF FN: "=expr"
       if (s.startsWith('=')) {
         const val = this.evalExpr(s.slice(1));
         for (let i = this.procStack.length - 1; i >= 0; i--) {
@@ -808,54 +816,31 @@
         return;
       }
 
-      // Skip inline DEF PROC / DEF FN definitions during normal sequential flow
       if (/^DEF\s+(PROC|FN)/i.test(s)) {
-        // Advance until ENDPROC (for DEF PROC) or end of line (for DEF FN)
+        // Real BBC BASIC II allows one DEF PROC to fall straight through into another DEF PROC
+        if (this.procStack.length > 0) return;
         if (/^DEF\s+PROC/i.test(s)) {
           while (this.pcLine < this.lines.length) {
             const ln = this.lines[this.pcLine];
             while (this.pcStmt < ln.stmts.length) {
-              const cur = ln.stmts[this.pcStmt++];
-              if (/^ENDPROC\b/i.test(cur)) {
+              if (/^ENDPROC\b/i.test(ln.stmts[this.pcStmt++])) {
                 if (this.pcStmt >= ln.stmts.length) { this.pcLine++; this.pcStmt = 0; }
                 return;
               }
             }
-            this.pcLine++;
-            this.pcStmt = 0;
+            this.pcLine++; this.pcStmt = 0;
           }
-        } else {
-          this.pcLine++;
-          this.pcStmt = 0;
-        }
+        } else { this.pcLine++; this.pcStmt = 0; }
         return;
       }
 
-      // PROC call
       const procCall = /^PROC([A-Za-z0-9_$%]+)\s*(?:\((.*)\))?$/i.exec(s);
       if (procCall) {
-        const def = this.procMap.get(procCall[1].toUpperCase());
+        const def = this.procMap.get(procCall[1]) || this.procMap.get(procCall[1].toUpperCase());
         if (!def) return;
-        const argStrs = procCall[2] ? splitTopLevelCommas(procCall[2]) : [];
-        const argVals = argStrs.map((a) => this.evalExpr(a));
-        const savedLocals = new Map();
-        for (let i = 0; i < def.params.length; i++) {
-          const pn = def.params[i];
-          const val = argVals[i] !== undefined ? argVals[i] : this._defaultVarVal(pn);
-          if (pn.startsWith('$') || pn.startsWith('?') || pn.startsWith('!')) {
-            this._assignTarget(pn, val);
-          } else {
-            savedLocals.set(pn, pn in this.vars ? this.vars[pn] : undefined);
-            this._setVar(pn, val);
-          }
-        }
-        this.procStack.push({
-          kind: 'PROC',
-          retLine: this.pcLine,
-          retStmt: this.pcStmt,
-          retQueue: this.inlineQueue.slice(),
-          savedLocals
-        });
+        const argVals = procCall[2] ? splitTopLevelCommas(procCall[2]).map((a) => this.evalExpr(a)) : [];
+        const savedLocals = this._bindParams(def.params, argVals);
+        this.procStack.push({ kind: 'PROC', retLine: this.pcLine, retStmt: this.pcStmt, retQueue: this.inlineQueue.slice(), savedLocals });
         this.inlineQueue = [];
         this.pcLine = def.lineIdx;
         this.pcStmt = def.stmtIdx + 1;
@@ -866,9 +851,7 @@
         const frame = this.procStack.pop();
         if (frame && frame.kind === 'PROC') {
           this._restoreLocals(frame.savedLocals);
-          this.pcLine = frame.retLine;
-          this.pcStmt = frame.retStmt;
-          this.inlineQueue = frame.retQueue || [];
+          this.pcLine = frame.retLine; this.pcStmt = frame.retStmt; this.inlineQueue = frame.retQueue || [];
         }
         return;
       }
@@ -876,79 +859,35 @@
       if (/^LOCAL\b/i.test(s)) {
         const top = this.procStack[this.procStack.length - 1];
         if (!top) return;
-        const names = s.slice(5).split(',').map((v) => v.trim().toUpperCase()).filter(Boolean);
+        const names = s.slice(5).split(',').map((v) => v.trim()).filter(Boolean);
         for (let i = 0; i < names.length; i++) {
-          const vn = names[i];
-          if (!top.savedLocals.has(vn)) {
-            top.savedLocals.set(vn, vn in this.vars ? this.vars[vn] : undefined);
-          }
-          this._setVar(vn, this._defaultVarVal(vn));
+          const vn = names[i], k = this._varKey(vn), ra = this._resIntAddr(vn);
+          const prev = ra >= 0 ? this._getVar(vn) : (k in this.vars ? this.vars[k] : undefined);
+          top.savedLocals.push({ name: vn, k, val: prev, isRes: ra >= 0 });
+          this._setVar(vn, this._defaultVarVal(k));
         }
         return;
       }
 
-      // IF ... THEN ... [ELSE ...]
-      if (/^IF\b/i.test(s)) {
-        const body = s.slice(2).trim();
-        const thenIdx = findTopLevelKeyword(body, 'THEN');
-        const elseIdx = findTopLevelKeyword(body, 'ELSE');
-        let condStr, thenPart, elsePart = '';
-        if (thenIdx >= 0) {
-          condStr = body.slice(0, thenIdx).trim();
-          if (elseIdx > thenIdx) {
-            thenPart = body.slice(thenIdx + 4, elseIdx).trim();
-            elsePart = body.slice(elseIdx + 4).trim();
-          } else {
-            thenPart = body.slice(thenIdx + 4).trim();
-          }
-        } else {
-          // BBC BASIC allows "IF cond GOTO 100" without THEN
-          const gotoIdx = findTopLevelKeyword(body, 'GOTO');
-          if (gotoIdx >= 0) {
-            condStr = body.slice(0, gotoIdx).trim();
-            thenPart = body.slice(gotoIdx).trim();
-          } else {
-            return;
-          }
-        }
-        const cond = Number(this.evalExpr(condStr)) !== 0;
-        const chosen = cond ? thenPart : elsePart;
-        if (!chosen) return;
-        if (/^\d+$/.test(chosen)) {
-          this._jumpToLine(parseInt(chosen, 10));
-        } else {
-          const subStmts = splitStatements(chosen);
-          this.inlineQueue = subStmts.concat(this.inlineQueue);
-        }
-        return;
-      }
+      if (/^IF\b/i.test(s)) { this._execIf(s.slice(2).trim()); return; }
 
-      // GOTO / GOSUB / RETURN / ON ... GOTO/GOSUB
       let m;
-      if ((m = /^GOTO\s+(.+)$/i.exec(s))) {
-        this._jumpToLine(this.evalExpr(m[1]));
-        return;
-      }
-      if ((m = /^GOSUB\s+(.+)$/i.exec(s))) {
+      if ((m = /^GOTO\b\s*(.+)$/i.exec(s))) { this._jumpToLine(this.evalExpr(m[1])); return; }
+      if ((m = /^GOSUB\b\s*(.+)$/i.exec(s))) {
         this.gosubStack.push({ line: this.pcLine, stmt: this.pcStmt, queue: this.inlineQueue.slice() });
         this._jumpToLine(this.evalExpr(m[1]));
         return;
       }
       if (/^RETURN\b/i.test(s)) {
         const ret = this.gosubStack.pop();
-        if (ret) {
-          this.pcLine = ret.line;
-          this.pcStmt = ret.stmt;
-          this.inlineQueue = ret.queue || [];
-        }
+        if (ret) { this.pcLine = ret.line; this.pcStmt = ret.stmt; this.inlineQueue = ret.queue || []; }
         return;
       }
-      if (/^ON\s+ERROR\b/i.test(s)) return;
+      if (/^ON\s+ERROR\b/i.test(s) || /^REPORT\b/i.test(s)) return;
       if ((m = /^ON\s+(.+?)\s+(GOTO|GOSUB|PROC)\s*(.+)$/i.exec(s))) {
         const idx = Math.floor(Number(this.evalExpr(m[1])) || 0);
         const kind = m[2].toUpperCase();
-        let rest = m[3];
-        let elseClause = '';
+        let rest = m[3], elseClause = '';
         const ei = findTopLevelKeyword(rest, 'ELSE');
         if (ei >= 0) { elseClause = rest.slice(ei + 4).trim(); rest = rest.slice(0, ei).trim(); }
         const targets = splitTopLevelCommas(rest);
@@ -961,65 +900,44 @@
             this._jumpToLine(this.evalExpr(targets[idx - 1]));
           }
         } else if (elseClause) {
-          this.inlineQueue = splitStatements(elseClause).concat(this.inlineQueue);
+          if (/^\d+$/.test(elseClause)) this._jumpToLine(parseInt(elseClause, 10));
+          else this.inlineQueue = splitStatements(elseClause).concat(this.inlineQueue);
         }
         return;
       }
 
-      // FOR / NEXT
       if ((m = /^FOR\s+([A-Za-z][A-Za-z0-9_%]*)\s*=\s*(.+)$/i.exec(s))) {
-        const vName = m[1].toUpperCase();
-        const rest = m[2];
+        const vName = m[1], vKey = this._varKey(vName), rest = m[2];
         const toIdx = findTopLevelKeyword(rest, 'TO');
         if (toIdx < 0) return;
-        const startExpr = rest.slice(0, toIdx).trim();
+        const startVal = Number(this.evalExpr(rest.slice(0, toIdx))) || 0;
         const afterTo = rest.slice(toIdx + 2).trim();
         const stepIdx = findTopLevelKeyword(afterTo, 'STEP');
-        const endExpr = stepIdx >= 0 ? afterTo.slice(0, stepIdx).trim() : afterTo;
-        const stepExpr = stepIdx >= 0 ? afterTo.slice(stepIdx + 4).trim() : '1';
-        const startVal = Number(this.evalExpr(startExpr)) || 0;
-        const endVal = Number(this.evalExpr(endExpr)) || 0;
-        const stepVal = Number(this.evalExpr(stepExpr)) || 1;
+        const endVal = Number(this.evalExpr(stepIdx >= 0 ? afterTo.slice(0, stepIdx) : afterTo)) || 0;
+        const stepVal = stepIdx >= 0 ? (Number(this.evalExpr(afterTo.slice(stepIdx + 4))) || 1) : 1;
         this._setVar(vName, startVal);
-        // Replace existing FOR frame for same variable if re-entered
         for (let i = this.forStack.length - 1; i >= 0; i--) {
-          if (this.forStack[i].varName === vName) { this.forStack.splice(i, 1); break; }
+          if (this.forStack[i].vKey === vKey) { this.forStack.splice(i, 1); break; }
         }
-        this.forStack.push({
-          varName: vName,
-          end: endVal,
-          step: stepVal,
-          loopLine: this.pcLine,
-          loopStmt: this.pcStmt,
-          loopQueue: this.inlineQueue.slice()
-        });
+        this.forStack.push({ varName: vName, vKey, end: endVal, step: stepVal, loopLine: this.pcLine, loopStmt: this.pcStmt, loopQueue: this.inlineQueue.slice() });
         return;
       }
       if (/^NEXT\b/i.test(s)) {
-        const varList = s.slice(4).trim();
-        const names = varList ? varList.split(',').map((v) => v.trim().toUpperCase()).filter(Boolean) : [null];
+        const varList = s.slice(4).replace(/\bELSE\b.*$/i, '').trim();
+        const names = varList ? varList.split(',').map((v) => this._varKey(v.trim())).filter(Boolean) : [null];
         for (let k = 0; k < names.length; k++) {
           const want = names[k];
           let frame = null;
           if (want) {
             for (let i = this.forStack.length - 1; i >= 0; i--) {
-              if (this.forStack[i].varName === want) {
-                frame = this.forStack[i];
-                this.forStack.length = i + 1;
-                break;
-              }
+              if (this.forStack[i].vKey === want) { frame = this.forStack[i]; this.forStack.length = i + 1; break; }
             }
-          } else {
-            frame = this.forStack[this.forStack.length - 1] || null;
-          }
+          } else { frame = this.forStack[this.forStack.length - 1] || null; }
           if (!frame) return;
           const nextVal = (Number(this._getVar(frame.varName)) || 0) + frame.step;
           this._setVar(frame.varName, nextVal);
-          const done = frame.step >= 0 ? nextVal > frame.end + 1e-9 : nextVal < frame.end - 1e-9;
-          if (!done) {
-            this.pcLine = frame.loopLine;
-            this.pcStmt = frame.loopStmt;
-            this.inlineQueue = frame.loopQueue.slice();
+          if (!(frame.step >= 0 ? nextVal > frame.end + 1e-9 : nextVal < frame.end - 1e-9)) {
+            this.pcLine = frame.loopLine; this.pcStmt = frame.loopStmt; this.inlineQueue = frame.loopQueue.slice();
             return;
           }
           this.forStack.pop();
@@ -1027,38 +945,25 @@
         return;
       }
 
-      // REPEAT / UNTIL (supports packed `REPEAT UNTIL ...` without colon)
       if (/^REPEAT\b/i.test(s)) {
         const rest = s.slice(6).trim();
         if (rest) this.inlineQueue = splitStatements(rest).concat(this.inlineQueue);
-        this.repeatStack.push({
-          loopLine: this.pcLine,
-          loopStmt: this.pcStmt,
-          loopQueue: this.inlineQueue.slice()
-        });
+        this.repeatStack.push({ loopLine: this.pcLine, loopStmt: this.pcStmt, loopQueue: this.inlineQueue.slice() });
         return;
       }
-      if ((m = /^UNTIL\s+(.+)$/i.exec(s))) {
+      if ((m = /^UNTIL\b\s*(.+)$/i.exec(s))) {
         const frame = this.repeatStack[this.repeatStack.length - 1];
         if (!frame) return;
-        const cond = Number(this.evalExpr(m[1])) !== 0;
-        if (cond) {
-          this.repeatStack.pop();
-        } else {
-          this.pcLine = frame.loopLine;
-          this.pcStmt = frame.loopStmt;
-          this.inlineQueue = frame.loopQueue.slice();
-        }
+        if (Number(this.evalExpr(m[1])) !== 0) this.repeatStack.pop();
+        else { this.pcLine = frame.loopLine; this.pcStmt = frame.loopStmt; this.inlineQueue = frame.loopQueue.slice(); }
         return;
       }
 
-      // WHILE / WEND (Classic/QBasic)
-      if ((m = /^WHILE\s+(.+)$/i.exec(s))) {
+      if ((m = /^WHILE\b\s*(.+)$/i.exec(s))) {
         const condExpr = m[1].trim();
         if (Number(this.evalExpr(condExpr)) !== 0) {
           this.whileStack.push({ condExpr, loopLine: this.pcLine, loopStmt: this.pcStmt, loopQueue: this.inlineQueue.slice() });
         } else {
-          // Skip forward to matching WEND
           let depth = 1;
           while (this.pcLine < this.lines.length && depth > 0) {
             const ln = this.lines[this.pcLine];
@@ -1067,8 +972,7 @@
               if (/^WHILE\b/i.test(cur)) depth++;
               else if (/^WEND\b/i.test(cur)) depth--;
             }
-            if (depth > 0) { this.pcLine++; this.pcStmt = 0; }
-            else if (this.pcStmt >= ln.stmts.length) { this.pcLine++; this.pcStmt = 0; }
+            if (depth > 0 || this.pcStmt >= ln.stmts.length) { this.pcLine++; this.pcStmt = 0; }
           }
         }
         return;
@@ -1076,45 +980,35 @@
       if (/^WEND\b/i.test(s)) {
         const wf = this.whileStack[this.whileStack.length - 1];
         if (!wf) return;
-        if (Number(this.evalExpr(wf.condExpr)) !== 0) {
-          this.pcLine = wf.loopLine;
-          this.pcStmt = wf.loopStmt;
-          this.inlineQueue = wf.loopQueue.slice();
-        } else {
-          this.whileStack.pop();
-        }
+        if (Number(this.evalExpr(wf.condExpr)) !== 0) { this.pcLine = wf.loopLine; this.pcStmt = wf.loopStmt; this.inlineQueue = wf.loopQueue.slice(); }
+        else this.whileStack.pop();
         return;
       }
 
-      // DIM (arrays OR BBC BASIC byte-block allocation `DIM buf% 64`)
-      if ((m = /^DIM\s+(.+)$/i.exec(s))) {
+      if ((m = /^DIM\b\s*(.+)$/i.exec(s))) {
         const decls = splitTopLevelCommas(m[1]);
         for (let i = 0; i < decls.length; i++) {
           const dm = /^([A-Za-z][A-Za-z0-9_$%]*)\s*\((.+)\)$/.exec(decls[i]);
           if (dm) {
-            const name = dm[1].toUpperCase();
-            const dimExprs = splitTopLevelCommas(dm[2]);
-            const dims = dimExprs.map((e) => Math.max(1, Math.min(4096, Math.floor(Number(this.evalExpr(e)) || 0) + 1)));
-            const total = Math.min(65536, dims.reduce((a, b) => a * b, 1));
-            this.arrays[name] = { dims, data: new Array(total).fill(this._defaultVarVal(name)) };
+            const name = this._varKey(dm[1]);
+            const dims = splitTopLevelCommas(dm[2]).map((e) => Math.max(1, Math.min(4096, Math.floor(Number(this.evalExpr(e)) || 0) + 1)));
+            this.arrays[name] = { dims, data: new Array(Math.min(65536, dims.reduce((a, b) => a * b, 1))).fill(this._defaultVarVal(name)) };
           } else {
             const bm = /^([A-Za-z][A-Za-z0-9_%]*)\s+(.+)$/.exec(decls[i]);
             if (bm && this.host.allocRam) {
-              const sz = Math.max(1, Math.min(16384, (Math.floor(Number(this.evalExpr(bm[2])) || 0) + 1)));
-              this._setVar(bm[1], this.host.allocRam(sz));
+              this._setVar(bm[1], this.host.allocRam(Math.max(1, Math.min(16384, Math.floor(Number(this.evalExpr(bm[2])) || 0) + 1))));
             }
           }
         }
         return;
       }
 
-      // READ / RESTORE
-      if ((m = /^READ\s+(.+)$/i.exec(s))) {
+      if ((m = /^READ\b\s*(.+)$/i.exec(s))) {
         const targets = splitTopLevelCommas(m[1]);
         for (let i = 0; i < targets.length; i++) {
           const raw = this.dataPtr < this.dataItems.length ? this.dataItems[this.dataPtr++] : '';
           const t = targets[i].trim();
-          const isStr = /\$\s*(?:\(|$)/.test(t);
+          const isStr = /\$\s*(?:\(|$)/.test(t) || t.startsWith('$');
           this._assignTarget(t, isStr ? String(raw) : (parseFloat(raw) || 0));
         }
         return;
@@ -1123,42 +1017,30 @@
         const arg = s.slice(7).trim();
         if (!arg) { this.dataPtr = 0; return; }
         const lnNum = Math.floor(Number(this.evalExpr(arg)) || 0);
-        this.dataPtr = this.dataLineOffsets.get(lnNum) ?? 0;
+        if (this.dataLineOffsets.has(lnNum)) { this.dataPtr = this.dataLineOffsets.get(lnNum); return; }
+        const hit = this.lines.find((l) => l.num >= lnNum);
+        this.dataPtr = hit ? (this.dataLineOffsets.get(hit.num) ?? 0) : 0;
         return;
       }
 
-      // PRINT
-      if (/^PRINT\b/i.test(s)) {
-        this._execPrint(s.slice(5));
-        return;
-      }
-
-      // INPUT
-      if (/^INPUT\b/i.test(s)) {
-        this._execInput(s.slice(5).trim());
-        return;
-      }
-
-      // Graphics / VDU / Mode / Sound / Chain
-      if ((m = /^MODE\s+(.+)$/i.exec(s))) {
-        if (this.host.mode) this.host.mode(Math.floor(Number(this.evalExpr(m[1])) || 0));
-        return;
-      }
+      if (/^PRINT\b/i.test(s)) { this._execPrint(s.slice(5)); return; }
+      if (/^INPUT\b/i.test(s)) { this._execInput(s.slice(5).trim()); return; }
+      if ((m = /^MODE\b\s*(.+)$/i.exec(s))) { if (this.host.mode) this.host.mode(Math.floor(Number(this.evalExpr(m[1])) || 0)); return; }
       if (/^CLS\b/i.test(s)) { if (this.host.cls) this.host.cls(); return; }
       if (/^CLG\b/i.test(s)) { if (this.host.clg) this.host.clg(); return; }
-      if ((m = /^COLOU?R\s+(.+)$/i.exec(s))) {
+      if ((m = /^COLOU?R\b\s*(.+)$/i.exec(s))) {
         const args = splitTopLevelCommas(m[1]).map((a) => Math.floor(Number(this.evalExpr(a)) || 0));
         if (args.length >= 2 && this.host.classicColor) this.host.classicColor(args[0], args[1]);
         else if (/^COLOR\b/i.test(s) && this.host.classicColor) this.host.classicColor(args[0]);
         else if (this.host.colour) this.host.colour(args[0] || 0);
         return;
       }
-      if ((m = /^LOCATE\s+(.+)$/i.exec(s))) {
+      if ((m = /^LOCATE\b\s*(.+)$/i.exec(s))) {
         const args = splitTopLevelCommas(m[1]).map((a) => Math.floor(Number(this.evalExpr(a)) || 1));
         if (this.host.tabXY) this.host.tabXY(Math.max(0, (args[1] || 1) - 1), Math.max(0, (args[0] || 1) - 1));
         return;
       }
-      if ((m = /^SCREEN\s+(.+)$/i.exec(s))) {
+      if ((m = /^SCREEN\b\s*(.+)$/i.exec(s))) {
         const sm = Math.floor(Number(this.evalExpr(m[1])) || 0);
         if (this.host.mode) this.host.mode(sm === 0 ? 7 : (sm === 2 || sm === 12 ? 1 : 2));
         return;
@@ -1169,33 +1051,25 @@
         const tail = m[3].trim().replace(/^,/, '');
         const extra = tail ? splitTopLevelCommas(tail) : [];
         const col = extra[0] ? Math.floor(Number(this.evalExpr(extra[0])) || 7) : null;
-        const style = (extra[1] || '').trim().toUpperCase();
-        if (this.host.classicLine) this.host.classicLine(p1[0] || 0, p1[1] || 0, p2[0] || 0, p2[1] || 0, col, style);
+        if (this.host.classicLine) this.host.classicLine(p1[0] || 0, p1[1] || 0, p2[0] || 0, p2[1] || 0, col, (extra[1] || '').trim().toUpperCase());
         return;
       }
       if ((m = /^CIRCLE\s*\(([^)]+)\)\s*,\s*(.+)$/i.exec(s))) {
         const c = splitTopLevelCommas(m[1]).map((a) => Number(this.evalExpr(a)) || 0);
         const extra = splitTopLevelCommas(m[2]);
-        const r = Number(this.evalExpr(extra[0])) || 10;
-        const col = extra[1] ? Math.floor(Number(this.evalExpr(extra[1])) || 7) : null;
-        if (this.host.classicCircle) this.host.classicCircle(c[0] || 0, c[1] || 0, r, col);
+        if (this.host.classicCircle) this.host.classicCircle(c[0] || 0, c[1] || 0, Number(this.evalExpr(extra[0])) || 10, extra[1] ? Math.floor(Number(this.evalExpr(extra[1])) || 7) : null);
         return;
       }
       if ((m = /^PSET\s*\(([^)]+)\)(.*)$/i.exec(s))) {
         const p = splitTopLevelCommas(m[1]).map((a) => Number(this.evalExpr(a)) || 0);
         const tail = m[2].trim().replace(/^,/, '');
-        const col = tail ? Math.floor(Number(this.evalExpr(tail)) || 7) : null;
-        if (this.host.classicPset) this.host.classicPset(p[0] || 0, p[1] || 0, col);
+        if (this.host.classicPset) this.host.classicPset(p[0] || 0, p[1] || 0, tail ? Math.floor(Number(this.evalExpr(tail)) || 7) : null);
         return;
       }
       if (/^BEEP\b/i.test(s)) { if (this.host.sound) this.host.sound(1, -12, 100, 4); return; }
-      if ((m = /^SWAP\s+(.+)$/i.exec(s))) {
+      if ((m = /^SWAP\b\s*(.+)$/i.exec(s))) {
         const pair = splitTopLevelCommas(m[1]);
-        if (pair.length >= 2) {
-          const a = this.evalExpr(pair[0]), b = this.evalExpr(pair[1]);
-          this._assignTarget(pair[0], b);
-          this._assignTarget(pair[1], a);
-        }
+        if (pair.length >= 2) { const a = this.evalExpr(pair[0]), b = this.evalExpr(pair[1]); this._assignTarget(pair[0], b); this._assignTarget(pair[1], a); }
         return;
       }
       if (/^RANDOMIZE\b/i.test(s)) { this.lastRnd = Math.random(); return; }
@@ -1205,114 +1079,97 @@
         this.waiting = { type: 'sleep', untilCs: this._getTimeCs() + Math.round(sec * 100) };
         return;
       }
-      if ((m = /^OSCLI\s+(.+)$/i.exec(s))) {
-        if (this.host.oscli) this.host.oscli(String(this.evalExpr(m[1]) || '').trim());
-        return;
-      }
-      if ((m = /^CALL\s+(.+)$/i.exec(s))) {
+      if ((m = /^OSCLI\b\s*(.+)$/i.exec(s))) { if (this.host.oscli) this.host.oscli(String(this.evalExpr(m[1]) || '').trim()); return; }
+      if ((m = /^CALL\b\s*(.+)$/i.exec(s))) {
         const addr = Math.floor(Number(this.evalExpr(m[1])) || 0) & 0xffff;
         if (this.host.call6502) this.host.call6502(addr, this._getVar('A%') | 0, this._getVar('X%') | 0, this._getVar('Y%') | 0);
         return;
       }
       if ((m = /^BPUT\s*#\s*(.+)$/i.exec(s))) {
         const parts = splitTopLevelCommas(m[1]);
-        if (parts.length >= 2 && this.host.bput) {
-          this.host.bput(Math.floor(Number(this.evalExpr(parts[0])) || 0), Math.floor(Number(this.evalExpr(parts[1])) || 0) & 0xff);
-        }
+        if (parts.length >= 2 && this.host.bput) this.host.bput(Math.floor(Number(this.evalExpr(parts[0])) || 0), Math.floor(Number(this.evalExpr(parts[1])) || 0) & 0xff);
         return;
       }
-      if ((m = /^CLOSE\s*#\s*(.+)$/i.exec(s))) {
-        if (this.host.closeFile) this.host.closeFile(Math.floor(Number(this.evalExpr(m[1])) || 0));
-        return;
-      }
-      if ((m = /^GCOL\s+(.+)$/i.exec(s))) {
+      if ((m = /^CLOSE\s*#\s*(.+)$/i.exec(s))) { if (this.host.closeFile) this.host.closeFile(Math.floor(Number(this.evalExpr(m[1])) || 0)); return; }
+      if ((m = /^GCOL\b\s*(.+)$/i.exec(s))) {
         const args = splitTopLevelCommas(m[1]).map((a) => Math.floor(Number(this.evalExpr(a)) || 0));
         if (this.host.gcol) this.host.gcol(args[0] || 0, args[1] ?? 7);
         return;
       }
-      if ((m = /^MOVE\s+(.+)$/i.exec(s))) {
+      if ((m = /^MOVE\b\s*(.+)$/i.exec(s))) {
         const args = splitTopLevelCommas(m[1]).map((a) => Number(this.evalExpr(a)) || 0);
         if (this.host.plot) this.host.plot(4, args[0] || 0, args[1] || 0);
         return;
       }
-      if ((m = /^DRAW\s+(.+)$/i.exec(s))) {
+      if ((m = /^DRAW\b\s*(.+)$/i.exec(s))) {
         const args = splitTopLevelCommas(m[1]).map((a) => Number(this.evalExpr(a)) || 0);
         if (this.host.plot) this.host.plot(5, args[0] || 0, args[1] || 0);
         return;
       }
-      if ((m = /^PLOT\s+(.+)$/i.exec(s))) {
+      if ((m = /^PLOT\b\s*(.+)$/i.exec(s))) {
         const args = splitTopLevelCommas(m[1]).map((a) => Number(this.evalExpr(a)) || 0);
         if (this.host.plot) this.host.plot(args[0] | 0, args[1] || 0, args[2] || 0);
         return;
       }
-      if ((m = /^VDU\s+(.+)$/i.exec(s))) {
-        this._execVdu(m[1]);
-        return;
-      }
-      if ((m = /^SOUND\s+(.+)$/i.exec(s))) {
+      if ((m = /^VDU\b\s*(.+)$/i.exec(s))) { this._execVdu(m[1]); return; }
+      if ((m = /^SOUND\b\s*(.+)$/i.exec(s))) {
         const args = splitTopLevelCommas(m[1]).map((a) => Number(this.evalExpr(a)) || 0);
         if (this.host.sound) this.host.sound(args[0] | 0, args[1] | 0, args[2] | 0, args[3] | 0);
         return;
       }
-      if ((m = /^ENVELOPE\s+(.+)$/i.exec(s))) {
-        const args = splitTopLevelCommas(m[1]).map((a) => Number(this.evalExpr(a)) || 0);
-        if (this.host.envelope) this.host.envelope(args);
+      if ((m = /^ENVELOPE\b\s*(.+)$/i.exec(s))) {
+        if (this.host.envelope) this.host.envelope(splitTopLevelCommas(m[1]).map((a) => Number(this.evalExpr(a)) || 0));
         return;
       }
-      if ((m = /^CHAIN\s+(.+)$/i.exec(s))) {
+      if ((m = /^CHAIN\b\s*(.+)$/i.exec(s))) {
         const target = String(this.evalExpr(m[1]) || '').trim();
-        if (this.host.chain && this.host.chain(target)) return;
+        if (this.host.chain) this.host.chain(target);
         return;
       }
-      if (/^RUN\b/i.test(s)) {
-        this.vars = Object.create(null);
-        this.arrays = Object.create(null);
-        this.forStack = [];
-        this.repeatStack = [];
-        this.whileStack = [];
-        this.gosubStack = [];
-        this.procStack = [];
-        this.inlineQueue = [];
-        this.pcLine = 0;
-        this.pcStmt = 0;
-        return;
-      }
+      if (/^RUN\b/i.test(s)) { this._restartProgram(); return; }
       if (/^(?:END|STOP)\b/i.test(s)) {
-        this.running = false;
-        this.halted = true;
+        if (this.host.consumeAutoRun && this.host.consumeAutoRun()) { this._restartProgram(); return; }
+        this.running = false; this.halted = true;
         return;
       }
-      if (/^CLEAR\b/i.test(s)) {
-        this.vars = Object.create(null);
-        this.arrays = Object.create(null);
-        return;
-      }
+      if (/^CLEAR\b/i.test(s)) { this.vars = Object.create(null); this.arrays = Object.create(null); return; }
       if ((m = /^TIME\s*=\s*(.+)$/i.exec(s))) {
         const desired = Math.floor(Number(this.evalExpr(m[1])) || 0);
         const raw = this.host && this.host.getTimeCs ? this.host.getTimeCs() : Math.floor((Date.now() - this.timeBaseMs) / 10);
         this.timeOffsetCs = desired - raw;
         return;
       }
+      if ((m = /^(PAGE|LOMEM|HIMEM)\s*=\s*(.+)$/i.exec(s))) {
+        const v = Math.floor(Number(this.evalExpr(m[2])) || 0) & 0xffff;
+        const k = m[1].toUpperCase();
+        if (k === 'PAGE') this.pageAddr = v;
+        else if (k === 'LOMEM') this.lomemAddr = v;
+        else this.himemAddr = v;
+        return;
+      }
 
-      // LET / implicit assignment
       const assignSrc = /^LET\b/i.test(s) ? s.slice(3).trim() : s;
       const eqIdx = this._findTopLevelEquals(assignSrc);
       if (eqIdx > 0) {
         const lhs = assignSrc.slice(0, eqIdx).trim();
         const rhs = assignSrc.slice(eqIdx + 1).trim();
-        // Handle non-blocking GET / GET$ directly
         if (/^GET\$?$/i.test(rhs) && this.host.pollKeyChar) {
-          const ch = this.host.pollKeyChar();
-          const isStr = rhs.endsWith('$');
-          if (ch < 0) {
-            this.waiting = { type: 'get', target: lhs, isStr };
-            return;
-          }
+          const ch = this.host.pollKeyChar(), isStr = rhs.endsWith('$');
+          if (ch < 0) { this.waiting = { type: 'get', target: lhs, isStr }; return; }
           this._assignTarget(lhs, isStr ? String.fromCharCode(ch) : ch);
           return;
         }
-        const val = this.evalExpr(rhs);
-        this._assignTarget(lhs, val);
+        const inkeyM = /^INKEY(\$)?\s*(?:\((.+)\)|(\d+))$/i.exec(rhs);
+        if (inkeyM && this.host.pollKeyChar) {
+          const waitCs = Math.floor(Number(this.evalExpr(inkeyM[2] || inkeyM[3])) || 0);
+          if (waitCs > 0) {
+            const ch = this.host.pollKeyChar(), isStr = Boolean(inkeyM[1]);
+            if (ch >= 0) { this._assignTarget(lhs, isStr ? String.fromCharCode(ch) : ch); return; }
+            this.waiting = { type: 'inkey', target: lhs, isStr, untilCs: this._getTimeCs() + Math.min(waitCs, 500) };
+            return;
+          }
+        }
+        this._assignTarget(lhs, this.evalExpr(rhs));
       }
     }
 
@@ -1331,18 +1188,9 @@
 
     _assignTarget(lhs, val) {
       const t = lhs.trim();
-      if (t.startsWith('?') && this.host.writeByte) {
-        this.host.writeByte(Number(this.evalExpr(t.slice(1))) | 0, Number(val) | 0);
-        return;
-      }
-      if (t.startsWith('!') && this.host.writeWord) {
-        this.host.writeWord(Number(this.evalExpr(t.slice(1))) | 0, Number(val) | 0);
-        return;
-      }
-      if (t.startsWith('$') && this.host.writeStr) {
-        this.host.writeStr(Number(this.evalExpr(t.slice(1))) | 0, String(val ?? ''));
-        return;
-      }
+      if (t.startsWith('?') && this.host.writeByte) { this.host.writeByte(Number(this.evalExpr(t.slice(1))) | 0, Number(val) | 0); return; }
+      if (t.startsWith('!') && this.host.writeWord) { this.host.writeWord(Number(this.evalExpr(t.slice(1))) | 0, Number(val) | 0); return; }
+      if (t.startsWith('$') && this.host.writeStr) { this.host.writeStr(Number(this.evalExpr(t.slice(1))) | 0, String(val ?? '')); return; }
       const indM = /^(.+?)([?!])([^?!]+)$/.exec(t);
       if (indM && (this.host.writeByte || this.host.writeWord)) {
         const addr = ((Number(this.evalExpr(indM[1])) | 0) + (Number(this.evalExpr(indM[3])) | 0)) & 0xffff;
@@ -1351,132 +1199,77 @@
         return;
       }
       const m = /^([A-Za-z][A-Za-z0-9_$%]*)\s*\((.+)\)$/.exec(t);
-      if (m) {
-        const idxs = splitTopLevelCommas(m[2]).map((e) => Number(this.evalExpr(e)) || 0);
-        this._setArrayEl(m[1], idxs, val);
-      } else {
-        this._setVar(t, val);
-      }
+      if (m) this._setArrayEl(m[1], splitTopLevelCommas(m[2]).map((e) => Number(this.evalExpr(e)) || 0), val);
+      else this._setVar(t, val);
     }
 
     _execVdu(argStr) {
       if (!this.host.vdu) return;
-      let cur = '';
-      let depth = 0;
-      let inStr = false;
-      const pushTerm = (expr, is16) => {
-        const t = expr.trim();
-        if (!t) return;
-        const v = Math.floor(Number(this.evalExpr(t)) || 0);
-        if (is16) {
+      const p = { toks: tokenizeExpr(argStr), pos: 0 };
+      while (p.pos < p.toks.length) {
+        const prevPos = p.pos;
+        const v = Math.floor(Number(this._parseOr(p)) || 0);
+        const sep = this._peek(p);
+        if (sep && sep.t === ';') {
+          this._next(p);
           this.host.vdu(v & 0xff);
           this.host.vdu((v >> 8) & 0xff);
         } else {
+          if (sep && sep.t === ',') this._next(p);
           this.host.vdu(v & 0xff);
         }
-      };
-      for (let i = 0; i < argStr.length; i++) {
-        const ch = argStr[i];
-        if (inStr) { cur += ch; if (ch === '"') inStr = false; continue; }
-        if (ch === '"') { inStr = true; cur += ch; continue; }
-        if (ch === '(') { depth++; cur += ch; continue; }
-        if (ch === ')') { if (depth > 0) depth--; cur += ch; continue; }
-        if (depth === 0 && (ch === ',' || ch === ';')) {
-          pushTerm(cur, ch === ';');
-          cur = '';
-          continue;
-        }
-        cur += ch;
+        if (p.pos === prevPos) p.pos++;
       }
-      if (cur.trim()) pushTerm(cur, false);
     }
 
     _execPrint(rest) {
       const s = rest.trim();
-      if (!s) { if (this.host.printText) this.host.printText('\n'); return; }
-      let i = 0;
-      const n = s.length;
-      let suppressNewline = false;
-      let hexMode = false;
-
       const emit = (text) => { if (this.host.printText) this.host.printText(text); };
+      if (!s) { emit('\n'); return; }
+      const p = { toks: tokenizeExpr(s), pos: 0 };
+      let suppressNewline = false, hexMode = false;
 
-      while (i < n) {
-        while (i < n && s[i] <= ' ') i++;
-        if (i >= n) break;
-        const ch = s[i];
-        if (ch === ';') { suppressNewline = true; hexMode = false; i++; continue; }
-        if (ch === ',') {
-          suppressNewline = true;
-          hexMode = false;
+      while (p.pos < p.toks.length) {
+        const t = this._peek(p);
+        if (t.t === ';') { suppressNewline = true; hexMode = false; this._next(p); continue; }
+        if (t.t === ',') {
+          suppressNewline = true; hexMode = false; this._next(p);
           const pos = this.host.getPos ? this.host.getPos() : 0;
-          const spaces = 10 - (pos % 10);
-          emit(' '.repeat(spaces));
-          i++;
+          emit(' '.repeat(10 - (pos % 10)));
           continue;
         }
-        if (ch === "'") { suppressNewline = false; hexMode = false; emit('\n'); i++; continue; }
-        if (ch === '~') { hexMode = true; i++; continue; }
-
+        if (t.t === "'") { suppressNewline = false; hexMode = false; this._next(p); emit('\n'); continue; }
+        if (t.t === 'op' && t.v === '~') { hexMode = true; this._next(p); continue; }
         suppressNewline = false;
 
-        // TAB(x[,y]) / SPC(n)
-        const tabM = /^TAB\s*\(([^)]+)\)/i.exec(s.slice(i));
-        if (tabM) {
-          const args = splitTopLevelCommas(tabM[1]).map((a) => Math.floor(Number(this.evalExpr(a)) || 0));
+        if (t.t === 'id' && t.u === 'TAB' && p.toks[p.pos + 1] && p.toks[p.pos + 1].t === '(') {
+          this._next(p);
+          const args = this._parseArgList(p).map((v) => Math.floor(Number(v) || 0));
           if (args.length >= 2 && this.host.tabXY) this.host.tabXY(args[0], args[1]);
           else if (this.host.tabX) this.host.tabX(args[0] || 0);
-          i += tabM[0].length;
           continue;
         }
-        const spcM = /^SPC(?:\s*\(([^)]+)\)|\s*(\d+))/i.exec(s.slice(i));
-        if (spcM) {
-          const cnt = Math.max(0, Math.min(80, Math.floor(Number(this.evalExpr(spcM[1] || spcM[2])) || 0)));
+        if (t.t === 'id' && t.u === 'SPC') {
+          this._next(p);
+          const cnt = Math.max(0, Math.min(80, Math.floor(Number(this._parseUnary(p)) || 0)));
           emit(' '.repeat(cnt));
-          i += spcM[0].length;
           continue;
         }
 
-        // Read expression chunk until unquoted/unparenthesized ; , '
-        let expr = '';
-        let inStr = false;
-        let depth = 0;
-        while (i < n) {
-          const c = s[i];
-          if (inStr) {
-            expr += c;
-            if (c === '"') {
-              if (s[i + 1] === '"') { expr += '"'; i += 2; continue; }
-              inStr = false;
-            }
-            i++;
-            continue;
-          }
-          if (c === '"') { inStr = true; expr += c; i++; continue; }
-          if (c === '(') { depth++; expr += c; i++; continue; }
-          if (c === ')') { if (depth > 0) depth--; expr += c; i++; continue; }
-          if (depth === 0 && (c === ';' || c === ',' || c === "'")) break;
-          // Adjacent string literal or TAB/SPC inside PRINT (BBC BASIC allows PRINT "A"X)
-          if (depth === 0 && expr.trim().endsWith('"') && (c === '"' || /[A-Za-z~]/.test(c))) break;
-          expr += c;
-          i++;
+        const prevPos = p.pos;
+        const val = this._parseOr(p);
+        if (typeof val === 'number') {
+          emit(hexMode ? ((val >>> 0).toString(16).toUpperCase()) : String(Math.round(val * 1e9) / 1e9));
+        } else {
+          emit(String(val ?? ''));
         }
-        if (expr.trim()) {
-          const val = this.evalExpr(expr);
-          if (typeof val === 'number') {
-            emit(hexMode ? ((val >>> 0).toString(16).toUpperCase()) : String(Math.round(val * 1e9) / 1e9));
-          } else {
-            emit(String(val ?? ''));
-          }
-        }
+        if (p.pos === prevPos) p.pos++;
       }
       if (!suppressNewline) emit('\n');
     }
 
     _execInput(rest) {
-      let s = rest;
-      let prompt = '?';
-      // Optional TAB(x,y) before prompt
+      let s = rest, prompt = '?';
       const tabM = /^TAB\s*\(([^)]+)\)\s*[,;]?\s*/i.exec(s);
       if (tabM) {
         const args = splitTopLevelCommas(tabM[1]).map((a) => Math.floor(Number(this.evalExpr(a)) || 0));
@@ -1484,10 +1277,7 @@
         s = s.slice(tabM[0].length);
       }
       const pm = /^"([^"]*)"\s*([,;])?\s*/.exec(s);
-      if (pm) {
-        prompt = pm[1] + (pm[2] === ';' ? '?' : '');
-        s = s.slice(pm[0].length);
-      }
+      if (pm) { prompt = pm[1] + (pm[2] === ';' ? '?' : ''); s = s.slice(pm[0].length); }
       if (this.host.printText) this.host.printText(prompt);
       const targets = splitTopLevelCommas(s).map((t) => t.trim()).filter(Boolean);
       if (!targets.length) return;

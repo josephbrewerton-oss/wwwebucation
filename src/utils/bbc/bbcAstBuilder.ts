@@ -227,6 +227,11 @@ export function buildBbcCartridgeAst(
     files: prog.allBasicFiles,
   };
   if (prog.entryBinary) vmObj.entryBinary = prog.entryBinary;
+  if (prog.entryRawB64) {
+    vmObj.entryRaw = prog.entryRawB64;
+    if (prog.entryLoadAddr) vmObj.pageAddr = prog.entryLoadAddr;
+  }
+  if (prog.osId) vmObj.osId = prog.osId;
   if (prog.needs6502) vmObj.needs6502 = true;
   if (prog.binaryFiles && Object.keys(prog.binaryFiles).length > 0) {
     vmObj.bins = prog.binaryFiles;
