@@ -53,4 +53,12 @@ The **Lumina Player Runtime** (*"Bring your media to life, your way."*) is distr
 3. **Authoring Cartridges (`.svg` / `.ast` / `.astb`) — Explicit Content Exception**:
    Cartridges, slides, maps, simulations, and media authored or compiled for Lumina Player remain **100% the intellectual property of their authors** under whatever open or proprietary terms those authors choose. Running or distributing your own `.ast` / `.astb` content on Lumina does **not** place your content under AGPLv3.
 
+---
+
+## 3. Clean-Room Compatibility & Trademarks
+
+- Lumina Player's optional compatibility runtimes (BBC Micro / BBC BASIC / 6502, PICO-8, Flash SWF, EPUB) are clean-room implementations and include **zero third-party ROMs, BIOS binaries, character ROM bitmaps, or copyrighted software**. Optional user-supplied ROMs (BYO-ROM) remain strictly local in the user's browser and are never distributed with Lumina Player.
+- BBC, Acorn, PICO-8, Flash, and other third-party names are trademarks of their respective owners and are referenced solely for nominative compatibility. Lumina Player is an independent project and is not affiliated with or endorsed by the BBC, Acorn, Lexaloffle, or Adobe.
+
 For the full multi-layer licensing charter, see [`LICENSE.md`](../../LICENSE.md).
+

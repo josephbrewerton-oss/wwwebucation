@@ -71,14 +71,14 @@
 
   (:vars (
     (:var :name "clockMhz" :val 2.0 :min 0.5 :max 8.0 :step 0.5 :label "6502 Clock Frequency (MHz)")
-    (:var :name "progMode" :val 1 :min 1 :max 4 :step 1 :label "BBC BASIC Demo Routine (1:Hello 2:Loops 3:Ceefax 4:Fibonacci)")
+    (:var :name "progMode" :val 1 :min 1 :max 4 :step 1 :label "BBC BASIC Demo Routine (1:Hello 2:Loops 3:Teletext 4:Fibonacci)")
     (:var :name "screenMode" :val 0 :min 0 :max 1 :step 1 :label "Video Mode (0:MODE 7 1KB Teletext, 1:MODE 1 10KB Graphics)")
     (:var :name "inspectMem" :val 0 :min 0 :max 5 :step 1 :label "32K Memory Inspector (0:Auto 1:OS 2:BASIC 3:Screen 4:User 5:ZeroPage)")
     (:var :name "turtleStars" :val 0 :min 0 :max 999 :step 1 :label "MODE 1 Turtle Stars Collected")
   ))
   (:inputs (
     (:slider :var "clockMhz" :label "6502 Clock Speed (MHz)" :min 0.5 :max 8.0 :step 0.5)
-    (:slider :var "progMode" :label "Program Routine (1:Hello 2:Loops 3:Ceefax 4:Fibonacci)" :min 1 :max 4 :step 1)
+    (:slider :var "progMode" :label "Program Routine (1:Hello 2:Loops 3:Teletext 4:Fibonacci)" :min 1 :max 4 :step 1)
     (:slider :var "screenMode" :label "Video Mode (0: MODE 7 1KB • 1: MODE 1 10KB)" :min 0 :max 1 :step 1)
   ))
   (:computed (
@@ -214,7 +214,7 @@
 
     ;; 2. CRT Mode Chin Badge & Layer Switching (Clean Zero-Overlap!)
     (:target "#crt-mode-badge" :attr "textContent"
-      :expr "(cond ((= crt_active 0) 'CRT STANDBY • PRESS P TO POWER ON') ((< mos_phase 3) (str 'ACORN MOS 1.20 POST • PHASE ' mos_phase '/3')) ((= progMode 3) 'MODE 7 CEEFAX • SAA5050 • 1KB') ((= screenMode 1) (str 'MODE 1 GFX • 10KB • ★ ' turtleStars)) (else 'MODE 7 TELETEXT • 40×25 • 1KB'))")
+      :expr "(cond ((= crt_active 0) 'CRT STANDBY • PRESS P TO POWER ON') ((< mos_phase 3) (str '6502 MOS POST • PHASE ' mos_phase '/3')) ((= progMode 3) 'MODE 7 TELETEXT • SAA5050 • 1KB') ((= screenMode 1) (str 'MODE 1 GFX • 10KB • ★ ' turtleStars)) (else 'MODE 7 TELETEXT • 40×25 • 1KB'))")
 
     (:target "#basic-terminal-layer" :attr "opacity" :expr "(if (and (= isBooted 1) (= isCeefax 0)) 1 0)")
     (:target "#teletext-art-layer" :attr "opacity" :expr "(if (and (= isBooted 1) (= isCeefax 1)) 1 0)")
@@ -295,7 +295,7 @@
 
     ;; 6. Contextual Bottom Pedagogical Hardware Banner
     (:target "#status-note" :attr "textContent"
-      :expr "(cond ((= crt_active 0) 'Microvite 1431 CRT Standby — Press P or click the monitor power LED to warm up the phosphor beam!') ((< mos_phase 3) 'Acorn MOS 1.20 Power-On Self-Test — Watch the 6502 read Reset Vector &FFFC, size 32K RAM, and mount BBC BASIC II!') ((= inspectMem 1) 'MOS OS ROM (&C000–&FFFF): 16KB firmware handling screen, keyboard, cassette, and JSR &FFEE OSWRCH calls.') ((= inspectMem 2) 'BBC BASIC II ROM (&8000–&BFFF): Written by Sophie Wilson in 16KB — with procedures & inline 6502 assembler!') ((= inspectMem 3) (if (= screenMode 1) 'MODE 1 Graphics (&5800–&7FFF): Use physical or on-screen Arrow keys to steer the BBC Turtle and collect stars!' 'MODE 7 Teletext (&7C00–&7FFF): Hardware SAA5050 chip uses only 1KB RAM, leaving 25KB free for user code!')) ((= inspectMem 4) 'User RAM (PAGE=&1900): Holds your tokenised BBC BASIC lines, variables, arrays, and heap space.') ((= inspectMem 5) 'Zero Page (&0000–&00FF) & Stack (&0100–&01FF): Fast 2-cycle 6502 scratchpad & subroutine return addresses.') ((= progMode 3) 'MODE 7 Ceefax P100: The BBC Micro used the same Mullard SAA5050 Teletext chip found inside 1980s UK TVs!') (else 'BBC Micro Model B — Use Arrow keys to steer MODE 1 Turtle, 1–4/f0–f4 for programs, B for Boot POST, P for CRT, R for BREAK!'))")
+      :expr "(cond ((= crt_active 0) 'RGB CRT Standby — Press P or click the monitor power LED to warm up the phosphor beam!') ((< mos_phase 3) '6502 Power-On Self-Test — Watch the CPU read Reset Vector &FFFC, size 32K RAM, and mount BBC BASIC II!') ((= inspectMem 1) 'MOS OS ROM (&C000–&FFFF): 16KB firmware handling screen, keyboard, cassette, and JSR &FFEE OSWRCH calls.') ((= inspectMem 2) 'BBC BASIC II ROM (&8000–&BFFF): Written by Sophie Wilson in 16KB — with procedures & inline 6502 assembler!') ((= inspectMem 3) (if (= screenMode 1) 'MODE 1 Graphics (&5800–&7FFF): Use physical or on-screen Arrow keys to steer the BBC Turtle and collect stars!' 'MODE 7 Teletext (&7C00–&7FFF): Hardware SAA5050 chip uses only 1KB RAM, leaving 25KB free for user code!')) ((= inspectMem 4) 'User RAM (PAGE=&1900): Holds your tokenised BBC BASIC lines, variables, arrays, and heap space.') ((= inspectMem 5) 'Zero Page (&0000–&00FF) & Stack (&0100–&01FF): Fast 2-cycle 6502 scratchpad & subroutine return addresses.') ((= progMode 3) 'MODE 7 Teletext P100: 1980s UK educational micros used the Mullard SAA5050 Teletext chip for 1KB colour pages!') (else 'BBC Micro Model B (Clean-Room Lab) — Arrow keys for MODE 1 Turtle, 1–4/f0–f4 for programs, B for POST, P for CRT, R for BREAK!'))")
     (:target "#status-ready" :attr "textContent"
       :expr "(str '● 6502 ' (fixed clockMhz 1) 'MHz READY')")
   ))

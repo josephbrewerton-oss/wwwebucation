@@ -157,3 +157,7 @@ Contact: `joseph.brewerton@gmail.com` · Full terms: **[`LICENSE.md`](./LICENSE.
 4. **Bundled 99-Module St Joseph's Sample Library (`CC-BY-SA 4.0 OR Commercial` + `OGL v3.0`)**
    - Original cartridges in `static/cartridges/` are licensed under **CC-BY-SA 4.0** (or Track B Commercial).
    - Curriculum structures incorporate public-sector educational datasets from Oak National Academy under the **Open Government Licence v3.0 (OGL v3.0)**; this project is independent and not endorsed by Oak National Academy or the UK Department for Education.
+5. **Trademarks & Clean-Room Compatibility Notice**
+   - Optional compatibility runtimes (BBC Micro / BBC BASIC / 6502, PICO-8, Flash SWF, EPUB) are independent, clean-room implementations that ship **zero copyrighted third-party ROMs, BIOSes, fonts, or software**.
+   - All third-party product names (including BBC, Acorn, PICO-8, and Flash) are the trademarks of their respective owners and are used strictly for descriptive compatibility; this project is not affiliated with, sponsored by, or endorsed by the BBC, Acorn, Lexaloffle, or Adobe.
+

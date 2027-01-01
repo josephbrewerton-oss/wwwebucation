@@ -627,8 +627,31 @@ html[data-data-saver="true"] .ast-viewport-stage {
   display: none !important;
 }
 
-/* Breakpoint: Switch from Desktop Links to Mobile Hamburger Drawer */
-@media (max-width: 1024px) {
+/* Compact Desktop Tier (1181px–1280px): keep full desktop links + actions collision-free */
+@media (min-width: 1181px) and (max-width: 1280px) {
+  .shell-nav-inner {
+    padding: 0 0.75rem !important;
+    gap: 0.5rem !important;
+  }
+  #shell-brand-powered-by {
+    display: none !important;
+  }
+  .shell-nav-link {
+    padding: 0.35rem 0.5rem;
+    font-size: 0.83rem;
+  }
+  .shell-nav-right {
+    gap: 0.35rem !important;
+  }
+  #nav-btn-access-bar,
+  .shell-nav-action-btn {
+    padding: 0.3rem 0.5rem !important;
+    font-size: 0.74rem !important;
+  }
+}
+
+/* Breakpoint: Switch from Desktop Links to Navigation Drawer before links collide with right actions */
+@media (max-width: 1180px) {
   .desktop-nav-items {
     display: none !important;
   }
@@ -636,6 +659,13 @@ html[data-data-saver="true"] .ast-viewport-stage {
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
+  }
+}
+
+/* Compact Tablet/Split-Screen Tier: keep brand concise alongside desktop utility buttons */
+@media (max-width: 900px) {
+  #shell-brand-powered-by {
+    display: none !important;
   }
 }
 
@@ -648,10 +678,14 @@ html[data-data-saver="true"] .ast-viewport-stage {
 
 /* Brand subtitle ("Powered by Lumina") — WCAG AA >= 5.9:1 contrast in light & dark modes */
 #shell-brand-powered-by {
+  display: block;
   font-size: 0.68rem;
   font-weight: 700;
   color: #0369a1;
   letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 [data-theme='dark'] #shell-brand-powered-by {
@@ -810,6 +844,41 @@ html[data-high-contrast="true"][data-theme='dark'] #shell-brand-powered-by {
   min-height: 28px;
   height: 28px;
   min-width: 30px;
+}
+
+/* Compact Universal Access Bar (<= 1280px): keep all controls visible without right-edge clipping */
+@media (max-width: 1280px) {
+  #stj-universal-translator-bar .stj-access-brand-label,
+  #stj-universal-translator-bar .stj-access-divider {
+    display: none !important;
+  }
+  #stj-universal-translator-bar .stj-access-bar-track {
+    gap: 6px;
+    padding: 0 0.6rem;
+  }
+  #stj-universal-translator-bar #stj-lang-select {
+    width: 112px !important;
+  }
+  #stj-universal-translator-bar button {
+    padding: 3px 7px !important;
+    font-size: 0.72rem !important;
+  }
+  #stj-universal-translator-bar #top-bar-sound-btn,
+  #stj-universal-translator-bar #top-bar-bsl-btn {
+    min-width: 0 !important;
+  }
+}
+
+@media (max-width: 960px) {
+  #stj-universal-translator-bar label[for="stj-lang-select"] {
+    display: none !important;
+  }
+  #app-root-shell[data-access-bar="inline"] .stj-access-bar-track,
+  #app-root-shell[data-access-bar="pinned"] .stj-access-bar-track {
+    -webkit-mask-image: linear-gradient(90deg, #000 94%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 94%, transparent 100%);
+    padding-right: 1.25rem;
+  }
 }
 
 /* ============================================================================

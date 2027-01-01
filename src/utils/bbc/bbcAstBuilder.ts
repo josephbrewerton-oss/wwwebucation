@@ -3,7 +3,8 @@
  * Builds a Pure-SVG BBC Micro CRT Monitor Stage + compact (:bbc-vm "<base64-json>") AST cartridge
  * from a decoded BBC BASIC (.bas / .bbc) or Acorn DFS (.ssd / .dsd) program.
  *
- * Zero <canvas>, zero copyrighted ROMs, zero external assets, 100% offline-vault ready.
+ * Zero <canvas>, zero copyrighted ROMs, zero third-party trademark logos, 100% offline-vault ready.
+ * Independent clean-room compatibility runtime — not affiliated with or endorsed by the BBC or Acorn.
  */
 
 import type { BbcBasicProgramData } from './bbcDiscDecoder';
@@ -120,9 +121,9 @@ export function buildBbcSvgStage(
       <g id="bbc-text-root" font-family="ui-monospace, 'Courier New', monospace"></g>
     </g>
 
-    <!-- Microvite 1431 CUB Monitor Chin Bar -->
+    <!-- Clean-Room RGB CRT Monitor Chin Bar -->
     <rect x="150" y="346" width="112" height="14" rx="2.5" fill="#0c4a6e" fill-opacity="0.55" stroke="#0284c7" stroke-width="0.9"/>
-    <text x="206" y="356" fill="#7dd3fc" font-size="7.8" font-family="monospace" font-weight="900" text-anchor="middle" letter-spacing="0.6">MICROVITE 1431 CUB</text>
+    <text x="206" y="356" fill="#7dd3fc" font-size="7.8" font-family="monospace" font-weight="900" text-anchor="middle" letter-spacing="0.6">RGB CRT MONITOR</text>
 
     <rect x="274" y="346" width="320" height="14" rx="3" fill="#020617" stroke="#334155" stroke-width="0.9"/>
     <text id="bbc-status-label" x="434" y="356" fill="#facc15" font-size="8" font-weight="800" text-anchor="middle" font-family="monospace">${modeBadge} · ${safeEntry}</text>
@@ -139,17 +140,13 @@ export function buildBbcSvgStage(
       <!-- Recessed Chocolate-Brown Keyboard Well -->
       <rect x="18" y="10" width="660" height="68" rx="6" fill="#1b1511" stroke="#0c0a09" stroke-width="1.4"/>
 
-      <!-- Left Block: Official 3-Box BBC Microcomputer Badge + Program Title -->
+      <!-- Left Block: Clean-Room 6502 Model B Badge + Program Title (no third-party logo marks) -->
       <g transform="translate(28, 17)">
         <rect width="188" height="22" rx="3" fill="#0f172a" stroke="#475569" stroke-width="0.9"/>
-        <rect x="5" y="4" width="13" height="14" rx="1.5" fill="#ffffff"/>
-        <text x="11.5" y="14.5" fill="#0f172a" font-size="9.5" font-family="sans-serif" font-weight="900" text-anchor="middle">B</text>
-        <rect x="20" y="4" width="13" height="14" rx="1.5" fill="#ffffff"/>
-        <text x="26.5" y="14.5" fill="#0f172a" font-size="9.5" font-family="sans-serif" font-weight="900" text-anchor="middle">B</text>
-        <rect x="35" y="4" width="13" height="14" rx="1.5" fill="#ffffff"/>
-        <text x="41.5" y="14.5" fill="#0f172a" font-size="9.5" font-family="sans-serif" font-weight="900" text-anchor="middle">C</text>
-        <text x="54" y="11" fill="#f8fafc" font-size="7" font-family="sans-serif" font-weight="800" letter-spacing="0.4">MICROCOMPUTER</text>
-        <text x="54" y="19" fill="#facc15" font-size="6.8" font-family="monospace" font-weight="900">MODEL B · 32K</text>
+        <rect x="5" y="4" width="44" height="14" rx="1.5" fill="#1e3a8a" stroke="#60a5fa" stroke-width="0.8"/>
+        <text x="27" y="14" fill="#fde047" font-size="8.8" font-family="monospace" font-weight="900" text-anchor="middle">6502</text>
+        <text x="55" y="11" fill="#f8fafc" font-size="7" font-family="sans-serif" font-weight="800" letter-spacing="0.4">CLEAN-ROOM MICRO</text>
+        <text x="55" y="19" fill="#facc15" font-size="6.8" font-family="monospace" font-weight="900">MODEL B · 32K</text>
       </g>
       <text x="30" y="54" fill="#fef08a" font-size="9.5" font-weight="800" font-family="monospace">${safeTitle.slice(0, 24)}</text>
       <text x="30" y="68" fill="#a8a29e" font-size="7.8" font-family="monospace">${safeAuthor.slice(0, 22)} · TYPE DIRECTLY</text>

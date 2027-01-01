@@ -1035,10 +1035,10 @@ export class PersistentAppShellElement extends HTMLElement {
             <div class="shell-nav-inner" style="max-width:1360px; margin:0 auto; padding:0 1rem; height:53px; min-height:53px; max-height:53px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; gap:0.75rem;">
               
               <!-- Brand -->
-              <div class="shell-brand-wrap" style="display:flex; align-items:center; gap:0.75rem; min-width:0; flex:0 1 auto;">
+              <div class="shell-brand-wrap" style="display:flex; align-items:center; gap:0.75rem; min-width:0; flex:0 1 auto; overflow:hidden;">
                 <a id="shell-brand-link" href="./" style="display:flex; align-items:center; gap:0.55rem; text-decoration:none; color:inherit; white-space:nowrap; min-width:0; max-width:100%;">
                   <img id="shell-brand-logo" alt="Portal Logo" width="28" height="28" style="width:28px; height:28px; display:block; flex-shrink:0;" />
-                  <span style="display:flex; flex-direction:column; line-height:1.12; min-width:0;">
+                  <span style="display:flex; flex-direction:column; line-height:1.12; min-width:0; overflow:hidden;">
                     <span id="shell-brand-name" style="font-weight:800; font-size:0.98rem; letter-spacing:-0.015em; color:var(--stj-text, #0f172a); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
                     <span id="shell-brand-powered-by"></span>
                   </span>
@@ -1046,7 +1046,7 @@ export class PersistentAppShellElement extends HTMLElement {
               </div>
 
               <!-- Desktop Navigation Links (100% Manifest-Driven from site-config.ast / .json) -->
-              <div id="desktop-nav-items" class="desktop-nav-items" style="display:flex; align-items:center; gap:0.35rem; min-width:0; flex:0 1 auto;"></div>
+              <div id="desktop-nav-items" class="desktop-nav-items" style="display:flex; align-items:center; gap:0.35rem; flex:0 0 auto;"></div>
 
               <!-- Right Actions -->
               <div class="shell-nav-right" style="display:flex; align-items:center; gap:0.5rem; flex-shrink:0;">
