@@ -1,7 +1,7 @@
 # Lumina Player (`@wwwebucation/lumina-player`) — Standalone Licensing Charter
 
 **Package**: `@wwwebucation/lumina-player`  
-**Version**: `2.6.0`  
+**Version**: `2.7.0`  
 **Runtime License**: `AGPL-3.0-or-later` OR Commercial  
 **Format Spec & Schema License (`schema/`)**: `MIT`  
 **SPDX-License-Identifier**: `AGPL-3.0-or-later`  
@@ -60,5 +60,5 @@ The **Lumina Player Runtime** (*"Bring your media to life, your way."*) is distr
 - Lumina Player's optional compatibility runtimes (BBC Micro / BBC BASIC / 6502, PICO-8, Flash SWF, EPUB) are clean-room implementations and include **zero third-party ROMs, BIOS binaries, character ROM bitmaps, or copyrighted software**. Optional user-supplied ROMs (BYO-ROM) remain strictly local in the user's browser and are never distributed with Lumina Player.
 - BBC, Acorn, PICO-8, Flash, and other third-party names are trademarks of their respective owners and are referenced solely for nominative compatibility. Lumina Player is an independent project and is not affiliated with or endorsed by the BBC, Acorn, Lexaloffle, or Adobe.
 
-For the full multi-layer licensing charter, see [`LICENSE.md`](../../LICENSE.md).
+For the full multi-layer licensing charter covering **Lumina Player**, **Lumina Sign** (Procedural BSL/Makaton/ASL Interpreter), and the St Joseph's sample curriculum, see [`LICENSE.md`](../../LICENSE.md).
 

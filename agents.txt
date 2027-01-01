@@ -1,11 +1,11 @@
 # agents.txt — Autonomous Web Agent & AI System Directory
-# WWWebucation · Lumina Player ("Bring your media to life, your way.") & St Joseph's Educational Sample Set
+# WWWebucation · Lumina Player ("Bring your media to life, your way."), Lumina Sign & St Joseph's Educational Sample Set
 # Conforms to emerging Agent protocol specifications & W3C WebMCP
 # Canonical URL: /agents.txt
 
 Agent-Version: 2.3.0
-Organization: WWWebucation (Lumina Player Live Demo Site; St Joseph's Curriculum Portal 99-Module Educational Sample Set)
-Licensing: Layered Dual-Market (Engine & SDKs: AGPLv3 / Track B Commercial; .ast/.astb Spec, Schemas & Starter Templates: MIT; User-Authored Cartridges: 100% Author-Owned Content Exception; Bundled 99-Module Sample Library: CC-BY-SA 4.0 / Commercial + OGL v3.0)
+Organization: WWWebucation (Lumina Player & Lumina Sign Live Demo Site; St Joseph's Curriculum Portal 99-Module Educational Sample Set)
+Licensing: Layered Dual-Market (Engine, Lumina Player, Lumina Sign & SDKs: AGPLv3 / Track B Commercial; .ast/.astb Spec, Schemas & Starter Templates: MIT; User-Authored Cartridges: 100% Author-Owned Content Exception; Bundled 99-Module Sample Library: CC-BY-SA 4.0 / Commercial + OGL v3.0)
 Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant (0% Cloud Egress)
 
 # -----------------------------------------------------------------------------
@@ -23,7 +23,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #     * Initial Boot: ~28.5 KB total gzipped vs. 2.5–8 MB typical SPA (~99% saved; <1s on 2G).
 #     * All 99 Interactive Modules: ~392 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
 #       vs. 150–400 MB conventional HTML5/SCORM simulation suites (>99.8% saved).
-#     * BSL/Makaton Interpreter: ~64 KB gzipped vector avatar+lexicon vs. 150–300 MB per 30m
+#     * Lumina Sign (BSL/Makaton/ASL Interpreter): ~64 KB gzipped vector avatar+lexicon vs. 150–300 MB per 30m
 #       video stream (~99.97% saved; 0 bps streaming).
 #     * On-Device Documentation & PDF 1.4 Engine: 0 KB static PDFs, 0 KB embedded fonts,
 #       0 KB initial boot cost (lazy-loaded on click: ~8.1 KB drawer + ~4.7 KB PDF 1.4 writer).
@@ -152,15 +152,17 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   as used in latin-mass-prayers Gregorian chant and times-tables-football stadium SFX) and
 #   strips dropped .mp3/.wav/.ogg/.m4a SFX/melodies into pure-SVG Audio Capsules (0 KB MP3s).
 #
-# SYSTEM 3: THE SOVEREIGN "IN-VISION" BSL / MAKATON VECTOR AVATAR
+# SYSTEM 3: LUMINA SIGN — THE SOVEREIGN "IN-VISION" BSL, MAKATON & ASL VECTOR INTERPRETER
 # - Zero-Video Architecture: Pure procedural SVG skeletal avatar running at 60 FPS via a
-#   modular retained SVG rig (bslRetainedSvgRig.ts + bslRigTypes.ts, bslRigMount.ts,
-#   bslRigHands.ts; 163 persistent nodes, 0 per-frame DOM allocations, 0 KB external video feeds).
+#   modular retained SVG rig (src/surfaces/bsl/components/bsl/{bslRetainedSvgRig,bslRigTypes,
+#   bslRigMount,bslRigHands}.ts + lazy lumina-sign.css; 163 persistent nodes, 0 per-frame DOM
+#   allocations, 0 KB external video feeds), broadcast dark long sleeves, and 3D 2-bone arm IK.
 # - BSL Level 6 Linguistic Syntax Engine: 10-point 3D spatial register grid, directional
 #   agreement verbs, polycomponential classifier predicates (CL:V, CL:B, CL:C, handling),
 #   aspectual modulators (durative, intensive, habitual), and adverbial mouth morphemes.
-# - Sovereign Uncoupling: Docks into the player/shell OR undocks into a separate desktop
-#   window via the W3C Document Picture-in-Picture API (documentPictureInPicture).
+# - Sovereign Uncoupling: Pack-decoupled quick-sign vocabulary, collapsible Options tray, and
+#   instant undocking into a separate desktop window via W3C Document Picture-in-Picture API
+#   (documentPictureInPicture) with cloned stylesheet tokens.
 #
 # HARMONIOUS DECOUPLED DATA TIER (.ast & .astb) & ZERO-BLOAT PDF 1.4 ENGINE
 # - Declarative Single Source of Truth: All 99 simulations, maps, strategy games, decodable
@@ -185,7 +187,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 # - Pre-Compiled Binary Bytecode (.astb / .astbs): Compiled with ASTB magic header,
 #   string table, and opcodes for sub-0.2 ms zero-copy binary deserialization.
 # - Cryptographic Integrity: Validated against signed cartridge-checksums.json.
-# - Inter-System Bus: The site, player, and BSL avatar communicate exclusively via
+# - Inter-System Bus: The site, Lumina Player, and Lumina Sign communicate exclusively via
 #   asynchronous postMessage events (SUBTITLE_UPDATE, SPEECH_BOUNDARY, TOGGLE_BSL)
 #   and reactive local stores (bslGlobalStore, ASTLocalStore BroadcastChannel, classroomBeacon WebRTC mesh).
 #
