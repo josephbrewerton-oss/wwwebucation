@@ -444,6 +444,12 @@
 
           const xSpan = Math.max(1e-6, sc.xMax - sc.xMin);
           const ySpan = Math.max(1e-6, sc.yMax - sc.yMin);
+          if (sc.hasLast && xv < sc.lastSampleX - xSpan * 0.5) {
+            sc.count = 0;
+            sc.head = 0;
+            sc.hasLast = false;
+            if (sc.node) _setFallbackAttr(sc.node, 'points', '');
+          }
           const minStepX = xSpan / Math.max(8, sc.capacity);
           const minStepY = ySpan * 0.015;
           const dx = Math.abs(xv - sc.lastSampleX);
