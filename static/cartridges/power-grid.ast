@@ -1,6 +1,6 @@
 ;; Cartridge: National Power Grid & Renewables Balancer (power-grid)
 ;; Stage: KS2/KS3/KS4 SCIENCE & GEOGRAPHY | Mode: Sim | Skills: declarative-gestures
-;; Remix: vars=[hour, windSpeed, cloudCover, batteryDispatch, gasGW, solarCap (+2 more)] | checkpoints=3 | zero-js .astb compatible
+;; Remix: vars=[hour, windSpeed, cloudCover, batteryDispatch, gasGW, gridKV, tvPickup, inspectId (+3 more)] | checkpoints=5 | zero-js .astb compatible
 (:scene
   :id "power-grid"
   :type "Sim"
@@ -11,12 +11,15 @@
 
   (:vars (
     (:var :name "hour" :val 12.0 :min 0.0 :max 23.0 :step 1.0 :unit "hr" :label "Time of Day (0–23h)")
-    (:var :name "windSpeed" :val 65 :min 0 :max 100 :step 5 :unit "%" :label "Wind Strength (%)")
-    (:var :name "cloudCover" :val 15 :min 0 :max 100 :step 5 :unit "%" :label "Cloud Cover (%)")
+    (:var :name "windSpeed" :val 55 :min 0 :max 100 :step 5 :unit "%" :label "Wind Strength (%)")
+    (:var :name "cloudCover" :val 20 :min 0 :max 100 :step 5 :unit "%" :label "Cloud Cover (%)")
     (:var :name "batteryDispatch" :val 0 :min -8 :max 10 :step 2 :unit "GW" :label "Battery (-Charge / +Discharge)")
-    (:var :name "gasGW" :val 2.0 :min 0.0 :max 24.0 :step 1.0 :unit "GW" :label "Gas Peaker Backup (GW)")
+    (:var :name "gasGW" :val 0.0 :min 0.0 :max 24.0 :step 1.0 :unit "GW" :label "Gas Peaker Backup (GW)")
+    (:var :name "gridKV" :val 400 :min 25 :max 400 :step 25 :unit "kV" :label "Transmission Voltage (kV)")
     (:var :name "solarCap" :val 18.0 :min 6.0 :max 30.0 :step 2.0 :unit "GW" :label "Installed Solar Farm (GW)")
     (:var :name "windCap" :val 18.0 :min 6.0 :max 30.0 :step 2.0 :unit "GW" :label "Installed Wind Farm (GW)")
+    (:var :name "tvPickup" :val 0 :min 0 :max 1 :step 1 :label "UK TV Pickup Kettle Surge (+3.5 GW)")
+    (:var :name "inspectId" :val 0 :min 0 :max 6 :step 1 :label "Selected Grid Component (0–6)")
     (:var :name "autoDay" :val 0 :min 0 :max 1 :step 1 :label "24-Hour Live Day Shift")
   ))
 
@@ -24,10 +27,11 @@
     (control:button :id "reset" :label "↺ Reset Grid" :action (sim:reset))
     (control:toggle :id "bsl" :label "🖐️ BSL Signing" :bind *bsl-active* :action (player:toggle-bsl))
     (control:slider :id "hour" :label "Time of Day (hr)" :min 0 :max 23 :default 12 :step 1 :bind *hour*)
-    (control:slider :id "windSpeed" :label "Wind Speed (%)" :min 0 :max 100 :default 65 :step 5 :bind *windSpeed*)
-    (control:slider :id "cloudCover" :label "Cloud Cover (%)" :min 0 :max 100 :default 15 :step 5 :bind *cloudCover*)
+    (control:slider :id "windSpeed" :label "Wind Speed (%)" :min 0 :max 100 :default 55 :step 5 :bind *windSpeed*)
+    (control:slider :id "cloudCover" :label "Cloud Cover (%)" :min 0 :max 100 :default 20 :step 5 :bind *cloudCover*)
+    (control:slider :id "gridKV" :label "Transmission (kV)" :min 25 :max 400 :default 400 :step 25 :bind *gridKV*)
     (control:slider :id "batteryDispatch" :label "Battery Storage (GW)" :min -8 :max 10 :default 0 :step 2 :bind *batteryDispatch*)
-    (control:slider :id "gasGW" :label "Gas Backup (GW)" :min 0 :max 24 :default 2 :step 1 :bind *gasGW*)
+    (control:slider :id "gasGW" :label "Gas Backup (GW)" :min 0 :max 24 :default 0 :step 1 :bind *gasGW*)
     (control:slider :id "solarCap" :label "Solar Capacity (GW)" :min 6 :max 30 :default 18 :step 2 :bind *solarCap*)
     (control:slider :id "windCap" :label "Wind Capacity (GW)" :min 6 :max 30 :default 18 :step 2 :bind *windCap*)
   )
@@ -39,36 +43,82 @@
     (:name "sunFactor" :expr "(if (and (> effHour 5.5) (< effHour 19.5)) (sin (/ (* PI (- effHour 5.5)) 14.0)) 0)")
     (:name "cloudFactor" :expr "(- 1.0 (* (/ (num (or cloudCover 0)) 100.0) 0.72))")
     (:name "solarGW" :expr "(max 0 (* (num (or solarCap 18)) sunFactor cloudFactor))")
-    ;; Wind output follows realistic cubic-capped turbine curve
+    ;; Wind output follows realistic power-law turbine curve
     (:name "windFactor" :expr "(min 1.0 (pow (/ (num (or windSpeed 0)) 88.0) 1.35))")
     (:name "windGW" :expr "(max 0 (* (num (or windCap 18)) windFactor))")
     ;; Steady low-carbon nuclear baseload
     (:name "nuclearGW" :expr "8.0")
-    ;; Battery dispatch: positive discharges to grid, negative charges from grid
+    ;; Battery / Pumped Hydro dispatch: positive discharges to grid, negative charges from grid
     (:name "batGW" :expr "(num (or batteryDispatch 0))")
     (:name "gasOut" :expr "(max 0 (num (or gasGW 0)))")
-    ;; Realistic UK Daily Demand Curve: night trough ~21 GW, morning ramp ~33 GW, 18:30 tea-time peak ~44 GW
-    (:name "demandGW" :expr "(+ 21.0 (* 11.5 (exp (- 0 (pow (/ (- effHour 9.5) 3.4) 2)))) (* 22.5 (exp (- 0 (pow (/ (- effHour 18.5) 2.8) 2)))) (* 4.5 (exp (- 0 (pow (/ (- effHour 13.5) 3.2) 2)))))")
-    ;; Total net supply on transmission bus
+    ;; Realistic UK Daily Demand Curve + Optional TV Pickup (+3.5 GW halftime kettle surge!)
+    (:name "baseDemandGW" :expr "(+ 21.0 (* 11.5 (exp (- 0 (pow (/ (- effHour 9.5) 3.4) 2)))) (* 22.5 (exp (- 0 (pow (/ (- effHour 18.5) 2.8) 2)))) (* 4.5 (exp (- 0 (pow (/ (- effHour 13.5) 3.2) 2)))))")
+    (:name "tvOn" :expr "(if (>= (num (or tvPickup 0)) 0.5) 1 0)")
+    (:name "demandGW" :expr "(+ baseDemandGW (* tvOn 3.5))")
+
+    ;; Total net power generated at 25 kV station bus
     (:name "supplyGW" :expr "(max 0 (+ solarGW windGW nuclearGW batGW gasOut))")
-    (:name "imbalanceGW" :expr "(- supplyGW demandGW)")
-    ;; UK 50.00 Hz Grid Frequency response (target 49.50 - 50.50 Hz)
+    ;; Step-Up Transformer Physics: I = P / V, Cable Heat Loss P_loss = I^2 * R
+    (:name "effKV" :expr "(clamp (num (or gridKV 400)) 25 400)")
+    (:name "txCurrentKA" :expr "(/ (* supplyGW 1000.0) effKV)")
+    (:name "rawLossGW" :expr "(* (pow txCurrentKA 2) 0.000065)")
+    (:name "lossGW" :expr "(if (> supplyGW 0.05) (/ (* rawLossGW supplyGW) (+ rawLossGW (* supplyGW 1.15))) 0)")
+    (:name "lossPct" :expr "(if (> supplyGW 0.05) (* (/ lossGW supplyGW) 100.0) 0)")
+    (:name "txEffPct" :expr "(clamp (- 100.0 lossPct) 0 100)")
+    (:name "deliveredGW" :expr "(max 0 (- supplyGW lossGW))")
+    (:name "isHighLoss" :expr "(if (>= lossPct 8.0) 1 0)")
+
+    ;; Grid Frequency Balance compares DELIVERED power (after cable losses) against Town Demand!
+    (:name "imbalanceGW" :expr "(- deliveredGW demandGW)")
+    ;; UK 50.00 Hz Grid Frequency response (statutory target 49.50 - 50.50 Hz)
     (:name "freqHz" :expr "(clamp (+ 50.0 (* imbalanceGW 0.12)) 48.5 51.5)")
     (:name "isBlackout" :expr "(if (< imbalanceGW -2.5) 1 0)")
     (:name "isSurplus" :expr "(if (> imbalanceGW 3.5) 1 0)")
     (:name "isBalanced" :expr "(if (and (>= imbalanceGW -2.5) (<= imbalanceGW 3.5)) 1 0)")
+
     ;; Clean energy share & carbon intensity (gCO2/kWh)
     (:name "cleanGW" :expr "(+ solarGW windGW nuclearGW (max 0 batGW))")
     (:name "grossGen" :expr "(max 0.1 (+ cleanGW gasOut))")
     (:name "cleanPct" :expr "(round (* (/ cleanGW grossGen) 100))")
     (:name "carbonG" :expr "(round (/ (+ (* gasOut 390) (* solarGW 20) (* windGW 11) (* nuclearGW 12)) grossGen))")
-    ;; Sky blending weights
+
+    ;; Sky blending weights & Inspector index
     (:name "dayAlpha" :expr "(clamp (* sunFactor 1.35) 0 1)")
     (:name "duskAlpha" :expr "(clamp (+ (exp (- 0 (pow (/ (- effHour 6.3) 1.3) 2))) (exp (- 0 (pow (/ (- effHour 18.7) 1.3) 2)))) 0 1)")
     (:name "nightAlpha" :expr "(clamp (- (- 1.0 dayAlpha) (* duskAlpha 0.65)) 0 1)")
+    (:name "selId" :expr "(round (clamp (num (or inspectId 0)) 0 6))")
+    ;; Live 24h Scope Cursor Coordinates (inside translate(666, 376))
+    (:name "cursorX" :expr "(+ 12.0 (* (/ effHour 24.0) 244.0))")
+    (:name "demandDotY" :expr "(- 114.0 (* (/ (clamp demandGW 0 55) 55.0) 94.0))")
+    (:name "supplyDotY" :expr "(- 114.0 (* (/ (clamp deliveredGW 0 55) 55.0) 94.0))")
   ))
 
   (:gestures (
+    ;; Clickable Landscape Stations & Inspector Tabs (Educational Component Deep-Dive)
+    (:clickable :target "#tab-inspect-0" :tone "392.00" :set-var "inspectId" :val 0)
+    (:clickable :target "#tab-inspect-1" :tone "440.00" :set-var "inspectId" :val 1)
+    (:clickable :target "#station-solar" :tone "440.00" :set-var "inspectId" :val 1)
+    (:clickable :target "#tab-inspect-2" :tone "493.88" :set-var "inspectId" :val 2)
+    (:clickable :target "#station-wind" :tone "493.88" :set-var "inspectId" :val 2)
+    (:clickable :target "#tab-inspect-3" :tone "523.25" :set-var "inspectId" :val 3)
+    (:clickable :target "#station-battery" :tone "523.25" :set-var "inspectId" :val 3)
+    (:clickable :target "#tab-inspect-4" :tone "349.23" :set-var "inspectId" :val 4)
+    (:clickable :target "#station-dispatch" :tone "349.23" :set-var "inspectId" :val 4)
+    (:clickable :target "#tab-inspect-5" :tone "587.33" :set-var "inspectId" :val 5)
+    (:clickable :target "#station-stepup" :tone "587.33" :set-var "inspectId" :val 5)
+    (:clickable :target "#btn-cable-inspect" :tone "587.33" :set-var "inspectId" :val 5)
+    (:clickable :target "#tab-inspect-6" :tone "659.25" :set-var "inspectId" :val 6)
+    (:clickable :target "#station-stepdown" :tone "659.25" :set-var "inspectId" :val 6)
+    (:clickable :target "#town-skyline" :tone "659.25" :set-var "inspectId" :val 6)
+
+    ;; Step-Up Transformer Transmission Voltage Selector (400 kV / 132 kV / 25 kV)
+    (:clickable :target "#btn-kv-400" :tone "587.33" (:set-var "gridKV" :val 400) (:set-var "inspectId" :val 5))
+    (:clickable :target "#btn-kv-132" :tone "440.00" (:set-var "gridKV" :val 132) (:set-var "inspectId" :val 5))
+    (:clickable :target "#btn-kv-25" :tone "220.00" (:set-var "gridKV" :val 25) (:set-var "inspectId" :val 5))
+    (:clickable :target "#btn-header-kv" :tone "523.25"
+      (:set-var "gridKV" :val-expr "(cond ((>= gridKV 300) 132) ((>= gridKV 80) 25) (else 400))")
+      (:set-var "inspectId" :val 5))
+
     ;; Quick-Jump Time Buttons
     (:clickable :target "#btn-time-morning" :tone "330" (:set-var "autoDay" :val 0) (:set-var "hour" :val 7))
     (:clickable :target "#btn-time-noon" :tone "440" (:set-var "autoDay" :val 0) (:set-var "hour" :val 12))
@@ -78,20 +128,23 @@
     (:clickable :target "#btn-hour-next" :tone "370" (:set-var "autoDay" :val 0) (:set-var "hour" :val-expr "(% (+ (round hour) 1) 24)"))
     (:clickable :target "#btn-auto-day" :tone "523.25" :set-var "autoDay" :val-expr "(if (>= autoDay 0.5) 0 1)")
 
-    ;; Weather Stress-Test Presets
-    (:clickable :target "#btn-weather-sunny" :tone "587.33" (:set-var "windSpeed" :val 65) (:set-var "cloudCover" :val 15))
+    ;; Weather Stress-Test Presets & UK TV Pickup Event
+    (:clickable :target "#btn-weather-sunny" :tone "587.33" (:set-var "windSpeed" :val 55) (:set-var "cloudCover" :val 20))
     (:clickable :target "#btn-weather-calm" :tone "246.94" (:set-var "windSpeed" :val 12) (:set-var "cloudCover" :val 90))
     (:clickable :target "#btn-weather-gale" :tone "493.88" (:set-var "windSpeed" :val 95) (:set-var "cloudCover" :val 55))
+    (:clickable :target "#btn-tv-pickup" :tone "659.25"
+      (:set-var "tvPickup" :val-expr "(if (>= tvPickup 0.5) 0 1)")
+      (:set-var "inspectId" :val 6))
 
-    ;; Battery Storage Dispatch
-    (:clickable :target "#btn-bat-charge" :tone "349.23" :set-var "batteryDispatch" :val -6)
-    (:clickable :target "#btn-bat-idle" :tone "392.00" :set-var "batteryDispatch" :val 0)
-    (:clickable :target "#btn-bat-dis1" :tone "523.25" :set-var "batteryDispatch" :val 6)
-    (:clickable :target "#btn-bat-dis2" :tone "659.25" :set-var "batteryDispatch" :val 10)
+    ;; Battery / Pumped Hydro Storage Dispatch
+    (:clickable :target "#btn-bat-charge" :tone "349.23" (:set-var "batteryDispatch" :val -6) (:set-var "inspectId" :val 3))
+    (:clickable :target "#btn-bat-idle" :tone "392.00" (:set-var "batteryDispatch" :val 0) (:set-var "inspectId" :val 3))
+    (:clickable :target "#btn-bat-dis1" :tone "523.25" (:set-var "batteryDispatch" :val 6) (:set-var "inspectId" :val 3))
+    (:clickable :target "#btn-bat-dis2" :tone "659.25" (:set-var "batteryDispatch" :val 10) (:set-var "inspectId" :val 3))
 
     ;; Gas Peaker Backup +/-
-    (:clickable :target "#btn-gas-down" :tone "293.66" :step-var "gasGW" :delta -2 :min 0 :max 24)
-    (:clickable :target "#btn-gas-up" :tone "392.00" :step-var "gasGW" :delta 2 :min 0 :max 24)
+    (:clickable :target "#btn-gas-down" :tone "293.66" (:step-var "gasGW" :delta -2 :min 0 :max 24) (:set-var "inspectId" :val 4))
+    (:clickable :target "#btn-gas-up" :tone "392.00" (:step-var "gasGW" :delta 2 :min 0 :max 24) (:set-var "inspectId" :val 4))
 
     ;; Keyboard Controls
     (:key :code "ArrowRight" (:set-var "autoDay" :val 0) (:set-var "hour" :val-expr "(% (+ (round hour) 1) 24)"))
@@ -99,20 +152,22 @@
     (:key :code "ArrowUp" :step-var "gasGW" :delta 2 :min 0 :max 24)
     (:key :code "ArrowDown" :step-var "gasGW" :delta -2 :min 0 :max 24)
     (:key :code "KeyB" :set-var "batteryDispatch" :val-expr "(cond ((<= batteryDispatch -4) 0) ((< batteryDispatch 6) 6) ((< batteryDispatch 10) 10) (else -6))")
+    (:key :code "KeyV" :set-var "gridKV" :val-expr "(cond ((>= gridKV 300) 132) ((>= gridKV 80) 25) (else 400))")
+    (:key :code "KeyT" :set-var "tvPickup" :val-expr "(if (>= tvPickup 0.5) 0 1)")
     (:key :code "Space" :set-var "autoDay" :val-expr "(if (>= autoDay 0.5) 0 1)")
   ))
 
-  ;; Live 24h Supply Scope Overlay
+  ;; Live 24h Delivered Supply Scope Overlay (aligned with Duck Curve box at x=678, y=396, w=244, h=94)
   (:scope :target "#grid-scope-line"
     :x-expr "(num (or effHour 0))"
-    :y-expr "(num (or supplyGW 0))"
+    :y-expr "(num (or deliveredGW 0))"
     :samples 96
     :x-range (0 24)
     :y-range (0 55)
-    :plot (684 378 236 100))
+    :plot (678 396 244 94))
 
   ;; Live Generation Mix Ledger (Bottom of Right Panel)
-  (:ledger :id "grid-mix-ledger" :target "#grid-mix-ledger" :x 634 :y 296 :width 286 :height 10 :unit "GW" :max "50"
+  (:ledger :id "grid-mix-ledger" :target "#grid-mix-ledger" :x 632 :y 310 :width 294 :height 10 :unit "GW" :max "50"
     :terms (
       (:label "Solar" :expr "(num (or solarGW 0))" :color "#facc15")
       (:label "Wind" :expr "(num (or windGW 0))" :color "#38bdf8")
@@ -122,48 +177,64 @@
     ))
 
   (:keyframes (
-    (:t 0.00 :title "1. Midday Solar Boom (12:00)" :rule "At noon on a sunny day, solar and wind produce huge clean power — charge grid batteries with any surplus!")
-    (:t 0.35 :title "2. The Evening Duck Curve (18:00)" :rule "At 18:00 the sun sets and solar drops near zero right as families switch on ovens, kettles, lights, and EV chargers.")
-    (:t 0.70 :title "3. Dunkelflaute (Calm & Cloudy)" :rule "When wind dies down and skies turn grey, both solar and wind fall together — baseload, storage, and backup keep 50 Hz alive.")
-    (:t 1.00 :title "4. Balancing 50.00 Hz Every Second" :rule "Electricity supply must match demand every second! Storage bridges short peaks while steady baseload protects hospitals and homes.")
+    (:t 0.00 :title "1. Midday Solar & 400 kV Supergrid" :rule "Power stations generate at 25 kV; Step-Up transformers boost voltage to 400 kV so current I = P/V drops 16× and cable heat waste (P = I²R) stays under 2%!")
+    (:t 0.25 :title "2. Why Transformers Matter (Test 25 kV)" :rule "Without a Step-Up transformer, huge current heats overhead wires red-hot (P = I²R) and wastes over half your electricity before it reaches town!")
+    (:t 0.50 :title "3. The 18:00 Evening Duck Curve" :rule "At 18:00 the sun sets and solar drops to zero right as families cook, heat homes, and charge EVs — peaking near 44 GW.")
+    (:t 0.75 :title "4. Dunkelflaute & UK TV Pickup" :rule "Calm, cloudy weather cuts wind and solar together, while halftime kettle surges ('TV Pickup') demand <1s battery & 16s pumped-hydro spin-up.")
+    (:t 1.00 :title "5. Safe 230 V Homes & 50.00 Hz Balance" :rule "Step-Down substations reduce 400 kV safely to 230 V AC (50 Hz). Every second, delivered supply must match demand to protect hospitals and homes.")
   ))
 
   (:subtitles (
-    (:start 0.00 :end 6.00 :en "Welcome to the National Grid Control Room! Your job is to match electricity supply with town demand to hold 50.00 Hertz." :es "¡Bienvenido a la Sala de Control de la Red Eléctrica! Tu misión es igualar la oferta y la demanda para mantener 50.00 Hercios.")
-    (:start 6.00 :end 12.00 :en "At midday, solar panels shine brightly — click Charge on the Grid Battery to store surplus renewable energy for later!" :es "Al mediodía, los paneles solares brillan con fuerza: ¡pulsa Cargar en la batería de red para guardar el excedente renovable!")
-    (:start 12.00 :end 18.00 :en "Now try 18:00 Peak! The sun goes down right when families cook tea, so discharge your battery and adjust backup power to prevent a blackout." :es "¡Ahora prueba las 18:00! El sol se pone justo cuando las familias cenan: descarga la batería y ajusta el respaldo para evitar un apagón.")
-    (:start 18.00 :end 24.00 :en "Test Calm & Cloudy weather too! A resilient net-zero grid combines renewables, storage, steady nuclear baseload, and flexible backup." :es "¡Prueba también el clima nublado y sin viento! Una red resistente combina renovables, almacenamiento, energía base y respaldo.")
+    (:start 0.00 :end 5.00 :en "Welcome to the UK National Grid Control Room! Click any station in the landscape to inspect its physics, startup speed, and carbon footprint." :es "¡Bienvenido a la Sala de Control de la Red Eléctrica! Pulsa cualquier central para inspeccionar su física y sus emisiones.")
+    (:start 5.00 :end 10.50 :en "Notice the Step-Up Transformer! Boosting 25 kV to 400 kV cuts current 16 times and slashes cable heat loss P equals I squared R. Try clicking 25 kV to see the wires overheat!" :es "¡Observa el transformador elevador! Subir de 25 kV a 400 kV reduce la corriente 16 veces y evita que los cables pierdan energía en calor.")
+    (:start 10.50 :end 16.50 :en "Now test 18:00 Peak and TV Pickup! Solar fades at sunset just as millions of families boil kettles and cook tea — discharge storage and ramp backup to hold 50.00 Hertz." :es "¡Ahora prueba las 18:00 y el pico de teteras! El sol se pone justo al cenar: descarga la batería y ajusta el respaldo para mantener 50.00 Hercios.")
+    (:start 16.50 :end 24.00 :en "Finally, test Calm and Cloudy weather (Dunkelflaute). A resilient net-zero grid combines renewables, fast storage, steady nuclear baseload, and high-voltage transformers." :es "Por último, prueba clima nublado y sin viento. Una red limpia y resistente combina renovables, almacenamiento, energía nuclear y alta tensión.")
   ))
 
   (:interactive (
     (:checkpoint :t 0.0
-      :title "Goal Challenge: Rescue the 18:00 Evening Peak!"
-      :prompt "Click '18:00 Peak' (so solar drops as families get home), then use the Grid Battery and Gas Peaker Backup to balance the grid between 49.70 Hz and 50.40 Hz for 1.5 seconds!"
-      :pass-expr "(and (>= (num (or effHour 0)) 17) (<= (num (or effHour 0)) 20) (>= (num (or isBalanced 0)) 0.5))"
+      :title "Goal 1: Rescue the 18:00 Evening Peak!"
+      :prompt "Click '18:00 Peak' (so solar drops as families get home), keep the Supergrid at 400 kV, and use Grid Battery + Gas Backup to hold the grid balanced (49.7–50.4 Hz) for 1.5 seconds!"
+      :pass-expr "(and (>= (num (or effHour 0)) 17) (<= (num (or effHour 0)) 20) (>= (num (or effKV 400)) 300) (>= (num (or isBalanced 0)) 0.5))"
       :hold-duration 1.5
-      :explanation "Great grid balancing! At 18:00, solar drops off while evening demand spikes to ~44 GW — discharging grid batteries and ramping fast backup keeps the town lit at 50.00 Hz.")
-    (:checkpoint :t 0.45
+      :explanation "Brilliant grid balancing! At 18:00 solar drops to 0 GW while evening demand spikes to ~44 GW — discharging grid batteries and ramping flexible backup keeps the town lit at 50.00 Hz.")
+    (:checkpoint :t 0.25
+      :prompt "Why does the National Grid use Step-Up Transformers to transmit electricity at 400,000 V (400 kV) instead of 25,000 V?"
+      :options ("Higher voltage reduces current (I = P/V), drastically cutting heat energy wasted in cables (P = I²R)" "Higher voltage makes electrons travel faster than the speed of light" "Homes need 400,000 V directly to run kettles and televisions")
+      :answer 0
+      :on-wrong ((1 "Voltage does not speed electrons past light; higher voltage lowers the current needed to carry the same power, reducing cable heating.") (2 "400,000 V would be lethal in homes! Step-Down substations reduce it safely to 230 V AC before it enters houses."))
+      :explanation "Because cable heating follows P = I²R, stepping voltage up 16× (25 kV → 400 kV) cuts current by 16× and cuts resistive heating loss by 16² = 256×, raising transmission efficiency above 98%!")
+    (:checkpoint :t 0.50
+      :title "Goal 2: Prove Step-Up Efficiency at 400 kV!"
+      :prompt "Try clicking '25 kV No Step-Up' to watch cable heat loss explode, then restore '400 kV Supergrid' and balance the grid with cable loss under 3% for 1.5 seconds!"
+      :pass-expr "(and (>= (num (or effKV 0)) 350) (< (num (or lossPct 100)) 3.0) (>= (num (or isBalanced 0)) 0.5))"
+      :hold-duration 1.5
+      :explanation "Exact GCSE proof! At 25 kV over half your electricity heats the sky; at 400 kV transmission efficiency jumps above 98%, delivering full power to the Step-Down substation.")
+    (:checkpoint :t 0.75
       :prompt "Why can't solar panels alone power the town at 19:00 in the evening?"
-      :options ("Sunlight has faded at dusk right when evening household electricity demand is highest" "Solar panels overheat if used after 18:00" "Wires cannot carry solar electricity in the evening")
+      :options ("Sunlight has faded at dusk right when evening household electricity demand is highest" "Solar panels overheat if used after 18:00" "Step-Down transformers block solar electricity at night")
       :answer 0
-      :on-wrong ((1 "Solar panels do not turn off from overheating at dusk — they stop generating because sunlight drops to zero.") (2 "Electricity on transmission lines is identical regardless of source; the issue is that solar panels need sunlight."))
-      :explanation "Solar is an intermittent renewable: it peaks around midday and drops to 0 GW at night, which is why energy storage (batteries / pumped hydro) and backup generation are essential.")
-    (:checkpoint :t 0.85
-      :prompt "What happens on a 'Calm & Cloudy' day (Dunkelflaute) if a grid relies only on wind and solar with no storage or backup?"
-      :options ("Supply falls far below demand, frequency drops below 49.5 Hz, and blackouts occur" "Grid frequency rises above 51.5 Hz from too much power" "Electricity demand automatically drops to zero")
+      :on-wrong ((1 "Solar panels do not turn off from overheating at dusk — they stop generating because sunlight drops to zero.") (2 "Transformers work identically for all AC sources; solar drops simply because the sun has set."))
+      :explanation "Solar is an intermittent renewable: it peaks around midday and drops to 0 GW at night (creating the 'Duck Curve'), so storage (batteries / pumped hydro) and backup generation are essential.")
+    (:checkpoint :t 0.92
+      :prompt "During a 'Dunkelflaute' (calm, cloudy weather) or a sudden UK 'TV Pickup' kettle surge, which source responds fastest to stop frequency falling below 49.5 Hz?"
+      :options ("Grid Batteries (<1 second) and Dinorwig Pumped Hydro (16 seconds)" "Building a new nuclear reactor (hours to warm up)" "Waiting for solar panels to generate power in the dark")
       :answer 0
-      :on-wrong ((1 "Frequency only rises when supply exceeds demand; calm, cloudy weather causes a shortage.") (2 "Homes, schools, and hospitals still need power even when the wind stops blowing."))
-      :explanation "When wind and sun drop together, dispatchable backup, steady baseload, and stored energy must fill the gap to prevent under-frequency blackouts.")
+      :on-wrong ((1 "Nuclear power provides reliable steady baseload, but cannot ramp up in seconds for sudden kettle spikes.") (2 "Solar panels cannot generate in darkness or heavy cloud."))
+      :explanation "Grid-scale batteries inject power in under a second and pumped hydroelectric stations like Dinorwig spin up in 16 seconds — bridging the gap until gas peakers ramp up or demand eases.")
   ))
 
   (:bindings (
-    ;; Header Clock & Status Pill
-    (:target "#clock-readout" :attr "textContent" :expr "(str (if (< (floor effHour) 10) '0' '') (floor effHour) ':00 · ' (cond ((< effHour 6) 'NIGHT') ((< effHour 11) 'MORNING') ((< effHour 16) 'DAYTIME') ((< effHour 21) 'EVENING') (else 'NIGHT')))")
+    ;; Top Telemetry Header
+    (:target "#clock-readout" :attr "textContent" :expr "(str (if (< (floor effHour) 10) '0' '') (floor effHour) ':00 · ' (cond ((< effHour 6) 'NIGHT') ((< effHour 11) 'MORN') ((< effHour 16) 'DAY') ((< effHour 21) 'EVE') (else 'NIGHT')))")
+    (:target "#hdr-kv-bg" :attr "fill" :expr "(if (< effKV 80) '#7f1d1d' (if (< effKV 250) '#78350f' '#0c4a6e'))")
+    (:target "#hdr-kv-bg" :attr "stroke" :expr "(if (< effKV 80) '#f87171' (if (< effKV 250) '#fbbf24' '#38bdf8'))")
+    (:target "#hdr-kv-txt" :attr "textContent" :expr "(str '⚡ ' (round effKV) ' kV ' (if (< effKV 80) 'NO STEP-UP!' (if (< effKV 250) 'REGIONAL' 'SUPERGRID')))")
     (:target "#grid-status-dot" :attr "fill" :expr "(if isBlackout '#ef4444' (if isSurplus '#f59e0b' '#22c55e'))")
     (:target "#status-pill-bg" :attr "fill" :expr "(if isBlackout '#7f1d1d' (if isSurplus '#78350f' '#064e3b'))")
     (:target "#status-pill-bg" :attr "stroke" :expr "(if isBlackout '#f87171' (if isSurplus '#fbbf24' '#10b981'))")
     (:target "#status-pill-txt" :attr "fill" :expr "(if isBlackout '#fecaca' (if isSurplus '#fde68a' '#a7f3d0'))")
-    (:target "#status-pill-txt" :attr "textContent" :expr "(str (fixed (num (or freqHz 50)) 2) ' Hz · ' (if isBlackout 'BLACKOUT RISK! ADD POWER' (if isSurplus 'OVER-SUPPLY! CHARGE BATTERY' 'GRID BALANCED')))")
+    (:target "#status-pill-txt" :attr "textContent" :expr "(str (fixed (num (or freqHz 50)) 2) ' Hz · ' (if isBlackout (if isHighLoss 'BLACKOUT! STEP UP kV!' 'BLACKOUT RISK! ADD POWER') (if isSurplus 'SURPLUS! CHARGE BATTERY' 'GRID BALANCED')))")
 
     ;; Sky Day / Dusk / Night Crossfade & Celestial Motion
     (:target "#sky-day-layer" :attr "opacity" :expr "(fixed (num (or dayAlpha 0)) 2)")
@@ -171,13 +242,13 @@
     (:target "#night-stars" :attr "opacity" :expr "(fixed (num (or nightAlpha 0)) 2)")
     (:target "#moon-group" :attr "opacity" :expr "(fixed (num (or nightAlpha 0)) 2)")
     (:target "#sun-group" :attr "opacity" :expr "(if (> sunFactor 0.02) (fixed (min 1 (* sunFactor 1.8)) 2) 0)")
-    (:target "#sun-group" :attr "transform" :expr "(str 'translate(' (round (+ 70 (* (/ (- effHour 5.5) 14.0) 480))) ',' (round (- 205 (* sunFactor 124))) ')')")
+    (:target "#sun-group" :attr "transform" :expr "(str 'translate(' (round (+ 64 (* (/ (- effHour 5.5) 14.0) 480))) ',' (round (- 186 (* sunFactor 110))) ')')")
 
     ;; Clouds & Wind Streaks
     (:target "#cloud-layer" :attr "opacity" :expr "(fixed (+ 0.08 (* (/ (num (or cloudCover 0)) 100.0) 0.88)) 2)")
-    (:target "#cloud-1" :attr "transform" :expr "(str 'translate(' (fixed (+ 40 (% (+ (* t (+ 12 (* (num (or windSpeed 0)) 0.45))) 70) 540)) 1) ',98)')")
-    (:target "#cloud-2" :attr "transform" :expr "(str 'translate(' (fixed (+ 40 (% (+ (* t (+ 10 (* (num (or windSpeed 0)) 0.35))) 290) 540)) 1) ',112)')")
-    (:target "#cloud-3" :attr "transform" :expr "(str 'translate(' (fixed (+ 40 (% (+ (* t (+ 14 (* (num (or windSpeed 0)) 0.5))) 460) 540)) 1) ',92)')")
+    (:target "#cloud-1" :attr "transform" :expr "(str 'translate(' (fixed (+ 40 (% (+ (* t (+ 12 (* (num (or windSpeed 0)) 0.45))) 70) 540)) 1) ',90)')")
+    (:target "#cloud-2" :attr "transform" :expr "(str 'translate(' (fixed (+ 40 (% (+ (* t (+ 10 (* (num (or windSpeed 0)) 0.35))) 290) 540)) 1) ',102)')")
+    (:target "#cloud-3" :attr "transform" :expr "(str 'translate(' (fixed (+ 40 (% (+ (* t (+ 14 (* (num (or windSpeed 0)) 0.5))) 460) 540)) 1) ',86)')")
     (:target "#wind-streaks" :attr "opacity" :expr "(fixed (/ (num (or windSpeed 0)) 115.0) 2)")
     (:target "#wind-streak-1" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 20 (* (num (or windSpeed 0)) 2.4))))")
     (:target "#wind-streak-2" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 25 (* (num (or windSpeed 0)) 2.8))))")
@@ -190,9 +261,9 @@
 
     ;; Solar Panel Glint & Gas Smoke Plume
     (:target "#solar-glint" :attr "opacity" :expr "(fixed (min 0.65 (/ (num (or solarGW 0)) 24.0)) 2)")
-    (:target "#gas-smoke-plume" :attr "opacity" :expr "(fixed (min 0.95 (/ (num (or gasOut 0)) 14.0)) 2)")
+    (:target "#gas-smoke-plume" :attr "opacity" :expr "(fixed (min 0.95 (/ (num (or gasOut 0)) 12.0)) 2)")
 
-    ;; Animated High-Voltage Power Flow Lines
+    ;; Animated High-Voltage Power Flow Lines & I²R Thermal Overheat Glow
     (:target "#flow-solar" :attr "opacity" :expr "(if (> solarGW 0.3) 0.95 0.12)")
     (:target "#flow-solar" :attr "stroke-dashoffset" :expr "(if (> solarGW 0.3) (- 0 (* t (+ 18 (* solarGW 5.5)))) 0)")
     (:target "#flow-wind" :attr "opacity" :expr "(if (> windGW 0.3) 0.95 0.12)")
@@ -201,38 +272,89 @@
     (:target "#flow-battery" :attr "stroke" :expr "(if (< batGW 0) '#06b6d4' '#34d399')")
     (:target "#flow-battery" :attr "stroke-dashoffset" :expr "(if (< batGW 0) (* t 68) (if (> batGW 0) (- 0 (* t 68)) 0))")
     (:target "#flow-dispatch" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 28 (* gasOut 4.5))))")
+    (:target "#flow-supergrid" :attr "stroke" :expr "(if (>= lossPct 25) '#f87171' (if (>= lossPct 8) '#fbbf24' '#38bdf8'))")
+    (:target "#flow-supergrid" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 24 (* deliveredGW 3.2))))")
+    (:target "#cable-heat-glow" :attr "opacity" :expr "(if (>= lossPct 6) (fixed (clamp (* (/ lossPct 45.0) (+ 0.65 (* 0.3 (sin (* t 9))))) 0.18 0.92) 2) 0)")
+    (:target "#cable-heat-glow" :attr "stroke" :expr "(if (>= lossPct 25) '#ef4444' '#f59e0b')")
+    (:target "#flow-town-feed" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 18 (* deliveredGW 3.0))))")
+    (:target "#flow-town-feed" :attr "opacity" :expr "(if isBlackout 0.35 0.95)")
+
+    ;; Overhead Cable Telemetry Pill & Step-Up Badge
+    (:target "#cable-pill-bg" :attr "stroke" :expr "(if (>= lossPct 25) '#f87171' (if (>= lossPct 8) '#fbbf24' '#38bdf8'))")
+    (:target "#cable-kv-i-txt" :attr "textContent" :expr "(str (round effKV) ' kV · I=' (round txCurrentKA) ' kA')")
+    (:target "#cable-kv-i-txt" :attr "fill" :expr "(if (>= lossPct 25) '#fecaca' (if (>= lossPct 8) '#fde68a' '#7dd3fc'))")
+    (:target "#cable-loss-txt" :attr "textContent" :expr "(str 'I²R Loss: ' (fixed lossPct 1) '% (' (fixed lossGW 1) ' GW)')")
+    (:target "#cable-loss-txt" :attr "fill" :expr "(if (>= lossPct 25) '#f87171' (if (>= lossPct 8) '#fbbf24' '#4ade80'))")
+    (:target "#stepup-box" :attr "stroke" :expr "(if (< effKV 80) '#ef4444' (if (< effKV 250) '#f59e0b' '#38bdf8'))")
+    (:target "#badge-stepup-bg" :attr "fill" :expr "(if (< effKV 80) '#7f1d1d' (if (< effKV 250) '#78350f' '#0c4a6e'))")
+    (:target "#badge-stepup-bg" :attr "stroke" :expr "(if (< effKV 80) '#f87171' (if (< effKV 250) '#fbbf24' '#38bdf8'))")
+    (:target "#lbl-stepup-kv" :attr "textContent" :expr "(if (< effKV 80) '25kV BYPASS' (str '25→' (round effKV) 'kV'))")
 
     ;; Battery Visual Level & Icon
-    (:target "#battery-level-bar" :attr "height" :expr "(cond ((< batGW 0) 34) ((= batGW 0) 22) ((<= batGW 6) 15) (else 9))")
-    (:target "#battery-level-bar" :attr "y" :expr "(cond ((< batGW 0) 230) ((= batGW 0) 242) ((<= batGW 6) 249) (else 255))")
+    (:target "#battery-level-bar" :attr "height" :expr "(cond ((< batGW 0) 30) ((= batGW 0) 20) ((<= batGW 6) 13) (else 7))")
+    (:target "#battery-level-bar" :attr "y" :expr "(cond ((< batGW 0) 216) ((= batGW 0) 226) ((<= batGW 6) 233) (else 239))")
     (:target "#battery-level-bar" :attr "fill" :expr "(if (< batGW 0) '#06b6d4' (if (> batGW 0) '#10b981' '#334155'))")
     (:target "#battery-mode-icon" :attr "textContent" :expr "(if (< batGW 0) 'CHG' (if (> batGW 0) 'OUT' 'IDLE'))")
 
-    ;; Town Lights & Blackout Alarm
+    ;; Town Lights, TV Pickup & Blackout Alarm
     (:target "#town-windows" :attr "fill" :expr "(if isBlackout '#334155' '#fde047')")
     (:target "#town-windows" :attr "opacity" :expr "(if isBlackout (fixed (+ 0.18 (* 0.12 (sin (* t 14)))) 2) (fixed (+ 0.55 (min 0.45 (/ (- demandGW 20) 26))) 2))")
     (:target "#blackout-banner" :attr "opacity" :expr "(if isBlackout 1 0)")
+    (:target "#tv-pickup-banner" :attr "opacity" :expr "(if (>= tvOn 0.5) 1 0)")
 
-    ;; Landscape Station Readouts
+    ;; Landscape Station Readouts & Selection Highlights
     (:target "#lbl-solar-gw" :attr "textContent" :expr "(str '☀ ' (fixed (num (or solarGW 0)) 1) ' GW')")
     (:target "#lbl-wind-gw" :attr "textContent" :expr "(str '💨 ' (fixed (num (or windGW 0)) 1) ' GW')")
     (:target "#lbl-battery-gw" :attr "textContent" :expr "(str '🔋 ' (if (> batGW 0) '+' '') (fixed (num (or batGW 0)) 1) ' GW')")
-    (:target "#lbl-dispatch-gw" :attr "textContent" :expr "(str '⚛8 + 🔥' (fixed (num (or gasOut 0)) 0) ' GW')")
+    (:target "#lbl-dispatch-gw" :attr "textContent" :expr "(str '⚛8+🔥' (fixed (num (or gasOut 0)) 0) ' GW')")
     (:target "#lbl-demand-gw" :attr "textContent" :expr "(str '🏘 ' (fixed (num (or demandGW 0)) 1) ' GW')")
 
-    ;; Right Panel Frequency Gauge & Bars
+    (:target "#hl-station-1" :attr "opacity" :expr "(if (= selId 1) 0.95 0)")
+    (:target "#hl-station-2" :attr "opacity" :expr "(if (= selId 2) 0.95 0)")
+    (:target "#hl-station-3" :attr "opacity" :expr "(if (= selId 3) 0.95 0)")
+    (:target "#hl-station-4" :attr "opacity" :expr "(if (= selId 4) 0.95 0)")
+    (:target "#hl-station-5" :attr "opacity" :expr "(if (= selId 5) 0.95 0)")
+    (:target "#hl-station-6" :attr "opacity" :expr "(if (= selId 6) 0.95 0)")
+
+    ;; Interactive Component Inspector Tabs & Educational Briefing Card
+    (:target "#bg-tab-0" :attr "fill" :expr "(if (= selId 0) '#0369a1' '#1e293b')")
+    (:target "#bg-tab-1" :attr "fill" :expr "(if (= selId 1) '#854d0e' '#1e293b')")
+    (:target "#bg-tab-2" :attr "fill" :expr "(if (= selId 2) '#0369a1' '#1e293b')")
+    (:target "#bg-tab-3" :attr "fill" :expr "(if (= selId 3) '#047857' '#1e293b')")
+    (:target "#bg-tab-4" :attr "fill" :expr "(if (= selId 4) '#9a3412' '#1e293b')")
+    (:target "#bg-tab-5" :attr "fill" :expr "(if (= selId 5) '#0284c7' '#1e293b')")
+    (:target "#bg-tab-6" :attr "fill" :expr "(if (= selId 6) '#5b21b6' '#1e293b')")
+
+    (:target "#inspector-title" :attr "fill" :expr "(cond ((= selId 1) '#fde047') ((= selId 2) '#7dd3fc') ((= selId 3) '#6ee7b7') ((= selId 4) '#fdba74') ((= selId 5) (if isHighLoss '#f87171' '#38bdf8')) ((= selId 6) '#ddd6fe') (else '#38bdf8'))")
+    (:target "#inspector-title" :attr "textContent" :expr "(cond ((= selId 1) '☀ SOLAR PV FARM · Photoelectric Effect (Intermittent Renewable)') ((= selId 2) '💨 WIND TURBINE FARM · Kinetic Energy → AC Electricity (P ∝ v³)') ((= selId 3) '🔋 GRID BATTERY & DINORWIG PUMPED HYDRO · Fast Storage Balancing') ((= selId 4) '⚛ NUCLEAR BASELOAD (8 GW) & 🔥 GAS CCGT PEAKER BACKUP') ((= selId 5) (str '⚡ STEP-UP TRANSFORMER (25 kV → ' (round effKV) ' kV) · Why High Voltage?')) ((= selId 6) '🏘 STEP-DOWN SUBSTATION (400 kV → 230 V AC, 50 Hz) & TOWN LOAD') (else 'UK NATIONAL GRID · 25 kV Stations → 400 kV Pylons → 230 V Homes'))")
+    (:target "#inspector-body" :attr "textContent" :expr "(cond ((= selId 1) 'Silicon cells turn daylight into DC→AC with 0 tailpipe CO₂. Peaks at noon, fades in cloud, and drops to 0 GW at night.') ((= selId 2) 'Wind spins blades & electromagnetic coils day or night (UK Hornsea offshore), but falls near 0 GW during calm weather.') ((= selId 3) 'Batteries (<1s) & pumped hydro (16s) soak up cheap midday/windy surplus, then discharge fast at 18:00 & TV Pickups!') ((= selId 4) 'Nuclear fission gives steady low-carbon baseload (slow to ramp). Gas turbines start in ~15m to stop blackouts, emitting CO₂.') ((= selId 5) (if isHighLoss '⚠ LOW VOLTAGE! Current I = P/V is huge, so cable heating P = I²R wastes massive power! Switch to 400 kV!' 'Boosting 25 kV→400 kV (16× V) cuts current 16× (I=P/V), slashing resistive cable heat loss P = I²R by 256×!')) ((= selId 6) (if (>= tvOn 0.5) '☕ TV PICKUP ACTIVE! Millions of UK kettles boiled at halftime (+3.5 GW) — discharge fast storage to hold 50 Hz!' 'Substations step 400 kV → 33 kV → 11 kV → 230 V (50 Hz AC) safe for homes, schools, ovens, EVs & hospitals.')) (else 'Click any station above to inspect its physics, carbon & startup time — or test 25 kV below to see I²R heat waste!'))")
+    (:target "#inspector-sub" :attr "textContent" :expr "(cond ((= selId 1) (str 'Live output: ' (fixed solarGW 1) ' / ' (round solarCap) ' GW • Cloud cover: ' (round cloudCover) '% • Lifecycle: ~20 gCO₂/kWh')) ((= selId 2) (str 'Live output: ' (fixed windGW 1) ' / ' (round windCap) ' GW • Wind speed: ' (round windSpeed) '% • Lifecycle: ~11 gCO₂/kWh')) ((= selId 3) (str 'Live dispatch: ' (if (> batGW 0) '+' '') (fixed batGW 1) ' GW • Response: Battery <1s, Dinorwig Hydro 16s (1.7 GW Wales)')) ((= selId 4) (str 'Nuclear: 8.0 GW (12 gCO₂/kWh) • Gas: ' (fixed gasOut 1) ' GW (390 gCO₂/kWh) • Combined: ' (fixed (+ 8 gasOut) 1) ' GW')) ((= selId 5) (str 'Formula: P = V×I and P_loss = I²R • Current: ' (round txCurrentKA) ' kA • Heat wasted: ' (fixed lossGW 1) ' GW (' (fixed lossPct 1) '%)')) ((= selId 6) (str 'Town demand: ' (fixed demandGW 1) ' GW • Mains: 230 V, 50.00 Hz • UK Peak ~44 GW (18:00–20:00 Tea-Time)')) (else 'Startup speeds: Battery <1s • Pumped Hydro 16s • Gas Peaker ~15 min • Nuclear steady 24/7 baseload'))")
+    (:target "#inspector-metric-top" :attr "textContent" :expr "(cond ((= selId 1) (str 'SOLAR: ' (fixed solarGW 1) ' GW')) ((= selId 2) (str 'WIND: ' (fixed windGW 1) ' GW')) ((= selId 3) (str 'STORAGE: ' (if (> batGW 0) '+' '') (fixed batGW 1) ' GW')) ((= selId 4) (str 'NUC 8 + GAS ' (fixed gasOut 0) ' GW')) ((= selId 5) (str 'I = ' (round txCurrentKA) ' kA @ ' (round effKV) 'kV')) ((= selId 6) 'MAINS: 230 V 50Hz') (else (str 'GRID EFF: ' (fixed txEffPct 1) '%')))")
+    (:target "#inspector-metric-top" :attr "fill" :expr "(if (and (= selId 5) isHighLoss) '#f87171' (if isBlackout '#fbbf24' '#4ade80'))")
+    (:target "#inspector-metric-sub" :attr "textContent" :expr "(cond ((= selId 1) (str 'Sun: ' (round (* sunFactor 100)) '% · 0g Direct')) ((= selId 2) (str 'Capacity: ' (round (* windFactor 100)) '% · Clean')) ((= selId 3) (if (< batGW 0) 'CHARGING SURPLUS' (if (> batGW 0) 'DISCHARGING PEAK' 'STANDBY (<1s)'))) ((= selId 4) (str 'Grid CO₂: ' carbonG ' g/kWh')) ((= selId 5) (str 'Loss: ' (fixed lossPct 1) '% · Eff ' (fixed txEffPct 0) '%')) ((= selId 6) (str 'Load: ' (fixed demandGW 1) ' GW')) (else (str 'Delivered: ' (fixed deliveredGW 1) ' GW')))")
+
+    ;; Right Panel Frequency Gauge & Delivery / Loss Bars
     (:target "#freq-needle" :attr "transform" :expr "(str 'rotate(' (fixed (clamp (* (- (num (or freqHz 50)) 50.0) 56) -85 85) 1) ' 0 0)')")
     (:target "#freq-readout" :attr "textContent" :expr "(str (fixed (num (or freqHz 50)) 2) ' Hz')")
     (:target "#freq-readout" :attr "fill" :expr "(if isBlackout '#f87171' (if isSurplus '#fbbf24' '#4ade80'))")
+
     (:target "#supply-total-txt" :attr "textContent" :expr "(str (fixed (num (or supplyGW 0)) 1) ' GW')")
-    (:target "#demand-total-txt" :attr "textContent" :expr "(str (fixed (num (or demandGW 0)) 1) ' GW')")
-    (:target "#bar-supply" :attr "width" :expr "(fixed (clamp (* (/ (num (or supplyGW 0)) 55.0) 286) 4 286) 1)")
-    (:target "#bar-supply" :attr "fill" :expr "(if isBlackout '#ef4444' (if isSurplus '#f59e0b' '#38bdf8'))")
-    (:target "#bar-demand" :attr "width" :expr "(fixed (clamp (* (/ (num (or demandGW 0)) 55.0) 286) 4 286) 1)")
+    (:target "#bar-supply" :attr "width" :expr "(fixed (clamp (* (/ (num (or supplyGW 0)) 55.0) 294) 3 294) 1)")
+    (:target "#loss-total-txt" :attr "textContent" :expr "(str '−' (fixed (num (or lossGW 0)) 1) ' GW (' (fixed (num (or lossPct 0)) 1) '%)')")
+    (:target "#loss-total-txt" :attr "fill" :expr "(if (>= lossPct 25) '#f87171' (if (>= lossPct 8) '#fbbf24' '#4ade80'))")
+    (:target "#bar-loss" :attr "width" :expr "(fixed (clamp (* (/ (num (or lossGW 0)) 55.0) 294) 3 294) 1)")
+    (:target "#bar-loss" :attr "fill" :expr "(if (>= lossPct 25) '#ef4444' (if (>= lossPct 8) '#f59e0b' '#4ade80'))")
+
+    (:target "#demand-total-txt" :attr "textContent" :expr "(str (fixed (num (or deliveredGW 0)) 1) ' / ' (fixed (num (or demandGW 0)) 1) ' GW')")
+    (:target "#bar-delivered" :attr "width" :expr "(fixed (clamp (* (/ (num (or deliveredGW 0)) 55.0) 294) 3 294) 1)")
+    (:target "#bar-delivered" :attr "fill" :expr "(if isBlackout '#ef4444' (if isSurplus '#f59e0b' '#22c55e'))")
+    (:target "#demand-marker" :attr "x" :expr "(fixed (clamp (* (/ (num (or demandGW 0)) 55.0) 294) 2 291) 1)")
 
     ;; Clean % & Carbon Intensity
     (:target "#clean-pct-txt" :attr "textContent" :expr "(str cleanPct '%')")
     (:target "#clean-pct-txt" :attr "fill" :expr "(if (>= cleanPct 75) '#4ade80' (if (>= cleanPct 50) '#fbbf24' '#f87171'))")
+    (:target "#clean-tag-txt" :attr "textContent" :expr "(if (>= cleanPct 90) 'NET-ZERO' (if (>= cleanPct 65) 'GREEN' 'FOSSIL'))")
+    (:target "#clean-tag-txt" :attr "fill" :expr "(if (>= cleanPct 90) '#34d399' (if (>= cleanPct 65) '#fbbf24' '#f87171'))")
     (:target "#carbon-txt" :attr "textContent" :expr "(str carbonG ' gCO₂/kWh')")
     (:target "#carbon-txt" :attr "fill" :expr "(if (<= carbonG 90) '#34d399' (if (<= carbonG 200) '#fbbf24' '#f87171'))")
 
@@ -248,17 +370,32 @@
     (:target "#bg-weather-sunny" :attr "fill" :expr "(if (and (<= cloudCover 30) (>= windSpeed 45) (<= windSpeed 80)) '#0369a1' '#1e293b')")
     (:target "#bg-weather-calm" :attr "fill" :expr "(if (and (>= cloudCover 70) (<= windSpeed 25)) '#0369a1' '#1e293b')")
     (:target "#bg-weather-gale" :attr "fill" :expr "(if (>= windSpeed 85) '#0369a1' '#1e293b')")
+    (:target "#bg-tv-pickup" :attr "fill" :expr "(if (>= tvOn 0.5) '#b45309' '#1e293b')")
+    (:target "#txt-tv-pickup" :attr "fill" :expr "(if (>= tvOn 0.5) '#ffffff' '#fde68a')")
+
+    (:target "#bg-kv-400" :attr "fill" :expr "(if (>= effKV 300) '#0369a1' '#1e293b')")
+    (:target "#bg-kv-132" :attr "fill" :expr "(if (and (>= effKV 80) (< effKV 300)) '#b45309' '#1e293b')")
+    (:target "#bg-kv-25" :attr "fill" :expr "(if (< effKV 80) '#991b1b' '#1e293b')")
 
     (:target "#bg-bat-charge" :attr "fill" :expr "(if (< batGW 0) '#0e7490' '#1e293b')")
     (:target "#bg-bat-idle" :attr "fill" :expr "(if (= batGW 0) '#047857' '#1e293b')")
     (:target "#bg-bat-dis1" :attr "fill" :expr "(if (and (> batGW 0) (<= batGW 6)) '#047857' '#1e293b')")
     (:target "#bg-bat-dis2" :attr "fill" :expr "(if (> batGW 6) '#047857' '#1e293b')")
 
-    (:target "#gas-control-readout" :attr "textContent" :expr "(str '🔥 ' (fixed (num (or gasOut 0)) 1) ' / 24 GW')")
+    (:target "#gas-control-readout" :attr "textContent" :expr "(str '🔥 Gas: ' (fixed (num (or gasOut 0)) 1) ' / 24 GW')")
+
+    ;; Live 24h Scope Cursor & Dots
+    (:target "#scope-time-cursor" :attr "x1" :expr "(fixed cursorX 1)")
+    (:target "#scope-time-cursor" :attr "x2" :expr "(fixed cursorX 1)")
+    (:target "#scope-demand-dot" :attr "cx" :expr "(fixed cursorX 1)")
+    (:target "#scope-demand-dot" :attr "cy" :expr "(fixed demandDotY 1)")
+    (:target "#scope-supply-dot" :attr "cx" :expr "(fixed cursorX 1)")
+    (:target "#scope-supply-dot" :attr "cy" :expr "(fixed supplyDotY 1)")
+    (:target "#scope-supply-dot" :attr "fill" :expr "(if isBlackout '#ef4444' (if isSurplus '#fbbf24' '#38bdf8'))")
 
     ;; Live Coaching & Imbalance Telemetry
-    (:target "#imbalance-txt" :attr "textContent" :expr "(str 'Balance: ' (if (>= imbalanceGW 0) '+' '') (fixed (num (or imbalanceGW 0)) 1) ' GW (' (if isBlackout 'Shortfall!' (if isSurplus 'Surplus!' 'Steady')) ')')")
+    (:target "#imbalance-txt" :attr "textContent" :expr "(str 'Balance: ' (if (>= imbalanceGW 0) '+' '') (fixed (num (or imbalanceGW 0)) 1) ' GW · Eff ' (fixed txEffPct 0) '% (' (if isBlackout 'Shortfall!' (if isSurplus 'Surplus!' 'Steady')) ')')")
     (:target "#imbalance-txt" :attr "fill" :expr "(if isBlackout '#f87171' (if isSurplus '#fbbf24' '#4ade80'))")
-    (:target "#operator-coach-txt" :attr "textContent" :expr "(cond (isBlackout '⚠ Shortfall! Discharge Battery (+6/+10) or add Gas (+2 GW).') (isSurplus '⚡ Surplus power! Charge Battery (−6 GW) or lower Gas.') ((and (>= effHour 17) (<= effHour 20)) '✓ Great job holding 50 Hz through the 18:00 Evening Peak!') (else '✓ Grid balanced! Try 18:00 Peak or Calm & Cloudy weather.'))")
+    (:target "#operator-coach-txt" :attr "textContent" :expr "(cond (isHighLoss '🔥 Cables overheating (P=I²R)! Step voltage up to 400 kV!') ((and isBlackout (>= tvOn 0.5)) '☕ TV Pickup shortfall! Discharge Battery (+6/+10) fast!') (isBlackout '⚠ Shortfall! Discharge Battery (+6/+10) or add Gas (+2 GW).') (isSurplus '⚡ Surplus power! Charge Battery (−6 GW) or lower Gas.') ((and (>= effHour 17) (<= effHour 20)) '✓ Great job holding 50 Hz through the 18:00 Evening Peak!') (else '✓ Grid balanced! Click any station above or test 25 kV / 18:00.'))")
   ))
 )

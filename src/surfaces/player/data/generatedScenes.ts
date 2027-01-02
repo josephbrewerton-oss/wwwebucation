@@ -1825,7 +1825,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/science/power-grid",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
-    "checkpointCount": 3
+    "checkpointCount": 5
   },
   {
     "id": "practice-arena",

@@ -170,6 +170,10 @@ function createHeadlessPlayer(
         if (idx >= 0) this.children.splice(idx, 1);
         return c;
       },
+      replaceChildren(...kids: any[]) {
+        this.children.length = 0;
+        for (const k of kids) this.appendChild(k);
+      },
       get firstChild() { return this.children[0] || null; },
       getBoundingClientRect() { return { left: 0, top: 0, width: 40, height: 40 }; },
     };
@@ -3505,6 +3509,68 @@ async function runAsyncSuites(): Promise<void> {
         sanitizedMcpMap.ok &&
         !/javascript\s*:|<\s*(?:script|style|set|animate)\b|\sonclick\s*=/i.test(sanitizedMcpMap.svgText || ''),
       'invokeNanoTool fail-closes on unknown tools, oversized/malformed/empty/script-only SVGs, and missing CSV targets while sanitizing valid BYO-SVG builds'
+    );
+  }
+
+  // =============================================================================
+  // 33. National Power Grid Educational Upgrade (Transformers I²R, TV Pickup & Inspector)
+  // =============================================================================
+  console.log('\n33. Testing National Power Grid Educational Upgrade (Transformers I²R, TV Pickup & Inspector):');
+  {
+    const pgAst = fs.readFileSync(path.resolve(process.cwd(), 'static/cartridges/power-grid.ast'), 'utf-8');
+    const pgSvg = fs.readFileSync(path.resolve(process.cwd(), 'static/cartridges/power-grid.svg'), 'utf-8');
+    const pgRt = createHeadlessPlayer(pgAst, pgSvg);
+    pgRt.tick(3);
+    const status400 = String(pgRt.mockNodes.get('status-pill-txt')?.textContent || '');
+    const loss400 = String(pgRt.mockNodes.get('cable-loss-txt')?.textContent || '');
+    assert(
+      status400.includes('GRID BALANCED') && loss400.includes('I²R Loss:') && Number(pgRt.engine.vars.gridKV) === 400,
+      `power-grid boots cleanly at 400 kV Supergrid ("${status400}", "${loss400}")`
+    );
+
+    // Clicking 25 kV No Step-Up spikes cable I²R heat loss and triggers blackout + Step-Up Inspector
+    pgRt.pointerDown('btn-kv-25');
+    pgRt.pointerUp();
+    pgRt.tick(3);
+    const status25 = String(pgRt.mockNodes.get('status-pill-txt')?.textContent || '');
+    const loss25 = String(pgRt.mockNodes.get('cable-loss-txt')?.textContent || '');
+    const glow25 = Number(pgRt.mockNodes.get('cable-heat-glow')?.getAttribute('opacity') || 0);
+    const inspTitle5 = String(pgRt.mockNodes.get('inspector-title')?.textContent || '');
+    assert(
+      Number(pgRt.engine.vars.gridKV) === 25 &&
+        status25.includes('STEP UP') &&
+        glow25 > 0.2 &&
+        inspTitle5.includes('STEP-UP TRANSFORMER'),
+      `25 kV No Step-Up triggers red-hot I²R cable loss & blackout ("${status25}", "${loss25}", glow=${glow25})`
+    );
+
+    // Restore 400 kV and test TV Pickup (+3.5 GW halftime kettle surge) + station click inspection
+    pgRt.pointerDown('btn-kv-400');
+    pgRt.pointerUp();
+    pgRt.pointerDown('btn-tv-pickup');
+    pgRt.pointerUp();
+    pgRt.tick(3);
+    const tvBannerOp = Number(pgRt.mockNodes.get('tv-pickup-banner')?.getAttribute('opacity') || 0);
+    const demandWithTv = String(pgRt.mockNodes.get('lbl-demand-gw')?.textContent || '');
+    assert(
+      Number(pgRt.engine.vars.tvPickup) === 1 && tvBannerOp === 1 && demandWithTv.includes('34.9'),
+      `TV Pickup adds +3.5 GW kettle surge & shows banner (demand="${demandWithTv}")`
+    );
+
+    // Click through all 7 stations/tabs and verify zero NaN/undefined in any rendered SVG node
+    let badRender = 0;
+    for (const tid of ['tab-inspect-0', 'station-solar', 'station-wind', 'station-battery', 'station-dispatch', 'station-stepup', 'station-stepdown']) {
+      pgRt.pointerDown(tid);
+      pgRt.pointerUp();
+      pgRt.tick(2);
+      for (const [, node] of pgRt.mockNodes) {
+        const tc = String(node.textContent || '');
+        if (tc.includes('NaN') || tc.includes('undefined')) badRender++;
+      }
+    }
+    assert(
+      badRender === 0 && String(pgRt.mockNodes.get('inspector-title')?.textContent || '').includes('230 V'),
+      `All 7 clickable station briefings render cleanly with 0 NaN/undefined (last="${pgRt.mockNodes.get('inspector-title')?.textContent}")`
     );
   }
 }
