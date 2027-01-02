@@ -72,6 +72,7 @@ function safeCssColor(rawColor: string | undefined, fallback: string): string {
 
 export class PersistentAppShellElement extends HTMLElement {
   private mobileMenuOpen = false;
+  private systemMenuOpen = false;
   private openDropdown: 'learning' | 'admin' | null = null;
   private colorMode: 'light' | 'dark' = 'light';
   private dataSaver = false;
@@ -229,6 +230,7 @@ export class PersistentAppShellElement extends HTMLElement {
     let count = 0;
     if (getSavedLangFast() !== 'en') count++;
     if (this.bsl) count++;
+    if (!this.sound) count++;
     if (document.documentElement.getAttribute('data-high-contrast') === 'true') count++;
     if (document.documentElement.getAttribute('data-font-size') === 'large') count++;
     if (document.documentElement.getAttribute('data-dyslexia-reading') === 'true') count++;
@@ -252,13 +254,11 @@ export class PersistentAppShellElement extends HTMLElement {
   private syncAccessBarState() {
     this.syncSurfaceAttributes();
     const shell = this.querySelector<HTMLDivElement>('#app-root-shell');
-    const mode: 'pinned' | 'drawer' | 'collapsed' | 'inline' = this.accessBarPinned
+    const mode: 'pinned' | 'drawer' | 'collapsed' = this.accessBarPinned
       ? 'pinned'
       : this.accessBarDrawerOpen
         ? 'drawer'
-        : this.isStageRoute()
-          ? 'collapsed'
-          : 'inline';
+        : 'collapsed';
     if (shell) shell.setAttribute('data-access-bar', mode);
 
     const activeCount = this.getActiveAccessibilityCount();
@@ -278,7 +278,7 @@ export class PersistentAppShellElement extends HTMLElement {
         ? 'Hide Universal Access bar (Alt+A)'
         : activeCount > 0
           ? `Open Universal Access bar — ${activeCount} active setting${activeCount === 1 ? '' : 's'} (Alt+A)`
-          : 'Open Universal Access bar: Language, Read Aloud, Contrast, Easy Read, Sound & BSL (Alt+A)';
+          : 'Open Universal Access bar: Language, Read Aloud, Contrast, Easy Read, Sound & Sign (Alt+A)';
     }
 
     const btnPin = this.querySelector<HTMLButtonElement>('#btn-access-bar-pin');
@@ -288,14 +288,39 @@ export class PersistentAppShellElement extends HTMLElement {
       btnPin.style.background = this.accessBarPinned ? '#0369a1' : '#1e293b';
       btnPin.style.borderColor = this.accessBarPinned ? '#38bdf8' : '#334155';
       btnPin.title = this.accessBarPinned
-        ? 'Unpin Universal Access bar so it scrolls away cleanly'
-        : 'Keep Universal Access bar pinned at the top of every page';
+        ? 'Unpin Universal Access bar so it stays tucked inside Access'
+        : 'Pin Universal Access bar permanently at the top of every page';
     }
 
     const btnClose = this.querySelector<HTMLButtonElement>('#btn-access-bar-close');
     if (btnClose) {
       btnClose.style.display = mode === 'drawer' ? 'inline-flex' : 'none';
     }
+  }
+
+  private closeSystemMenu() {
+    if (!this.systemMenuOpen) return;
+    this.systemMenuOpen = false;
+    const popover = this.querySelector<HTMLDivElement>('#shell-system-popover');
+    const btn = this.querySelector<HTMLButtonElement>('#nav-btn-system-menu');
+    if (popover) popover.hidden = true;
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  private syncSystemMenuSummary() {
+    const btn = this.querySelector<HTMLButtonElement>('#nav-btn-system-menu');
+    if (!btn) return;
+    const activeFlags: string[] = [];
+    if (this.isOfflineSynced) activeFlags.push('Offline Ready');
+    if (this.dataSaver) activeFlags.push('Data Saver');
+    btn.setAttribute('data-system-active', activeFlags.length > 0 ? 'true' : 'false');
+    const labelEl = btn.querySelector<HTMLSpanElement>('.nav-system-label');
+    if (labelEl) {
+      labelEl.textContent = this.dataSaver ? 'Data Saver' : this.isOfflineSynced ? 'Offline' : 'System';
+    }
+    btn.title = activeFlags.length > 0
+      ? `Offline, Data Saver, Theme & Settings (${activeFlags.join(' · ')})`
+      : 'Offline Sync, Data Saver, Theme, Nano AI & Settings';
   }
 
   private closeMobileMenu() {
@@ -319,6 +344,7 @@ export class PersistentAppShellElement extends HTMLElement {
       void this.applyPageTranslation(activeLang);
     }
     this.accessBarDrawerOpen = false;
+    this.closeSystemMenu();
     this.closeMobileMenu();
     this.syncAccessBarState();
     this.announceCurrentRoute();
@@ -353,6 +379,7 @@ export class PersistentAppShellElement extends HTMLElement {
       this.accessBarDrawerOpen = false;
       this.syncAccessBarState();
     }
+    this.closeSystemMenu();
     this.closeMobileMenu();
   };
 
@@ -366,6 +393,7 @@ export class PersistentAppShellElement extends HTMLElement {
       btnSound.style.color = '#ffffff';
       btnSound.setAttribute('aria-pressed', String(enabled));
     }
+    this.syncAccessBarState();
   };
 
   private toggleMasterSound = () => {
@@ -399,8 +427,9 @@ export class PersistentAppShellElement extends HTMLElement {
       const nanoOpen = Boolean(nanoPopover && nanoPopover.style.display !== 'none' && nanoPopover.style.display !== '');
       const mobileDrawer = this.querySelector<HTMLDivElement>('#nav-mobile-drawer');
       const mobileOpen = this.mobileMenuOpen;
+      const systemOpen = this.systemMenuOpen;
 
-      if (openDropdownBtn || nanoOpen || mobileOpen || this.accessBarDrawerOpen) {
+      if (openDropdownBtn || nanoOpen || mobileOpen || systemOpen || this.accessBarDrawerOpen) {
         e.preventDefault();
         const wasAccessOpen = this.accessBarDrawerOpen;
         this.handleDocumentClick();
@@ -414,6 +443,10 @@ export class PersistentAppShellElement extends HTMLElement {
             btnMobile.focus();
             return;
           }
+        }
+        if (systemOpen) {
+          this.querySelector<HTMLButtonElement>('#nav-btn-system-menu')?.focus();
+          return;
         }
         if (openDropdownBtn) {
           openDropdownBtn.focus();
@@ -1027,8 +1060,8 @@ export class PersistentAppShellElement extends HTMLElement {
               </button>
             </div>
           </div>
-          <div id="nano-eco-popover" role="dialog" aria-label="On-Device AI and Eco Mode Controls" style="display:none; position:fixed; top:52px; right:12px; width:320px; max-width:92vw; background:#0f172a; color:#f8fafc; border:1px solid #38bdf8; border-radius:10px; padding:12px 14px; box-shadow:0 12px 28px rgba(0,0,0,0.5); z-index:1005; flex-direction:column; gap:10px;">
-          </div>
+        </div>
+        <div id="nano-eco-popover" role="dialog" aria-label="On-Device AI and Eco Mode Controls" style="display:none; position:fixed; top:60px; right:12px; width:320px; max-width:92vw; background:#0f172a; color:#f8fafc; border:1px solid #38bdf8; border-radius:10px; padding:12px 14px; box-shadow:0 12px 28px rgba(0,0,0,0.5); z-index:1005; flex-direction:column; gap:10px;">
         </div>
 
         <header id="persistent-header-group">
@@ -1050,23 +1083,43 @@ export class PersistentAppShellElement extends HTMLElement {
               <!-- Desktop Navigation Links (100% Manifest-Driven from site-config.ast / .json) -->
               <div id="desktop-nav-items" class="desktop-nav-items" style="display:flex; align-items:center; gap:0.35rem; flex:0 0 auto;"></div>
 
-              <!-- Right Actions -->
-              <div class="shell-nav-right" style="display:flex; align-items:center; gap:0.5rem; flex-shrink:0;">
-                <button type="button" id="nav-btn-access-bar" aria-expanded="false" aria-controls="stj-universal-translator-bar" data-active-count="0" title="Open Universal Access bar: Language, Read Aloud, Contrast, Easy Read, Sound &amp; BSL (Alt+A)" aria-label="Toggle Universal Access Bar">
+              <!-- Right Actions (Consolidated: Quick Sign, Universal Access drawer, System popover, Mobile menu) -->
+              <div class="shell-nav-right" style="display:flex; align-items:center; gap:0.45rem; flex-shrink:0;">
+                <button type="button" id="nav-btn-sign-quick" class="shell-nav-action-btn shell-sign-quick-btn" aria-pressed="false" title="Toggle Lumina Sign interpreter (Shift+B)" aria-label="Toggle Lumina Sign Interpreter">
+                  <span aria-hidden="true">🖐️</span>
+                  <span class="nav-sign-label">Sign</span>
+                </button>
+
+                <button type="button" id="nav-btn-access-bar" aria-expanded="false" aria-controls="stj-universal-translator-bar" data-active-count="0" title="Open Universal Access bar: Language, Read Aloud, Contrast, Easy Read, Sound &amp; Sign (Alt+A)" aria-label="Toggle Universal Access Bar">
                   <span aria-hidden="true">🌐</span>
                   <span class="nav-access-label">Access</span>
                   <span class="nav-access-count" style="display:none;"></span>
                 </button>
 
-                <button type="button" id="nav-btn-offline-sync" aria-pressed="false" class="navbar-action-desktop-only shell-nav-action-btn" style="display:inline-flex; align-items:center; gap:5px; border-radius:6px; padding:0.35rem 0.65rem; min-height:32px; line-height:1.2; font-size:0.78rem; font-weight:700; white-space:nowrap; flex-shrink:0; box-sizing:border-box; cursor:pointer;" title="Sync Curriculum for 100% Zero-Data Offline Operation" aria-label="Sync Curriculum for Zero Data Offline Operation"></button>
+                <div class="shell-system-menu-wrap" style="position:relative; display:inline-flex; align-items:center;">
+                  <button type="button" id="nav-btn-system-menu" class="shell-nav-action-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="shell-system-popover" data-system-active="false" title="Offline Sync, Data Saver, Theme, Nano AI &amp; Settings" aria-label="Open Offline and System Controls">
+                    <span aria-hidden="true">⚙️</span>
+                    <span class="nav-system-label">System</span>
+                    <span aria-hidden="true" style="font-size:0.62rem; opacity:0.75;">▾</span>
+                  </button>
 
-                <button type="button" id="nav-btn-data-saver" aria-pressed="false" class="navbar-action-desktop-only shell-nav-action-btn" style="display:inline-flex; align-items:center; gap:5px; border-radius:6px; padding:0.35rem 0.65rem; min-height:32px; line-height:1.2; font-size:0.78rem; font-weight:700; white-space:nowrap; flex-shrink:0; box-sizing:border-box; cursor:pointer;" title="Low Bandwidth Data Saver" aria-label="Toggle Low Bandwidth Data Saver Mode"></button>
+                  <div id="shell-system-popover" class="shell-system-popover" role="menu" aria-label="Offline and System Controls" hidden>
+                    <div class="shell-system-section-title">Offline &amp; Bandwidth</div>
+                    <button type="button" id="nav-btn-offline-sync" role="menuitem" aria-pressed="false" class="shell-system-item" title="Sync Curriculum for 100% Zero-Data Offline Operation" aria-label="Sync Curriculum for Zero Data Offline Operation"></button>
+                    <button type="button" id="nav-btn-data-saver" role="menuitem" aria-pressed="false" class="shell-system-item" title="Low Bandwidth Data Saver" aria-label="Toggle Low Bandwidth Data Saver Mode"></button>
 
-                <a href="./settings" id="nav-btn-settings" class="navbar-action-desktop-only shell-nav-action-btn" style="display:inline-flex; align-items:center; gap:5px; padding:0.35rem 0.65rem; min-height:32px; line-height:1.2; font-size:0.78rem; font-weight:700; color:#475569; border:1px solid #cbd5e1; border-radius:6px; text-decoration:none; white-space:nowrap; flex-shrink:0; box-sizing:border-box;" title="Accessibility &amp; System Settings" aria-label="Accessibility and System Settings">
-                  <span aria-hidden="true">⚙️</span><span>Settings</span>
-                </a>
+                    <div class="shell-system-divider" aria-hidden="true"></div>
+                    <div class="shell-system-section-title">Display &amp; AI</div>
+                    <button type="button" id="nav-btn-theme" role="menuitem" class="shell-system-item" title="Toggle Dark/Light Mode" aria-label="Toggle Dark or Light Mode"></button>
+                    <button type="button" id="nav-btn-nano-quick" role="menuitem" class="shell-system-item" title="Open On-Device Gemini Nano &amp; Eco Mode Controls" aria-label="On-Device AI and Eco Mode Controls">🌱 On-Device AI &amp; Eco Mode</button>
 
-                <button type="button" id="nav-btn-theme" style="display:inline-flex; align-items:center; justify-content:center; background:transparent; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; padding:0.35rem 0.55rem; min-height:32px; min-width:34px; line-height:1; font-size:0.9rem; flex-shrink:0; box-sizing:border-box;" title="Toggle Dark/Light Mode" aria-label="Toggle Dark or Light Mode"></button>
+                    <div class="shell-system-divider" aria-hidden="true"></div>
+                    <a href="./settings" id="nav-btn-settings" role="menuitem" class="shell-system-item shell-system-link" title="Accessibility &amp; System Settings" aria-label="Accessibility and System Settings">
+                      <span>⚙️ All Settings &amp; Profiles</span>
+                      <span aria-hidden="true" style="opacity:0.6;">→</span>
+                    </a>
+                  </div>
+                </div>
 
                 <button type="button" id="nav-btn-mobile" class="mobile-menu-button" aria-expanded="false" aria-controls="nav-mobile-drawer" style="background:transparent; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; padding:0.35rem 0.55rem; min-height:32px; min-width:34px; line-height:1; font-size:1rem; flex-shrink:0; box-sizing:border-box;" aria-label="Toggle Navigation Menu">
                   ☰
@@ -1180,10 +1233,8 @@ export class PersistentAppShellElement extends HTMLElement {
     const btnOfflineSync = this.querySelector<HTMLButtonElement>('#nav-btn-offline-sync');
     if (btnOfflineSync) {
       btnOfflineSync.setAttribute('aria-pressed', String(this.isOfflineSynced));
-      btnOfflineSync.style.background = this.isOfflineSynced ? '#ecfdf5' : '#eff6ff';
-      btnOfflineSync.style.color = this.isOfflineSynced ? '#065f46' : '#1d4ed8';
-      btnOfflineSync.style.border = `1px solid ${this.isOfflineSynced ? '#10b981' : '#93c5fd'}`;
-      btnOfflineSync.textContent = this.isOfflineSynced ? '💾 Saved (0 Data)' : '💾 Save Offline';
+      btnOfflineSync.dataset.active = String(this.isOfflineSynced);
+      btnOfflineSync.textContent = this.isOfflineSynced ? '💾 Saved Offline (0 Data)' : '💾 Save All Offline';
     }
 
     const btnMobileOfflineSync = this.querySelector<HTMLButtonElement>('#mobile-btn-offline-sync');
@@ -1199,17 +1250,33 @@ export class PersistentAppShellElement extends HTMLElement {
     const btnDataSaver = this.querySelector<HTMLButtonElement>('#nav-btn-data-saver');
     if (btnDataSaver) {
       btnDataSaver.setAttribute('aria-pressed', String(this.dataSaver));
-      btnDataSaver.style.background = this.dataSaver ? '#ecfdf5' : 'transparent';
-      btnDataSaver.style.color = this.dataSaver ? '#065f46' : '#475569';
-      btnDataSaver.style.border = `1px solid ${this.dataSaver ? '#10b981' : '#cbd5e1'}`;
-      btnDataSaver.textContent = this.dataSaver ? '📶 Data Saver: ON' : '📶 Data Saver';
+      btnDataSaver.dataset.active = String(this.dataSaver);
+      btnDataSaver.textContent = this.dataSaver ? '📶 Data Saver: ON' : '📶 Data Saver: OFF';
     }
 
     const settingsLink = this.querySelector<HTMLAnchorElement>('#nav-btn-settings');
     if (settingsLink) settingsLink.href = safeInternalHref(base, 'settings');
 
     const btnTheme = this.querySelector<HTMLButtonElement>('#nav-btn-theme');
-    if (btnTheme) btnTheme.textContent = this.colorMode === 'dark' ? '☀️' : '🌙';
+    if (btnTheme) {
+      btnTheme.textContent = this.colorMode === 'dark' ? '☀️ Switch to Light Mode' : '🌙 Switch to Dark Mode';
+    }
+
+    const btnSignQuick = this.querySelector<HTMLButtonElement>('#nav-btn-sign-quick');
+    if (btnSignQuick) {
+      const isMakaton = this.signLang === 'MAKATON';
+      const isAsl = this.signLang === 'ASL';
+      btnSignQuick.setAttribute('aria-pressed', String(this.bsl));
+      btnSignQuick.dataset.active = String(this.bsl);
+      const labelEl = btnSignQuick.querySelector<HTMLSpanElement>('.nav-sign-label');
+      if (labelEl) {
+        labelEl.textContent = this.bsl
+          ? (isMakaton ? 'Makaton' : isAsl ? 'ASL' : 'BSL')
+          : 'Sign';
+      }
+    }
+
+    this.syncSystemMenuSummary();
 
     const mobileLinksSlot = this.querySelector<HTMLDivElement>('#mobile-drawer-links-slot');
     if (mobileLinksSlot) this.renderMobileDrawerLinks(mobileLinksSlot, base, visibleGroups);
@@ -1315,6 +1382,7 @@ export class PersistentAppShellElement extends HTMLElement {
     const btnNavAccess = this.querySelector<HTMLButtonElement>('#nav-btn-access-bar');
     btnNavAccess?.addEventListener('click', (e) => {
       e.stopPropagation();
+      this.closeSystemMenu();
       this.closeMobileMenu();
       if (this.accessBarPinned) {
         this.accessBarPinned = false;
@@ -1324,6 +1392,33 @@ export class PersistentAppShellElement extends HTMLElement {
         this.accessBarDrawerOpen = !this.accessBarDrawerOpen;
       }
       this.syncAccessBarState();
+    });
+
+    const btnSystemMenu = this.querySelector<HTMLButtonElement>('#nav-btn-system-menu');
+    const systemPopover = this.querySelector<HTMLDivElement>('#shell-system-popover');
+    systemPopover?.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('a.shell-system-link')) {
+        this.closeSystemMenu();
+        return;
+      }
+      e.stopPropagation();
+    });
+    btnSystemMenu?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !this.systemMenuOpen;
+      this.handleDocumentClick();
+      if (willOpen && systemPopover) {
+        this.systemMenuOpen = true;
+        systemPopover.hidden = false;
+        btnSystemMenu.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    const btnSignQuick = this.querySelector<HTMLButtonElement>('#nav-btn-sign-quick');
+    btnSignQuick?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleBsl();
     });
 
     const btnAccessPin = this.querySelector<HTMLButtonElement>('#btn-access-bar-pin');
@@ -1493,7 +1588,7 @@ export class PersistentAppShellElement extends HTMLElement {
       setSignLanguage(next);
     });
 
-    // Data saver button
+    // Data saver button (inside System popover)
     const btnDataSaver = this.querySelector<HTMLButtonElement>('#nav-btn-data-saver');
     btnDataSaver?.addEventListener('click', () => {
       setDataSaverMode(!this.dataSaver);
@@ -1502,21 +1597,22 @@ export class PersistentAppShellElement extends HTMLElement {
     this.unsubscribeDataSaver = listenToDataSaverChanges((active) => {
       this.dataSaver = active;
       if (btnDataSaver) {
-        btnDataSaver.textContent = active ? '📶 Data Saver: ON' : '📶 Data Saver';
+        btnDataSaver.textContent = active ? '📶 Data Saver: ON' : '📶 Data Saver: OFF';
         btnDataSaver.setAttribute('aria-pressed', String(active));
-        btnDataSaver.style.background = active ? '#ecfdf5' : 'transparent';
-        btnDataSaver.style.color = active ? '#065f46' : '#475569';
-        btnDataSaver.style.borderColor = active ? '#10b981' : '#cbd5e1';
+        btnDataSaver.dataset.active = String(active);
       }
+      this.syncSystemMenuSummary();
     });
 
-    // Theme toggle
+    // Theme toggle (inside System popover)
     const btnTheme = this.querySelector<HTMLButtonElement>('#nav-btn-theme');
     btnTheme?.addEventListener('click', () => {
       this.colorMode = this.colorMode === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', this.colorMode);
       setLocalState('theme', this.colorMode);
-      if (btnTheme) btnTheme.textContent = this.colorMode === 'dark' ? '☀️' : '🌙';
+      if (btnTheme) {
+        btnTheme.textContent = this.colorMode === 'dark' ? '☀️ Switch to Light Mode' : '🌙 Switch to Dark Mode';
+      }
     });
 
     // Offline Sync (Zero Data)
@@ -1526,11 +1622,8 @@ export class PersistentAppShellElement extends HTMLElement {
       const updateSyncBtns = (text: string, isDone = false) => {
         if (btnOfflineSync) {
           btnOfflineSync.textContent = text;
-          if (isDone) {
-            btnOfflineSync.style.background = '#ecfdf5';
-            btnOfflineSync.style.color = '#065f46';
-            btnOfflineSync.style.borderColor = '#10b981';
-          }
+          btnOfflineSync.setAttribute('aria-pressed', String(isDone));
+          btnOfflineSync.dataset.active = String(isDone);
         }
         if (btnMobileOfflineSync) {
           btnMobileOfflineSync.textContent = text;
@@ -1546,19 +1639,20 @@ export class PersistentAppShellElement extends HTMLElement {
       try {
         const { syncEntireCurriculumOffline } = await import('../services/offlineSync');
         const ok = await syncEntireCurriculumOffline((progress) => {
-          updateSyncBtns(`⏳ ${progress.percentage}%`);
+          updateSyncBtns(`⏳ Syncing ${progress.percentage}%`);
         });
         if (ok) {
           this.isOfflineSynced = true;
-          updateSyncBtns('💾 Saved (0 Data)', true);
+          updateSyncBtns('💾 Saved Offline (0 Data)', true);
+          this.syncSystemMenuSummary();
           playSuccessChime();
           triggerHapticSuccess();
         } else {
-          updateSyncBtns('💾 Save Offline');
+          updateSyncBtns('💾 Save All Offline', false);
         }
       } catch (err) {
         console.warn('Offline sync failed', err);
-        updateSyncBtns('💾 Save Offline');
+        updateSyncBtns('💾 Save All Offline', false);
       }
     };
     btnOfflineSync?.addEventListener('click', handleSync);
@@ -1577,6 +1671,7 @@ export class PersistentAppShellElement extends HTMLElement {
 
     btnMobile?.addEventListener('click', (e) => {
       e.stopPropagation();
+      this.closeSystemMenu();
       if (this.accessBarDrawerOpen) {
         this.accessBarDrawerOpen = false;
         this.syncAccessBarState();
@@ -1626,6 +1721,16 @@ export class PersistentAppShellElement extends HTMLElement {
         btnSignMode.textContent = isMakaton ? '⇄ ASL' : isAsl ? '⇄ BSL' : '⇄ Makaton';
         btnSignMode.style.borderColor = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
         btnSignMode.style.color = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
+      }
+      if (btnSignQuick) {
+        btnSignQuick.setAttribute('aria-pressed', String(enabled));
+        btnSignQuick.dataset.active = String(enabled);
+        const labelEl = btnSignQuick.querySelector<HTMLSpanElement>('.nav-sign-label');
+        if (labelEl) {
+          labelEl.textContent = enabled
+            ? (isMakaton ? 'Makaton' : isAsl ? 'ASL' : 'BSL')
+            : 'Sign';
+        }
       }
       this.syncAccessBarState();
     };
@@ -1724,6 +1829,13 @@ export class PersistentAppShellElement extends HTMLElement {
 
     btnNanoEco?.addEventListener('click', (e) => {
       e.stopPropagation();
+      void ensureNanoController().then((ctrl) => ctrl?.openOrToggle());
+    });
+
+    const btnNanoQuick = this.querySelector<HTMLButtonElement>('#nav-btn-nano-quick');
+    btnNanoQuick?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.closeSystemMenu();
       void ensureNanoController().then((ctrl) => ctrl?.openOrToggle());
     });
 

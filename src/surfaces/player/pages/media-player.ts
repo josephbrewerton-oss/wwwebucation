@@ -308,7 +308,7 @@ export function renderPlayerPage(): HTMLElement {
     if (next && dom.moreToolsTray && dom.moreToolsBtn) {
       dom.moreToolsTray.hidden = true;
       dom.moreToolsBtn.setAttribute('aria-expanded', 'false');
-      dom.moreToolsBtn.textContent = '⋯ More Tools ▾';
+      dom.moreToolsBtn.textContent = '🧰 Tools ▾';
       dom.moreToolsBtn.style.background = '#0f172a';
       dom.moreToolsBtn.style.borderColor = '#475569';
     }
@@ -323,6 +323,15 @@ export function renderPlayerPage(): HTMLElement {
         dom.stageOnlyBtn?.focus();
       }
     }
+  }
+
+  function setToolsTrayOpen(open: boolean) {
+    if (!dom.moreToolsTray || !dom.moreToolsBtn) return;
+    dom.moreToolsTray.hidden = !open;
+    dom.moreToolsBtn.setAttribute('aria-expanded', String(open));
+    dom.moreToolsBtn.style.background = open ? '#1e293b' : '#0f172a';
+    dom.moreToolsBtn.style.borderColor = open ? '#38bdf8' : '#475569';
+    dom.moreToolsBtn.textContent = open ? '🧰 Tools ▴' : '🧰 Tools ▾';
   }
 
   function updatePlayButtonUI(playing: boolean) {
@@ -346,6 +355,8 @@ export function renderPlayerPage(): HTMLElement {
     if (dom.muteBtn) {
       dom.muteBtn.style.background = muted ? '#451a03' : '#1e293b';
       dom.muteBtn.style.borderColor = muted ? '#d97706' : '#334155';
+      dom.muteBtn.setAttribute('aria-pressed', String(!muted));
+      dom.muteBtn.setAttribute('aria-label', muted ? 'Unmute audio' : 'Mute audio');
       dom.muteBtn.title = muted ? 'Unmute simulation audio (M)' : 'Mute simulation audio (M)';
     }
     const icon = container.querySelector('#player-mute-icon');
@@ -356,7 +367,8 @@ export function renderPlayerPage(): HTMLElement {
 
   function updateBslUi(enabled: boolean) {
     if (dom.bslBtn) {
-      dom.bslBtn.textContent = `🖐️ BSL Signing: ${enabled ? 'ON' : 'OFF'}`;
+      dom.bslBtn.textContent = `🖐️ ${enabled ? 'Sign: ON' : 'Sign'}`;
+      dom.bslBtn.setAttribute('aria-pressed', String(enabled));
       dom.bslBtn.style.background = enabled ? '#0369a1' : '#1e293b';
       dom.bslBtn.style.borderColor = enabled ? '#38bdf8' : '#334155';
     }
@@ -437,12 +449,8 @@ export function renderPlayerPage(): HTMLElement {
   const mobileToolsBtn = container.querySelector<HTMLButtonElement>('#player-btn-mobile-tools');
   function setMobileToolsOpen(open: boolean) {
     if (dom.stageShell) dom.stageShell.classList.toggle('is-mobile-tools-open', open);
-    if (!open && dom.moreToolsTray && dom.moreToolsBtn) {
-      dom.moreToolsTray.hidden = true;
-      dom.moreToolsBtn.setAttribute('aria-expanded', 'false');
-      dom.moreToolsBtn.textContent = '⋯ More Tools ▾';
-      dom.moreToolsBtn.style.background = '#0f172a';
-      dom.moreToolsBtn.style.borderColor = '#475569';
+    if (!open) {
+      setToolsTrayOpen(false);
     }
     if (mobileToolsBtn) {
       mobileToolsBtn.setAttribute('aria-expanded', String(open));
@@ -932,6 +940,7 @@ export function renderPlayerPage(): HTMLElement {
 
   dom.select?.addEventListener('change', (e) => {
     const val = (e.target as HTMLSelectElement).value;
+    setToolsTrayOpen(false);
     if (val === '__open_local__') {
       dom.select.value = state.activePreset;
       state.activeDrawer = 'import';
@@ -947,6 +956,7 @@ export function renderPlayerPage(): HTMLElement {
   });
 
   dom.openBtn?.addEventListener('click', (e) => {
+    setToolsTrayOpen(false);
     if (e.shiftKey) {
       dom.fileInputHidden?.click();
       return;
@@ -1042,41 +1052,42 @@ export function renderPlayerPage(): HTMLElement {
   });
 
   dom.remixCodeBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     transport.postToPlayer({ type: 'OPEN_STUDIO', tab: 'ast' });
     transport.focusPlayerStage();
   });
 
   dom.filmStudioBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     state.activeDrawer = state.activeDrawer === 'film-studio' ? null : 'film-studio';
     drawers.renderActiveDrawer();
   });
 
   dom.moreToolsBtn?.addEventListener('click', () => {
-    if (!dom.moreToolsTray || !dom.moreToolsBtn) return;
-    const willOpen = dom.moreToolsTray.hidden;
-    dom.moreToolsTray.hidden = !willOpen;
-    dom.moreToolsBtn.setAttribute('aria-expanded', String(willOpen));
-    dom.moreToolsBtn.style.background = willOpen ? '#1e293b' : '#0f172a';
-    dom.moreToolsBtn.style.borderColor = willOpen ? '#38bdf8' : '#475569';
-    dom.moreToolsBtn.textContent = willOpen ? '⋯ More Tools ▴' : '⋯ More Tools ▾';
+    if (!dom.moreToolsTray) return;
+    setToolsTrayOpen(dom.moreToolsTray.hidden);
   });
 
   dom.stageParamsBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     transport.postToPlayer({ type: 'TOGGLE_PARAMS_OVERLAY' });
     transport.focusPlayerStage();
   });
 
   dom.stageMarkerBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     transport.postToPlayer({ type: 'TOGGLE_PEN' });
     transport.focusPlayerStage();
   });
 
   dom.stageStepBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     transport.postToPlayer({ type: 'TOGGLE_STEP_MODE' });
     transport.focusPlayerStage();
   });
 
   dom.stageStudioBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     transport.postToPlayer({ type: 'TOGGLE_STUDIO_PANEL' });
     transport.focusPlayerStage();
   });
@@ -1092,35 +1103,42 @@ export function renderPlayerPage(): HTMLElement {
   });
 
   dom.diagnosticsBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     state.activeDrawer = state.activeDrawer === 'diagnostics' ? null : 'diagnostics';
     drawers.renderActiveDrawer();
   });
 
   dom.logCsvBtn?.addEventListener('click', (e) => {
+    setToolsTrayOpen(false);
     transport.postToPlayer({ type: 'REQUEST_JOTTER_CSV', download: Boolean(e.shiftKey) });
   });
 
   dom.labSheetBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     state.activeDrawer = state.activeDrawer === 'lab-sheet' ? null : 'lab-sheet';
     drawers.renderActiveDrawer();
   });
 
   dom.shareStateBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     state.activeDrawer = state.activeDrawer === 'share-state' ? null : 'share-state';
     drawers.renderActiveDrawer();
   });
 
   dom.embedBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     state.activeDrawer = state.activeDrawer === 'embed' ? null : 'embed';
     drawers.renderActiveDrawer();
   });
 
   dom.swfImportBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     state.activeDrawer = state.activeDrawer === 'swf' ? null : 'swf';
     drawers.renderActiveDrawer();
   });
 
   dom.exportAirgapBtn?.addEventListener('click', () => {
+    setToolsTrayOpen(false);
     const activeMeta = getPresetMeta(state.activePreset);
     void import('../../../utils/exportAirgapHtmlBundle')
       .then(({ exportAirgapHtmlBundle }) => {

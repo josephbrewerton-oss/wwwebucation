@@ -16,8 +16,9 @@
   .shell-nav-right {
     gap: 0.35rem !important;
   }
+  #nav-btn-sign-quick,
   #nav-btn-access-bar,
-  #nav-btn-theme,
+  #nav-btn-system-menu,
   #nav-btn-mobile {
     min-height: 40px;
     min-width: 40px;
@@ -196,6 +197,12 @@
     gap: 10px !important;
   }
 
+  .lumina-more-tools-columns {
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100%;
+  }
+
   .lumina-more-tools-group {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -317,12 +324,14 @@
 
 }
 
-/* Very narrow phones (<= 430px): keep navbar brand & Access button zero-collision */
+/* Very narrow phones (<= 430px): keep navbar brand & consolidated utility buttons zero-collision */
 @media (max-width: 430px) {
   #shell-brand-powered-by {
     display: none !important;
   }
-  #nav-btn-access-bar .nav-access-label {
+  #nav-btn-sign-quick .nav-sign-label,
+  #nav-btn-access-bar .nav-access-label,
+  #nav-btn-system-menu .nav-system-label {
     display: none !important;
   }
 }
