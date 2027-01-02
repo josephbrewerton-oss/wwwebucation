@@ -1,0 +1,513 @@
+;; Cartridge: Bean-to-Bar: The Lifecycle of Chocolate (chocolate-lifecycle)
+;; Stage: KS2/KS3/KS4 SCIENCE, GEOGRAPHY, MATHS & CST | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[stage, pod1..pod5, rainLevel, shadeCanopy, fermDay, fermTurns, tradeMode, roastTemp, temperStep, formVLocked, cocoaPct] | checkpoints=5 | zero-js .astb compatible
+(:scene
+  :id "chocolate-lifecycle"
+  :type "Sim"
+  :oak-id "OAK-KS3-SCI-CHOCOLATE"
+  :title "Bean-to-Bar: The Lifecycle of Chocolate"
+  :stage "KS2/KS3/KS4 SCIENCE, GEOGRAPHY, MATHS & CST"
+  :duration 30.0
+
+  (:vars (
+    (:var :name "stage" :val 1 :min 1 :max 6 :step 1 :label "Guided Journey Stage (1–6)")
+    (:var :name "pod1" :val 0 :min 0 :max 1 :step 1 :label "Cacao Pod 1 Harvested")
+    (:var :name "pod2" :val 0 :min 0 :max 1 :step 1 :label "Cacao Pod 2 Harvested")
+    (:var :name "pod3" :val 0 :min 0 :max 1 :step 1 :label "Cacao Pod 3 Harvested")
+    (:var :name "pod4" :val 0 :min 0 :max 1 :step 1 :label "Cacao Pod 4 Harvested")
+    (:var :name "pod5" :val 0 :min 0 :max 1 :step 1 :label "Cacao Pod 5 Harvested")
+    (:var :name "rainLevel" :val 75 :min 25 :max 100 :step 25 :unit "%" :label "Tropical Rainfall (%)")
+    (:var :name "shadeCanopy" :val 1 :min 0 :max 1 :step 1 :label "Rainforest Shade Canopy")
+    (:var :name "fermDay" :val 0 :min 0 :max 6 :step 1 :unit "d" :label "Fermentation Day (0–6)")
+    (:var :name "fermTurns" :val 0 :min 0 :max 4 :step 1 :label "Bean Aeration Turns (+O₂)")
+    (:var :name "tradeMode" :val 1 :min 0 :max 1 :step 1 :label "Trade Mode (0=Conv, 1=Fairtrade)")
+    (:var :name "roastTemp" :val 130 :min 100 :max 160 :step 1 :unit "°C" :label "Roasting Temperature (°C)")
+    (:var :name "temperStep" :val 0 :min 0 :max 3 :step 1 :label "Tempering Step (0–3)")
+    (:var :name "didMelt" :val 0 :min 0 :max 1 :step 1 :label "Step 1 Melt Complete (45°C)")
+    (:var :name "didCool" :val 0 :min 0 :max 1 :step 1 :label "Step 2 Cool/Seed Complete (27°C)")
+    (:var :name "formVLocked" :val 0 :min 0 :max 1 :step 1 :label "Pure Form V Crystal Locked")
+    (:var :name "snapTested" :val 0 :min 0 :max 1 :step 1 :label "Acoustic Snap Test Run")
+    (:var :name "cocoaPct" :val 70 :min 30 :max 90 :step 5 :unit "%" :label "Cocoa Percentage (%)")
+  ))
+
+  (ui:controls
+    (control:button :id "reset" :label "↺ Reset Batch" :action (sim:reset))
+    (control:toggle :id "bsl" :label "🖐️ BSL Signing" :bind *bsl-active* :action (player:toggle-bsl))
+    (control:slider :id "stage" :label "Journey Stage (1–6)" :min 1 :max 6 :default 1 :step 1 :bind *stage*)
+    (control:slider :id "fermDay" :label "Fermentation Day" :min 0 :max 6 :default 0 :step 1 :bind *fermDay*)
+    (control:slider :id "roastTemp" :label "Roast Temp (°C)" :min 100 :max 160 :default 130 :step 1 :bind *roastTemp*)
+    (control:slider :id "cocoaPct" :label "Cocoa % Recipe" :min 30 :max 90 :default 70 :step 5 :bind *cocoaPct*)
+  )
+
+  (:computed (
+    (:name "curStage" :expr "(round (clamp (num (or stage 1)) 1 6))")
+
+    ;; Stage 1: Rainforest & Harvest Biology
+    (:name "p1" :expr "(if (>= (num (or pod1 0)) 0.5) 1 0)")
+    (:name "p2" :expr "(if (>= (num (or pod2 0)) 0.5) 1 0)")
+    (:name "p3" :expr "(if (>= (num (or pod3 0)) 0.5) 1 0)")
+    (:name "p4" :expr "(if (>= (num (or pod4 0)) 0.5) 1 0)")
+    (:name "p5" :expr "(if (>= (num (or pod5 0)) 0.5) 1 0)")
+    (:name "podsHarvested" :expr "(+ p1 p2 p3 p4 p5)")
+    (:name "freshBeans" :expr "(* podsHarvested 40)")
+    (:name "rainVal" :expr "(clamp (num (or rainLevel 75)) 25 100)")
+    (:name "shadeOn" :expr "(if (>= (num shadeCanopy) 0.5) 1 0)")
+
+    ;; Stage 2: 6-Day Microbial Fermentation & Sun-Drying
+    (:name "fDay" :expr "(round (clamp (num (or fermDay 0)) 0 6))")
+    (:name "fTurns" :expr "(round (clamp (num (or fermTurns 0)) 0 4))")
+    (:name "effTurns" :expr "(min 2 fTurns)")
+    (:name "fermTemp" :expr "(cond ((<= fDay 0) 28.0) ((== fDay 1) 31.0) ((== fDay 2) (+ 36.0 (* effTurns 1.5))) ((== fDay 3) (+ 38.0 (* effTurns 4.5))) ((== fDay 4) (+ 39.0 (* effTurns 5.2))) ((== fDay 5) (+ 38.5 (* effTurns 5.0))) (else (+ 35.0 (* effTurns 4.0))))")
+    (:name "moisturePct" :expr "(cond ((<= fDay 1) 60) ((== fDay 2) 55) ((== fDay 3) 48) ((== fDay 4) 38) ((== fDay 5) 22) (else 7))")
+    (:name "fermQuality" :expr "(if (<= fDay 0) 0 (round (clamp (+ (* (/ fDay 6.0) 60.0) (* effTurns 20.0)) 0 100)))")
+    (:name "fermDone" :expr "(if (and (>= fDay 5) (>= fTurns 2)) 1 0)")
+    (:name "s2CursorX" :expr "(+ 28.0 (* (/ fDay 6.0) 290.0))")
+    (:name "s2DotY" :expr "(clamp (- 114.0 (* (/ (- fermTemp 28.0) 24.0) 92.0)) 16 116)")
+
+    ;; Stage 3: Global Trade & Fairtrade Economics (pence per £1.00 bar)
+    (:name "isFair" :expr "(if (>= (num tradeMode) 0.5) 1 0)")
+    (:name "farmerP" :expr "(if (>= isFair 1) 18 6)")
+    (:name "coopP" :expr "(if (>= isFair 1) 14 6)")
+    (:name "shipP" :expr "12")
+    (:name "makerP" :expr "(if (>= isFair 1) 56 76)")
+
+    ;; Stage 4: Roasting & Winnowing (Maillard Chemistry)
+    (:name "rTemp" :expr "(round (clamp (num (or roastTemp 130)) 100 160))")
+    (:name "roastOptimal" :expr "(if (and (>= rTemp 125) (<= rTemp 138)) 1 0)")
+    (:name "roastRaw" :expr "(if (< rTemp 125) 1 0)")
+    (:name "roastBurnt" :expr "(if (> rTemp 138) 1 0)")
+    (:name "aromaScore" :expr "(round (clamp (- 100.0 (* (abs (- rTemp 131.0)) 3.4)) 12 100))")
+    (:name "dialAngle" :expr "(* (- rTemp 130.0) 3.83)")
+
+    ;; Stage 5: Cocoa Butter Polymorphism & Form V Tempering
+    (:name "tStep" :expr "(round (clamp (num (or temperStep 0)) 0 3))")
+    (:name "isFormV" :expr "(if (>= (num (or formVLocked 0)) 0.5) 1 0)")
+    (:name "isSnapTested" :expr "(if (>= (num (or snapTested 0)) 0.5) 1 0)")
+    (:name "kettleTemp" :expr "(cond ((== tStep 1) 45.0) ((== tStep 2) 27.0) ((== tStep 3) 31.5) (else 24.0))")
+    (:name "s5DotX" :expr "(+ 572.0 (* (/ tStep 3.0) 320.0))")
+    (:name "s5DotY" :expr "(- 322.0 (* (/ (- kettleTemp 20.0) 30.0) 176.0))")
+
+    ;; Stage 6: Maths Formulation Ratios (100 g bar) & Cross-Stage Batch Score
+    (:name "cPct" :expr "(round (clamp (num (or cocoaPct 70)) 30 90))")
+    (:name "milkG" :expr "(if (<= cPct 45) (min 22 (- 100 cPct)) 0)")
+    (:name "sugarG" :expr "(max 0 (- (- 100 cPct) milkG))")
+    (:name "butterG" :expr "(round (* cPct 0.35))")
+    (:name "solidsG" :expr "(- cPct butterG)")
+    (:name "beansNeeded" :expr "(round (* cPct 0.92))")
+    (:name "podsPerBar" :expr "(max 1 (round (/ beansNeeded 35.0)))")
+
+    (:name "scoreHarvest" :expr "(* podsHarvested 4)")
+    (:name "scoreFerment" :expr "(if (>= fermDone 1) 20 (round (* fermQuality 0.16)))")
+    (:name "scoreTrade" :expr "(if (>= isFair 1) 15 6)")
+    (:name "scoreRoast" :expr "(if (>= roastOptimal 1) 20 (round (* aromaScore 0.15)))")
+    (:name "scoreTemper" :expr "(if (>= isFormV 1) 25 (if (>= tStep 1) 8 0))")
+    (:name "batchScore" :expr "(clamp (+ scoreHarvest scoreFerment scoreTrade scoreRoast scoreTemper) 0 100)")
+  ))
+
+  (:gestures (
+    ;; Top Persistent 6-Stage Ribbon Navigation
+    (:clickable :target "#step-pill-1" :tone "392.00" :set-var "stage" :val 1)
+    (:clickable :target "#step-pill-2" :tone "440.00" :set-var "stage" :val 2)
+    (:clickable :target "#step-pill-3" :tone "493.88" :set-var "stage" :val 3)
+    (:clickable :target "#step-pill-4" :tone "523.25" :set-var "stage" :val 4)
+    (:clickable :target "#step-pill-5" :tone "587.33" :set-var "stage" :val 5)
+    (:clickable :target "#step-pill-6" :tone "659.25" :set-var "stage" :val 6)
+
+    ;; Persistent Footer Prev / Next Stage Navigation
+    (:clickable :target "#btn-prev-stage" :tone "349.23" :step-var "stage" :delta -1 :min 1 :max 6)
+    (:clickable :target "#btn-next-stage" :tone "523.25" :step-var "stage" :delta 1 :min 1 :max 6)
+
+    ;; Stage 1: Harvestable Cacao Pods & Microclimate Controls
+    (:clickable :target "#pod-1" :tone "440.00" :set-var "pod1" :val 1)
+    (:clickable :target "#pod-2" :tone "493.88" :set-var "pod2" :val 1)
+    (:clickable :target "#pod-3" :tone "523.25" :set-var "pod3" :val 1)
+    (:clickable :target "#pod-4" :tone "587.33" :set-var "pod4" :val 1)
+    (:clickable :target "#pod-5" :tone "659.25" :set-var "pod5" :val 1)
+    (:clickable :target "#btn-harvest-next" :tone "523.25"
+      (:set-var "pod5" :val-expr "(if (and (>= pod1 1) (>= pod2 1) (>= pod3 1) (>= pod4 1)) 1 pod5)")
+      (:set-var "pod4" :val-expr "(if (and (>= pod1 1) (>= pod2 1) (>= pod3 1)) 1 pod4)")
+      (:set-var "pod3" :val-expr "(if (and (>= pod1 1) (>= pod2 1)) 1 pod3)")
+      (:set-var "pod2" :val-expr "(if (>= pod1 1) 1 pod2)")
+      (:set-var "pod1" :val 1))
+    (:clickable :target "#btn-harvest-all" :tone "659.25"
+      (:set-var "pod1" :val 1)
+      (:set-var "pod2" :val 1)
+      (:set-var "pod3" :val 1)
+      (:set-var "pod4" :val 1)
+      (:set-var "pod5" :val 1))
+    (:clickable :target "#btn-rain-toggle" :tone "392.00"
+      :set-var "rainLevel" :val-expr "(cond ((>= rainLevel 90) 25) ((<= rainLevel 40) 75) (else 100))")
+    (:clickable :target "#btn-shade-toggle" :tone "440.00"
+      :set-var "shadeCanopy" :val-expr "(if (>= shadeCanopy 0.5) 0 1)")
+
+    ;; Stage 2: 6-Day Fermentation & Turning Controls
+    (:clickable :target "#btn-ferm-day" :tone "440.00" :step-var "fermDay" :delta 1 :min 0 :max 6)
+    (:clickable :target "#btn-ferm-turn" :tone "587.33" :step-var "fermTurns" :delta 1 :min 0 :max 4)
+    (:clickable :target "#btn-ferm-reset" :tone "293.66"
+      (:set-var "fermDay" :val 0)
+      (:set-var "fermTurns" :val 0))
+
+    ;; Stage 3: Conventional vs Fairtrade Toggle
+    (:clickable :target "#btn-trade-conv" :tone "293.66" :set-var "tradeMode" :val 0)
+    (:clickable :target "#btn-trade-fair" :tone "587.33" :set-var "tradeMode" :val 1)
+
+    ;; Stage 4: Interactive Rotary Temperature Dial + Quick Roast Presets
+    (:rotatable :target "#roast-dial-knob" :var "roastTemp" :min 100 :max 160 :cx 738 :cy 224 :tone "520")
+    (:clickable :target "#btn-roast-raw" :tone "329.63" :set-var "roastTemp" :val 110)
+    (:clickable :target "#btn-roast-opt" :tone "587.33" :set-var "roastTemp" :val 130)
+    (:clickable :target "#btn-roast-burn" :tone "220.00" :set-var "roastTemp" :val 155)
+
+    ;; Stage 5: 3-Step Crystal Tempering Sequence & Acoustic Snap Test
+    (:clickable :target "#btn-temp-melt" :tone "392.00"
+      (:set-var "temperStep" :val 1)
+      (:set-var "didMelt" :val 1)
+      (:set-var "didCool" :val 0)
+      (:set-var "formVLocked" :val 0)
+      (:set-var "snapTested" :val 0))
+    (:clickable :target "#btn-temp-cool" :tone "523.25"
+      (:set-var "temperStep" :val 2)
+      (:set-var "didCool" :val-expr "(if (>= didMelt 0.5) 1 0)")
+      (:set-var "formVLocked" :val 0)
+      (:set-var "snapTested" :val 0))
+    (:clickable :target "#btn-temp-work" :tone "783.99"
+      (:set-var "temperStep" :val 3)
+      (:set-var "formVLocked" :val-expr "(if (and (>= didMelt 0.5) (>= didCool 0.5)) 1 0)")
+      (:set-var "snapTested" :val 0))
+    (:clickable :target "#btn-snap-test" :tone "1046.50" :set-var "snapTested" :val 1)
+
+    ;; Stage 6: Recipe Presets & Cocoa % Fine Stepper
+    (:clickable :target "#btn-rec-milk" :tone "440.00" :set-var "cocoaPct" :val 35)
+    (:clickable :target "#btn-rec-dark" :tone "523.25" :set-var "cocoaPct" :val 70)
+    (:clickable :target "#btn-rec-extra" :tone "659.25" :set-var "cocoaPct" :val 85)
+    (:clickable :target "#btn-cocoa-down" :tone "392.00" :step-var "cocoaPct" :delta -5 :min 30 :max 90)
+    (:clickable :target "#btn-cocoa-up" :tone "587.33" :step-var "cocoaPct" :delta 5 :min 30 :max 90)
+
+    ;; Keyboard Stage Navigation & Quick Shortcuts
+    (:key :code "ArrowRight" :step-var "stage" :delta 1 :min 1 :max 6)
+    (:key :code "ArrowLeft" :step-var "stage" :delta -1 :min 1 :max 6)
+    (:key :code "Digit1" :set-var "stage" :val 1)
+    (:key :code "Digit2" :set-var "stage" :val 2)
+    (:key :code "Digit3" :set-var "stage" :val 3)
+    (:key :code "Digit4" :set-var "stage" :val 4)
+    (:key :code "Digit5" :set-var "stage" :val 5)
+    (:key :code "Digit6" :set-var "stage" :val 6)
+  ))
+
+  ;; Stage 3 Live Fairtrade Value Split Ledger (sums to 100p / £1.00 bar)
+  (:ledger :id "choc-trade-ledger" :target "#choc-trade-ledger" :x 564 :y 202 :width 342 :height 12 :unit "p" :max "100"
+    :terms (
+      (:label "Farmer" :expr "(num (or farmerP 18))" :color "#22c55e")
+      (:label "Co-op" :expr "(num (or coopP 14))" :color "#38bdf8")
+      (:label "Ship" :expr "(num (or shipP 12))" :color "#f59e0b")
+      (:label "Maker/Shop" :expr "(num (or makerP 56))" :color "#a855f7")
+    ))
+
+  ;; Stage 5 Live Crystal Tempering Curve Scope (aligned with chart at 564, 146, 340, 176)
+  (:scope :target "#temper-scope-line"
+    :x-expr "(num (or tStep 0))"
+    :y-expr "(num (or kettleTemp 24))"
+    :samples 48
+    :x-range (0 3)
+    :y-range (20 50)
+    :plot (564 146 340 176))
+
+  (:keyframes (
+    (:t 0.00 :title "1. Rainforest Harvest (Biology)" :rule "Theobroma cacao thrives within 20° of the Equator under shade canopy. Each ripe pod holds 30–50 bitter purple seeds in sweet white pulp.")
+    (:t 0.20 :title "2. Microbial Fermentation (Day 1–6)" :rule "Wild yeasts ferment sweet pulp into ethanol; turning the beans adds oxygen so bacteria heat the heap to 48–50 °C, creating flavour precursors.")
+    (:t 0.40 :title "3. Global Trade & Fairtrade (Geography & CST)" :rule "100 kg of fresh pods yield only 11 kg of nibs! Fairtrade cooperatives triple the farmer's share and protect family dignity and rainforest shade.")
+    (:t 0.60 :title "4. Maillard Roasting & Winnowing (Chemistry)" :rule "Roasting at 125–138 °C drives the Maillard reaction (600+ aroma compounds), then an air winnower blows light husks off dense cocoa nibs.")
+    (:t 0.80 :title "5. Form V Crystal Tempering (Materials Science)" :rule "Melting (45 °C) → Cooling/Seeding (27 °C) → Re-warming (31.5 °C) aligns cocoa butter into glossy Form V crystals with a crisp snap!")
+    (:t 1.00 :title "6. Maths Formulation & Moulded Bar" :rule "70% Dark chocolate means 70 g cocoa solids + cocoa butter and 30 g cane sugar in every 100 g bar — rooted in Mesoamerican xocolātl.")
+  ))
+
+  (:subtitles (
+    (:start 0.00 :end 5.00 :en "Welcome to Bean-to-Bar! Begin in the equatorial rainforest: tap all five ripe cacao pods on the trunk to harvest fresh purple seeds and sweet pulp." :es "¡Bienvenido del grano a la tableta! En la selva ecuatorial, pulsa las cinco mazorcas maduras de cacao para cosechar las semillas.")
+    (:start 5.00 :end 10.00 :en "Stage 2: Microbial fermentation! Advance six days and turn the beans to add oxygen — acetic bacteria heat the sweatbox to 49 degrees Celsius, turning bitter purple seeds rich brown." :es "Etapa 2: ¡Fermentación microbiana! Avanza seis días y remueve los granos con oxígeno para alcanzar 49 grados y desarrollar el aroma del chocolate.")
+    (:start 10.00 :end 15.00 :en "Stage 3: Global Trade and Fairtrade! Compare Conventional versus Fairtrade Cooperatives on the live value bar to see how solidarity protects farmers and rainforests." :es "Etapa 3: ¡Comercio Justo! Compara el mercado convencional con las cooperativas Fairtrade para ver cuánto recibe cada agricultor por tableta.")
+    (:start 15.00 :end 20.00 :en "Stage 4: Roasting chemistry! Turn the rotary dial to the 125 to 138 degree Maillard sweet spot to unlock over 600 cocoa aroma compounds without scorching." :es "Etapa 4: ¡Química del tostado! Gira el dial entre 125 y 138 grados para activar la reacción de Maillard sin quemar los granos.")
+    (:start 20.00 :end 25.00 :en "Stage 5: Crystal tempering! Follow steps 1, 2, and 3 in order to lock in tightly packed Form V cocoa butter crystals, then run the acoustic Snap Test!" :es "Etapa 5: ¡Templado de cristales! Sigue los pasos 1, 2 y 3 en orden para alinear cristales Forma V brillantes y prueba el sonido crujiente.")
+    (:start 25.00 :end 30.00 :en "Stage 6: Craft your 100-gram bar using Maths ratios and check your Bean-to-Bar Batch Passport! Remember, the word chocolate comes from Nahuatl xocolātl." :es "Etapa 6: ¡Formula tu tableta de 100 gramos con proporciones matemáticas y revisa tu Pasaporte de Calidad del cacao!")
+  ))
+
+  (:interactive (
+    (:checkpoint :t 0.0
+      :title "Goal 1: Complete the Rainforest Harvest & Fermentation!"
+      :prompt "Harvest all 5 ripe cacao pods in Stage 1, then go to Stage 2, turn the beans at least twice (+O₂), and ferment to Day 5 or Day 6!"
+      :pass-expr "(and (>= (num (or podsHarvested 0)) 5) (>= (num (or fDay 0)) 5) (>= (num (or fTurns 0)) 2))"
+      :hold-duration 1.0
+      :explanation "Superb agricultural science! Harvesting ripe pods and turning the sweatbox supplies oxygen for acetic-acid bacteria to heat the beans near 49 °C, unlocking chocolate flavour precursors.")
+    (:checkpoint :t 0.25
+      :prompt "Why do cacao farmers turn the beans inside banana-leaf sweatboxes during Days 2–5 of fermentation?"
+      :options ("To introduce oxygen (O₂) so aerobic bacteria generate heat (~49 °C) and build chocolate flavour precursors" "To freeze the beans solid before shipping" "To wash away all the cocoa butter")
+      :answer 0
+      :on-wrong ((1 "Turning heats the beans up via exothermic aerobic respiration — it does not freeze them!") (2 "Cocoa butter remains inside the dense nib; turning introduces oxygen for helpful microbes."))
+      :explanation "Days 1–2 are anaerobic yeast fermentation (sugar → ethanol); turning introduces O₂ so Acetobacter oxidise ethanol into acetic acid, releasing heat up to 49–50 °C!")
+    (:checkpoint :t 0.50
+      :title "Goal 2: Master Stage 4 Maillard Roasting & Stage 5 Form V Tempering!"
+      :prompt "Set the Stage 4 roaster to the Maillard sweet spot (125–138 °C), then in Stage 5 click ① Melt (45 °C) → ② Cool (27 °C) → ③ Temper (31.5 °C) in order to lock in pure Form V crystals!"
+      :pass-expr "(and (>= (num (or roastOptimal 0)) 1) (>= (num (or isFormV 0)) 1))"
+      :hold-duration 1.0
+      :explanation "Master Chocolatier precision! Maillard roasting creates 600+ aromatic compounds, while the 45° → 27° → 31.5°C curve isolates pure glossy Form V cocoa-butter crystals.")
+    (:checkpoint :t 0.75
+      :prompt "What happens to a chocolate bar if you skip tempering and let it cool into unstable Form IV crystals?"
+      :options ("It looks dull with chalky white fat-bloom streaks, breaks with a soft thud, and melts quickly in your fingers" "It turns into pure white sugar crystals" "It becomes harder than diamond and impossible to bite")
+      :answer 0
+      :on-wrong ((1 "Skipping tempering rearranges cocoa-butter fat crystals, not cane sugar.") (2 "Unstable Form IV crystals are loosely packed and soft — only dense Form V gives a crisp snap!"))
+      :explanation "Cocoa butter has 6 polymorphs! Only tightly packed Form V crystals reflect light cleanly (gloss), snap crisply, and melt at 33.8 °C — right on your tongue instead of your hand.")
+    (:checkpoint :t 0.92
+      :prompt "In a 100 g bar of 70% Dark Chocolate (with 0 g milk powder), how many grams of cane sugar are in the bar?"
+      :options ("30 g of cane sugar (since 70 g cocoa + 30 g sugar = 100 g)" "70 g of cane sugar" "10 g of cane sugar")
+      :answer 0
+      :on-wrong ((1 "70% refers to the total cacao content (cocoa solids + cocoa butter = 70 g), leaving 30 g for sugar.") (2 "Check the percentage sum: 70% + 10% would only equal 80%, not 100%!"))
+      :explanation "Percentages always sum to 100%! A 70% dark chocolate bar contains 70 g from the cacao bean (46 g cocoa solids + 24 g cocoa butter) and 30 g of cane sugar.")
+  ))
+
+  (:bindings (
+    ;; ========================================================================
+    ;; TOP HEADER & 6-STAGE GUIDED RIBBON STATE
+    ;; ========================================================================
+    (:target "#hdr-subtitle" :attr "textContent" :expr "(cond ((== curStage 1) 'Stage 1 of 6 · Rainforest Biology & Cacao Harvest (Theobroma cacao)') ((== curStage 2) 'Stage 2 of 6 · 6-Day Microbial Fermentation & Sun-Drying') ((== curStage 3) 'Stage 3 of 6 · Global Trade Routes, Mass Yield & Fairtrade (CST)') ((== curStage 4) 'Stage 4 of 6 · Maillard Roasting Chemistry & Density Winnowing') ((== curStage 5) 'Stage 5 of 6 · Cocoa Butter Crystal Tempering (Form V) & Snap Test') (else 'Stage 6 of 6 · Maths Recipe Ratios & Bean-to-Bar Batch Passport'))")
+
+    (:target "#bg-step-1" :attr "fill" :expr "(if (== curStage 1) '#065f46' (if (>= podsHarvested 5) '#14532d' '#291a12'))")
+    (:target "#bg-step-1" :attr "stroke" :expr "(if (== curStage 1) '#34d399' (if (>= podsHarvested 5) '#22c55e' '#573926'))")
+    (:target "#txt-step-1" :attr "fill" :expr "(if (== curStage 1) '#ffffff' (if (>= podsHarvested 5) '#86efac' '#d6b48a'))")
+
+    (:target "#bg-step-2" :attr "fill" :expr "(if (== curStage 2) '#92400e' (if (>= fermDone 1) '#14532d' '#291a12'))")
+    (:target "#bg-step-2" :attr "stroke" :expr "(if (== curStage 2) '#fbbf24' (if (>= fermDone 1) '#22c55e' '#573926'))")
+    (:target "#txt-step-2" :attr "fill" :expr "(if (== curStage 2) '#ffffff' (if (>= fermDone 1) '#86efac' '#d6b48a'))")
+
+    (:target "#bg-step-3" :attr "fill" :expr "(if (== curStage 3) '#0369a1' '#291a12')")
+    (:target "#bg-step-3" :attr "stroke" :expr "(if (== curStage 3) '#38bdf8' '#573926')")
+    (:target "#txt-step-3" :attr "fill" :expr "(if (== curStage 3) '#ffffff' '#d6b48a')")
+
+    (:target "#bg-step-4" :attr "fill" :expr "(if (== curStage 4) '#9a3412' (if (>= roastOptimal 1) '#14532d' '#291a12'))")
+    (:target "#bg-step-4" :attr "stroke" :expr "(if (== curStage 4) '#fb923c' (if (>= roastOptimal 1) '#22c55e' '#573926'))")
+    (:target "#txt-step-4" :attr "fill" :expr "(if (== curStage 4) '#ffffff' (if (>= roastOptimal 1) '#86efac' '#d6b48a'))")
+
+    (:target "#bg-step-5" :attr "fill" :expr "(if (== curStage 5) '#6b21a8' (if (>= isFormV 1) '#14532d' '#291a12'))")
+    (:target "#bg-step-5" :attr "stroke" :expr "(if (== curStage 5) '#c084fc' (if (>= isFormV 1) '#22c55e' '#573926'))")
+    (:target "#txt-step-5" :attr "fill" :expr "(if (== curStage 5) '#ffffff' (if (>= isFormV 1) '#86efac' '#d6b48a'))")
+
+    (:target "#bg-step-6" :attr "fill" :expr "(if (== curStage 6) '#854d0e' '#291a12')")
+    (:target "#bg-step-6" :attr "stroke" :expr "(if (== curStage 6) '#fde047' '#573926')")
+    (:target "#txt-step-6" :attr "fill" :expr "(if (== curStage 6) '#ffffff' '#d6b48a')")
+
+    ;; Show Only Active Stage World
+    (:target "#stage-1" :attr "display" :expr "(if (== curStage 1) 'inline' 'none')")
+    (:target "#stage-2" :attr "display" :expr "(if (== curStage 2) 'inline' 'none')")
+    (:target "#stage-3" :attr "display" :expr "(if (== curStage 3) 'inline' 'none')")
+    (:target "#stage-4" :attr "display" :expr "(if (== curStage 4) 'inline' 'none')")
+    (:target "#stage-5" :attr "display" :expr "(if (== curStage 5) 'inline' 'none')")
+    (:target "#stage-6" :attr "display" :expr "(if (== curStage 6) 'inline' 'none')")
+
+    ;; ========================================================================
+    ;; STAGE 1 BINDINGS: RAINFOREST & HARVEST
+    ;; ========================================================================
+    (:target "#canopy-layer" :attr "opacity" :expr "(if (>= shadeOn 1) 0.90 0.14)")
+    (:target "#rain-layer" :attr "opacity" :expr "(fixed (/ rainVal 130.0) 2)")
+    (:target "#rain-1" :attr "stroke-dashoffset" :expr "(- 0 (* t (* rainVal 1.8)))")
+    (:target "#rain-2" :attr "stroke-dashoffset" :expr "(- 0 (* t (* rainVal 2.1)))")
+    (:target "#rain-3" :attr "stroke-dashoffset" :expr "(- 0 (* t (* rainVal 1.9)))")
+    (:target "#rain-4" :attr "stroke-dashoffset" :expr "(- 0 (* t (* rainVal 2.3)))")
+    (:target "#rain-5" :attr "stroke-dashoffset" :expr "(- 0 (* t (* rainVal 1.7)))")
+
+    (:target "#pod-1" :attr "opacity" :expr "(if (>= p1 1) 0 1)")
+    (:target "#pod-2" :attr "opacity" :expr "(if (>= p2 1) 0 1)")
+    (:target "#pod-3" :attr "opacity" :expr "(if (>= p3 1) 0 1)")
+    (:target "#pod-4" :attr "opacity" :expr "(if (>= p4 1) 0 1)")
+    (:target "#pod-5" :attr "opacity" :expr "(if (>= p5 1) 0 1)")
+    (:target "#basket-pod-1" :attr "opacity" :expr "(if (>= p1 1) 1 0)")
+    (:target "#basket-pod-2" :attr "opacity" :expr "(if (>= p2 1) 1 0)")
+    (:target "#basket-pod-3" :attr "opacity" :expr "(if (>= p3 1) 1 0)")
+    (:target "#basket-pod-4" :attr "opacity" :expr "(if (>= p4 1) 1 0)")
+    (:target "#basket-pod-5" :attr "opacity" :expr "(if (>= p5 1) 1 0)")
+    (:target "#s1-basket-txt" :attr "textContent" :expr "(str podsHarvested ' / 5 PODS')")
+    (:target "#txt-harvest-btn" :attr "textContent" :expr "(if (>= podsHarvested 5) '✓ All 5 Pods Picked!' '✂ Harvest Pod (+1)')")
+
+    (:target "#bg-rain-btn" :attr "fill" :expr "(if (>= rainVal 70) '#0369a1' '#334155')")
+    (:target "#txt-rain-btn" :attr "textContent" :expr "(str '🌧 Tropical Rain: ' (round rainVal) '%')")
+    (:target "#bg-shade-btn" :attr "fill" :expr "(if (>= shadeOn 1) '#065f46' '#7f1d1d')")
+    (:target "#txt-shade-btn" :attr "textContent" :expr "(if (>= shadeOn 1) '🌳 Shade Canopy: ON' '☀ Clear-Cut: RISK!')")
+
+    (:target "#s1-yield-txt" :attr "textContent" :expr "(str 'HARVESTED: ' podsHarvested ' / 5 PODS (' freshBeans ' Fresh Beans)')")
+    (:target "#s1-eco-txt" :attr "fill" :expr "(if (>= shadeOn 1) '#6ee7b7' '#fca5a5')")
+    (:target "#s1-eco-txt" :attr "textContent" :expr "(if (>= shadeOn 1) 'Shade-Grown Biodiversity Bonus: ACTIVE (+Pollinators & Wildlife)' 'Warning: Removing shade canopy scorches cacao flowers & wildlife!')")
+    (:target "#s1-coach-txt" :attr "fill" :expr "(if (>= podsHarvested 5) '#4ade80' '#cbd5e1')")
+    (:target "#s1-coach-txt" :attr "textContent" :expr "(if (>= podsHarvested 5) '✓ Full batch harvested! Click Next Stage → to ferment your beans!' 'Goal: Tap all 5 cacao pods on the tree (or click Harvest Full Batch)!')")
+
+    ;; ========================================================================
+    ;; STAGE 2 BINDINGS: MICROBIAL FERMENTATION & SUN-DRYING
+    ;; ========================================================================
+    (:target "#ferm-heat-waves" :attr "opacity" :expr "(fixed (clamp (/ (- fermTemp 28.0) 22.0) 0.12 0.95) 2)")
+    (:target "#heat-wisp-1" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 14 (* (- fermTemp 26) 2.2))))")
+    (:target "#heat-wisp-2" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 18 (* (- fermTemp 26) 2.5))))")
+    (:target "#heat-wisp-3" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 16 (* (- fermTemp 26) 2.0))))")
+    (:target "#heat-wisp-4" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 20 (* (- fermTemp 26) 2.4))))")
+    (:target "#ferm-bean-heap" :attr "fill" :expr "(cond ((<= fDay 1) '#7e22ce') ((== fDay 2) '#9d174d') ((<= fDay 4) '#9a3412') (else '#78350f'))")
+    (:target "#s2-bean-swatch" :attr "fill" :expr "(cond ((<= fDay 1) '#7e22ce') ((== fDay 2) '#9d174d') ((<= fDay 4) '#9a3412') (else '#78350f'))")
+    (:target "#ferm-microbes" :attr "opacity" :expr "(if (>= fDay 1) (fixed (+ 0.45 (* 0.35 (sin (* t 4.0)))) 2) 0.2)")
+    (:target "#microbe-1" :attr "cy" :expr "(round (+ 340 (* 7 (sin (* t 3.2)))))")
+    (:target "#microbe-2" :attr "cy" :expr "(round (+ 326 (* 8 (cos (* t 2.8)))))")
+    (:target "#microbe-3" :attr "cy" :expr "(round (+ 348 (* 6 (sin (+ (* t 3.6) 1)))))")
+    (:target "#microbe-4" :attr "cy" :expr "(round (+ 332 (* 7 (cos (+ (* t 3.0) 2)))))")
+    (:target "#microbe-5" :attr "cy" :expr "(round (+ 356 (* 6 (sin (+ (* t 2.5) 3)))))")
+
+    (:target "#s2-temp-readout" :attr "textContent" :expr "(str (fixed fermTemp 1) '°C')")
+    (:target "#s2-temp-readout" :attr "fill" :expr "(if (>= fermTemp 45.0) '#4ade80' (if (>= fermTemp 38.0) '#fbbf24' '#38bdf8'))")
+    (:target "#s2-day-cursor" :attr "x1" :expr "(round s2CursorX)")
+    (:target "#s2-day-cursor" :attr "x2" :expr "(round s2CursorX)")
+    (:target "#s2-temp-dot" :attr "cx" :expr "(round s2CursorX)")
+    (:target "#s2-temp-dot" :attr "cy" :expr "(round s2DotY)")
+    (:target "#s2-temp-dot" :attr "fill" :expr "(if (>= fermTemp 45.0) '#4ade80' '#fbbf24')")
+
+    (:target "#s2-phase-title" :attr "textContent" :expr "(cond ((<= fDay 0) 'DAY 0 · RAW PURPLE BEANS (Ready for Sweatbox)') ((<= fDay 2) (str 'DAY ' fDay ' · ANAEROBIC YEAST PHASE (Sugar → Ethanol)')) ((<= fDay 4) (str 'DAY ' fDay ' · AEROBIC BACTERIA HEAT PEAK (' (fixed fermTemp 1) '°C)')) (else (str 'DAY ' fDay ' · RICH BROWN BEANS READY TO SUN-DRY (7% Moisture!)')))")
+    (:target "#s2-phase-desc" :attr "textContent" :expr "(if (>= fermDone 1) '✓ Optimal fermentation! Chocolate flavour precursors fully developed.' (if (< fTurns 2) 'Tip: Click Turn Beans (+O₂) at least twice so aerobic bacteria reach 49°C!' 'Keep advancing to Day 5–6 to complete microbial aroma development!'))")
+    (:target "#txt-ferm-day" :attr "textContent" :expr "(if (>= fDay 6) '✓ Day 6 Complete' (str '☀ Advance Day (D' fDay '→D' (+ fDay 1) ')'))")
+    (:target "#txt-ferm-turn" :attr "textContent" :expr "(str '🔄 Turn Beans (' fTurns '× O₂)')")
+    (:target "#s2-status-txt" :attr "textContent" :expr "(str 'DAY ' fDay ' / 6 • AERATED: ' fTurns '× • MOISTURE: ' moisturePct '%')")
+    (:target "#s2-flavour-txt" :attr "fill" :expr "(if (>= fermDone 1) '#4ade80' '#fde047')")
+    (:target "#s2-flavour-txt" :attr "textContent" :expr "(str 'Flavour Precursors: ' fermQuality '% — ' (if (>= fermDone 1) 'Ready for Stage 3: Global Trade!' 'Turn ≥2× & reach Day 5–6!'))")
+
+    ;; ========================================================================
+    ;; STAGE 3 BINDINGS: GLOBAL TRADE & FAIRTRADE VALUE SPLIT
+    ;; ========================================================================
+    (:target "#ship-route-ghana" :attr "stroke-dashoffset" :expr "(- 0 (* t 28))")
+    (:target "#ship-route-ecuador" :attr "stroke-dashoffset" :expr "(- 0 (* t 24))")
+    (:target "#bg-trade-conv" :attr "fill" :expr "(if (< isFair 1) '#9a3412' '#1e293b')")
+    (:target "#bg-trade-conv" :attr "stroke" :expr "(if (< isFair 1) '#fb923c' '#475569')")
+    (:target "#bg-trade-fair" :attr "fill" :expr "(if (>= isFair 1) '#065f46' '#1e293b')")
+    (:target "#bg-trade-fair" :attr "stroke" :expr "(if (>= isFair 1) '#34d399' '#475569')")
+
+    (:target "#s3-farmer-headline" :attr "fill" :expr "(if (>= isFair 1) '#4ade80' '#fb923c')")
+    (:target "#s3-farmer-headline" :attr "textContent" :expr "(if (>= isFair 1) 'FARMER SHARE: 18p / £1.00 (+14p Co-op Premium!)' 'FARMER SHARE: ONLY 6p / £1.00 (Volatile Spot Price)')")
+    (:target "#s3-impact-line1" :attr "textContent" :expr "(if (>= isFair 1) 'Fairtrade Minimum Price shields families from sudden market crashes.' 'Under conventional trade, growers often earn below a living income.')")
+    (:target "#s3-impact-line2" :attr "fill" :expr "(if (>= isFair 1) '#a7f3d0' '#fca5a5')")
+    (:target "#s3-impact-line2" :attr "textContent" :expr "(if (>= isFair 1) 'Co-op premium funds village clean water wells, schools & shade trees!' 'Low prices push deforestation and make schooling harder for families.')")
+    (:target "#s3-badge-txt" :attr "fill" :expr "(if (>= isFair 1) '#4ade80' '#fbbf24')")
+    (:target "#s3-badge-txt" :attr "textContent" :expr "(if (>= isFair 1) '✓ Fairtrade Selected — Farmer Dignity & Rainforest Protected!' '⚠ Compare with Fairtrade Co-op to see how Solidarity triples grower share!')")
+
+    ;; ========================================================================
+    ;; STAGE 4 BINDINGS: MAILLARD ROASTING & WINNOWING
+    ;; ========================================================================
+    (:target "#roaster-drum" :attr "transform" :expr "(str 'rotate(' (fixed (% (* t 75) 360) 1) ')')")
+    (:target "#roast-bean-1" :attr "fill" :expr "(if (>= roastBurnt 1) '#1c1917' (if (>= roastRaw 1) '#a16207' '#78350f'))")
+    (:target "#roast-bean-2" :attr "fill" :expr "(if (>= roastBurnt 1) '#292524' (if (>= roastRaw 1) '#a16207' '#78350f'))")
+    (:target "#roast-bean-3" :attr "fill" :expr "(if (>= roastBurnt 1) '#1c1917' (if (>= roastRaw 1) '#b45309' '#6c2e0e'))")
+    (:target "#roast-bean-4" :attr "fill" :expr "(if (>= roastBurnt 1) '#292524' (if (>= roastRaw 1) '#a16207' '#78350f'))")
+    (:target "#roast-bean-5" :attr "fill" :expr "(if (>= roastBurnt 1) '#1c1917' (if (>= roastRaw 1) '#b45309' '#92400e'))")
+    (:target "#roast-bean-6" :attr "fill" :expr "(if (>= roastBurnt 1) '#292524' (if (>= roastRaw 1) '#a16207' '#92400e'))")
+
+    (:target "#roast-plume" :attr "opacity" :expr "(fixed (clamp (+ 0.25 (* (/ (- rTemp 100.0) 60.0) 0.65)) 0.2 0.92) 2)")
+    (:target "#plume-1" :attr "fill" :expr "(if (>= roastBurnt 1) '#64748b' (if (>= roastRaw 1) '#bae6fd' '#fde68a'))")
+    (:target "#plume-2" :attr "fill" :expr "(if (>= roastBurnt 1) '#475569' (if (>= roastRaw 1) '#7dd3fc' '#fbbf24'))")
+    (:target "#plume-3" :attr "fill" :expr "(if (>= roastBurnt 1) '#334155' (if (>= roastRaw 1) '#38bdf8' '#f59e0b'))")
+    (:target "#plume-1" :attr "cy" :expr "(round (- 150 (% (* t 26) 24)))")
+    (:target "#plume-2" :attr "cy" :expr "(round (- 128 (% (+ (* t 26) 8) 26)))")
+    (:target "#plume-3" :attr "cy" :expr "(round (- 106 (% (+ (* t 26) 16) 26)))")
+    (:target "#roast-flames" :attr "opacity" :expr "(fixed (clamp (+ 0.35 (* (/ (- rTemp 100.0) 60.0) 0.65)) 0.3 1.0) 2)")
+    (:target "#winnower-air" :attr "stroke-dashoffset" :expr "(- 0 (* t 55))")
+
+    (:target "#roast-dial-knob" :attr "transform" :expr "(str 'rotate(' (fixed dialAngle 1) ')')")
+    (:target "#s4-temp-txt" :attr "textContent" :expr "(str rTemp ' °C')")
+    (:target "#s4-temp-txt" :attr "fill" :expr "(if (>= roastOptimal 1) '#4ade80' (if (>= roastBurnt 1) '#f87171' '#38bdf8'))")
+    (:target "#bg-roast-raw" :attr "fill" :expr "(if (>= roastRaw 1) '#0369a1' '#1e293b')")
+    (:target "#bg-roast-opt" :attr "fill" :expr "(if (>= roastOptimal 1) '#065f46' '#1e293b')")
+    (:target "#bg-roast-burn" :attr "fill" :expr "(if (>= roastBurnt 1) '#991b1b' '#1e293b')")
+
+    (:target "#s4-chem-title" :attr "fill" :expr "(if (>= roastOptimal 1) '#4ade80' (if (>= roastBurnt 1) '#f87171' '#38bdf8'))")
+    (:target "#s4-chem-title" :attr "textContent" :expr "(if (>= roastOptimal 1) (str 'MAILLARD SWEET SPOT (' rTemp ' °C) — 600+ Rich Cocoa Aroma Compounds!') (if (>= roastBurnt 1) (str 'OVER-ROASTED (' rTemp ' °C) — Bitter Carbon & Burnt Smoke!') (str 'UNDER-ROASTED (' rTemp ' °C) — Incomplete Maillard Reaction!')))")
+    (:target "#s4-chem-desc" :attr "textContent" :expr "(if (>= roastOptimal 1) 'Amino acids + reducing sugars caramelise cleanly; shells loosen for winnowing!' (if (>= roastBurnt 1) 'Above 138 °C destroys delicate fruity esters and chars bitter pyrazines!' 'Below 125 °C beans stay sour, grassy, and too tough to crack cleanly.'))")
+    (:target "#s4-aroma-pct" :attr "textContent" :expr "(str aromaScore '%')")
+    (:target "#s4-aroma-pct" :attr "fill" :expr "(if (>= roastOptimal 1) '#4ade80' (if (>= roastBurnt 1) '#f87171' '#fbbf24'))")
+    (:target "#s4-aroma-bar" :attr "width" :expr "(round (* (/ aromaScore 100.0) 304.0))")
+    (:target "#s4-aroma-bar" :attr "fill" :expr "(if (>= roastOptimal 1) '#22c55e' (if (>= roastBurnt 1) '#ef4444' '#38bdf8'))")
+    (:target "#s4-profile-txt" :attr "textContent" :expr "(if (>= roastOptimal 1) 'Profile: Rich Chocolate, Berry & Toasted Hazelnut (Zero Scorch!)' (if (>= roastBurnt 1) 'Profile: Acrid Charred Ash — Lower dial to 125–138 °C!' 'Profile: Raw Sour Vinegar — Raise dial to 125–138 °C!'))")
+
+    ;; ========================================================================
+    ;; STAGE 5 BINDINGS: CRYSTAL TEMPERING LAB & ACOUSTIC SNAP TEST
+    ;; ========================================================================
+    (:target "#s5-crystal-badge" :attr "fill" :expr "(if (>= isFormV 1) '#4ade80' (if (== tStep 1) '#f87171' (if (== tStep 2) '#38bdf8' '#fbbf24')))")
+    (:target "#s5-crystal-badge" :attr "textContent" :expr "(if (>= isFormV 1) '✓ PURE FORM V · TEMPERED!' (if (== tStep 1) 'LIQUID MELT (45°C)' (if (== tStep 2) 'SEEDING IV + V (27°C)' 'FORM IV · UNTEMPERED')))")
+
+    ;; 8 Cocoa-Butter Crystal Rods: Chaotic -> Drifting Liquid -> Semi-Ordered -> Perfectly Aligned Form V!
+    (:target "#crys-1" :attr "transform" :expr "(if (>= isFormV 1) 'rotate(0)' (if (== tStep 1) (str 'rotate(' (round (* 40 (sin (* t 1.8)))) ')') (if (== tStep 2) 'rotate(12)' 'rotate(28)')))")
+    (:target "#crys-2" :attr "transform" :expr "(if (>= isFormV 1) 'rotate(0)' (if (== tStep 1) (str 'rotate(' (round (* -38 (cos (* t 1.6)))) ')') (if (== tStep 2) 'rotate(-10)' 'rotate(-35)')))")
+    (:target "#crys-3" :attr "transform" :expr "(if (>= isFormV 1) 'rotate(0)' (if (== tStep 1) (str 'rotate(' (round (* -35 (sin (* t 2.1)))) ')') (if (== tStep 2) 'rotate(-8)' 'rotate(-18)')))")
+    (:target "#crys-4" :attr "transform" :expr "(if (>= isFormV 1) 'rotate(0)' (if (== tStep 1) (str 'rotate(' (round (* 44 (cos (* t 1.9)))) ')') (if (== tStep 2) 'rotate(14)' 'rotate(42)')))")
+    (:target "#crys-5" :attr "transform" :expr "(if (>= isFormV 1) 'rotate(0)' (if (== tStep 1) (str 'rotate(' (round (* 32 (sin (* t 1.7)))) ')') (if (== tStep 2) 'rotate(9)' 'rotate(15)')))")
+    (:target "#crys-6" :attr "transform" :expr "(if (>= isFormV 1) 'rotate(0)' (if (== tStep 1) (str 'rotate(' (round (* -40 (cos (* t 2.0)))) ')') (if (== tStep 2) 'rotate(-11)' 'rotate(-24)')))")
+    (:target "#crys-7" :attr "transform" :expr "(if (>= isFormV 1) 'rotate(0)' (if (== tStep 1) (str 'rotate(' (round (* -36 (sin (* t 1.5)))) ')') (if (== tStep 2) 'rotate(-12)' 'rotate(-32)')))")
+    (:target "#crys-8" :attr "transform" :expr "(if (>= isFormV 1) 'rotate(0)' (if (== tStep 1) (str 'rotate(' (round (* 38 (cos (* t 2.2)))) ')') (if (== tStep 2) 'rotate(10)' 'rotate(22)')))")
+
+    (:target "#crys-1" :attr "fill" :expr "(if (>= isFormV 1) '#4ade80' '#d97706')")
+    (:target "#crys-2" :attr "fill" :expr "(if (>= isFormV 1) '#34d399' '#f59e0b')")
+    (:target "#crys-3" :attr "fill" :expr "(if (>= isFormV 1) '#4ade80' '#b45309')")
+    (:target "#crys-4" :attr "fill" :expr "(if (>= isFormV 1) '#34d399' '#fbbf24')")
+    (:target "#crys-5" :attr "fill" :expr "(if (>= isFormV 1) '#4ade80' '#f59e0b')")
+    (:target "#crys-6" :attr "fill" :expr "(if (>= isFormV 1) '#34d399' '#d97706')")
+    (:target "#crys-7" :attr "fill" :expr "(if (>= isFormV 1) '#4ade80' '#fbbf24')")
+    (:target "#crys-8" :attr "fill" :expr "(if (>= isFormV 1) '#34d399' '#b45309')")
+
+    (:target "#bg-temp-melt" :attr "fill" :expr "(if (== tStep 1) '#991b1b' '#1e293b')")
+    (:target "#bg-temp-cool" :attr "fill" :expr "(if (== tStep 2) '#0369a1' '#1e293b')")
+    (:target "#bg-temp-work" :attr "fill" :expr "(if (>= isFormV 1) '#065f46' (if (== tStep 3) '#854d0e' '#1e293b'))")
+
+    (:target "#s5-state-headline" :attr "fill" :expr "(if (>= isFormV 1) '#4ade80' (if (== tStep 1) '#fca5a5' (if (== tStep 2) '#7dd3fc' '#fde047')))")
+    (:target "#s5-state-headline" :attr "textContent" :expr "(if (>= isFormV 1) '✓ PURE FORM V CRYSTALS LOCKED!' (if (== tStep 1) 'Step ① Melted (45 °C): All Crystals Erased' (if (== tStep 2) 'Step ② Cooled (27 °C): Seeding Form IV & V' (if (== tStep 3) '⚠ Out of Order! Start at ① Melt → ② Cool → ③!' 'Step 0: Chaotic Untempered Form IV'))))")
+    (:target "#s5-state-line1" :attr "textContent" :expr "(if (>= isFormV 1) 'Tightly packed beta-V lattice aligned in parallel rows!' (if (== tStep 1) 'Great! Next click ② COOL · 27 °C to nucleate crystals.' (if (== tStep 2) 'Great! Now click ③ TEMPER · 31.5 °C to melt IV & keep V!' 'Follow the 3-step tempering sequence in exact order:')))")
+    (:target "#bg-snap-btn" :attr "fill" :expr "(if (>= isFormV 1) '#059669' '#4c1d95')")
+    (:target "#s5-snap-result" :attr "fill" :expr "(if (>= isSnapTested 1) (if (>= isFormV 1) '#4ade80' '#fb923c') '#fbbf24')")
+    (:target "#s5-snap-result" :attr "textContent" :expr "(if (>= isSnapTested 1) (if (>= isFormV 1) '✨ CRISP HIGH-PITCHED SNAP! Mirror-Gloss Form V Confirmed!' '🔇 Dull soft bend/thud! Complete ① → ② → ③ for Form V snap!') 'Tap Snap Test to test your crystal lattice acoustics!')")
+
+    (:target "#s5-temp-dot" :attr "cx" :expr "(round s5DotX)")
+    (:target "#s5-temp-dot" :attr "cy" :expr "(round s5DotY)")
+    (:target "#s5-kettle-temp" :attr "textContent" :expr "(str 'KETTLE: ' (fixed kettleTemp 1) ' °C')")
+    (:target "#s5-kettle-temp" :attr "fill" :expr "(if (>= isFormV 1) '#4ade80' (if (== tStep 1) '#f87171' '#38bdf8'))")
+    (:target "#s5-melts-at" :attr "textContent" :expr "(if (>= isFormV 1) 'Melts: 33.8°C (In Mouth!)' 'Melts: 27°C (In Hand)')")
+    (:target "#s5-gloss-meter" :attr "fill" :expr "(if (>= isFormV 1) '#4ade80' '#fde047')")
+    (:target "#s5-gloss-meter" :attr "textContent" :expr "(if (>= isFormV 1) 'Gloss & Snap Quality: 100% SATIN MIRROR GLOSS (Zero Bloom!)' 'Gloss & Snap Quality: UNTEMPERED (Chalky Fat-Bloom Risk)')")
+
+    ;; ========================================================================
+    ;; STAGE 6 BINDINGS: MATHS FORMULATION & FINAL BAR REVEAL
+    ;; ========================================================================
+    (:target "#bar-base-rect" :attr "fill" :expr "(cond ((<= cPct 45) '#854d27') ((<= cPct 75) '#4a2112') (else '#281008'))")
+    (:target "#bar-gloss-sheen" :attr "opacity" :expr "(if (>= isFormV 1) 0.92 0.12)")
+    (:target "#bar-fat-bloom" :attr "opacity" :expr "(if (>= isFormV 1) 0 0.55)")
+    (:target "#s6-bar-label" :attr "textContent" :expr "(str cPct '% ' (if (<= cPct 45) 'CREAMY MILK' (if (>= cPct 80) 'EXTRA DARK' 'ARTISAN DARK')) ' • 100 g BAR • ' (if (>= isFormV 1) 'GLOSSY FORM V' 'UNTEMPERED'))")
+
+    (:target "#bg-rec-milk" :attr "fill" :expr "(if (== cPct 35) '#92400e' '#1e293b')")
+    (:target "#bg-rec-dark" :attr "fill" :expr "(if (== cPct 70) '#78350f' '#1e293b')")
+    (:target "#bg-rec-extra" :attr "fill" :expr "(if (== cPct 85) '#581c87' '#1e293b')")
+    (:target "#s6-cocoa-readout" :attr "textContent" :expr "(str 'COCOA TOTAL: ' cPct '%')")
+
+    (:target "#s6-g-solids" :attr "textContent" :expr "(str solidsG ' g')")
+    (:target "#bar-solids" :attr "width" :expr "(max 4 (round (* (/ solidsG 100.0) 360.0)))")
+    (:target "#s6-g-butter" :attr "textContent" :expr "(str butterG ' g')")
+    (:target "#bar-butter" :attr "width" :expr "(max 4 (round (* (/ butterG 100.0) 360.0)))")
+    (:target "#s6-g-sugar" :attr "textContent" :expr "(str sugarG ' g')")
+    (:target "#bar-sugar" :attr "width" :expr "(max 4 (round (* (/ sugarG 100.0) 360.0)))")
+    (:target "#s6-g-milk" :attr "textContent" :expr "(str milkG ' g')")
+    (:target "#bar-milk" :attr "width" :expr "(max 4 (round (* (/ milkG 100.0) 360.0)))")
+
+    (:target "#s6-ratio-txt" :attr "textContent" :expr "(str 'RATIO (Cocoa : Sugar : Milk) = ' cPct ' : ' sugarG ' : ' milkG ' = 100 g')")
+    (:target "#s6-beans-needed" :attr "textContent" :expr "(str 'Needs ~' beansNeeded ' dried cacao beans (≈ ' podsPerBar ' ripe rainforest pods) per 100 g bar!')")
+
+    ;; Cross-Stage Batch Passport Certificate
+    (:target "#s6-grade-badge" :attr "fill" :expr "(if (>= batchScore 95) '#4ade80' (if (>= batchScore 70) '#fde047' '#fb923c'))")
+    (:target "#s6-grade-badge" :attr "textContent" :expr "(str 'BATCH SCORE: ' batchScore ' / 100')")
+    (:target "#s6-pass-row1" :attr "textContent" :expr "(str '1. Harvest: ' podsHarvested '/5 Pods (' (if (>= shadeOn 1) 'Shade-Grown' 'No Shade') ') • 2. Ferment: D' fDay ' (' (fixed fermTemp 1) '°C, ' fTurns '× O₂)')")
+    (:target "#s6-pass-row2" :attr "textContent" :expr "(str '3. Trade: ' (if (>= isFair 1) 'Fairtrade Co-op (18p)' 'Conventional (6p)') ' • 4. Roast: ' rTemp '°C (' (if (>= roastOptimal 1) 'Maillard!' (if (>= roastBurnt 1) 'Burnt' 'Raw')) ')')")
+    (:target "#s6-pass-row3" :attr "fill" :expr "(if (>= isFormV 1) '#4ade80' '#fbbf24')")
+    (:target "#s6-pass-row3" :attr "textContent" :expr "(if (>= isFormV 1) '5. Crystal Temper: ✓ Pure Form V Gloss & Crisp Snap!' '5. Crystal Temper: Untempered (Revisit Stage 5: ①→②→③ for Form V!)')")
+    (:target "#s6-pass-tip" :attr "fill" :expr "(if (>= batchScore 95) '#4ade80' '#94a3b8')")
+    (:target "#s6-pass-tip" :attr "textContent" :expr "(if (>= batchScore 95) '🏆 MASTER CHOCOLATIER! Sustainable, ethical, Maillard-roasted & Form V tempered!' 'Tip: Master all 5 stages (5 pods, Day 5–6+2×O₂, Fairtrade, 130°C, Form V) for 100/100!')")
+
+    ;; ========================================================================
+    ;; PERSISTENT BOTTOM FOOTER TELEMETRY & PREV/NEXT NAVIGATION
+    ;; ========================================================================
+    (:target "#bg-prev-stage" :attr "opacity" :expr "(if (<= curStage 1) 0.45 1.0)")
+    (:target "#bg-next-stage" :attr "fill" :expr "(if (>= curStage 6) '#065f46' '#b45309')")
+    (:target "#txt-next-stage" :attr "textContent" :expr "(if (>= curStage 6) '✓ Batch Ready!' (str 'Stage ' (+ curStage 1) ' →'))")
+    (:target "#footer-batch-strip" :attr "textContent" :expr "(str 'BATCH: ' podsHarvested '/5 Pods • Ferment D' fDay ' • ' (if (>= isFair 1) 'Fairtrade' 'Conv.') ' • Roast ' rTemp '°C • ' (if (>= isFormV 1) 'Form V ✓' 'Untempered') ' • Score ' batchScore '/100')")
+  ))
+)

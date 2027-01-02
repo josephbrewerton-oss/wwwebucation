@@ -30,6 +30,7 @@ export type VectorPresetId =
   | 'kinetic-gas'
   | 'electric-circuits'
   | 'power-grid'
+  | 'chocolate-lifecycle'
   | 'math-fishing'
   | 'calculus-curves'
   | 'algebra-balance'

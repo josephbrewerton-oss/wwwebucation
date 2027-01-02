@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2027-01-02T09:34:36.964Z",
-  "totalCartridges": 99,
-  "masterChecksum": "fee77eb6b603a4e7542215646b9a106493d66b2fb3df53cf95a2b5a5f5638b32",
+  "generatedAt": "2027-01-02T09:57:07.912Z",
+  "totalCartridges": 100,
+  "masterChecksum": "f7f3e9bd577e7ccacf50cfd7f37064c3a1c4db39db8f8334e986b73bbd9ffdbe",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -304,6 +304,22 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "75d04751a9e219f030b95a12cb21ecb0c7d4a8f6be92e45170c0ae8b795d43b7",
+      "certified": true
+    },
+    "chocolate-lifecycle": {
+      "id": "chocolate-lifecycle",
+      "title": "Bean-to-Bar: The Lifecycle of Chocolate",
+      "stage": "KS2/KS3/KS4 SCIENCE, GEOGRAPHY, MATHS & CST",
+      "type": "Sim",
+      "astSha256": "b3e9cbb7a3dd71d258370335d4c812aac6b172912598ea5e6eb818297e1fce4d",
+      "svgSha256": "688da2570d3daf8b82ac2901e7a0c305c8a5693515c23a647179acfffe4c3a05",
+      "astbSha256": "88e1418a3f1826b9b372ac43c93ba705e0a448dbce83b79ac2b78dfb5294a16f",
+      "astbBytes": 24322,
+      "astBytes": 45175,
+      "svgBytes": 61523,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "e4e0361dc1b39572763a4ead798286ccd40f8c3c1a14896905293068604cce20",
       "certified": true
     },
     "church-tour": {

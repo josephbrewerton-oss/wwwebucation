@@ -1381,6 +1381,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 0
   },
   {
+    "id": "chocolate-lifecycle",
+    "base": "chocolate-lifecycle",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Bean-to-Bar: The Lifecycle of Chocolate",
+    "stage": "KS2/KS3/KS4 SCIENCE, GEOGRAPHY, MATHS & CST",
+    "oakId": "OAK-KS3-SCI-CHOCOLATE",
+    "oakUnit": "%",
+    "subject": "Mathematics",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/mathematics/chocolate-lifecycle",
+    "section": "Mathematics & Geometry",
+    "hasCheckpoints": true,
+    "checkpointCount": 5
+  },
+  {
     "id": "cribbage",
     "base": "cribbage",
     "type": "Sim",

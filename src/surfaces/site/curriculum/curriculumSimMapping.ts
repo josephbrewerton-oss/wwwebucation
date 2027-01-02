@@ -44,6 +44,9 @@ const EXACT_TOPIC_MAP: Record<string, SimPresetBadge> = {
   'dna-helix': { presetId: 'dna-helix', label: 'DNA Double Helix & Base Pairs', type: 'Sim', icon: '🧬' },
   'genetics': { presetId: 'dna-helix', label: 'Genetics & Nucleotide Pairing', type: 'Sim', icon: '🧬' },
   'cell-biology': { presetId: 'photosynthesis', label: 'Cell Biology & Organelles', type: 'Sim', icon: '🔬' },
+  'chocolate-lifecycle': { presetId: 'chocolate-lifecycle', label: 'Bean-to-Bar: The Lifecycle of Chocolate', type: 'Sim', icon: '🍫' },
+  'fairtrade': { presetId: 'chocolate-lifecycle', label: 'Bean-to-Bar: Global Trade & Fairtrade', type: 'Sim', icon: '🍫' },
+  'food-science': { presetId: 'chocolate-lifecycle', label: 'Bean-to-Bar: Fermentation, Maillard & Tempering', type: 'Sim', icon: '🍫' },
 
   // Languages & Phonics & Computing
   'phonics-simple-sentences': { presetId: 'phonics-lab', label: 'Phonics Sound Mat & Digraphs', type: 'App', icon: '🔤' },
@@ -97,6 +100,9 @@ export function resolveTopicSimulator(topicId: string, topicTitle: string, subje
   }
   if (normId.includes('power-grid') || normId.includes('renewable') || normTitle.includes('power grid') || normTitle.includes('renewable') || normTitle.includes('energy resource') || normTitle.includes('national grid')) {
     return EXACT_TOPIC_MAP['power-grid'];
+  }
+  if (normId.includes('chocolate') || normId.includes('cacao') || normId.includes('fairtrade') || normTitle.includes('chocolate') || normTitle.includes('cacao') || normTitle.includes('fairtrade') || normTitle.includes('bean-to-bar')) {
+    return EXACT_TOPIC_MAP['chocolate-lifecycle'];
   }
   if (normId.includes('circuit') || normTitle.includes('circuit') || normTitle.includes('ohm')) {
     return EXACT_TOPIC_MAP['electric-circuits'];

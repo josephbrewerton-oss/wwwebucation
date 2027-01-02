@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 99
+  :count 100
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -137,6 +137,14 @@
       :title "Chess — Strategy & Tactical Engine"
       :stage "MATHEMATICS & STRATEGY"
       :bytecode "bytecode/chess.astb")
+
+    (:cartridge
+      :id "chocolate-lifecycle"
+      :type "Sim"
+      :title "Bean-to-Bar: The Lifecycle of Chocolate"
+      :stage "KS2/KS3/KS4 SCIENCE, GEOGRAPHY, MATHS & CST"
+      :oak-id "OAK-KS3-SCI-CHOCOLATE"
+      :bytecode "bytecode/chocolate-lifecycle.astb")
 
     (:cartridge
       :id "church-tour"

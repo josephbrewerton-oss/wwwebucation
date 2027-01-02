@@ -3573,6 +3573,163 @@ async function runAsyncSuites(): Promise<void> {
       `All 7 clickable station briefings render cleanly with 0 NaN/undefined (last="${pgRt.mockNodes.get('inspector-title')?.textContent}")`
     );
   }
+
+  // =============================================================================
+  // 34. Bean-to-Bar: The Lifecycle of Chocolate (6-Stage Multimodal Showcase)
+  // =============================================================================
+  console.log('\n34. Testing Bean-to-Bar: The Lifecycle of Chocolate (6-Stage Multimodal Showcase):');
+  {
+    const chAst = fs.readFileSync(path.resolve(process.cwd(), 'static/cartridges/chocolate-lifecycle.ast'), 'utf-8');
+    const chSvg = fs.readFileSync(path.resolve(process.cwd(), 'static/cartridges/chocolate-lifecycle.svg'), 'utf-8');
+    const chRt = createHeadlessPlayer(chAst, chSvg);
+    chRt.tick(3);
+
+    // Stage 1: Boot & Harvest 5 Cacao Pods
+    assert(
+      chRt.mockNodes.get('stage-1')?.getAttribute('display') === 'inline' &&
+        chRt.mockNodes.get('stage-2')?.getAttribute('display') === 'none',
+      'chocolate-lifecycle boots on Stage 1 (Rainforest Harvest) with other stages hidden'
+    );
+    chRt.pointerDown('btn-harvest-next');
+    chRt.pointerUp();
+    chRt.pointerDown('btn-harvest-next');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const yield2 = String(chRt.mockNodes.get('s1-yield-txt')?.textContent || '');
+    chRt.pointerDown('btn-harvest-all');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const yield5 = String(chRt.mockNodes.get('s1-yield-txt')?.textContent || '');
+    chRt.pointerDown('btn-shade-toggle');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const shadeOffTxt = String(chRt.mockNodes.get('txt-shade-btn')?.textContent || '');
+    chRt.pointerDown('btn-shade-toggle');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const shadeOnTxt = String(chRt.mockNodes.get('txt-shade-btn')?.textContent || '');
+    assert(
+      yield2.includes('2 / 5 PODS') &&
+        yield5.includes('5 / 5 PODS (200 Fresh Beans)') &&
+        shadeOffTxt.includes('Clear-Cut') &&
+        shadeOnTxt.includes('Shade Canopy: ON'),
+      `Stage 1 harvest steps cleanly 0→2→5 pods & toggles shade canopy ("${yield2}" -> "${yield5}", "${shadeOffTxt}")`
+    );
+
+    // Stage 2: 6-Day Microbial Fermentation & O2 Turning
+    chRt.pointerDown('step-pill-2');
+    chRt.pointerUp();
+    for (let i = 0; i < 5; i++) {
+      chRt.pointerDown('btn-ferm-day');
+      chRt.pointerUp();
+    }
+    chRt.pointerDown('btn-ferm-turn');
+    chRt.pointerUp();
+    chRt.pointerDown('btn-ferm-turn');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const fermTempTxt = String(chRt.mockNodes.get('s2-temp-readout')?.textContent || '');
+    const fermFlavourTxt = String(chRt.mockNodes.get('s2-flavour-txt')?.textContent || '');
+    assert(
+      chRt.mockNodes.get('stage-2')?.getAttribute('display') === 'inline' &&
+        fermTempTxt === '48.5°C' &&
+        fermFlavourTxt.includes('Ready for Stage 3'),
+      `Stage 2 exothermic microbial heating hits 48.5°C on Day 5 with 2× O₂ ("${fermTempTxt}", "${fermFlavourTxt}")`
+    );
+
+    // Stage 3: Global Trade & Fairtrade Value Split
+    chRt.pointerDown('step-pill-3');
+    chRt.pointerUp();
+    chRt.pointerDown('btn-trade-conv');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const convHead = String(chRt.mockNodes.get('s3-farmer-headline')?.textContent || '');
+    chRt.pointerDown('btn-trade-fair');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const fairHead = String(chRt.mockNodes.get('s3-farmer-headline')?.textContent || '');
+    assert(
+      convHead.includes('ONLY 6p') && fairHead.includes('18p / £1.00'),
+      `Stage 3 Fairtrade toggle shifts grower value split 6p ↔ 18p ("${convHead}" -> "${fairHead}")`
+    );
+
+    // Stage 4: Roasting & Winnowing (Maillard Chemistry)
+    chRt.pointerDown('step-pill-4');
+    chRt.pointerUp();
+    chRt.pointerDown('btn-roast-burn');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const burnTitle = String(chRt.mockNodes.get('s4-chem-title')?.textContent || '');
+    chRt.pointerDown('btn-roast-opt');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const optTitle = String(chRt.mockNodes.get('s4-chem-title')?.textContent || '');
+    assert(
+      burnTitle.includes('OVER-ROASTED (155 °C)') && optTitle.includes('MAILLARD SWEET SPOT (130 °C)'),
+      `Stage 4 Maillard roast transitions cleanly between Burnt & Optimal ("${burnTitle}" -> "${optTitle}")`
+    );
+
+    // Stage 5: 3-Step Form V Crystal Tempering Sequence & Snap Test
+    chRt.pointerDown('step-pill-5');
+    chRt.pointerUp();
+    chRt.pointerDown('btn-temp-work'); // Out-of-order click should NOT lock Form V
+    chRt.pointerUp();
+    chRt.tick(2);
+    const outOfOrderLock = Number(chRt.engine.vars.formVLocked);
+    chRt.pointerDown('btn-temp-melt');
+    chRt.pointerUp();
+    chRt.pointerDown('btn-temp-cool');
+    chRt.pointerUp();
+    chRt.pointerDown('btn-temp-work');
+    chRt.pointerUp();
+    chRt.pointerDown('btn-snap-test');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const snapTxt = String(chRt.mockNodes.get('s5-snap-result')?.textContent || '');
+    const crys1Rot = String(chRt.mockNodes.get('crys-1')?.getAttribute('transform') || '');
+    assert(
+      outOfOrderLock === 0 &&
+        Number(chRt.engine.vars.formVLocked) === 1 &&
+        crys1Rot === 'rotate(0)' &&
+        snapTxt.includes('CRISP HIGH-PITCHED SNAP'),
+      `Stage 5 enforces ①→②→③ tempering sequence, aligns Form V lattice & passes Snap Test ("${snapTxt}")`
+    );
+
+    // Stage 6: Maths Formulation Ratios, Final Bar Gloss & 100/100 Batch Passport
+    chRt.pointerDown('step-pill-6');
+    chRt.pointerUp();
+    chRt.pointerDown('btn-rec-milk');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const milkRatio = String(chRt.mockNodes.get('s6-ratio-txt')?.textContent || '');
+    chRt.pointerDown('btn-rec-dark');
+    chRt.pointerUp();
+    chRt.tick(2);
+    const darkRatio = String(chRt.mockNodes.get('s6-ratio-txt')?.textContent || '');
+    const batchGrade = String(chRt.mockNodes.get('s6-grade-badge')?.textContent || '');
+    const glossOp = String(chRt.mockNodes.get('bar-gloss-sheen')?.getAttribute('opacity') || '');
+    const bloomOp = String(chRt.mockNodes.get('bar-fat-bloom')?.getAttribute('opacity') || '');
+
+    let badNodes = 0;
+    for (const s of ['step-pill-1', 'step-pill-2', 'step-pill-3', 'step-pill-4', 'step-pill-5', 'step-pill-6']) {
+      chRt.pointerDown(s);
+      chRt.pointerUp();
+      chRt.tick(2);
+      for (const [, node] of chRt.mockNodes) {
+        const tc = String(node.textContent || '');
+        if (tc.includes('NaN') || tc.includes('undefined')) badNodes++;
+      }
+    }
+    assert(
+      milkRatio.includes('35 : 43 : 22 = 100 g') &&
+        darkRatio.includes('70 : 30 : 0 = 100 g') &&
+        batchGrade === 'BATCH SCORE: 100 / 100' &&
+        glossOp === '0.92' &&
+        bloomOp === '0' &&
+        badNodes === 0,
+      `Stage 6 computes exact 100g Maths ratios, renders glossy Form V bar, earns 100/100 Batch Passport & 0 NaN ("${milkRatio}", "${darkRatio}", "${batchGrade}")`
+    );
+  }
 }
 
 runAsyncSuites()

@@ -237,6 +237,7 @@
       :subtitleTemplate "Lumina Player Live Demo · Hosting St Joseph's Educational Sample Set ({totalPlayable} Interactive Cartridges)"
       :title "Try a live cartridge from the sample educational set—or switch on the 60 FPS BSL avatar"
       :featuredIds [
+        "chocolate-lifecycle"
         "electronic-project-lab"
         "europe-map"
         "bsl-fingerspelling"
