@@ -18,8 +18,14 @@ import {
 } from '../../src/surfaces/site/services/portalWebMcpBridge';
 import {
   computeAstVsJsonCompression,
+  computeContentionDeltas,
   formatEppReportMarkdown,
+  normalizePhaseStats,
+  runEppContentionSuite,
+  validateEppTelemetryDossier,
+  type EppBenchTransport,
   type EppTelemetryDossier,
+  type ProfilerCaptureStats,
 } from '../../src/engine/eppContentionBench';
 import { createHeadlessEngine, loadAstPlayerRuntimeIntoSandbox } from './harness';
 import { compileAstTextToBytecode, decompileBytecodeToScene } from '../../src/utils/astBytecode';
@@ -140,7 +146,8 @@ export async function runAiWebMcpInvariants(): Promise<number> {
     assert(comp.astbBytes < comp.jsonBytes, `.astb (${comp.astbBytes}B) must be smaller than verbose JSON (${comp.jsonBytes}B)`);
     assert(comp.astVsJsonTokenSavingsPct > 40, `.ast must save > 40% tokens vs verbose JSON (${comp.astVsJsonTokenSavingsPct}%)`);
 
-    // 18d. Markdown + JSON EPP Dossier Formatter
+    // 18d. Markdown + JSON EPP Dossier Formatter (canonical schema & auditable deltas)
+    const sampleDeltas = computeContentionDeltas(profStats, profStats, profStats);
     const sampleDossier: EppTelemetryDossier = {
       dossierVersion: '1.0.0',
       generatedAtIso: '2026-11-14T00:00:00.000Z',
@@ -167,26 +174,308 @@ export async function runAiWebMcpInvariants(): Promise<number> {
       },
       contentionPhases: {
         phaseABaseline: { durationMs: 3000, stats: profStats, activeMetrics: { activeScopes: 1, activeLedgers: 1, physicsBodies: 4, physicsSprings: 0, substeps: 4, emitterParticles: 24 }, workloadLabel: 'Baseline' },
-        phaseBConcurrent: { durationMs: 1400, stats: profStats, activeMetrics: { activeScopes: 1, activeLedgers: 1, physicsBodies: 4, physicsSprings: 0, substeps: 4, emitterParticles: 24 }, workloadLabel: 'Concurrent' },
+        phaseBConcurrent: {
+          durationMs: 1400,
+          stats: profStats,
+          activeMetrics: { activeScopes: 1, activeLedgers: 1, physicsBodies: 4, physicsSprings: 0, substeps: 4, emitterParticles: 24 },
+          workloadLabel: 'Concurrent',
+          rafOverlap: {
+            turnWallClockStartMs: 10,
+            turnWallClockEndMs: 1120,
+            turnWallClockMs: 1110,
+            activeTurnWallClockMs: 210,
+            phaseWallClockMs: 1400,
+            rafFrameCountDuringTurns: 66,
+            rafFrameCountDuringActiveTurns: 12,
+            overlapRatio: 0.79,
+            overlapObserved: true,
+          },
+        },
         phaseCRecovery: { durationMs: 2000, stats: profStats, activeMetrics: { activeScopes: 1, activeLedgers: 1, physicsBodies: 4, physicsSprings: 0, substeps: 4, emitterParticles: 24 }, workloadLabel: 'Recovery' },
-        deltas: { phaseBMeanMsDelta: 0.1, phaseBP95MsDelta: 0.2, phaseBP99MsDelta: 0.3, phaseBMaxMsDelta: 0.5, phaseBOverBudgetFrameDelta: 0, phaseCMeanMsDelta: 0.0, phaseCP95MsDelta: 0.0 },
+        deltas: sampleDeltas,
       },
       contextQuotaTrace: {
         inputQuota: 6144,
         finalInputUsage: 420,
         totalQuotaOverflows: 0,
         meanTtftMs: 42.5,
-        turns: [{ turn: 1, promptRole: 'ast-synthesis', promptBytes: 240, outputBytes: 512, ttftMs: 42.5, durationMs: 180.0, inputUsage: 420, inputQuota: 6144, quotaoverflowCount: 0, validOutput: true }],
+        turns: [{ turn: 1, promptRole: 'ast-synthesis', promptBytes: 240, outputBytes: 512, ttftMs: 42.5, durationMs: 180.0, inputUsage: 420, inputQuota: 6144, quotaOverflowCount: 0, validOutput: true }],
       },
       compressionComparison: comp,
       webmcpBenchmark: mcpBench,
     };
+    const sampleValidation = validateEppTelemetryDossier(sampleDossier);
+    assert.strictEqual(sampleValidation.ok, true, `Sample dossier must pass validation: ${sampleValidation.errors.join('; ')}`);
     const mdReport = formatEppReportMarkdown(sampleDossier);
     assert(mdReport.includes('Chrome Built-in AI & WebMCP Field Telemetry Dossier'), 'Markdown dossier header present');
     assert(mdReport.includes('Token & Byte Compression'), 'Markdown dossier compression section present');
     assert(mdReport.includes(`${mcpBench.domPayloadReductionPct}% smaller payload`), 'Markdown dossier includes WebMCP reduction');
+    assert(mdReport.includes('quotaOverflowCount'), 'Markdown dossier must use canonical quotaOverflowCount header');
+    assert(mdReport.includes('Max Active (ms)'), 'Markdown dossier must separate Max Active from Max Raw');
 
-    console.log(`[✅ PASS] Sim 18: Zero-GC profiler, WebMCP clamping (${mcpBench.domPayloadReductionPct}% DOM reduction), AST/JSON/ASTB compression (${comp.astVsJsonTokenSavingsPct}% token savings), & EPP dossier verified.`);
+    // 18e. EPP Exporter & Contention Harness Hardening for gpu-wave-particle-lab
+    // (1) Zero-sample capture must emit null metrics (never fabricate 60 FPS)
+    profiler.startCapture();
+    const zeroStats: ProfilerCaptureStats = profiler.stopCapture(16.67);
+    assert.strictEqual(zeroStats.sampleCount, 0, 'Empty capture must report sampleCount === 0');
+    assert.strictEqual(zeroStats.estimatedFps, null, 'sampleCount === 0 must emit estimatedFps === null (never 60)');
+    assert.strictEqual(zeroStats.meanMs, null, 'sampleCount === 0 must emit meanMs === null');
+    assert.strictEqual(zeroStats.p95Ms, null, 'sampleCount === 0 must emit p95Ms === null');
+    assert.strictEqual(zeroStats.p99Ms, null, 'sampleCount === 0 must emit p99Ms === null');
+    assert.strictEqual(zeroStats.maxMs, null, 'sampleCount === 0 must emit maxMs === null');
+    assert.strictEqual(zeroStats.maxActiveFrameMs, null, 'sampleCount === 0 must emit maxActiveFrameMs === null');
+
+    // (2) Tab visibility / background throttling separation (hiddenFrameCount, visibilityTransitions, maxActiveFrameMs vs raw maxMs)
+    const visListeners: Array<() => void> = [];
+    const mockVisDoc = {
+      hidden: false,
+      addEventListener: (evt: string, fn: () => void) => {
+        if (evt === 'visibilitychange') visListeners.push(fn);
+      },
+      removeEventListener: (evt: string, fn: () => void) => {
+        const idx = visListeners.indexOf(fn);
+        if (idx >= 0) visListeners.splice(idx, 1);
+      },
+    };
+    const visSb: any = {
+      console, Math, Number, String, Boolean, Array, Object, Map, Set, WeakSet,
+      ArrayBuffer, DataView, Float32Array, Float64Array, Int32Array, Uint8Array,
+      TextDecoder, TextEncoder, RegExp, Error, JSON,
+      URLSearchParams, parseFloat, parseInt, isNaN, isFinite,
+      setTimeout, clearTimeout, performance: { now: () => Date.now() },
+      document: mockVisDoc,
+    };
+    visSb.globalThis = visSb;
+    visSb.self = visSb;
+    loadAstPlayerRuntimeIntoSandbox(visSb);
+
+    const visProfiler = new visSb.ASTProfiler({ silent: true });
+    visProfiler.startCapture();
+    let visTs = 1000;
+    for (let i = 0; i < 6; i++) {
+      visProfiler.onFrame(visTs);
+      visProfiler.onCompute(0.15);
+      visTs += 16.5;
+    }
+    // Simulate backgrounding the tab for 2.5 seconds and resuming
+    mockVisDoc.hidden = true;
+    for (const fn of visListeners) fn();
+    visTs += 1200;
+    visProfiler.onFrame(visTs);
+    visProfiler.onCompute(0.12);
+    mockVisDoc.hidden = false;
+    for (const fn of visListeners) fn();
+    visTs += 1350; // immediate post-resume frame reflects suspension gap
+    visProfiler.onFrame(visTs);
+    visProfiler.onCompute(0.14);
+    for (let i = 0; i < 5; i++) {
+      visTs += 16.6;
+      visProfiler.onFrame(visTs);
+      visProfiler.onCompute(0.13);
+    }
+    const visStats: ProfilerCaptureStats = visProfiler.stopCapture(16.67);
+    assert.strictEqual(visListeners.length, 0, 'stopCapture must detach visibilitychange listener cleanly');
+    assert.strictEqual(visStats.visibilityTransitions, 2, `Expected 2 visibility transitions (hide + resume), got ${visStats.visibilityTransitions}`);
+    assert((visStats.hiddenFrameCount ?? 0) >= 2, `Expected >= 2 hidden/resume tagged frames, got ${visStats.hiddenFrameCount}`);
+    assert((visStats.maxMs ?? 0) >= 1300, `Raw maxMs must preserve the 1350ms suspension gap (got ${visStats.maxMs})`);
+    assert(
+      visStats.maxActiveFrameMs !== null && visStats.maxActiveFrameMs !== undefined && visStats.maxActiveFrameMs < 20,
+      `maxActiveFrameMs must exclude backgrounded intervals (< 20ms), got ${visStats.maxActiveFrameMs}`
+    );
+
+    // (3) Live gpu-wave-particle-lab contention suite with 0-sample Phase C & real WebMCP clampingTrace
+    const engWave = new sb.ASTVectorPlayerEngine({ container: null, autoplay: false, voiceEnabled: false });
+    const waveAst = fs.readFileSync(path.join(process.cwd(), 'static', 'cartridges', 'gpu-wave-particle-lab.ast'), 'utf8');
+    const waveSvg = fs.readFileSync(path.join(process.cwd(), 'static', 'cartridges', 'gpu-wave-particle-lab.svg'), 'utf8');
+    await engWave.loadSceneData(engWave.parseAst(waveAst), false);
+    engWave.isPlaying = true;
+    engWave.applyBindings(0.25, 1 / 60, true);
+
+    const waveMcpTransport: PlayerMcpTransport = {
+      readState: async (includeSvgBytes = true) => ({
+        ...engWave.getEngineStateSummary(false),
+        svgDomBytes: includeSvgBytes ? Buffer.byteLength(waveSvg, 'utf8') : 0,
+      }),
+      setVar: async (name, value) => {
+        const meta = engWave.scene?.vars?.[name];
+        const clamped = clampVarValue(value, meta);
+        engWave.setMemoryVar(name, clamped.value, true);
+        return { name, value: clamped.value, clamped: clamped.clamped, state: engWave.getEngineStateSummary(false) };
+      },
+      execActionTuple: async (tuple) => ({
+        ok: true,
+        executedActions: tuple.includes(':say') ? ['say'] : ['seek'],
+        state: engWave.getEngineStateSummary(false),
+      }),
+    };
+
+    let capturePhaseIdx = 0;
+    const waveBaseStats = normalizePhaseStats({
+      sampleCount: 60,
+      meanMs: 16.5,
+      p95Ms: 17.2,
+      p99Ms: 18.0,
+      maxMs: 18.4,
+      maxActiveFrameMs: 18.4,
+      hiddenFrameCount: 0,
+      visibilityTransitions: 0,
+      framesOver16_67ms: 2,
+      overBudgetPct: 3.33,
+      vsyncBudgetMs: 16.67,
+      rawVsyncOverruns: 2,
+      rawVsyncOverrunPct: 3.33,
+      severeFrameDrops: 0,
+      severeFrameDropPct: 0,
+      estimatedFps: 60.6,
+      meanComputeMs: 0.18,
+      p95ComputeMs: 0.31,
+    }, 16.67);
+
+    const waveConcurrentStats = normalizePhaseStats({
+      sampleCount: 72,
+      meanMs: 18.1,
+      p95Ms: 21.4,
+      p99Ms: 24.8,
+      maxMs: 1420.0,
+      maxActiveFrameMs: 24.8,
+      hiddenFrameCount: 1,
+      visibilityTransitions: 2,
+      framesOver16_67ms: 9,
+      overBudgetPct: 12.5,
+      vsyncBudgetMs: 16.67,
+      rawVsyncOverruns: 9,
+      rawVsyncOverrunPct: 12.5,
+      severeFrameDrops: 4,
+      severeFrameDropPct: 5.56,
+      estimatedFps: 55.2,
+      meanComputeMs: 0.24,
+      p95ComputeMs: 0.42,
+    }, 16.67);
+
+    const waveBenchTransport: EppBenchTransport = {
+      startProfCapture: async () => {},
+      stopProfCapture: async () => {
+        capturePhaseIdx++;
+        const stats =
+          capturePhaseIdx === 1
+            ? waveBaseStats
+            : capturePhaseIdx === 2
+            ? waveConcurrentStats
+            : zeroStats; // Phase C simulates 0 samples (e.g., paused/hidden recovery)
+        return {
+          stats,
+          memory: { wasmPoolBytes: 458752, wasmPages: 7, usedJsHeapBytes: 12_000_000, totalJsHeapBytes: 24_000_000 },
+          activeMetrics: { activeScopes: 0, activeLedgers: 0, physicsBodies: 0, physicsSprings: 0, substeps: 1, emitterParticles: 8000 },
+        };
+      },
+      mcpTransport: waveMcpTransport,
+    };
+
+    const prevRaf = (globalThis as any).requestAnimationFrame;
+    const prevCancelRaf = (globalThis as any).cancelAnimationFrame;
+    const rafTimers = new Map<number, ReturnType<typeof setTimeout>>();
+    let mockRafSeq = 1;
+    try {
+      (globalThis as any).requestAnimationFrame = (cb: (ts: number) => void) => {
+        const id = mockRafSeq++;
+        const t = setTimeout(() => {
+          rafTimers.delete(id);
+          cb(performance.now());
+        }, 12);
+        rafTimers.set(id, t);
+        return id;
+      };
+      (globalThis as any).cancelAnimationFrame = (id: number) => {
+        const t = rafTimers.get(id);
+        if (t) {
+          clearTimeout(t);
+          rafTimers.delete(id);
+        }
+      };
+
+      const waveDossier = await runEppContentionSuite({
+        transport: waveBenchTransport,
+        sceneId: 'gpu-wave-particle-lab',
+        phaseADurationMs: 30,
+        phaseCDurationMs: 25,
+      });
+
+      assert.strictEqual(waveDossier.sceneId, 'gpu-wave-particle-lab');
+      assert(waveDossier.contextQuotaTrace.turns.length >= 1, 'Phase B must record turns');
+      for (const turn of waveDossier.contextQuotaTrace.turns) {
+        assert.strictEqual(typeof turn.quotaOverflowCount, 'number', 'Turn must emit canonical quotaOverflowCount');
+        assert.strictEqual('quotaoverflowCount' in turn, false, 'Turn must not emit deprecated quotaoverflowCount key');
+      }
+      assert.strictEqual(waveDossier.contentionPhases.phaseCRecovery.stats.sampleCount, 0);
+      assert.strictEqual(waveDossier.contentionPhases.phaseCRecovery.stats.estimatedFps, null, '0-sample Phase C must emit null FPS');
+      assert.strictEqual(waveDossier.contentionPhases.deltas.phaseCMeanMsDelta, null, '0-sample Phase C must emit null phaseCMeanMsDelta');
+      assert.strictEqual(waveDossier.contentionPhases.deltas.phaseCP95MsDelta, null, '0-sample Phase C must emit null phaseCP95MsDelta');
+      assert.deepStrictEqual(
+        waveDossier.contentionPhases.deltas,
+        computeContentionDeltas(
+          waveDossier.contentionPhases.phaseABaseline.stats,
+          waveDossier.contentionPhases.phaseBConcurrent.stats,
+          waveDossier.contentionPhases.phaseCRecovery.stats
+        ),
+        'Every exported delta must match computeContentionDeltas(phaseA, phaseB, phaseC) exactly'
+      );
+      assert.strictEqual(waveDossier.contentionPhases.deltas.phaseBMeanMsDelta, 1.6, 'Δmean(B-A) must equal 18.1 - 16.5 = 1.6');
+      assert.strictEqual(waveDossier.contentionPhases.deltas.phaseBMaxActiveFrameMsDelta, 6.4, 'ΔmaxActive(B-A) must equal 24.8 - 18.4 = 6.4');
+      assert(waveDossier.contentionPhases.phaseBConcurrent.rafOverlap, 'Phase B must record turn wall-clock vs rAF overlap');
+      assert(waveDossier.contentionPhases.phaseBConcurrent.rafOverlap!.turnWallClockMs > 0, 'Phase B turnWallClockMs must be > 0');
+      assert.strictEqual(waveDossier.contentionPhases.phaseBConcurrent.rafOverlap!.overlapObserved, true, 'Phase B must observe rAF overlap during turns');
+      assert.strictEqual(waveDossier.webmcpBenchmark.clampingVerified, true, 'gpu-wave-particle-lab must verify numeric [min, max] clamping');
+      assert(
+        waveDossier.webmcpBenchmark.clampingTrace &&
+          typeof waveDossier.webmcpBenchmark.clampingTrace.bounds.min === 'number' &&
+          typeof waveDossier.webmcpBenchmark.clampingTrace.bounds.max === 'number',
+        'gpu-wave-particle-lab clampingTrace must record numeric [min, max] bounds'
+      );
+      assert.strictEqual(waveDossier.validation?.ok, true, `gpu-wave-particle-lab dossier validation failed: ${waveDossier.validation?.errors.join('; ')}`);
+      const waveMd = formatEppReportMarkdown(waveDossier);
+      assert(waveMd.includes('no-samples'), 'Markdown report must label 0-sample Phase C as no-samples');
+      assert(waveMd.includes('N/A (no-samples)'), 'Markdown report must label 0-sample Phase C deltas as N/A (no-samples)');
+
+      // (4) Negative validation assertions: fabricated 60 FPS on 0 samples, missing clampingTrace bounds, missing Phase B rAF overlap, tampered deltas
+      const badFabricatedFps: EppTelemetryDossier = JSON.parse(JSON.stringify(waveDossier));
+      badFabricatedFps.contentionPhases.phaseCRecovery.stats.estimatedFps = 60.0;
+      const v1 = validateEppTelemetryDossier(badFabricatedFps);
+      assert.strictEqual(v1.ok, false, 'Validator must fail when sampleCount === 0 is paired with non-null FPS');
+      assert(v1.errors.some((e) => e.includes('estimatedFps')), 'Validator error must call out non-null estimatedFps on 0 samples');
+
+      const badMissingClamp: EppTelemetryDossier = JSON.parse(JSON.stringify(waveDossier));
+      badMissingClamp.webmcpBenchmark.clampingTrace = null;
+      const v2 = validateEppTelemetryDossier(badMissingClamp);
+      assert.strictEqual(v2.ok, false, 'Validator must fail when clampingTrace is missing');
+
+      const warnUnboundedClamp: EppTelemetryDossier = JSON.parse(JSON.stringify(waveDossier));
+      warnUnboundedClamp.webmcpBenchmark.clampingTrace = {
+        varName: 'simClock',
+        bounds: { min: null, max: null },
+        unclampedInput: 0,
+        clampedOutput: 0,
+        restoredValue: 0,
+      };
+      const v2b = validateEppTelemetryDossier(warnUnboundedClamp);
+      assert(v2b.warnings.some((w) => w.includes('missing numeric [min, max] bounds')), 'Validator must warn when clampingTrace lacks numeric bounds checks');
+
+      const badMissingOverlap: EppTelemetryDossier = JSON.parse(JSON.stringify(waveDossier));
+      delete badMissingOverlap.contentionPhases.phaseBConcurrent.rafOverlap;
+      const v3 = validateEppTelemetryDossier(badMissingOverlap);
+      assert.strictEqual(v3.ok, false, 'Validator must fail when phaseBConcurrent omits turn wall-clock vs rAF overlap');
+
+      const badTamperedDelta: EppTelemetryDossier = JSON.parse(JSON.stringify(waveDossier));
+      badTamperedDelta.contentionPhases.deltas.phaseBMeanMsDelta = 99.99;
+      const v4 = validateEppTelemetryDossier(badTamperedDelta);
+      assert.strictEqual(v4.ok, false, 'Validator must fail when exported deltas diverge from serialized phase stats');
+    } finally {
+      for (const t of rafTimers.values()) clearTimeout(t);
+      rafTimers.clear();
+      (globalThis as any).requestAnimationFrame = prevRaf;
+      (globalThis as any).cancelAnimationFrame = prevCancelRaf;
+    }
+
+    console.log(`[✅ PASS] Sim 18: Zero-GC profiler, visibility-throttling separation, gpu-wave-particle-lab EPP exporter & validation, WebMCP clamping (${mcpBench.domPayloadReductionPct}% DOM reduction), & AST/JSON/ASTB compression (${comp.astVsJsonTokenSavingsPct}% token savings) verified.`);
     passedTests++;
   }
 

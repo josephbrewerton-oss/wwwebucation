@@ -40,7 +40,7 @@ function wrapSafeguardedSaver(saveCartridge: SaveCartridgeCallback): SaveCartrid
   };
 }
 
-export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.p8,.p8.png,.png,.epub,.imscc,.ssd,.dsd,.bas,.bbc,.rom,.json,.mp4,.m4v,.mov,.webm,.mp3,.wav,.ogg,.m4a';
+export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.p8,.p8.png,.png,.epub,.imscc,.zip,.ssd,.dsd,.bas,.bbc,.rom,.json,.mp4,.m4v,.mov,.webm,.mp3,.wav,.ogg,.m4a';
 
 /** Maximum single-file import size (25 MB) to protect low-RAM classroom Chromebooks/tablets */
 export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
@@ -619,13 +619,30 @@ export async function importSingleCartridgeFileDetailed(
     };
   }
 
-  // 2b-ii-a. IMS Common Cartridge (.imscc -> Native Pure-SVG + Zero-JS AST Course with QTI & Airgap Stubs)
-  if (fileName.endsWith('.imscc') && isZipMagic) {
-    const [buf, imsccMod] = await Promise.all([
+  // 2b-ii-a. IMS Common Cartridge (.imscc or .zip containing imsmanifest.xml -> Native Pure-SVG + Zero-JS AST Course)
+  if ((fileName.endsWith('.imscc') || fileName.endsWith('.zip')) && isZipMagic) {
+    const [buf, imsccMod, zipProbeMod] = await Promise.all([
       file.arrayBuffer(),
       import('../../../utils/imscc/imsccAstBuilder'),
+      fileName.endsWith('.zip') ? import('../../../utils/imscc/imsccXmlZip') : Promise.resolve(null),
     ]);
-    const stem = file.name.replace(/\.imscc$/i, '');
+    let isImsccArchive = fileName.endsWith('.imscc');
+    if (!isImsccArchive && zipProbeMod) {
+      try {
+        const dir = zipProbeMod.parseImsccZipDirectory(buf);
+        isImsccArchive =
+          dir.lowerIndex.has('imsmanifest.xml') ||
+          Array.from(dir.lowerIndex.keys()).some((k) => k.endsWith('/imsmanifest.xml'));
+      } catch {
+        isImsccArchive = false;
+      }
+      if (!isImsccArchive) {
+        throw new Error(
+          `ZIP archive "${file.name}" does not contain an IMS Common Cartridge imsmanifest.xml.`
+        );
+      }
+    }
+    const stem = file.name.replace(/\.(?:imscc|zip)$/i, '');
     const cleanId = sanitizeId(stem, 'imscc');
     const built = await imsccMod.buildImsccCartridgeFromArchive(buf, { fileName: file.name }, cleanId);
     const s = built.report.stats;

@@ -76,6 +76,8 @@ export interface ImsccResource {
   rawHref?: string;
   /** Base path of the manifest declaring this resource ("" for root manifest) */
   xmlBase: string;
+  /** Optional IMS/Canvas intendeduse attribute (e.g. "syllabus") */
+  intendedUse?: string;
   files: ImsccResourceFile[];
   dependencies: ImsccDependency[];
 }
@@ -84,6 +86,8 @@ export interface ImsccOrgItem {
   identifier: string;
   manifestId: string;
   title: string;
+  /** True when the <item> authored an explicit <title> child (false for untitled wrappers like Canvas LearningModules) */
+  hasExplicitTitle?: boolean;
   identifierRef?: string;
   isVisible: boolean;
   parameters?: string;

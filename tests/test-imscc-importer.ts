@@ -511,6 +511,211 @@ async function main() {
     assert.equal(savedId, 'solar-101');
   });
 
+  // 8. Canvas LMS real-world export quirks (Folder#1, !@#$%^&*().txt, binary webcontent, $IMS-CC-FILEBASE$,
+  //    equation_image, HTML-in-QTI, empty quiz + assessment_meta.xml, module_meta ContextExternalTool,
+  //    LearningModules root wrapper, LOM rights deduplication, and .zip IMSCC detection)
+  await test('Handles Canvas IMSCC special-char paths, binary resources, tokens, QTI shells, module_meta & .zip import', async () => {
+    const TINY_JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0xff, 0xd9]);
+    const TINY_PDF = new TextEncoder().encode('%PDF-1.4\n%binary\n%%EOF\n');
+
+    const canvasManifest = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="canvas-test-1" xmlns="http://www.imsglobal.org/xsd/imsccv1p1/imscp_v1p1" xmlns:lomimscc="http://ltsc.ieee.org/xsd/imsccv1p1/LOM/manifest">
+  <metadata>
+    <schema>IMS Common Cartridge</schema>
+    <schemaversion>1.1.0</schemaversion>
+    <lomimscc:lom>
+      <lomimscc:general><lomimscc:title><lomimscc:string>Canvas Template Course</lomimscc:string></lomimscc:title></lomimscc:general>
+      <lomimscc:rights>
+        <lomimscc:copyrightAndOtherRestrictions><lomimscc:value>yes</lomimscc:value></lomimscc:copyrightAndOtherRestrictions>
+        <lomimscc:description><lomimscc:string>Private (Copyrighted) - http://en.wikipedia.org/wiki/Copyright</lomimscc:string></lomimscc:description>
+      </lomimscc:rights>
+    </lomimscc:lom>
+  </metadata>
+  <organizations>
+    <organization identifier="org_1" structure="rooted-hierarchy">
+      <item identifier="LearningModules">
+        <item identifier="mod_1">
+          <title>Module 1</title>
+          <item identifier="it_assign" identifierref="res_assign"><title>Assignment 1</title></item>
+          <item identifier="it_txt" identifierref="res_txt"><title>!@#$%^&amp;*().txt</title></item>
+          <item identifier="it_pdf" identifierref="res_pdf"><title>test.pdf</title></item>
+          <item identifier="it_jpg" identifierref="res_jpg"><title>2-7671.jpg</title></item>
+          <item identifier="it_lti_mm" identifierref="res_lti_from_meta"><title>User Validation</title></item>
+          <item identifier="it_quiz_html" identifierref="res_quiz_html"><title>Graded Survey</title></item>
+          <item identifier="it_quiz_empty" identifierref="res_quiz_empty"><title>Quiz 1</title></item>
+          <item identifier="it_quiz_sup" identifierref="res_quiz_sup"><title>Supplemental Quiz</title></item>
+          <item identifier="it_empty_pg" identifierref="res_empty_pg"><title>Empty Page</title></item>
+        </item>
+      </item>
+    </organization>
+  </organizations>
+  <resources>
+    <resource identifier="res_canvas_meta" type="associatedcontent/imscc_xmlv1p1/learning-application-resource" href="course_settings/canvas_export.txt">
+      <file href="course_settings/canvas_export.txt"/>
+      <file href="course_settings/module_meta.xml"/>
+    </resource>
+    <resource identifier="res_assign" type="associatedcontent/imscc_xmlv1p1/learning-application-resource" href="assign1/assignment-1.html">
+      <file href="assign1/assignment-1.html"/>
+    </resource>
+    <resource identifier="res_txt" type="webcontent" href="web_resources/Folder#1/!@#$%^&amp;*().txt">
+      <file href="web_resources/Folder#1/!@#$%^&amp;*().txt"/>
+    </resource>
+    <resource identifier="res_pdf" type="webcontent" href="web_resources/Folder#1/Folder 2/test.pdf">
+      <file href="web_resources/Folder#1/Folder 2/test.pdf"/>
+    </resource>
+    <resource identifier="res_jpg" type="webcontent" href="web_resources/[special characters]/2-7671.jpg">
+      <file href="web_resources/[special characters]/2-7671.jpg"/>
+    </resource>
+    <resource identifier="res_linked_img" type="webcontent" href="web_resources/Folder#1/folder 1/images.jpg">
+      <file href="web_resources/Folder#1/folder 1/images.jpg"/>
+    </resource>
+    <resource identifier="res_bank" type="associatedcontent/imscc_xmlv1p1/learning-application-resource" href="non_cc_assessments/bank1.xml.qti">
+      <file href="non_cc_assessments/bank1.xml.qti"/>
+    </resource>
+    <resource identifier="res_quiz_html" type="imsqti_xmlv1p2/imscc_xmlv1p1/assessment">
+      <file href="q_html/assessment_qti.xml"/>
+    </resource>
+    <resource identifier="res_quiz_empty" type="imsqti_xmlv1p2/imscc_xmlv1p1/assessment">
+      <file href="q_empty/assessment_qti.xml"/>
+      <dependency identifierref="res_quiz_empty_meta"/>
+    </resource>
+    <resource identifier="res_quiz_empty_meta" type="associatedcontent/imscc_xmlv1p1/learning-application-resource" href="q_empty/assessment_meta.xml">
+      <file href="q_empty/assessment_meta.xml"/>
+    </resource>
+    <resource identifier="res_quiz_sup" type="imsqti_xmlv1p2/imscc_xmlv1p1/assessment">
+      <file href="q_sup/assessment_qti.xml"/>
+      <dependency identifierref="res_quiz_sup_meta"/>
+    </resource>
+    <resource identifier="res_quiz_sup_meta" type="associatedcontent/imscc_xmlv1p1/learning-application-resource" href="q_sup/assessment_meta.xml">
+      <file href="q_sup/assessment_meta.xml"/>
+      <file href="non_cc_assessments/q_sup.xml.qti"/>
+    </resource>
+    <resource identifier="res_empty_pg" type="webcontent" href="wiki_content/empty-page.html">
+      <file href="wiki_content/empty-page.html"/>
+    </resource>
+  </resources>
+</manifest>`;
+
+    const assignHtml = `<html><body>
+      <p><a class="instructure_image_thumbnail" href="%24IMS-CC-FILEBASE%24/Folder%231/folder%201/images.jpg?canvas_download=1">images.jpg</a></p>
+      <p><a href="%24WIKI_REFERENCE%24/pages/empty-page">Empty Page</a></p>
+      <p><a href="%24CANVAS_OBJECT_REFERENCE%24/assignments/res_assign">Self Ref</a></p>
+      <p><img class="equation_image" src="http://localhost:3000/equation_images/x" alt="\\int_1^\\infty x^2 dx" data-mathml="&lt;math/&gt;"></p>
+    </body></html>`;
+
+    const moduleMetaXml = `<?xml version="1.0" encoding="UTF-8"?>
+<modules><module identifier="mod_1"><items>
+  <item identifier="res_lti_from_meta">
+    <content_type>ContextExternalTool</content_type>
+    <title>User Validation</title>
+    <identifierref>res_lti_from_meta</identifierref>
+    <url>http://0.0.0.0:3001/validate</url>
+  </item>
+</items></module></modules>`;
+
+    const quizHtmlXml = `<?xml version="1.0"?>
+<questestinterop><assessment ident="q_html" title="Graded Survey"><section ident="root">
+  <item ident="q_item_1" title="Question">
+    <itemmetadata><qtimetadata><qtimetadatafield><fieldlabel>assessment_question_identifierref</fieldlabel><fieldentry>bank_q1</fieldentry></qtimetadatafield></qtimetadata></itemmetadata>
+    <presentation>
+      <material><mattext texttype="text/html">&lt;div&gt;Yo?&lt;/div&gt;</mattext></material>
+      <response_lid ident="r1" rcardinality="Single"><render_choice>
+        <response_label ident="1"><material><mattext texttype="text/plain">Si</mattext></material></response_label>
+        <response_label ident="2"><material><mattext texttype="text/plain">No</mattext></material></response_label>
+      </render_choice></response_lid>
+    </presentation>
+    <resprocessing><respcondition><conditionvar><varequal respident="r1">1</varequal></conditionvar><setvar action="Set">100</setvar></respcondition></resprocessing>
+  </item>
+</section></assessment></questestinterop>`;
+
+    const emptyQtiXml = `<?xml version="1.0"?><questestinterop><assessment ident="q_empty" title="Quiz 1"><section ident="root"></section></assessment></questestinterop>`;
+    const emptyMetaXml = `<?xml version="1.0"?><quiz identifier="q_empty"><title>Quiz 1</title><description>&lt;p&gt;Description stuff&lt;/p&gt;</description><quiz_type>assignment</quiz_type><points_possible>0.0</points_possible></quiz>`;
+    const bankQtiXml = `<?xml version="1.0"?><questestinterop><objectbank ident="bank1"><item ident="bank_q1"><presentation><material><mattext>Bank Q</mattext></material></presentation></item></objectbank></questestinterop>`;
+    const supQtiXml = `<?xml version="1.0"?><questestinterop><assessment ident="q_sup" title="Supplemental Quiz"><section ident="root">
+      <item ident="sup_1" title="Sup Q"><presentation>
+        <material><mattext texttype="text/html">&lt;p&gt;2 + 2 = ?&lt;/p&gt;</mattext></material>
+        <response_lid ident="r1" rcardinality="Single"><render_choice>
+          <response_label ident="a"><material><mattext>4</mattext></material></response_label>
+          <response_label ident="b"><material><mattext>5</mattext></material></response_label>
+        </render_choice></response_lid>
+      </presentation><resprocessing><respcondition><conditionvar><varequal respident="r1">a</varequal></conditionvar><setvar action="Set">100</setvar></respcondition></resprocessing></item>
+    </section></assessment></questestinterop>`;
+
+    const canvasZip = encodeImsccZipArchive([
+      { name: 'imsmanifest.xml', content: canvasManifest },
+      { name: 'course_settings/canvas_export.txt', content: 'Q: canvas export' },
+      { name: 'course_settings/module_meta.xml', content: moduleMetaXml },
+      { name: 'assign1/assignment-1.html', content: assignHtml },
+      { name: 'web_resources/Folder#1/!@#$%^&*().txt', content: 'crazy symbols filename' },
+      { name: 'web_resources/Folder#1/Folder 2/test.pdf', content: TINY_PDF },
+      { name: 'web_resources/[special characters]/2-7671.jpg', content: TINY_JPEG },
+      { name: 'web_resources/Folder#1/folder 1/images.jpg', content: TINY_JPEG },
+      { name: 'non_cc_assessments/bank1.xml.qti', content: bankQtiXml },
+      { name: 'q_html/assessment_qti.xml', content: quizHtmlXml },
+      { name: 'q_empty/assessment_qti.xml', content: emptyQtiXml },
+      { name: 'q_empty/assessment_meta.xml', content: emptyMetaXml },
+      { name: 'q_sup/assessment_qti.xml', content: emptyQtiXml },
+      { name: 'q_sup/assessment_meta.xml', content: emptyMetaXml },
+      { name: 'non_cc_assessments/q_sup.xml.qti', content: supQtiXml },
+      { name: 'wiki_content/empty-page.html', content: '<html><head><title>Empty</title></head><body></body></html>' },
+    ]);
+
+    const built = await buildImsccCartridgeFromArchive(canvasZip, { fileName: 'canvas-template.imscc' });
+    const s = built.report.stats;
+
+    // 1. Clean LOM rights extraction (no duplicate "yes")
+    assert.equal(built.report.license.detectedLicense, 'Private (Copyrighted) - http://en.wikipedia.org/wiki/Copyright');
+    assert.ok(!built.report.license.detectedLicense.startsWith('yes '));
+    assert.ok(!built.report.license.detectedLicense.endsWith('yes'));
+
+    // 2. LearningModules untitled wrapper unwrapped -> Module 1 at top level
+    assert.equal(built.course.modules.length, 1);
+    assert.equal(built.course.modules[0].title, 'Module 1');
+
+    // 3. Special-char paths + binary/raster/text resources lifted cleanly (zero raw HTML fallbacks, 2 rasters packaged, 0 broken refs)
+    assert.equal(s.rawHtmlFallbacks, 0);
+    assert.equal(s.brokenResourceRefs, 0);
+    assert.equal(s.ltiLaunchesStubbed, 1); // ContextExternalTool from module_meta.xml
+    assert.equal(s.rasterAssetsPackaged, 2); // 2-7671.jpg + images.jpg via %24IMS-CC-FILEBASE%24
+    assert.equal(s.missingRemoteAssets, 0); // equation_image lifted as Equation callout, not missing remote image
+    assert.equal(s.orphanResources, 0); // canvas_export.txt, images.jpg, and bank1.xml.qti all recognized as used/metadata
+
+    // 4. QTI HTML-in-mattext stripped cleanly + supplemental QTI lifted + empty quiz lifted from assessment_meta.xml
+    assert.equal(s.checkpointsLifted, 2);
+    assert.equal(s.checkpointsNeedingReview, 0);
+    assert.ok(built.astSource.includes(':prompt "Yo?"'), 'HTML wrapper <div> must be stripped from QTI mattext prompt');
+    assert.ok(built.astSource.includes(':prompt "2 + 2 = ?"'), 'Supplemental non_cc_assessments/*.xml.qti items must lift cleanly');
+    assert.ok(built.svgMarkup.includes('href="data:image/jpeg;base64,'), 'Packaged rasters must render inline in SVG frames');
+    assert.ok(built.svgMarkup.includes('crazy symbols filename'), 'Special-char .txt file must be read cleanly');
+
+    // 5. .zip archive containing imsmanifest.xml imports via cartridgeImporter, while non-IMSCC .zip fails cleanly
+    const zipFile = {
+      name: 'canvas-template.zip',
+      size: canvasZip.byteLength,
+      type: 'application/zip',
+      slice: (start = 0, end = canvasZip.byteLength) => ({
+        arrayBuffer: async () => canvasZip.slice(start, end).buffer,
+      }),
+      arrayBuffer: async () => canvasZip.slice().buffer,
+      text: async () => new TextDecoder().decode(canvasZip),
+    } as unknown as File;
+    const importedZip = await importCartridgeFilesWithSaver([zipFile], () => {});
+    assert.ok(importedZip && importedZip.detectedFormat === 'imscc');
+
+    const nonImsccZipBytes = encodeImsccZipArchive([{ name: 'notes.txt', content: 'not a course' }]);
+    const badZipFile = {
+      name: 'random.zip',
+      size: nonImsccZipBytes.byteLength,
+      type: 'application/zip',
+      slice: (start = 0, end = nonImsccZipBytes.byteLength) => ({
+        arrayBuffer: async () => nonImsccZipBytes.slice(start, end).buffer,
+      }),
+      arrayBuffer: async () => nonImsccZipBytes.slice().buffer,
+      text: async () => new TextDecoder().decode(nonImsccZipBytes),
+    } as unknown as File;
+    await assert.rejects(() => importCartridgeFilesWithSaver([badZipFile], () => {}), /does not contain an IMS Common Cartridge imsmanifest\.xml/);
+  });
+
   console.log(`\n🎉 All ${passed} IMS Common Cartridge (.imscc) Importer tests passed!\n`);
 }
 

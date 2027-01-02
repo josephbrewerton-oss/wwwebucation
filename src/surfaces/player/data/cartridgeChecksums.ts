@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2027-01-01T09:03:38.420Z",
+  "generatedAt": "2027-01-02T08:29:44.303Z",
   "totalCartridges": 99,
-  "masterChecksum": "cb50b4de68b6fa15320efa4abd30cffccbea19ce4662fc3fd19be88f378d2b45",
+  "masterChecksum": "82d823207ec6360b2fd8e869da24131eab333e68460f05a636d1be5c59db7fb2",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -1575,15 +1575,15 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "title": "Kinematics: Velocity & Distance-Time Vectors",
       "stage": "KS3 PHYSICS",
       "type": "Sim",
-      "astSha256": "3c788a3f230d7d30e825d0a9dc2516945a22d1d6100b7c3b68b914accd19335a",
-      "svgSha256": "528ed170640972ecec8ba459fb79c647cec9e0fa6d598c66663ff072109e1627",
-      "astbSha256": "e4b33fb49024a13081f8993aaa0c25e4a3f381815f0888c8eaaeead9ccaf994e",
-      "astbBytes": 3414,
-      "astBytes": 5263,
-      "svgBytes": 9241,
+      "astSha256": "4fd52615241ab9ca007c12cb2ec66bbaffdb8ee1fc3f783cdc7e3129254a36e6",
+      "svgSha256": "9c4194db9b47f1b33c40632c28b81e313f3a467831a8cee61ce46b19df0a5b12",
+      "astbSha256": "2dd334df9da8f82d597287988c79a464d85f832cfc774ebb6852c3e20903d1bf",
+      "astbBytes": 4223,
+      "astBytes": 6747,
+      "svgBytes": 10308,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "5ff04300dc76aedfe1afae35e8d78b1cb4b36b097a1e171c37294b5f8de8d4ee",
+      "seal": "bcd25dfd76cda98908f4b5a02ef1c4e178c3dcdac5871625997587ca2f575a0c",
       "certified": true
     },
     "water-cycle": {

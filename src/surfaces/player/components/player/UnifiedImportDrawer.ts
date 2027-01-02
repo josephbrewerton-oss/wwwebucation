@@ -50,7 +50,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   const subEl = document.createElement('div');
   subEl.style.cssText = 'font-size:0.76rem; color:#94a3b8; margin-top:2px;';
   subEl.textContent =
-    'One drop-box for Native Cartridges (.astb, .ast, .svg), EPUB Books (.epub), BBC Micro (.ssd, .dsd, .bas), PICO-8 (.p8.png), Videos (.mp4, .webm), Flash (.swf) & .json — 100% offline.';
+    'One drop-box for Native Cartridges (.astb, .ast, .svg), IMS Courses (.imscc), EPUB Books (.epub), BBC Micro (.ssd, .dsd, .bas), PICO-8 (.p8.png), Videos (.mp4, .webm), Flash (.swf) & .json — 100% offline.';
   titleWrap.append(titleEl, subEl);
 
   const controlsWrap = document.createElement('div');
@@ -154,12 +154,12 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
 
   const headline = document.createElement('div');
   headline.style.cssText = 'font-size:0.95rem; font-weight:800; color:#f8fafc; margin-bottom:6px;';
-  headline.textContent = 'Drop any subject pack, simulation, EPUB book, BBC Micro disc, video, PICO-8, or Flash file here';
+  headline.textContent = 'Drop any subject pack, IMSCC course, simulation, EPUB book, BBC Micro disc, video, PICO-8, or Flash file here';
 
   const hint = document.createElement('div');
   hint.style.cssText = 'font-size:0.78rem; color:#cbd5e1; max-width:640px; margin:0 auto 14px; line-height:1.45;';
   hint.textContent =
-    'Automatically verifies Subject Packs (.astbs), native cartridges (.astb / .ast / .svg), EPUB books (.epub -> native BSL/TTS books), BBC Micro (.ssd / .dsd / .bas), PICO-8 (.p8 / .p8.png), videos (.mp4 / .webm), Flash (.swf), and .json — 100% offline.';
+    'Automatically verifies Subject Packs (.astbs), IMS Common Cartridges (.imscc / .zip), native cartridges (.astb / .ast / .svg), EPUB books (.epub -> native BSL/TTS books), BBC Micro (.ssd / .dsd / .bas), PICO-8 (.p8 / .p8.png), videos (.mp4 / .webm), Flash (.swf), and .json — 100% offline.';
 
   const pickBtn = document.createElement('button');
   pickBtn.type = 'button';
@@ -170,7 +170,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   const formatsLine = document.createElement('div');
   formatsLine.style.cssText =
     'margin-top:12px; font-size:0.72rem; color:#94a3b8; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;';
-  formatsLine.textContent = '.astbs · .astb · .ast · .svg · .epub · .ssd · .dsd · .bas · .p8.png · .swf · .mp4 · .json';
+  formatsLine.textContent = '.astbs · .imscc · .astb · .ast · .svg · .epub · .ssd · .dsd · .bas · .p8.png · .swf · .mp4 · .json';
 
   dropZone.append(fileInput, headline, hint, pickBtn, formatsLine);
 

@@ -40,18 +40,55 @@ export const MAX_IMSCC_ZIP_ENTRIES = 2048;
 export const MAX_IMSCC_ENTRY_BYTES = 8 * 1024 * 1024;
 export const MAX_IMSCC_TOTAL_BYTES = 32 * 1024 * 1024;
 
+export interface NormalizePathOptions {
+  /** Strip URL ?query and #fragment suffixes BEFORE percent-decoding (default: true). */
+  stripUrlSuffix?: boolean;
+  /** Decode valid UTF-8 %XX percent-encoded runs without crashing on literal % characters (default: true). */
+  decodePercent?: boolean;
+}
+
+/**
+ * Safely decodes valid `%XX` UTF-8 percent-encoded runs while preserving literal
+ * `%` characters (such as `!@#$%^&*().txt`) that would throw in `decodeURIComponent`.
+ */
+export function safeDecodePercent(input: string): string {
+  if (!input.includes('%')) return input;
+  try {
+    return decodeURIComponent(input);
+  } catch {
+    return input.replace(/(?:%[0-9A-Fa-f]{2})+/g, (seq) => {
+      try {
+        return decodeURIComponent(seq);
+      } catch {
+        return seq;
+      }
+    });
+  }
+}
+
 /**
  * Normalizes an archive-internal path (handling Windows backslashes, URL-encoding,
  * `.` and `..` segments) and flags any attempt to escape above archive root.
+ *
+ * When `stripUrlSuffix` is true, `?query` and `#fragment` are stripped BEFORE
+ * percent-decoding so percent-encoded `#` (`%23`, e.g. `Folder%231`) is preserved
+ * as literal `#` in the resulting path while real URL queries/fragments are removed.
  */
-export function normalizeArchivePath(rawPath: string): { path: string; escapedRoot: boolean } {
-  let decoded = rawPath;
-  try {
-    decoded = decodeURIComponent(rawPath);
-  } catch {
-    decoded = rawPath;
+export function normalizeArchivePath(
+  rawPath: string,
+  opts: NormalizePathOptions = {}
+): { path: string; escapedRoot: boolean } {
+  const stripUrlSuffix = opts.stripUrlSuffix !== false;
+  const decodePercent = opts.decodePercent !== false;
+
+  let working = String(rawPath || '').trim();
+  if (stripUrlSuffix) {
+    working = working.split('#')[0].split('?')[0];
   }
-  const stripped = decoded.split('#')[0].split('?')[0].replace(/\\/g, '/').trim();
+  if (decodePercent) {
+    working = safeDecodePercent(working);
+  }
+  const stripped = working.replace(/\\/g, '/').trim();
   const isDrivePath = /^[a-zA-Z]:\//.test(stripped);
   const parts = stripped.replace(/^\/+/, '').split('/');
   const stack: string[] = [];
@@ -79,21 +116,23 @@ export function normalizeArchivePath(rawPath: string): { path: string; escapedRo
 export function resolveArchiveRelativePath(
   baseFilePath: string,
   relHref: string,
-  xmlBase = ''
+  xmlBase = '',
+  opts: NormalizePathOptions = {}
 ): { path: string; escapedRoot: boolean } {
   const cleanRel = relHref.replace(/\\/g, '/').trim();
   if (cleanRel.startsWith('/')) {
-    return normalizeArchivePath(cleanRel.slice(1));
+    return normalizeArchivePath(cleanRel.slice(1), opts);
   }
   const baseDirParts = baseFilePath.replace(/\\/g, '/').split('/');
   baseDirParts.pop(); // drop filename
   const xmlBaseClean = xmlBase ? xmlBase.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '') : '';
   const combined = [...baseDirParts, ...(xmlBaseClean ? [xmlBaseClean] : []), cleanRel].join('/');
-  return normalizeArchivePath(combined);
+  return normalizeArchivePath(combined, opts);
 }
 
 /**
  * Parses the ZIP Central Directory of an `.imscc` archive into a deterministic map.
+ * Literal ZIP entry names preserve `#`, `?`, `%`, and special characters verbatim.
  */
 export function parseImsccZipDirectory(input: ArrayBuffer | Uint8Array): ImsccZipArchive {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
@@ -110,7 +149,11 @@ export function parseImsccZipDirectory(input: ArrayBuffer | Uint8Array): ImsccZi
   const blockedTraversalEntries: string[] = [];
 
   for (const raw of rawRecords) {
-    const { path: cleanName, escapedRoot } = normalizeArchivePath(raw.rawName);
+    // ZIP entry names are literal archive paths: never strip # / ? or percent-decode them.
+    const { path: cleanName, escapedRoot } = normalizeArchivePath(raw.rawName, {
+      stripUrlSuffix: false,
+      decodePercent: false,
+    });
     if (escapedRoot || !cleanName) {
       blockedTraversalEntries.push(raw.rawName);
       continue;
@@ -131,13 +174,38 @@ export function parseImsccZipDirectory(input: ArrayBuffer | Uint8Array): ImsccZi
   return { bytes, entries, lowerIndex, blockedTraversalEntries };
 }
 
+/**
+ * Resolves an archive entry using deterministic priority:
+ *   1. Exact literal path (preserves `#`, `?`, `%` in filenames like `Folder#1/!@#$%^&*().txt`)
+ *   2. Percent-decoded literal path (without stripping `#` or `?`)
+ *   3. URL `?query`/`#fragment` stripped BEFORE percent-decoding (`Folder%231/file.jpg?canvas_download=1`)
+ *   4. URL suffix stripped without percent-decoding
+ * Every candidate enforces root-escape blocking.
+ */
+export function findImsccZipEntry(
+  archive: ImsccZipArchive,
+  targetPath: string
+): ImsccZipEntry | null {
+  const attempts: NormalizePathOptions[] = [
+    { stripUrlSuffix: false, decodePercent: false },
+    { stripUrlSuffix: false, decodePercent: true },
+    { stripUrlSuffix: true, decodePercent: true },
+    { stripUrlSuffix: true, decodePercent: false },
+  ];
+  for (const opts of attempts) {
+    const { path: clean, escapedRoot } = normalizeArchivePath(targetPath, opts);
+    if (escapedRoot || !clean) continue;
+    const hit = archive.entries.get(clean) || archive.lowerIndex.get(clean.toLowerCase());
+    if (hit) return hit;
+  }
+  return null;
+}
+
 export async function readImsccZipEntryBytes(
   archive: ImsccZipArchive,
   targetPath: string
 ): Promise<Uint8Array | null> {
-  const { path: clean, escapedRoot } = normalizeArchivePath(targetPath);
-  if (escapedRoot || !clean) return null;
-  const entry = archive.entries.get(clean) || archive.lowerIndex.get(clean.toLowerCase());
+  const entry = findImsccZipEntry(archive, targetPath);
   if (!entry) return null;
 
   return readZipEntryBytesFromRecord(archive.bytes, entry, MAX_IMSCC_ENTRY_BYTES, 'IMSCC');

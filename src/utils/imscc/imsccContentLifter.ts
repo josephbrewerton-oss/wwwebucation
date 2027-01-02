@@ -24,18 +24,22 @@ import type {
 } from './imsccTypes';
 import {
   type ImsccZipArchive,
+  type ImsccZipEntry,
   type XmlElementNode,
   classifyUrl,
   detectXxeDeclarations,
+  findImsccZipEntry,
   getAttr,
   getChildElements,
   getDescendantElements,
   getElementText,
   getFirstChildElement,
+  normalizeArchivePath,
   parseXmlTree,
   readImsccZipEntryBytes,
   readImsccZipEntryText,
   resolveArchiveRelativePath,
+  safeDecodePercent,
   sanitizeSvgMarkup,
 } from './imsccXmlZip';
 
@@ -46,6 +50,10 @@ export interface ContentLiftContext {
   maxInlineRasterBytes: number;
   bslAnnotator?: ImsccBslGlossAnnotator;
   nextNodeId: (prefix: string) => string;
+  /** Archive paths referenced from HTML/XML content (used to avoid false orphan warnings) */
+  referencedArchivePaths?: Set<string>;
+  /** QTI item identifiers referenced from assessments (e.g. Canvas question bank items) */
+  referencedQuestionIds?: Set<string>;
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {
@@ -65,9 +73,106 @@ export function inferMimeType(pathStr: string): string {
   if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
   if (lower.endsWith('.gif')) return 'image/gif';
   if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.bmp')) return 'image/bmp';
+  if (lower.endsWith('.avif')) return 'image/avif';
   if (lower.endsWith('.svg')) return 'image/svg+xml';
   if (lower.endsWith('.pdf')) return 'application/pdf';
+  if (lower.endsWith('.mp4') || lower.endsWith('.m4v')) return 'video/mp4';
+  if (lower.endsWith('.webm')) return 'video/webm';
+  if (lower.endsWith('.mp3')) return 'audio/mpeg';
+  if (lower.endsWith('.wav')) return 'audio/wav';
+  if (lower.endsWith('.ogg')) return 'audio/ogg';
+  if (lower.endsWith('.txt')) return 'text/plain';
   return 'application/octet-stream';
+}
+
+export function isRasterImagePath(pathStr: string): boolean {
+  return /\.(?:png|jpe?g|gif|webp|bmp|avif)$/i.test(pathStr);
+}
+
+/**
+ * Packages raw raster image bytes into `ctx.packagedAssets` (deduplicated by archive path)
+ * and returns the packaged asset record.
+ */
+export function packageRasterAsset(
+  archivePath: string,
+  imgBytes: Uint8Array,
+  ctx: ContentLiftContext
+): ImsccPackagedAsset {
+  const mimeType = inferMimeType(archivePath);
+  const existingKey = `asset:${archivePath.toLowerCase()}`;
+  let packaged = ctx.packagedAssets.get(existingKey);
+  if (!packaged) {
+    const assetId = ctx.nextNodeId('asset');
+    const deferredLargeAsset = imgBytes.byteLength > ctx.maxInlineRasterBytes;
+    packaged = {
+      assetId,
+      archivePath,
+      mimeType,
+      byteLength: imgBytes.byteLength,
+      base64Data: deferredLargeAsset ? undefined : uint8ToBase64(imgBytes),
+      deferredLargeAsset,
+    };
+    ctx.packagedAssets.set(existingKey, packaged);
+  }
+  return packaged;
+}
+
+/**
+ * Resolves Canvas/IMSCC placeholder tokens inside HTML `href`/`src` attributes:
+ *   - `$IMS-CC-FILEBASE$/...` (or `%24IMS-CC-FILEBASE%24/...`) -> `web_resources/...` / `files/...` / root
+ *   - `$WIKI_REFERENCE$/pages/<slug>` -> `wiki_content/<slug>.html`
+ *   - `$CANVAS_OBJECT_REFERENCE$/...` & `$CANVAS_COURSE_REFERENCE$/...` -> internal LMS cross-reference
+ */
+export function resolveCanvasTokenHref(
+  rawHref: string,
+  archive: ImsccZipArchive
+):
+  | { kind: 'filebase'; entry: ImsccZipEntry | null; logicalPath: string; escapedRoot: boolean }
+  | { kind: 'wiki'; entry: ImsccZipEntry | null; slug: string }
+  | { kind: 'canvas-ref'; token: string; rest: string }
+  | null {
+  // Strip ?query / #fragment BEFORE percent-decoding so %23 stays literal '#'
+  const withoutSuffix = String(rawHref || '').trim().split('#')[0].split('?')[0];
+  const decoded = safeDecodePercent(withoutSuffix);
+
+  const filebaseMatch = decoded.match(/^\$IMS-CC-FILEBASE\$(?:\/(.*))?$/i);
+  if (filebaseMatch) {
+    const relRaw = (filebaseMatch[1] || '').replace(/^\/+/, '');
+    const norm = normalizeArchivePath(relRaw, { stripUrlSuffix: false, decodePercent: false });
+    if (norm.escapedRoot) {
+      return { kind: 'filebase', entry: null, logicalPath: relRaw, escapedRoot: true };
+    }
+    const candidates = [
+      `web_resources/${norm.path}`,
+      norm.path,
+      `files/${norm.path}`,
+    ];
+    for (const c of candidates) {
+      const hit = findImsccZipEntry(archive, c);
+      if (hit) {
+        return { kind: 'filebase', entry: hit, logicalPath: hit.name, escapedRoot: false };
+      }
+    }
+    return { kind: 'filebase', entry: null, logicalPath: `web_resources/${norm.path}`, escapedRoot: false };
+  }
+
+  const wikiMatch = decoded.match(/^\$WIKI_REFERENCE\$(?:\/pages\/(.*))?$/i);
+  if (wikiMatch) {
+    const slug = (wikiMatch[1] || '').replace(/^\/+|\/+$/g, '');
+    const hit = slug
+      ? findImsccZipEntry(archive, `wiki_content/${slug}.html`) ||
+        findImsccZipEntry(archive, `wiki_content/${slug}`)
+      : null;
+    return { kind: 'wiki', entry: hit, slug };
+  }
+
+  const canvasMatch = decoded.match(/^(\$CANVAS_(?:OBJECT|COURSE)_REFERENCE\$)(?:\/(.*))?$/i);
+  if (canvasMatch) {
+    return { kind: 'canvas-ref', token: canvasMatch[1], rest: canvasMatch[2] || '' };
+  }
+
+  return null;
 }
 
 function maybeAttachBsl<T extends ImsccContentNode>(
@@ -188,6 +293,53 @@ export async function liftHtmlToAstNodes(
       return;
     }
 
+    // Canvas $IMS-CC-FILEBASE$ local asset reference
+    const canvasToken = resolveCanvasTokenHref(rawSrc, ctx.archive);
+    if (canvasToken && canvasToken.kind === 'filebase') {
+      if (canvasToken.escapedRoot) {
+        ctx.warnings.push({
+          code: 'PATH_TRAVERSAL_BLOCKED',
+          severity: 'error',
+          message: `Blocked path traversal image reference "${rawSrc}" from "${provenance.sourcePath}".`,
+          manifestId: provenance.manifestId,
+          resourceId: provenance.resourceId,
+          sourcePath: provenance.sourcePath,
+        });
+        return;
+      }
+      if (!canvasToken.entry) {
+        ctx.warnings.push({
+          code: 'MISSING_ARCHIVE_FILE',
+          severity: 'warning',
+          message: `Referenced filebase image "${canvasToken.logicalPath}" missing from archive.`,
+          manifestId: provenance.manifestId,
+          resourceId: provenance.resourceId,
+          sourcePath: canvasToken.logicalPath,
+        });
+        return;
+      }
+      ctx.referencedArchivePaths?.add(canvasToken.entry.name.toLowerCase());
+      const imgBytes = await readImsccZipEntryBytes(ctx.archive, canvasToken.entry.name);
+      if (!imgBytes) return;
+      const packaged = packageRasterAsset(canvasToken.entry.name, imgBytes, ctx);
+      nodes.push(
+        maybeAttachBsl(
+          {
+            id: ctx.nextNodeId('img'),
+            kind: 'raster-image',
+            assetId: packaged.assetId,
+            alt: altText || canvasToken.entry.name.split('/').pop() || 'Course Image',
+            mimeType: packaged.mimeType,
+            byteLength: imgBytes.byteLength,
+            provenance: { ...provenance, sourcePath: canvasToken.entry.name, rawHref: rawSrc },
+          },
+          altText || 'Course illustration',
+          ctx.bslAnnotator
+        )
+      );
+      return;
+    }
+
     // Local relative archive asset
     const resolved = resolveArchiveRelativePath(provenance.sourcePath, rawSrc);
     if (resolved.escapedRoot) {
@@ -202,38 +354,42 @@ export async function liftHtmlToAstNodes(
       return;
     }
 
-    if (resolved.path.toLowerCase().endsWith('.svg')) {
-      const svgText = await readImsccZipEntryText(ctx.archive, resolved.path);
+    const entryHit = findImsccZipEntry(ctx.archive, resolved.path);
+    const resolvedName = entryHit ? entryHit.name : resolved.path;
+
+    if (resolvedName.toLowerCase().endsWith('.svg')) {
+      const svgText = await readImsccZipEntryText(ctx.archive, resolvedName);
       if (!svgText) {
         ctx.warnings.push({
           code: 'MISSING_ARCHIVE_FILE',
           severity: 'warning',
-          message: `Referenced SVG "${resolved.path}" not found in archive.`,
+          message: `Referenced SVG "${resolvedName}" not found in archive.`,
           manifestId: provenance.manifestId,
           resourceId: provenance.resourceId,
-          sourcePath: resolved.path,
+          sourcePath: resolvedName,
         });
         return;
       }
+      ctx.referencedArchivePaths?.add(resolvedName.toLowerCase());
       const san = sanitizeSvgMarkup(svgText);
       if (san.modified) {
         ctx.warnings.push({
           code: 'SVG_SANITIZED',
           severity: 'warning',
-          message: `Sanitized SVG "${resolved.path}" (stripped: ${san.strippedFeatures.join(', ')}).`,
+          message: `Sanitized SVG "${resolvedName}" (stripped: ${san.strippedFeatures.join(', ')}).`,
           manifestId: provenance.manifestId,
           resourceId: provenance.resourceId,
-          sourcePath: resolved.path,
+          sourcePath: resolvedName,
         });
       }
       for (const rem of san.remoteHrefsBlocked) {
         ctx.warnings.push({
           code: 'MISSING_REMOTE_ASSET',
           severity: 'warning',
-          message: `Blocked remote SVG href "${rem}" inside "${resolved.path}".`,
+          message: `Blocked remote SVG href "${rem}" inside "${resolvedName}".`,
           manifestId: provenance.manifestId,
           resourceId: provenance.resourceId,
-          sourcePath: resolved.path,
+          sourcePath: resolvedName,
         });
       }
       nodes.push(
@@ -241,11 +397,11 @@ export async function liftHtmlToAstNodes(
           {
             id: ctx.nextNodeId('svg'),
             kind: 'svg-diagram',
-            title: altText || resolved.path.split('/').pop() || 'Diagram',
+            title: altText || resolvedName.split('/').pop() || 'Diagram',
             sanitizedSvg: san.sanitizedSvg,
             sanitizedModified: san.modified,
             strippedFeatures: san.strippedFeatures,
-            provenance: { ...provenance, sourcePath: resolved.path, rawHref: rawSrc },
+            provenance: { ...provenance, sourcePath: resolvedName, rawHref: rawSrc },
           },
           altText || 'Vector diagram',
           ctx.bslAnnotator
@@ -254,35 +410,21 @@ export async function liftHtmlToAstNodes(
       return;
     }
 
-    const imgBytes = await readImsccZipEntryBytes(ctx.archive, resolved.path);
+    const imgBytes = await readImsccZipEntryBytes(ctx.archive, resolvedName);
     if (!imgBytes) {
       ctx.warnings.push({
         code: 'MISSING_ARCHIVE_FILE',
         severity: 'warning',
-        message: `Referenced image "${resolved.path}" missing from archive.`,
+        message: `Referenced image "${resolvedName}" missing from archive.`,
         manifestId: provenance.manifestId,
         resourceId: provenance.resourceId,
-        sourcePath: resolved.path,
+        sourcePath: resolvedName,
       });
       return;
     }
 
-    const mimeType = inferMimeType(resolved.path);
-    const existingKey = `asset:${resolved.path.toLowerCase()}`;
-    let packaged = ctx.packagedAssets.get(existingKey);
-    if (!packaged) {
-      const assetId = ctx.nextNodeId('asset');
-      const deferredLargeAsset = imgBytes.byteLength > ctx.maxInlineRasterBytes;
-      packaged = {
-        assetId,
-        archivePath: resolved.path,
-        mimeType,
-        byteLength: imgBytes.byteLength,
-        base64Data: deferredLargeAsset ? undefined : uint8ToBase64(imgBytes),
-        deferredLargeAsset,
-      };
-      ctx.packagedAssets.set(existingKey, packaged);
-    }
+    ctx.referencedArchivePaths?.add(resolvedName.toLowerCase());
+    const packaged = packageRasterAsset(resolvedName, imgBytes, ctx);
 
     nodes.push(
       maybeAttachBsl(
@@ -290,10 +432,10 @@ export async function liftHtmlToAstNodes(
           id: ctx.nextNodeId('img'),
           kind: 'raster-image',
           assetId: packaged.assetId,
-          alt: altText || resolved.path.split('/').pop() || 'Course Image',
-          mimeType,
+          alt: altText || resolvedName.split('/').pop() || 'Course Image',
+          mimeType: packaged.mimeType,
           byteLength: imgBytes.byteLength,
-          provenance: { ...provenance, sourcePath: resolved.path, rawHref: rawSrc },
+          provenance: { ...provenance, sourcePath: resolvedName, rawHref: rawSrc },
         },
         altText || 'Course illustration',
         ctx.bslAnnotator
@@ -301,38 +443,148 @@ export async function liftHtmlToAstNodes(
     );
   };
 
+  const handleImgElement = async (img: XmlElementNode): Promise<void> => {
+    const cls = getAttr(img, 'class');
+    const mathml = getAttr(img, 'data-mathml');
+    const alt = getAttr(img, 'alt', 'title');
+    // Canvas exports LaTeX/MathML equations as <img class="equation_image" src="http://.../equation_images/..." alt="\int...">
+    if ((/\bequation_image\b/i.test(cls) || Boolean(mathml)) && alt) {
+      nodes.push(
+        maybeAttachBsl(
+          {
+            id: ctx.nextNodeId('callout'),
+            kind: 'callout',
+            tone: 'note',
+            title: 'Equation',
+            text: alt,
+            provenance,
+          },
+          `Equation: ${alt}`,
+          ctx.bslAnnotator
+        )
+      );
+      return;
+    }
+    const src = getAttr(img, 'src');
+    if (src) await handleImageHref(src, alt);
+  };
+
+  const handleAnchorElement = async (a: XmlElementNode): Promise<void> => {
+    const href = getAttr(a, 'href');
+    if (!href) return;
+
+    const canvasToken = resolveCanvasTokenHref(href, ctx.archive);
+    if (canvasToken) {
+      if (canvasToken.kind === 'wiki') {
+        if (canvasToken.entry) {
+          ctx.referencedArchivePaths?.add(canvasToken.entry.name.toLowerCase());
+        }
+        return;
+      }
+      if (canvasToken.kind === 'canvas-ref') {
+        return;
+      }
+      if (canvasToken.kind === 'filebase') {
+        if (canvasToken.escapedRoot) {
+          ctx.warnings.push({
+            code: 'PATH_TRAVERSAL_BLOCKED',
+            severity: 'error',
+            message: `Blocked path traversal filebase link "${href}" from "${provenance.sourcePath}".`,
+            manifestId: provenance.manifestId,
+            resourceId: provenance.resourceId,
+            sourcePath: provenance.sourcePath,
+          });
+          return;
+        }
+        if (canvasToken.entry) {
+          const entry = canvasToken.entry;
+          ctx.referencedArchivePaths?.add(entry.name.toLowerCase());
+          const label = getElementText(a) || getAttr(a, 'title') || entry.name.split('/').pop() || 'Course File';
+          if (isRasterImagePath(entry.name)) {
+            const imgBytes = await readImsccZipEntryBytes(ctx.archive, entry.name);
+            if (imgBytes) {
+              const packaged = packageRasterAsset(entry.name, imgBytes, ctx);
+              nodes.push(
+                maybeAttachBsl(
+                  {
+                    id: ctx.nextNodeId('img'),
+                    kind: 'raster-image',
+                    assetId: packaged.assetId,
+                    alt: label,
+                    mimeType: packaged.mimeType,
+                    byteLength: imgBytes.byteLength,
+                    provenance: { ...provenance, sourcePath: entry.name, rawHref: href },
+                  },
+                  label,
+                  ctx.bslAnnotator
+                )
+              );
+            }
+          } else {
+            const kb = Math.max(1, Math.round(entry.uncompressedSize / 1024));
+            nodes.push(
+              maybeAttachBsl(
+                {
+                  id: ctx.nextNodeId('callout'),
+                  kind: 'callout',
+                  tone: 'note',
+                  title: 'Packaged File',
+                  text: `${label} (${kb} KB · ${entry.name})`,
+                  provenance: { ...provenance, sourcePath: entry.name, rawHref: href },
+                },
+                `Packaged file: ${label}`,
+                ctx.bslAnnotator
+              )
+            );
+          }
+        }
+        return;
+      }
+    }
+
+    if (classifyUrl(href) === 'remote-http') {
+      const label = getElementText(a) || href;
+      ctx.warnings.push({
+        code: 'EXTERNAL_LINK_STUBBED',
+        severity: 'info',
+        message: `External link "${href}" preserved as offline stub in "${provenance.sourcePath}".`,
+        manifestId: provenance.manifestId,
+        resourceId: provenance.resourceId,
+        sourcePath: provenance.sourcePath,
+      });
+      nodes.push(
+        maybeAttachBsl(
+          {
+            id: ctx.nextNodeId('ext-link'),
+            kind: 'external-link',
+            title: label,
+            targetUrl: href,
+            airgapNote: 'External web link disabled in offline/air-gapped mode.',
+            provenance: { ...provenance, rawHref: href },
+          },
+          `External link: ${label}`,
+          ctx.bslAnnotator
+        )
+      );
+      return;
+    }
+
+    // Track local relative file references (e.g. <a href="../wiki_content/page-2.html">)
+    if (classifyUrl(href) === 'local-relative') {
+      const rel = resolveArchiveRelativePath(provenance.sourcePath, href);
+      if (!rel.escapedRoot && rel.path) {
+        const hit = findImsccZipEntry(ctx.archive, rel.path);
+        if (hit) ctx.referencedArchivePaths?.add(hit.name.toLowerCase());
+      }
+    }
+  };
+
   const inspectInlineLinksAndImages = async (el: XmlElementNode): Promise<void> => {
     for (const img of getDescendantElements(el, 'img')) {
-      const src = getAttr(img, 'src');
-      if (src) await handleImageHref(src, getAttr(img, 'alt', 'title'));
+      await handleImgElement(img);
     }
     for (const a of getDescendantElements(el, 'a')) {
-      const href = getAttr(a, 'href');
-      if (href && classifyUrl(href) === 'remote-http') {
-        const label = getElementText(a) || href;
-        ctx.warnings.push({
-          code: 'EXTERNAL_LINK_STUBBED',
-          severity: 'info',
-          message: `External link "${href}" preserved as offline stub in "${provenance.sourcePath}".`,
-          manifestId: provenance.manifestId,
-          resourceId: provenance.resourceId,
-          sourcePath: provenance.sourcePath,
-        });
-        nodes.push(
-          maybeAttachBsl(
-            {
-              id: ctx.nextNodeId('ext-link'),
-              kind: 'external-link',
-              title: label,
-              targetUrl: href,
-              airgapNote: 'External web link disabled in offline/air-gapped mode.',
-              provenance: { ...provenance, rawHref: href },
-            },
-            `External link: ${label}`,
-            ctx.bslAnnotator
-          )
-        );
-      }
+      await handleAnchorElement(a);
     }
   };
 
@@ -512,39 +764,13 @@ export async function liftHtmlToAstNodes(
 
     // Standalone image
     if (tag === 'img') {
-      const src = getAttr(el, 'src');
-      if (src) await handleImageHref(src, getAttr(el, 'alt', 'title'));
+      await handleImgElement(el);
       return;
     }
 
-    // Standalone external anchor link
+    // Standalone anchor link (Canvas filebase, wiki ref, or external stub)
     if (tag === 'a') {
-      const href = getAttr(el, 'href');
-      if (href && classifyUrl(href) === 'remote-http') {
-        const label = getElementText(el) || href;
-        ctx.warnings.push({
-          code: 'EXTERNAL_LINK_STUBBED',
-          severity: 'info',
-          message: `External link "${href}" preserved as offline stub in "${provenance.sourcePath}".`,
-          manifestId: provenance.manifestId,
-          resourceId: provenance.resourceId,
-          sourcePath: provenance.sourcePath,
-        });
-        nodes.push(
-          maybeAttachBsl(
-            {
-              id: ctx.nextNodeId('ext-link'),
-              kind: 'external-link',
-              title: label,
-              targetUrl: href,
-              airgapNote: 'External web link disabled in offline/air-gapped mode.',
-              provenance: { ...provenance, rawHref: href },
-            },
-            `External link: ${label}`,
-            ctx.bslAnnotator
-          )
-        );
-      }
+      await handleAnchorElement(el);
       return;
     }
 
@@ -691,12 +917,38 @@ function detectQtiDialect(xml: string, root: XmlElementNode): ImsccQtiDialect {
   return 'unknown';
 }
 
+function extractQtiRichText(el: XmlElementNode | undefined): string {
+  if (!el) return '';
+  const mattexts = getDescendantElements(el, 'mattext');
+  if (mattexts.length > 0) {
+    return mattexts
+      .map((mt) => {
+        const raw = getElementText(mt);
+        if (!raw) return '';
+        const textType = getAttr(mt, 'texttype').toLowerCase();
+        if (textType.includes('html') || /<\/?(?:div|p|span|br|strong|em|b|i|ul|ol|li|a|img|h[1-6])\b/i.test(raw)) {
+          return getElementText(parseXmlTree(raw, 'html'));
+        }
+        return raw;
+      })
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+  }
+  const raw = getElementText(el);
+  if (/<\/?(?:div|p|span|br|strong|em|b|i|ul|ol|li)\b/i.test(raw)) {
+    return getElementText(parseXmlTree(raw, 'html'));
+  }
+  return raw;
+}
+
 function liftQti12Item(
   itemEl: XmlElementNode,
   provenance: ImsccProvenance,
   ctx: ContentLiftContext
 ): ImsccCheckpointNode {
   const itemId = getAttr(itemEl, 'ident') || ctx.nextNodeId('qti12');
+  ctx.referencedQuestionIds?.add(itemId);
   const reviewReasons: string[] = [];
 
   // Check vendor-specific Canvas/Blackboard/D2L metadata markers
@@ -704,19 +956,23 @@ function liftQti12Item(
   let vendorQuestionType = '';
   for (const mf of metaFields) {
     const label = getElementText(getFirstChildElement(mf, 'fieldlabel')).toLowerCase();
-    const entry = getElementText(getFirstChildElement(mf, 'fieldentry')).toLowerCase();
+    const rawEntry = getElementText(getFirstChildElement(mf, 'fieldentry'));
+    const entry = rawEntry.toLowerCase();
     if (label.includes('question_type') || label.includes('cc_profile')) {
       vendorQuestionType = entry;
+    }
+    if (label === 'assessment_question_identifierref' && rawEntry) {
+      ctx.referencedQuestionIds?.add(rawEntry);
     }
   }
 
   const presentation = getFirstChildElement(itemEl, 'presentation') || itemEl;
   const promptMaterials = getChildElements(presentation, 'material');
-  let prompt = promptMaterials.map((m) => getElementText(m)).filter(Boolean).join(' ').trim();
+  let prompt = promptMaterials.map((m) => extractQtiRichText(m)).filter(Boolean).join(' ').trim();
   if (!prompt) {
     const flow = getFirstChildElement(presentation, 'flow');
     if (flow) {
-      prompt = getChildElements(flow, 'material').map((m) => getElementText(m)).filter(Boolean).join(' ').trim();
+      prompt = getChildElements(flow, 'material').map((m) => extractQtiRichText(m)).filter(Boolean).join(' ').trim();
     }
   }
   if (!prompt) prompt = getAttr(itemEl, 'title') || 'Assessment Question';
@@ -750,7 +1006,7 @@ function liftQti12Item(
   }
 
   const feedbackText = getDescendantElements(itemEl, 'itemfeedback')
-    .map((fb) => getElementText(fb))
+    .map((fb) => extractQtiRichText(fb))
     .filter(Boolean)[0];
 
   let questionKind: ImsccQuestionKind = 'unsupported';
@@ -768,7 +1024,7 @@ function liftQti12Item(
     const labels = getDescendantElements(lid, 'response_label');
     for (const lbl of labels) {
       const optId = getAttr(lbl, 'ident') || `opt-${options.length + 1}`;
-      const text = getElementText(lbl);
+      const text = extractQtiRichText(lbl);
       if (text) {
         options.push({
           id: optId,
@@ -1010,6 +1266,134 @@ export function liftQtiXmlToCheckpoints(
       provenance,
     },
   ];
+}
+
+export interface QtiResourceLiftOptions {
+  /** Optional Canvas `non_cc_assessments/<id>.xml.qti` fallback payload */
+  supplementalQtiXml?: string;
+  /** Optional Canvas `<id>/assessment_meta.xml` descriptor */
+  assessmentMetaXml?: string;
+  /** Organization item title fallback */
+  itemTitle?: string;
+}
+
+/**
+ * Full QTI resource lifter supporting Canvas `assessment_qti.xml` + `non_cc_assessments/*.xml.qti`
+ * fallback + `assessment_meta.xml` descriptions and graceful empty-assessment shells.
+ */
+export async function liftQtiResourceToNodes(
+  qtiXml: string,
+  provenance: ImsccProvenance,
+  ctx: ContentLiftContext,
+  opts: QtiResourceLiftOptions = {}
+): Promise<ImsccContentNode[]> {
+  for (const xxe of detectXxeDeclarations(qtiXml)) {
+    ctx.warnings.push({
+      code: 'XXE_DECLARATION_STRIPPED',
+      severity: 'warning',
+      message: `${xxe} in QTI "${provenance.sourcePath}".`,
+      manifestId: provenance.manifestId,
+      resourceId: provenance.resourceId,
+      sourcePath: provenance.sourcePath,
+    });
+  }
+
+  const doc = parseXmlTree(qtiXml, 'xml');
+  const dialect = detectQtiDialect(qtiXml, doc);
+
+  if (dialect === 'qti-2.1' || dialect === 'qti-2.2') {
+    const items = getDescendantElements(doc, 'assessmentitem');
+    if (items.length > 0) {
+      return items.map((it) => liftQti2xItem(it, dialect, provenance, ctx));
+    }
+  }
+
+  const qti12Items = getDescendantElements(doc, 'item');
+  if (qti12Items.length > 0) {
+    return qti12Items.map((it) => liftQti12Item(it, provenance, ctx));
+  }
+
+  // Try Canvas supplemental `non_cc_assessments/<id>.xml.qti` when primary CC QTI has 0 items
+  if (opts.supplementalQtiXml) {
+    const supDoc = parseXmlTree(opts.supplementalQtiXml, 'xml');
+    const supItems = getDescendantElements(supDoc, 'item');
+    if (supItems.length > 0) {
+      return supItems.map((it) => liftQti12Item(it, provenance, ctx));
+    }
+    const supItems2x = getDescendantElements(supDoc, 'assessmentitem');
+    if (supItems2x.length > 0) {
+      return supItems2x.map((it) => liftQti2xItem(it, detectQtiDialect(opts.supplementalQtiXml!, supDoc), provenance, ctx));
+    }
+  }
+
+  // If the XML is a valid QTI <assessment> / <assessmentTest> shell with 0 authored questions,
+  // lift any Canvas `assessment_meta.xml` description and metadata cleanly instead of failing.
+  const assessmentEl =
+    getDescendantElements(doc, 'assessment')[0] ||
+    getDescendantElements(doc, 'assessmenttest')[0];
+  if (assessmentEl) {
+    const nodes: ImsccContentNode[] = [];
+    let quizTitle = getAttr(assessmentEl, 'title') || opts.itemTitle || 'Assessment';
+    const metaDetails: string[] = [];
+
+    if (opts.assessmentMetaXml) {
+      const metaDoc = parseXmlTree(opts.assessmentMetaXml, 'xml');
+      const metaTitle = getElementText(getDescendantElements(metaDoc, 'title')[0]);
+      if (metaTitle) quizTitle = metaTitle;
+      const quizType = getElementText(getDescendantElements(metaDoc, 'quiz_type')[0]);
+      const points = getElementText(getDescendantElements(metaDoc, 'points_possible')[0]);
+      const attempts = getElementText(getDescendantElements(metaDoc, 'allowed_attempts')[0]);
+      if (quizType) metaDetails.push(`Type: ${quizType.replace(/_/g, ' ')}`);
+      if (points) metaDetails.push(`Points: ${points}`);
+      if (attempts) metaDetails.push(`Attempts: ${attempts === '-1' ? 'unlimited' : attempts}`);
+
+      const descRaw = getElementText(getDescendantElements(metaDoc, 'description')[0]);
+      if (descRaw) {
+        if (/<[a-z]/i.test(descRaw)) {
+          const descNodes = await liftHtmlToAstNodes(descRaw, provenance, ctx);
+          nodes.push(...descNodes);
+        } else {
+          nodes.push(
+            maybeAttachBsl(
+              {
+                id: ctx.nextNodeId('p'),
+                kind: 'paragraph',
+                text: descRaw,
+                provenance,
+              },
+              descRaw,
+              ctx.bslAnnotator
+            )
+          );
+        }
+      }
+    }
+
+    const summaryText = [
+      `${quizTitle} contains 0 authored questions in the source IMSCC archive.`,
+      metaDetails.length > 0 ? metaDetails.join(' · ') : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    nodes.push(
+      maybeAttachBsl(
+        {
+          id: ctx.nextNodeId('callout'),
+          kind: 'callout',
+          tone: 'note',
+          title: 'Empty Assessment Shell',
+          text: summaryText,
+          provenance,
+        },
+        summaryText,
+        ctx.bslAnnotator
+      )
+    );
+    return nodes;
+  }
+
+  return liftQtiXmlToCheckpoints(qtiXml, provenance, ctx);
 }
 
 // ============================================================================

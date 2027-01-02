@@ -11,46 +11,48 @@
     (:slider :var "accel" :label "Linear Acceleration (a)" :min -10 :max 10 :step 0.5)
   ))
   (:computed (
-    (:name "finalV" :expr "(fixed (+ initialV (* accel 5)) 1)")
-    (:name "distance" :expr "(fixed (+ (* initialV 5) (* 0.5 accel 25)) 1)")
-    (:name "instVel" :expr "(fixed (max 0 (+ (or initialV 0) (* (or accel 0) t 10))) 1)")
-    (:name "instDist" :expr "(fixed (max 0 (+ (* (or initialV 0) t 10) (* 0.5 (or accel 0) t 10 t 10))) 1)")
+    (:name "simTime" :expr "(fixed (if (and (> t 0) (== (mod t 10) 0)) 10 (mod t 10)) 2)")
+    (:name "finalV" :expr "(fixed (+ (num (?? initialV 0)) (* (num (?? accel 0)) 5)) 1)")
+    (:name "distance" :expr "(fixed (+ (* (num (?? initialV 0)) 5) (* 0.5 (num (?? accel 0)) 25)) 1)")
+    (:name "instVel" :expr "(fixed (+ (num (?? initialV 0)) (* (num (?? accel 0)) (num (?? simTime 0)))) 1)")
+    (:name "instDist" :expr "(fixed (+ (* (num (?? initialV 0)) (num (?? simTime 0))) (* 0.5 (num (?? accel 0)) (num (?? simTime 0)) (num (?? simTime 0)))) 1)")
   ))
   (:gestures (
-    (:draggable :target "#vel-particle" :axis "x" :min 120 :max 680)
+    (:draggable :target "#vel-particle" :axis "x" :min 120 :max 680 :seek true :relative true)
+    (:draggable :target "#vel-graph-dot" :axis "x" :min 60 :max 380 :seek true :relative true)
     (:key :code "ArrowUp" :step-var "initialV" :delta 1 :min 0 :max 20)
     (:key :code "ArrowDown" :step-var "initialV" :delta -1 :min 0 :max 20)
     (:key :code "ArrowRight" :step-var "accel" :delta 0.5 :min -10 :max 10)
     (:key :code "ArrowLeft" :step-var "accel" :delta -0.5 :min -10 :max 10)
   ))
   (:scope :target "#vel-scope-line"
-    :x-expr "(* t 10)"
-    :y-expr "(max 0 (+ (* (or initialV 0) t 10) (* 0.5 (or accel 0) t 10 t 10)))"
+    :x-expr "(num (?? simTime 0))"
+    :y-expr "(max 0 (min 250 (num (?? instDist 0))))"
     :samples 100
     :x-range (0 10)
     :y-range (0 250)
     :plot (100 226 320 135))
   (:ledger :id "vel-kinematics-ledger" :target "#vel-kinematics-ledger" :x 494 :y 350 :width 250 :height 12 :unit "m/s" :max "70"
     :terms (
-      (:label "Initial u" :expr "(max 0 (or initialV 0))" :color "#38bdf8")
-      (:label "Accel Δv (at)" :expr "(max 0 (* (or accel 0) 5))" :color "#10b981")
+      (:label "Base u" :expr "(max 0 (min (num (?? initialV 0)) (+ (num (?? initialV 0)) (* (num (?? accel 0)) 5))))" :color "#38bdf8")
+      (:label "Gain +at" :expr "(max 0 (* (num (?? accel 0)) 5))" :color "#10b981")
     ))
   (:subtitles (
-    (:start 0.00 :end 0.35 :en "Watch the particle accelerate from rest along the vector track." :es "Observa cómo la partícula acelera desde el reposo en la pista vectorial.")
-    (:start 0.35 :end 0.70 :en "The slope on the distance-time graph represents instant velocity: steep slope = fast speed." :es "La pendiente de la gráfica representa la velocidad instantánea: pendiente empinada = alta velocidad.")
-    (:start 0.70 :end 1.00 :en "Braking applies negative acceleration, flattening the velocity graph to zero." :es "El frenado aplica aceleración negativa, aplanando la gráfica a cero.")
+    (:start 0.00 :end 0.35 :en "The probe follows s = ut + ½at² along the 250 m vector track, starting at speed u." :es "La sonda sigue s = ut + ½at² en la pista vectorial de 250 m, partiendo con velocidad u.")
+    (:start 0.35 :end 0.70 :en "The gradient of the distance–time graph equals instantaneous velocity: steeper curve = faster speed." :es "La pendiente de la gráfica distancia–tiempo es la velocidad instantánea: curva más empinada = mayor velocidad.")
+    (:start 0.70 :end 1.00 :en "Try negative acceleration (a < 0) with u > 0 to watch the probe brake, peak, and reverse direction." :es "Prueba aceleración negativa (a < 0) con u > 0 para ver la sonda frenar, detenerse e invertir el sentido.")
   ))
   (:keyframes (
-    (:t 0.00 :title "At Rest" :rule "Position s = 0m, Velocity v = 0 m/s.")
-    (:t 0.35 :title "Constant Acceleration" :rule "Slope of Distance-Time curve steepens (v = u + at).")
-    (:t 0.70 :title "Constant High Velocity" :rule "Straight steep line represents high uniform speed.")
-    (:t 1.00 :title "Deceleration to Stop" :rule "Negative acceleration flattens curve back to zero velocity.")
+    (:t 0.00 :title "Launch (t = 0 s)" :rule "Position s = 0 m, initial velocity v = u.")
+    (:t 0.35 :title "Parabolic Growth" :rule "Positive acceleration curves s(t) upward as v = u + at climbs.")
+    (:t 0.50 :title "5-Second SUVAT Benchmark" :rule "Compare live s(t) and v(t) against the t = 5 s telemetry panel.")
+    (:t 1.00 :title "10-Second Sweep" :rule "Negative acceleration bends s(t) downward and flips the velocity vector.")
   ))
   (:interactive (
     (:checkpoint :t 0.0
       :title "Goal Challenge: High-Speed Launch"
       :prompt "Adjust Initial Speed (u) and Acceleration (a) until the 5-second Final Velocity (v = u + 5a) reaches at least 35.0 m/s and holds for 1.5 seconds."
-      :pass-expr "(>= (num (or finalV 0)) 35)"
+      :pass-expr "(>= (num (?? finalV 0)) 35)"
       :hold-duration 1.5
       :explanation "Using SUVAT equation v = u + at, combining initial velocity u with positive acceleration a linearly increases final velocity.")
     (:checkpoint :t 0.45
@@ -61,14 +63,19 @@
       :explanation "Velocity is defined as the rate of change of displacement with respect to time (v = ds/dt), which is geometrically represented by the gradient/slope.")
   ))
   (:bindings (
-    (:target "#vel-particle" :attr "cx" :expr "(+ 120 (* t 560))")
-    (:target "#vel-arrow-line" :attr "x1" :expr "(+ 120 (* t 560))")
-    (:target "#vel-arrow-line" :attr "x2" :expr "(+ 120 (* t 560) (min 90 (max 15 (* (num (or instVel 15)) 1.4))))")
-    (:target "#vel-graph-dot" :attr "cx" :expr "(fixed (+ 60 (* t 320)) 1)")
-    (:target "#vel-graph-dot" :attr "cy" :expr "(fixed (- 165 (min 135 (max 0 (* (/ (num (or instDist 0)) 250) 135)))) 1)")
-    (:target "#val-u" :attr "textContent" :expr "(str (fixed (num (or initialV 0)) 1) ' m/s')")
-    (:target "#val-a" :attr "textContent" :expr "(str (fixed (num (or accel 0)) 1) ' m/s²')")
-    (:target "#val-vf" :attr "textContent" :expr "(str (fixed (num (or finalV 0)) 1) ' m/s')")
-    (:target "#val-dist" :attr "textContent" :expr "(str (fixed (num (or distance 0)) 1) ' m')")
+    (:target "#vel-particle" :attr "cx" :expr "(fixed (+ 120 (* (/ (max 0 (min 250 (num (?? instDist 0)))) 250) 560)) 1)")
+    (:target "#vel-arrow-line" :attr "x1" :expr "(fixed (+ 120 (* (/ (max 0 (min 250 (num (?? instDist 0)))) 250) 560)) 1)")
+    (:target "#vel-arrow-line" :attr "x2" :expr "(fixed (max 30 (min 770 (+ 120 (* (/ (max 0 (min 250 (num (?? instDist 0)))) 250) 560) (max -90 (min 90 (* (num (?? instVel 0)) 1.6)))))) 1)")
+    (:target "#vel-arrow-line" :attr "opacity" :expr "(if (< (abs (num (?? instVel 0))) 0.2) 0 1)")
+    (:target "#vel-arrow-line" :attr "stroke" :expr "(if (< (num (?? instVel 0)) 0) '#f43f5e' '#10b981')")
+    (:target "#vel-arrow-line" :attr "marker-end" :expr "(if (< (num (?? instVel 0)) 0) 'url(#vel-arrow-head-neg)' 'url(#vel-arrow-head)')")
+    (:target "#vel-curve-guide" :attr "d" :expr "(str 'M 60 165 Q 220 ' (fixed (- 165 (* 2.7 (num (?? initialV 0)))) 1) ' 380 ' (fixed (- 165 (* 0.54 (+ (* 10 (num (?? initialV 0))) (* 50 (num (?? accel 0)))))) 1))")
+    (:target "#vel-graph-dot" :attr "cx" :expr "(fixed (+ 60 (* (/ (num (?? simTime 0)) 10) 320)) 1)")
+    (:target "#vel-graph-dot" :attr "cy" :expr "(fixed (- 165 (min 135 (max 0 (* (/ (num (?? instDist 0)) 250) 135)))) 1)")
+    (:target "#val-live-readout" :attr "textContent" :expr "(str 't = ' (fixed (num (?? simTime 0)) 1) ' s  ·  s(t) = ' instDist ' m  ·  v(t) = ' instVel ' m/s')")
+    (:target "#val-u" :attr "textContent" :expr "(str (fixed (num (?? initialV 0)) 1) ' m/s')")
+    (:target "#val-a" :attr "textContent" :expr "(str (fixed (num (?? accel 0)) 1) ' m/s²')")
+    (:target "#val-vf" :attr "textContent" :expr "(str (fixed (num (?? finalV 0)) 1) ' m/s')")
+    (:target "#val-dist" :attr "textContent" :expr "(str (fixed (num (?? distance 0)) 1) ' m')")
   ))
 )

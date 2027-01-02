@@ -22,8 +22,13 @@ class ASTProfiler {
       this.captureCap = 1024;
       this.captureDeltas = new Float32Array(this.captureCap);
       this.captureComputes = new Float32Array(this.captureCap);
+      this.captureHiddenFlags = new Uint8Array(this.captureCap);
       this.captureActive = false;
       this.captureCount = 0;
+      this.captureVisibilityTransitions = 0;
+      this._captureWasHidden = false;
+      this._lastObservedHidden = false;
+      this._onVisibilityChange = null;
 
       this.svgRoot = null;
       this.hudGroup = null;
@@ -36,14 +41,53 @@ class ASTProfiler {
       }
     }
 
+    _readDocumentHidden() {
+      return Boolean(typeof document !== 'undefined' && document && document.hidden === true);
+    }
+
+    _attachVisibilityTracker() {
+      this._detachVisibilityTracker();
+      this._lastObservedHidden = this._readDocumentHidden();
+      this._captureWasHidden = this._lastObservedHidden;
+      if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
+        this._onVisibilityChange = () => {
+          if (!this.captureActive) return;
+          const nowHidden = this._readDocumentHidden();
+          if (nowHidden !== this._lastObservedHidden) {
+            this.captureVisibilityTransitions++;
+            this._lastObservedHidden = nowHidden;
+          }
+          // Tag both hidden frames and the immediate post-resume frame as backgrounded
+          this._captureWasHidden = true;
+        };
+        try {
+          document.addEventListener('visibilitychange', this._onVisibilityChange);
+        } catch {}
+      }
+    }
+
+    _detachVisibilityTracker() {
+      if (this._onVisibilityChange && typeof document !== 'undefined' && document && typeof document.removeEventListener === 'function') {
+        try {
+          document.removeEventListener('visibilitychange', this._onVisibilityChange);
+        } catch {}
+      }
+      this._onVisibilityChange = null;
+    }
+
     startCapture() {
       this.captureCount = 0;
       this.lastFrameTs = 0;
+      this.captureVisibilityTransitions = 0;
+      this.captureDeltas[0] = 0;
+      this.captureHiddenFlags[0] = 0;
       this.captureActive = true;
+      this._attachVisibilityTracker();
     }
 
     stopCapture(vsyncBudgetMs = 16.67) {
       this.captureActive = false;
+      this._detachVisibilityTracker();
       const budget = typeof vsyncBudgetMs === 'number' && Number.isFinite(vsyncBudgetMs) && vsyncBudgetMs > 0
         ? vsyncBudgetMs
         : 16.67;
@@ -55,16 +99,24 @@ class ASTProfiler {
       let overBudget = 0;
       let rawVsyncOverruns = 0;
       let severeFrameDrops = 0;
+      let hiddenFrameCount = 0;
+      let maxActiveFrame = -1;
       const validComputes = [];
       for (let i = 0; i < n; i++) {
         const d = this.captureDeltas[i];
         const c = this.captureComputes[i];
+        const isHidden = this.captureHiddenFlags[i] === 1;
         if (d > 0) {
           validDeltas.push(d);
           sumD += d;
           if (d > 16.67) overBudget++;
           if (d > budget) rawVsyncOverruns++;
           if (d > severeBudget) severeFrameDrops++;
+          if (isHidden) {
+            hiddenFrameCount++;
+          } else if (d > maxActiveFrame) {
+            maxActiveFrame = d;
+          }
         }
         validComputes.push(c);
         sumC += c;
@@ -74,32 +126,40 @@ class ASTProfiler {
       const dLen = validDeltas.length;
       const cLen = validComputes.length;
       const pct = (arr, p) => {
-        if (!arr.length) return 0;
+        if (!arr.length) return null;
         const idx = Math.min(arr.length - 1, Math.max(0, Math.ceil(arr.length * p) - 1));
         return arr[idx];
       };
-      const meanMs = dLen > 0 ? sumD / dLen : budget;
-      const p95Ms = pct(validDeltas, 0.95);
-      const p99Ms = pct(validDeltas, 0.99);
-      const maxMs = dLen > 0 ? validDeltas[dLen - 1] : 0;
-      const meanComputeMs = cLen > 0 ? sumC / cLen : 0;
-      const p95ComputeMs = pct(validComputes, 0.95);
+      const meanMs = dLen > 0 ? Number((sumD / dLen).toFixed(3)) : null;
+      const p95Raw = pct(validDeltas, 0.95);
+      const p99Raw = pct(validDeltas, 0.99);
+      const p95Ms = p95Raw !== null ? Number(p95Raw.toFixed(3)) : null;
+      const p99Ms = p99Raw !== null ? Number(p99Raw.toFixed(3)) : null;
+      const maxMs = dLen > 0 ? Number(validDeltas[dLen - 1].toFixed(3)) : null;
+      const maxActiveFrameMs = maxActiveFrame >= 0 ? Number(maxActiveFrame.toFixed(3)) : null;
+      const estimatedFps = meanMs !== null && meanMs > 0 ? Number((1000 / meanMs).toFixed(1)) : null;
+      const meanComputeMs = cLen > 0 ? Number((sumC / cLen).toFixed(3)) : null;
+      const p95ComputeRaw = pct(validComputes, 0.95);
+      const p95ComputeMs = p95ComputeRaw !== null ? Number(p95ComputeRaw.toFixed(3)) : null;
       return {
         sampleCount: dLen,
-        meanMs: Number(meanMs.toFixed(3)),
-        p95Ms: Number(p95Ms.toFixed(3)),
-        p99Ms: Number(p99Ms.toFixed(3)),
-        maxMs: Number(maxMs.toFixed(3)),
+        meanMs,
+        p95Ms,
+        p99Ms,
+        maxMs,
+        maxActiveFrameMs,
+        hiddenFrameCount,
+        visibilityTransitions: this.captureVisibilityTransitions,
         framesOver16_67ms: overBudget,
-        overBudgetPct: dLen > 0 ? Number(((overBudget / dLen) * 100).toFixed(2)) : 0,
+        overBudgetPct: dLen > 0 ? Number(((overBudget / dLen) * 100).toFixed(2)) : null,
         vsyncBudgetMs: Number(budget.toFixed(2)),
         rawVsyncOverruns,
-        rawVsyncOverrunPct: dLen > 0 ? Number(((rawVsyncOverruns / dLen) * 100).toFixed(2)) : 0,
+        rawVsyncOverrunPct: dLen > 0 ? Number(((rawVsyncOverruns / dLen) * 100).toFixed(2)) : null,
         severeFrameDrops,
-        severeFrameDropPct: dLen > 0 ? Number(((severeFrameDrops / dLen) * 100).toFixed(2)) : 0,
-        estimatedFps: meanMs > 0 ? Number((1000 / meanMs).toFixed(1)) : Number((1000 / budget).toFixed(1)),
-        meanComputeMs: Number(meanComputeMs.toFixed(3)),
-        p95ComputeMs: Number(p95ComputeMs.toFixed(3)),
+        severeFrameDropPct: dLen > 0 ? Number(((severeFrameDrops / dLen) * 100).toFixed(2)) : null,
+        estimatedFps,
+        meanComputeMs,
+        p95ComputeMs,
       };
     }
 
@@ -156,12 +216,26 @@ class ASTProfiler {
     }
 
     onFrame(ts) {
+      let curHidden = false;
+      if (this.captureActive) {
+        curHidden = this._readDocumentHidden();
+        if (curHidden !== this._lastObservedHidden) {
+          this.captureVisibilityTransitions++;
+          this._lastObservedHidden = curHidden;
+          this._captureWasHidden = true;
+        }
+      }
       if (this.lastFrameTs > 0) {
         const dt = ts - this.lastFrameTs;
         this.frameDeltas[this.bufIndex] = dt;
         if (this.captureActive && this.captureCount < this.captureCap) {
           this.captureDeltas[this.captureCount] = dt;
+          this.captureHiddenFlags[this.captureCount] = (curHidden || this._captureWasHidden) ? 1 : 0;
+          this._captureWasHidden = curHidden;
         }
+      } else if (this.captureActive && this.captureCount < this.captureCap) {
+        this.captureDeltas[this.captureCount] = 0;
+        this.captureHiddenFlags[this.captureCount] = curHidden ? 1 : 0;
       }
       this.lastFrameTs = ts;
     }
@@ -244,6 +318,8 @@ class ASTProfiler {
     }
 
     destroy() {
+      this.captureActive = false;
+      this._detachVisibilityTracker();
       if (this.hudGroup && this.hudGroup.parentNode) {
         this.hudGroup.parentNode.removeChild(this.hudGroup);
       }

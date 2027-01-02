@@ -164,20 +164,23 @@
       ? engine.profiler.stopCapture(vsyncBudgetMs)
       : {
           sampleCount: 0,
-          meanMs: vsyncBudgetMs,
-          p95Ms: vsyncBudgetMs,
-          p99Ms: vsyncBudgetMs,
-          maxMs: vsyncBudgetMs,
+          meanMs: null,
+          p95Ms: null,
+          p99Ms: null,
+          maxMs: null,
+          maxActiveFrameMs: null,
+          hiddenFrameCount: 0,
+          visibilityTransitions: 0,
           framesOver16_67ms: 0,
-          overBudgetPct: 0,
+          overBudgetPct: null,
           vsyncBudgetMs: Number(vsyncBudgetMs.toFixed(2)),
           rawVsyncOverruns: 0,
-          rawVsyncOverrunPct: 0,
+          rawVsyncOverrunPct: null,
           severeFrameDrops: 0,
-          severeFrameDropPct: 0,
-          estimatedFps: Number((1000 / vsyncBudgetMs).toFixed(1)),
-          meanComputeMs: 0,
-          p95ComputeMs: 0
+          severeFrameDropPct: null,
+          estimatedFps: null,
+          meanComputeMs: null,
+          p95ComputeMs: null
         };
 
     const memObj = (typeof performance !== 'undefined' && performance.memory) ? performance.memory : null;

@@ -15,6 +15,7 @@ import {
   probeHostHardwareProfile,
   runEppContentionSuite,
   triggerFileDownload,
+  validateEppTelemetryDossier,
   type CompressionComparisonResult,
   type EppBenchProgress,
   type EppBenchTransport,
@@ -75,9 +76,20 @@ async function probeAvailabilityLabel(): Promise<string> {
   return 'unavailable';
 }
 
-function formatSignedDelta(val: number, unit = 'ms'): string {
+function formatSignedDelta(val: number | null | undefined, unit = 'ms'): string {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return 'no-samples';
   const sign = val > 0 ? '+' : '';
   return `${sign}${val.toFixed(2)} ${unit}`;
+}
+
+function fmtNullableMs(val: number | null | undefined, digits = 2): string {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return 'no-samples';
+  return `${val.toFixed(digits)}ms`;
+}
+
+function fmtNullableFps(val: number | null | undefined): string {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return 'no-samples';
+  return val.toFixed(1);
 }
 
 export function renderEppDiagnosticsDrawer(props: EppDiagnosticsDrawerProps): HTMLElement {
@@ -317,7 +329,10 @@ export function renderEppDiagnosticsDrawer(props: EppDiagnosticsDrawerProps): HT
         </button>
       </div>
 
-      ${phases ? `
+      ${phases ? (() => {
+        const validation = activeDossier ? (activeDossier.validation ?? validateEppTelemetryDossier(activeDossier)) : null;
+        const overlap = phases.phaseBConcurrent.rafOverlap;
+        return `
         <!-- Empirical 3-Phase Contention Metrics -->
         <div style="background:#0b1120; border:1px solid #1e293b; border-radius:6px; padding:10px 12px; margin-bottom:10px;">
           <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
@@ -338,7 +353,9 @@ export function renderEppDiagnosticsDrawer(props: EppDiagnosticsDrawerProps): HT
                   <th style="padding:4px 6px;">Mean</th>
                   <th style="padding:4px 6px;">p95</th>
                   <th style="padding:4px 6px;">p99</th>
-                  <th style="padding:4px 6px;">Max</th>
+                  <th style="padding:4px 6px;">Max Active</th>
+                  <th style="padding:4px 6px;">Max Raw</th>
+                  <th style="padding:4px 6px;">Hidden/Vis</th>
                   <th style="padding:4px 6px;">&gt;${vsyncMs.toFixed(2)}ms</th>
                   <th style="padding:4px 6px;">Drops (&gt;${severeMs.toFixed(2)}ms)</th>
                   <th style="padding:4px 6px;">FPS</th>
@@ -351,30 +368,49 @@ export function renderEppDiagnosticsDrawer(props: EppDiagnosticsDrawerProps): HT
                   { name: 'B · Concurrent', p: phases.phaseBConcurrent },
                   { name: 'C · Recovery', p: phases.phaseCRecovery },
                 ].map(({ name, p }) => {
+                  const hasSamples = p.stats.sampleCount > 0;
                   const rawOver = p.stats.rawVsyncOverruns ?? p.stats.framesOver16_67ms;
                   const rawPct = p.stats.rawVsyncOverrunPct ?? p.stats.overBudgetPct;
                   const severeDrops = p.stats.severeFrameDrops ?? 0;
                   const severePct = p.stats.severeFrameDropPct ?? 0;
+                  const hiddenFrames = p.stats.hiddenFrameCount ?? 0;
+                  const visTransitions = p.stats.visibilityTransitions ?? 0;
                   return `
                   <tr style="border-bottom:1px solid #111827; text-align:right; color:#e2e8f0;">
                     <td style="text-align:left; padding:5px 6px; font-weight:700; color:#f8fafc;">${name}</td>
                     <td style="padding:5px 6px;">${p.stats.sampleCount}</td>
-                    <td style="padding:5px 6px;">${p.stats.meanMs.toFixed(2)}ms</td>
-                    <td style="padding:5px 6px;">${p.stats.p95Ms.toFixed(2)}ms</td>
-                    <td style="padding:5px 6px;">${p.stats.p99Ms.toFixed(2)}ms</td>
-                    <td style="padding:5px 6px;">${p.stats.maxMs.toFixed(2)}ms</td>
-                    <td style="padding:5px 6px; color:${rawOver > 0 ? '#fbbf24' : '#34d399'};">${rawOver} (${rawPct}%)</td>
-                    <td style="padding:5px 6px; color:${severeDrops > 0 ? '#f87171' : '#34d399'};">${severeDrops} (${severePct}%)</td>
-                    <td style="padding:5px 6px; color:#38bdf8;">${p.stats.estimatedFps.toFixed(1)}</td>
-                    <td style="padding:5px 6px;">${p.stats.meanComputeMs.toFixed(3)}ms</td>
+                    <td style="padding:5px 6px;">${fmtNullableMs(p.stats.meanMs)}</td>
+                    <td style="padding:5px 6px;">${fmtNullableMs(p.stats.p95Ms)}</td>
+                    <td style="padding:5px 6px;">${fmtNullableMs(p.stats.p99Ms)}</td>
+                    <td style="padding:5px 6px; color:${hiddenFrames > 0 ? '#34d399' : '#e2e8f0'};">${fmtNullableMs(p.stats.maxActiveFrameMs)}</td>
+                    <td style="padding:5px 6px;">${fmtNullableMs(p.stats.maxMs)}</td>
+                    <td style="padding:5px 6px; color:${hiddenFrames > 0 || visTransitions > 0 ? '#fbbf24' : '#64748b'};">${hiddenFrames}/${visTransitions}</td>
+                    <td style="padding:5px 6px; color:${!hasSamples ? '#64748b' : rawOver > 0 ? '#fbbf24' : '#34d399'};">${hasSamples ? `${rawOver} (${rawPct ?? 0}%)` : 'no-samples'}</td>
+                    <td style="padding:5px 6px; color:${!hasSamples ? '#64748b' : severeDrops > 0 ? '#f87171' : '#34d399'};">${hasSamples ? `${severeDrops} (${severePct ?? 0}%)` : 'no-samples'}</td>
+                    <td style="padding:5px 6px; color:${hasSamples ? '#38bdf8' : '#64748b'};">${fmtNullableFps(p.stats.estimatedFps)}</td>
+                    <td style="padding:5px 6px;">${fmtNullableMs(p.stats.meanComputeMs, 3)}</td>
                   </tr>
                 `;
                 }).join('')}
               </tbody>
             </table>
           </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px; padding-top:6px; border-top:1px solid #1e293b; font-size:0.71rem; font-family:ui-monospace, monospace; font-variant-numeric:tabular-nums;">
+            <span style="color:#94a3b8;">
+              ${overlap
+                ? `Phase B rAF Overlap: ${overlap.turnWallClockMs}ms turns / ${overlap.phaseWallClockMs}ms phase · ${overlap.rafFrameCountDuringTurns} rAF ticks (${overlap.overlapObserved ? 'verified' : 'unobserved'})`
+                : 'Phase B rAF Overlap: not recorded'}
+            </span>
+            ${validation ? `
+              <span style="color:${!validation.ok ? '#f87171' : validation.warnings.length > 0 ? '#fbbf24' : '#34d399'}; font-weight:700;">
+                Validation: ${validation.ok ? 'PASS' : 'FAIL'} (${validation.errors.length} err · ${validation.warnings.length} warn)
+              </span>
+            ` : ''}
+          </div>
         </div>
-      ` : ''}
+      `;
+      })() : ''}
 
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px; margin-bottom:10px;">
         <!-- Quota & Socratic Telemetry Card -->

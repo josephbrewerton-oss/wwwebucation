@@ -20,10 +20,12 @@
 import { escapeSvgText, sanitizeId } from '../../surfaces/player/services/customCartridgeFactory';
 import {
   type ContentLiftContext,
+  isRasterImagePath,
   liftHtmlToAstNodes,
   liftLtiDescriptor,
-  liftQtiXmlToCheckpoints,
+  liftQtiResourceToNodes,
   liftWebLinkDescriptor,
+  packageRasterAsset,
 } from './imsccContentLifter';
 import type {
   BuiltImsccCartridge,
@@ -45,6 +47,7 @@ import type {
   ImsccOrgItem,
   ImsccPackagedAsset,
   ImsccProvenance,
+  ImsccRasterImageNode,
   ImsccResource,
   ImsccResourceKind,
   ImsccSvgDiagramNode,
@@ -57,6 +60,7 @@ import {
   type XmlElementNode,
   classifyUrl,
   detectXxeDeclarations,
+  findImsccZipEntry,
   getAttr,
   getChildElements,
   getDescendantElements,
@@ -65,6 +69,7 @@ import {
   normalizeArchivePath,
   parseImsccZipDirectory,
   parseXmlTree,
+  readImsccZipEntryBytes,
   readImsccZipEntryText,
   resolveArchiveRelativePath,
   sanitizeSvgMarkup,
@@ -88,7 +93,7 @@ export function classifyImsccResourceKind(rawType: string, href?: string): Imscc
   if (t.includes('imsqti_xmlv2') || t.includes('imsqti_item_xmlv2') || t.includes('imsqti_test_xmlv2')) {
     return 'qti-2.x';
   }
-  if (t.includes('imsqti') || t.includes('qti')) return 'qti-1.2';
+  if (t.includes('imsqti') || t.includes('qti') || h.endsWith('.qti')) return 'qti-1.2';
   if (t.includes('imsdt') || t.includes('discussion')) return 'discussion-topic';
   if (t.includes('assignment')) return 'assignment';
   if (t.includes('associatedcontent')) return 'associated-content';
@@ -106,11 +111,18 @@ export function extractLicenseProvenance(metadataEl: XmlElementNode | undefined)
     };
   }
   const rightsEl = getDescendantElements(metadataEl, 'rights')[0];
-  const rawRights = rightsEl ? getElementText(rightsEl) : '';
+  const rightsDesc = rightsEl
+    ? getElementText(getDescendantElements(rightsEl, 'description')[0])
+    : '';
   const copyrightFlag = getElementText(getDescendantElements(metadataEl, 'copyrightandotherrestrictions')[0]);
-  const combined = [rawRights, copyrightFlag].filter(Boolean).join(' · ').trim();
+  const rawRightsFallback = rightsEl && !rightsDesc ? getElementText(rightsEl) : '';
+  const cleanRightsText = (
+    rightsDesc ||
+    rawRightsFallback ||
+    (copyrightFlag && /^(yes|true)$/i.test(copyrightFlag) ? 'Copyrighted (restrictions apply)' : copyrightFlag)
+  ).trim();
 
-  if (!combined) {
+  if (!cleanRightsText) {
     return {
       detectedLicense: 'Unknown (no rights metadata)',
       licenseMissing: true,
@@ -118,18 +130,18 @@ export function extractLicenseProvenance(metadataEl: XmlElementNode | undefined)
     };
   }
 
-  const ccMatch = combined.match(/cc[\s-]*by(?:[\s-]*(?:sa|nc|nd))?(?:[\s-]*[0-9.]+)?/i);
-  const cc0Match = /\b(?:cc0|public\s+domain)\b/i.test(combined);
+  const ccMatch = cleanRightsText.match(/cc[\s-]*by(?:[\s-]*(?:sa|nc|nd))?(?:[\s-]*[0-9.]+)?/i);
+  const cc0Match = /\b(?:cc0|public\s+domain)\b/i.test(cleanRightsText);
   const detectedLicense = ccMatch
     ? ccMatch[0].toUpperCase().replace(/\s+/g, '-')
     : cc0Match
       ? 'CC0 / Public Domain'
-      : /all\s+rights\s+reserved/i.test(combined)
+      : /all\s+rights\s+reserved/i.test(cleanRightsText)
         ? 'All Rights Reserved'
-        : combined.slice(0, 80);
+        : cleanRightsText.slice(0, 80);
 
   return {
-    sourceRightsText: combined.slice(0, 320),
+    sourceRightsText: cleanRightsText.slice(0, 320),
     detectedLicense,
     licenseMissing: false,
     caveat: LICENSE_CAVEAT,
@@ -249,7 +261,8 @@ function parseOrgItem(
   }
   seenItemIds.add(identifier);
 
-  const title = getElementText(getFirstChildElement(itemEl, 'title')) || identifier;
+  const explicitTitle = getElementText(getFirstChildElement(itemEl, 'title'));
+  const title = explicitTitle || identifier;
   const identifierRef = getAttr(itemEl, 'identifierref') || undefined;
   const isVisibleAttr = getAttr(itemEl, 'isvisible').toLowerCase();
   const isVisible = isVisibleAttr !== 'false';
@@ -262,6 +275,7 @@ function parseOrgItem(
     identifier,
     manifestId,
     title,
+    hasExplicitTitle: Boolean(explicitTitle),
     identifierRef,
     isVisible,
     parameters,
@@ -345,6 +359,7 @@ function parseManifestElement(
       seenResIds.add(resId);
 
       const rawType = getAttr(resEl, 'type') || 'unknown';
+      const intendedUse = getAttr(resEl, 'intendeduse') || undefined;
       const resBase = getAttr(resEl, 'xml:base', 'base') || resContainerBase;
       const combinedBase = [xmlBase, resBase].filter(Boolean).join('/');
       const rawHref = getAttr(resEl, 'href') || undefined;
@@ -354,7 +369,11 @@ function parseManifestElement(
         if (classifyUrl(rawHref) === 'remote-http') {
           resolvedHref = rawHref;
         } else {
-          const r = resolveArchiveRelativePath(sourcePath, rawHref, combinedBase);
+          // Preserve literal '#' and '?' in manifest file paths (e.g. Folder#1/!@#$%^&*().txt)
+          const r = resolveArchiveRelativePath(sourcePath, rawHref, combinedBase, {
+            stripUrlSuffix: false,
+            decodePercent: true,
+          });
           if (r.escapedRoot) {
             warnings.push({
               code: 'PATH_TRAVERSAL_BLOCKED',
@@ -374,7 +393,10 @@ function parseManifestElement(
       for (const fEl of getChildElements(resEl, 'file')) {
         const fRaw = getAttr(fEl, 'href');
         if (!fRaw) continue;
-        const r = resolveArchiveRelativePath(sourcePath, fRaw, combinedBase);
+        const r = resolveArchiveRelativePath(sourcePath, fRaw, combinedBase, {
+          stripUrlSuffix: false,
+          decodePercent: true,
+        });
         if (r.escapedRoot) {
           warnings.push({
             code: 'PATH_TRAVERSAL_BLOCKED',
@@ -406,6 +428,7 @@ function parseManifestElement(
         href: resolvedHref,
         rawHref,
         xmlBase: combinedBase,
+        intendedUse,
         files,
         dependencies,
       });
@@ -575,12 +598,38 @@ async function loadExternalSubManifests(
   }
 }
 
+const BINARY_ATTACHMENT_EXT_LABELS: Readonly<Record<string, string>> = {
+  '.pdf': 'PDF Document',
+  '.mp4': 'Video Media',
+  '.m4v': 'Video Media',
+  '.webm': 'Video Media',
+  '.mov': 'Video Media',
+  '.mp3': 'Audio Media',
+  '.wav': 'Audio Media',
+  '.ogg': 'Audio Media',
+  '.m4a': 'Audio Media',
+  '.doc': 'Word Document',
+  '.docx': 'Word Document',
+  '.ppt': 'Presentation',
+  '.pptx': 'Presentation',
+  '.xls': 'Spreadsheet',
+  '.xlsx': 'Spreadsheet',
+  '.zip': 'Archive Attachment',
+};
+
+function getBinaryAttachmentLabel(pathStr: string): string | null {
+  const m = pathStr.toLowerCase().match(/\.[a-z0-9]{2,5}$/);
+  if (!m) return null;
+  return BINARY_ATTACHMENT_EXT_LABELS[m[0]] || null;
+}
+
 async function liftResourceToContentNodes(
   res: ImsccResource,
   itemTitle: string,
   organizationId: string,
   itemId: string,
-  ctx: ContentLiftContext
+  ctx: ContentLiftContext,
+  resourceMap: Map<string, ImsccResource>
 ): Promise<ImsccContentNode[]> {
   const provenance: ImsccProvenance = {
     manifestId: res.manifestId,
@@ -624,8 +673,8 @@ async function liftResourceToContentNodes(
     return [];
   }
 
-  const textContent = await readImsccZipEntryText(ctx.archive, res.href);
-  if (textContent === null) {
+  const entry = findImsccZipEntry(ctx.archive, res.href);
+  if (!entry) {
     ctx.warnings.push({
       code: 'MISSING_ARCHIVE_FILE',
       severity: 'error',
@@ -647,25 +696,105 @@ async function liftResourceToContentNodes(
     ];
   }
 
+  ctx.referencedArchivePaths?.add(entry.name.toLowerCase());
+  const resolvedProvenance: ImsccProvenance = {
+    ...provenance,
+    sourcePath: entry.name,
+  };
+
+  // 1. Direct raster image resource (e.g. web_resources/[special characters]/2-7671.jpg)
+  if (isRasterImagePath(entry.name)) {
+    const imgBytes = await readImsccZipEntryBytes(ctx.archive, entry.name);
+    if (!imgBytes) return [];
+    const packaged = packageRasterAsset(entry.name, imgBytes, ctx);
+    return [
+      {
+        id: ctx.nextNodeId('img'),
+        kind: 'raster-image',
+        assetId: packaged.assetId,
+        alt: itemTitle || entry.name.split('/').pop() || 'Course Image',
+        mimeType: packaged.mimeType,
+        byteLength: imgBytes.byteLength,
+        provenance: resolvedProvenance,
+        bsl: ctx.bslAnnotator?.(`Image: ${itemTitle}`, 'raster-image', resolvedProvenance),
+      },
+    ];
+  }
+
+  // 2. Binary documents / audio / video attachments (e.g. test.pdf, music-box.mp4) — never decode as UTF-8 HTML
+  const binaryLabel = getBinaryAttachmentLabel(entry.name);
+  if (binaryLabel) {
+    const kb = Math.max(1, Math.round(entry.uncompressedSize / 1024));
+    const text = `${itemTitle} (${binaryLabel} · ${kb} KB · ${entry.name}) is preserved inside the offline archive.`;
+    return [
+      {
+        id: ctx.nextNodeId('callout'),
+        kind: 'callout',
+        tone: 'note',
+        title: `Packaged ${binaryLabel}`,
+        text,
+        provenance: resolvedProvenance,
+        bsl: ctx.bslAnnotator?.(text, 'callout', resolvedProvenance),
+      },
+    ];
+  }
+
+  // 3. Plain-text / Markdown / CSV resources (e.g. web_resources/Folder#1/!@#$%^&*().txt)
+  if (/\.(?:txt|md|csv)$/i.test(entry.name)) {
+    const plainText = ((await readImsccZipEntryText(ctx.archive, entry.name)) || '').trim();
+    const bodyText = plainText || `Empty text file (${entry.name}).`;
+    return [
+      {
+        id: ctx.nextNodeId('p'),
+        kind: 'paragraph',
+        text: bodyText.slice(0, 2000),
+        provenance: resolvedProvenance,
+        bsl: ctx.bslAnnotator?.(bodyText.slice(0, 240), 'paragraph', resolvedProvenance),
+      },
+    ];
+  }
+
+  const textContent = await readImsccZipEntryText(ctx.archive, entry.name);
+  if (textContent === null) return [];
+
   if (res.kind === 'lti-link') {
-    return [liftLtiDescriptor(textContent, itemTitle, provenance, ctx)];
+    return [liftLtiDescriptor(textContent, itemTitle, resolvedProvenance, ctx)];
   }
   if (res.kind === 'web-link') {
-    return [liftWebLinkDescriptor(textContent, itemTitle, provenance, ctx)];
+    return [liftWebLinkDescriptor(textContent, itemTitle, resolvedProvenance, ctx)];
   }
   if (res.kind === 'qti-1.2' || res.kind === 'qti-2.x') {
-    return liftQtiXmlToCheckpoints(textContent, provenance, ctx);
+    // Check Canvas dependency resources for `assessment_meta.xml` and `non_cc_assessments/*.xml.qti`
+    let supplementalQtiXml: string | undefined;
+    let assessmentMetaXml: string | undefined;
+    for (const dep of res.dependencies) {
+      const depRes = resourceMap.get(dep.identifierRef);
+      if (!depRes) continue;
+      for (const f of depRes.files) {
+        const lower = f.path.toLowerCase();
+        if (!assessmentMetaXml && lower.endsWith('assessment_meta.xml')) {
+          assessmentMetaXml = (await readImsccZipEntryText(ctx.archive, f.path)) || undefined;
+        } else if (!supplementalQtiXml && lower.endsWith('.xml.qti')) {
+          supplementalQtiXml = (await readImsccZipEntryText(ctx.archive, f.path)) || undefined;
+        }
+      }
+    }
+    return liftQtiResourceToNodes(textContent, resolvedProvenance, ctx, {
+      supplementalQtiXml,
+      assessmentMetaXml,
+      itemTitle,
+    });
   }
-  if (res.href.toLowerCase().endsWith('.svg')) {
+  if (entry.name.toLowerCase().endsWith('.svg')) {
     const san = sanitizeSvgMarkup(textContent);
     if (san.modified) {
       ctx.warnings.push({
         code: 'SVG_SANITIZED',
         severity: 'warning',
-        message: `Sanitized standalone SVG "${res.href}" (stripped: ${san.strippedFeatures.join(', ')}).`,
+        message: `Sanitized standalone SVG "${entry.name}" (stripped: ${san.strippedFeatures.join(', ')}).`,
         manifestId: res.manifestId,
         resourceId: res.identifier,
-        sourcePath: res.href,
+        sourcePath: entry.name,
       });
     }
     return [
@@ -676,8 +805,8 @@ async function liftResourceToContentNodes(
         sanitizedSvg: san.sanitizedSvg,
         sanitizedModified: san.modified,
         strippedFeatures: san.strippedFeatures,
-        provenance,
-        bsl: ctx.bslAnnotator?.(itemTitle, 'svg-diagram', provenance),
+        provenance: resolvedProvenance,
+        bsl: ctx.bslAnnotator?.(itemTitle, 'svg-diagram', resolvedProvenance),
       },
     ];
   }
@@ -688,7 +817,8 @@ async function liftResourceToContentNodes(
     const textEl = getDescendantElements(doc, 'text')[0];
     const innerText = getElementText(textEl);
     if (innerText && /<[a-z]/i.test(innerText)) {
-      return liftHtmlToAstNodes(innerText, provenance, ctx);
+      const lifted = await liftHtmlToAstNodes(innerText, resolvedProvenance, ctx);
+      if (lifted.length > 0) return lifted;
     }
     return [
       {
@@ -696,33 +826,78 @@ async function liftResourceToContentNodes(
         kind: 'callout',
         tone: 'note',
         title,
-        text: innerText || `${res.kind} (${res.href})`,
-        provenance,
-        bsl: ctx.bslAnnotator?.(`${title}. ${innerText}`, 'callout', provenance),
+        text: innerText || `${title} — no prompt text authored in source archive.`,
+        provenance: resolvedProvenance,
+        bsl: ctx.bslAnnotator?.(`${title}. ${innerText}`, 'callout', resolvedProvenance),
       },
     ];
   }
 
-  if (res.kind === 'webcontent' || /\.(x?html?|htm)$/i.test(res.href)) {
-    return liftHtmlToAstNodes(textContent, provenance, ctx);
+  if (res.kind === 'webcontent' || /\.(x?html?|htm)$/i.test(entry.name)) {
+    const htmlNodes = await liftHtmlToAstNodes(textContent, resolvedProvenance, ctx);
+    if (htmlNodes.length > 0) return htmlNodes;
+
+    // Empty HTML page or empty Canvas assignment body -> lift companion assignment_settings.xml if present
+    const assignMetaFile = res.files.find((f) => f.path.toLowerCase().endsWith('assignment_settings.xml'));
+    if (assignMetaFile) {
+      const metaXml = await readImsccZipEntryText(ctx.archive, assignMetaFile.path);
+      if (metaXml) {
+        const metaDoc = parseXmlTree(metaXml, 'xml');
+        const points = getElementText(getDescendantElements(metaDoc, 'points_possible')[0]);
+        const grading = getElementText(getDescendantElements(metaDoc, 'grading_type')[0]);
+        const submission = getElementText(getDescendantElements(metaDoc, 'submission_types')[0]);
+        const details = [
+          grading ? `Grading: ${grading.replace(/_/g, ' ')}` : '',
+          points ? `Points: ${points}` : '',
+          submission ? `Submission: ${submission.replace(/_/g, ' ')}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const msg = `${itemTitle} — no written instructions authored.${details ? ` (${details})` : ''}`;
+        return [
+          {
+            id: ctx.nextNodeId('callout'),
+            kind: 'callout',
+            tone: 'note',
+            title: 'Assignment Overview',
+            text: msg,
+            provenance: resolvedProvenance,
+            bsl: ctx.bslAnnotator?.(msg, 'callout', resolvedProvenance),
+          },
+        ];
+      }
+    }
+
+    const emptyMsg = `${itemTitle} — empty page in source IMSCC archive.`;
+    return [
+      {
+        id: ctx.nextNodeId('callout'),
+        kind: 'callout',
+        tone: 'note',
+        title: 'Course Page',
+        text: emptyMsg,
+        provenance: resolvedProvenance,
+        bsl: ctx.bslAnnotator?.(emptyMsg, 'callout', resolvedProvenance),
+      },
+    ];
   }
 
   ctx.warnings.push({
     code: 'UNSUPPORTED_RESOURCE_TYPE',
     severity: 'warning',
-    message: `Unsupported resource type "${res.rawType}" ("${res.href}") recorded as offline audit note.`,
+    message: `Unsupported resource type "${res.rawType}" ("${entry.name}") recorded as offline audit note.`,
     manifestId: res.manifestId,
     resourceId: res.identifier,
-    sourcePath: res.href,
+    sourcePath: entry.name,
   });
   return [
     {
       id: ctx.nextNodeId('raw-res'),
       kind: 'raw-html-fallback',
       reason: `Unsupported IMSCC resource type "${res.rawType}"`,
-      textExcerpt: `${itemTitle} (${res.href})`,
+      textExcerpt: `${itemTitle} (${entry.name})`,
       auditHtmlExcerpt: stripScriptTags(textContent.slice(0, 512)),
-      provenance,
+      provenance: resolvedProvenance,
     },
   ];
 }
@@ -807,6 +982,31 @@ export function renderDiagramFrameSvg(diagram: ImsccSvgDiagramNode, moduleTitle:
     `      <rect x="84" y="130" width="632" height="260" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>`,
     `      ${inner}`,
   ].join('\n');
+}
+
+export function renderRasterImageFrameSvg(
+  img: ImsccRasterImageNode,
+  asset: ImsccPackagedAsset | undefined,
+  moduleTitle: string
+): string {
+  const title = escapeSvgText(img.alt.slice(0, 56));
+  const kb = Math.max(1, Math.round(img.byteLength / 1024));
+  const header = [
+    `      <text x="86" y="106" fill="#0369a1" font-size="11.5" font-weight="800" font-family="system-ui, sans-serif">${escapeSvgText(moduleTitle.slice(0, 38))} · PACKAGED IMAGE (${kb} KB)</text>`,
+    `      <text x="86" y="124" fill="#0f172a" font-size="14" font-weight="800" font-family="system-ui, sans-serif">${title}</text>`,
+    `      <rect x="84" y="130" width="632" height="260" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>`,
+  ];
+  if (asset?.base64Data) {
+    header.push(
+      `      <image x="94" y="138" width="612" height="244" preserveAspectRatio="xMidYMid meet" href="data:${escapeSvgText(asset.mimeType)};base64,${asset.base64Data}"/>`
+    );
+  } else {
+    header.push(
+      `      <text x="400" y="252" fill="#475569" font-size="13.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">Packaged Offline Image (${escapeSvgText(img.mimeType)} · ${kb} KB)</text>`,
+      `      <text x="400" y="274" fill="#64748b" font-size="11.5" text-anchor="middle" font-family="monospace">${escapeSvgText(img.provenance.sourcePath.slice(0, 68))}</text>`
+    );
+  }
+  return header.join('\n');
 }
 
 export function renderCheckpointFrameSvg(cp: ImsccCheckpointNode, moduleTitle: string): string {
@@ -928,8 +1128,11 @@ function renderTextAndCalloutFrameSvg(
 function buildStageFramesForModules(
   modules: ImsccModuleNode[],
   maxFrames: number,
-  warnings: ImsccLiftWarning[]
+  warnings: ImsccLiftWarning[],
+  packagedAssets: Map<string, ImsccPackagedAsset>
 ): { frames: ImsccSvgStageFrame[]; truncated: boolean } {
+  const assetsById = new Map<string, ImsccPackagedAsset>();
+  for (const a of packagedAssets.values()) assetsById.set(a.assetId, a);
   const frames: ImsccSvgStageFrame[] = [];
   let truncated = false;
 
@@ -1003,9 +1206,24 @@ function buildStageFramesForModules(
         case 'callout':
           appendStyledLines('callout', `${(node as ImsccCalloutNode).title ? `${(node as ImsccCalloutNode).title}: ` : ''}${node.text}`, 60, node.bsl);
           break;
-        case 'raster-image':
-          appendStyledLines('callout', `[Packaged Image: ${node.alt} · ${node.mimeType}, ${Math.max(1, Math.round(node.byteLength / 1024))} KB]`, 60, node.bsl);
+        case 'raster-image': {
+          const asset = assetsById.get(node.assetId);
+          if (asset?.base64Data) {
+            flushTextBuf();
+            pushFrame({
+              moduleTitle: modTitle,
+              lessonTitle: lesson.title,
+              frameKind: 'diagram',
+              svgGroupMarkup: renderRasterImageFrameSvg(node, asset, modTitle),
+              spokenText: node.bsl?.spokenSummary || node.alt,
+              provenance: node.provenance,
+              bsl: node.bsl,
+            });
+          } else {
+            appendStyledLines('callout', `[Packaged Image: ${node.alt} · ${node.mimeType}, ${Math.max(1, Math.round(node.byteLength / 1024))} KB]`, 60, node.bsl);
+          }
           break;
+        }
         case 'table':
           flushTextBuf();
           pushFrame({
@@ -1191,6 +1409,8 @@ export async function liftImsccArchive(
 
   let nodeSeq = 0;
   const packagedAssetsMap = new Map<string, ImsccPackagedAsset>();
+  const referencedArchivePaths = new Set<string>();
+  const referencedQuestionIds = new Set<string>();
   const liftCtx: ContentLiftContext = {
     archive,
     warnings,
@@ -1198,7 +1418,30 @@ export async function liftImsccArchive(
     maxInlineRasterBytes,
     bslAnnotator,
     nextNodeId: (prefix: string) => `${prefix}_${++nodeSeq}`,
+    referencedArchivePaths,
+    referencedQuestionIds,
   };
+
+  // Optional Canvas `course_settings/module_meta.xml` lookup for ContextExternalTool / ExternalUrl items
+  // that Canvas references in <organizations> without declaring a matching <resource>.
+  const canvasModuleMetaByRef = new Map<string, { contentType: string; title: string; url?: string }>();
+  const moduleMetaXml = await readImsccZipEntryText(archive, 'course_settings/module_meta.xml');
+  if (moduleMetaXml) {
+    const mmDoc = parseXmlTree(moduleMetaXml, 'xml');
+    for (const mmItem of getDescendantElements(mmDoc, 'item')) {
+      const idAttr = getAttr(mmItem, 'identifier');
+      const refVal = getElementText(getFirstChildElement(mmItem, 'identifierref')) || idAttr;
+      const contentType = getElementText(getFirstChildElement(mmItem, 'content_type'));
+      const title = getElementText(getFirstChildElement(mmItem, 'title'));
+      const url = getElementText(getFirstChildElement(mmItem, 'url')) || undefined;
+      if (refVal && contentType) {
+        canvasModuleMetaByRef.set(refVal, { contentType, title, url });
+      }
+      if (idAttr && contentType && !canvasModuleMetaByRef.has(idAttr)) {
+        canvasModuleMetaByRef.set(idAttr, { contentType, title, url });
+      }
+    }
+  }
 
   const brokenResourceRefs: ImsccLiftReport['brokenResourceRefs'] = [];
   const modules: ImsccModuleNode[] = [];
@@ -1231,21 +1474,85 @@ export async function liftImsccArchive(
     if (item.identifierRef) {
       const res = resourceMap.get(item.identifierRef);
       if (!res) {
-        brokenResourceRefs.push({
-          itemId: item.identifier,
-          identifierRef: item.identifierRef,
-          manifestId: item.manifestId,
-        });
-        warnings.push({
-          code: 'BROKEN_RESOURCE_REF',
-          severity: 'error',
-          message: `Organization item "${item.title}" (${item.identifier}) references missing resource "${item.identifierRef}".`,
-          manifestId: item.manifestId,
-          resourceId: item.identifierRef,
-        });
+        const canvasFallback = canvasModuleMetaByRef.get(item.identifierRef);
+        if (
+          canvasFallback &&
+          (/ContextExternalTool/i.test(canvasFallback.contentType) || /ExternalUrl/i.test(canvasFallback.contentType))
+        ) {
+          const isLti = /ContextExternalTool/i.test(canvasFallback.contentType);
+          const stubProv: ImsccProvenance = {
+            manifestId: item.manifestId,
+            organizationId: orgId,
+            itemId: item.identifier,
+            resourceId: item.identifierRef,
+            sourcePath: 'course_settings/module_meta.xml',
+            rawHref: canvasFallback.url,
+          };
+          const stubTitle = canvasFallback.title || item.title;
+          warnings.push({
+            code: isLti ? 'LTI_LAUNCH_STUBBED' : 'EXTERNAL_LINK_STUBBED',
+            severity: isLti ? 'warning' : 'info',
+            message: isLti
+              ? `Canvas external LTI tool "${stubTitle}" (${canvasFallback.url || 'no launch URL'}) lifted from module_meta.xml as offline stub.`
+              : `Canvas external link "${stubTitle}" (${canvasFallback.url || 'no URL'}) lifted from module_meta.xml as offline stub.`,
+            manifestId: item.manifestId,
+            resourceId: item.identifierRef,
+            sourcePath: 'course_settings/module_meta.xml',
+          });
+          const stubNode: ImsccContentNode = isLti
+            ? {
+                id: liftCtx.nextNodeId('lti'),
+                kind: 'lti-launch',
+                title: stubTitle,
+                launchUrl: canvasFallback.url,
+                customParams: {},
+                airgapNote:
+                  'External LTI tool launch requires a live LMS/network connection and is intentionally stubbed in offline Lumina.',
+                provenance: stubProv,
+                bsl: bslAnnotator?.(`External LTI activity unavailable offline: ${stubTitle}`, 'lti-launch', stubProv),
+              }
+            : {
+                id: liftCtx.nextNodeId('weblink'),
+                kind: 'external-link',
+                title: stubTitle,
+                targetUrl: canvasFallback.url || '(unspecified URL)',
+                airgapNote: 'External web link requires internet access and is preserved as an honest offline stub.',
+                provenance: stubProv,
+                bsl: bslAnnotator?.(`External web link unavailable offline: ${stubTitle}`, 'external-link', stubProv),
+              };
+          parentMod.lessons.push({
+            id: liftCtx.nextNodeId('lesson'),
+            kind: 'lesson',
+            title: item.title,
+            resourceKind: isLti ? 'lti-link' : 'web-link',
+            children: [stubNode],
+            provenance: stubProv,
+            bsl: bslAnnotator?.(item.title, 'lesson', stubProv),
+          });
+        } else {
+          brokenResourceRefs.push({
+            itemId: item.identifier,
+            identifierRef: item.identifierRef,
+            manifestId: item.manifestId,
+          });
+          warnings.push({
+            code: 'BROKEN_RESOURCE_REF',
+            severity: 'error',
+            message: `Organization item "${item.title}" (${item.identifier}) references missing resource "${item.identifierRef}".`,
+            manifestId: item.manifestId,
+            resourceId: item.identifierRef,
+          });
+        }
       } else {
         markReferenced(res.identifier);
-        const contentNodes = await liftResourceToContentNodes(res, item.title, orgId, item.identifier, liftCtx);
+        const contentNodes = await liftResourceToContentNodes(
+          res,
+          item.title,
+          orgId,
+          item.identifier,
+          liftCtx,
+          resourceMap
+        );
         const lessonProv: ImsccProvenance = {
           manifestId: res.manifestId,
           organizationId: orgId,
@@ -1292,7 +1599,17 @@ export async function liftImsccArchive(
   };
 
   for (const org of allOrgs) {
-    for (const topItem of org.items) {
+    // Unwrap a single untitled root wrapper item (e.g. Canvas `<item identifier="LearningModules">`)
+    // so the real course modules appear at top level instead of nested under an identifier string.
+    const rootItems =
+      org.items.length === 1 &&
+      !org.items[0].hasExplicitTitle &&
+      !org.items[0].identifierRef &&
+      org.items[0].children.length > 0
+        ? org.items[0].children
+        : org.items;
+
+    for (const topItem of rootItems) {
       if (!topItem.isVisible) continue;
       const modProv: ImsccProvenance = {
         manifestId: topItem.manifestId,
@@ -1322,24 +1639,45 @@ export async function liftImsccArchive(
     }
   }
 
-  // Detect orphan resources (present in manifest but never referenced by any organization item or dependency)
+  // Detect orphan resources (present in manifest but never referenced by any organization item,
+  // dependency, in-content link/image, or Canvas internal metadata/question-bank reference)
   const orphanResourceIds: string[] = [];
   for (const res of allResources) {
     if (res.kind === 'submanifest') continue;
-    if (!referencedResourceIds.has(res.identifier)) {
-      orphanResourceIds.push(res.identifier);
-      warnings.push({
-        code: 'ORPHAN_RESOURCE',
-        severity: 'info',
-        message: `Resource "${res.identifier}" (${res.href || res.rawType}) is not referenced by any organization item.`,
-        manifestId: res.manifestId,
-        resourceId: res.identifier,
-        sourcePath: res.href,
-      });
+    if (referencedResourceIds.has(res.identifier)) continue;
+
+    // Referenced indirectly via HTML $IMS-CC-FILEBASE$ / $WIKI_REFERENCE$ / relative links
+    const hrefLower = (res.href || '').toLowerCase();
+    if (hrefLower && referencedArchivePaths.has(hrefLower)) continue;
+    if (res.files.some((f) => referencedArchivePaths.has(f.path.toLowerCase()))) continue;
+
+    // Canvas course_settings export descriptor (course_settings/canvas_export.txt) is LMS export metadata
+    if (hrefLower === 'course_settings/canvas_export.txt') continue;
+
+    // Canvas Question Bank (`non_cc_assessments/*.xml.qti` `<objectbank>`) referenced by lifted quiz items
+    if (hrefLower.endsWith('.xml.qti') && referencedQuestionIds.size > 0) {
+      const bankXml = await readImsccZipEntryText(archive, res.href!);
+      if (bankXml && /<objectbank\b/i.test(bankXml)) {
+        const bankDoc = parseXmlTree(bankXml, 'xml');
+        const hasUsedQuestion = getDescendantElements(bankDoc, 'item').some((it) =>
+          referencedQuestionIds.has(getAttr(it, 'ident'))
+        );
+        if (hasUsedQuestion) continue;
+      }
     }
+
+    orphanResourceIds.push(res.identifier);
+    warnings.push({
+      code: 'ORPHAN_RESOURCE',
+      severity: 'info',
+      message: `Resource "${res.identifier}" (${res.href || res.rawType}) is not referenced by any organization item.`,
+      manifestId: res.manifestId,
+      resourceId: res.identifier,
+      sourcePath: res.href,
+    });
   }
 
-  const { frames: stageFrames } = buildStageFramesForModules(modules, maxStageFrames, warnings);
+  const { frames: stageFrames } = buildStageFramesForModules(modules, maxStageFrames, warnings, packagedAssetsMap);
 
   // Aggregate deterministic statistics & QTI review queue
   const stats: ImsccLiftStats = {
@@ -1576,7 +1914,7 @@ ${dotsSvg}
 </svg>`;
 
   const pageTextArgs = frames
-    .map((f) => `'${escapeSingleQuotedExpr((f.bsl?.spokenSummary || f.spokenText).slice(0, 300))}'`)
+    .map((f) => `'${escapeSingleQuotedExpr((f.spokenText || f.bsl?.spokenSummary || f.lessonTitle).slice(0, 300))}'`)
     .join(' ');
 
   const subtitlesAst = frames
@@ -1585,7 +1923,7 @@ ${dotsSvg}
       const end = ((idx + 1) / frameCount).toFixed(3);
       const glossComment =
         f.bsl && f.bsl.glossTokens.length > 0 ? ` ;; bsl-gloss: ${f.bsl.glossTokens.join(' ')}` : '';
-      return `    (:start ${start} :end ${end} :en "${escapeAstQuoted((f.bsl?.spokenSummary || f.spokenText).slice(0, 260))}")${glossComment}`;
+      return `    (:start ${start} :end ${end} :en "${escapeAstQuoted((f.spokenText || f.bsl?.spokenSummary || f.lessonTitle).slice(0, 260))}")${glossComment}`;
     })
     .join('\n');
 
