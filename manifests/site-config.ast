@@ -333,6 +333,7 @@
       :title "Drag wires on the 150-in-1 Electronic Lab — built in minutes, runs offline, remixable by any teacher"
       :featuredIds [
         "electronic-project-lab"
+        "chocolate-lifecycle"
         "power-grid"
         "welcome"
         "languages"

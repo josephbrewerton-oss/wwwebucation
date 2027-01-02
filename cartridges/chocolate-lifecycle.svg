@@ -1,0 +1,826 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <linearGradient id="ch-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#120b09" />
+      <stop offset="100%" stop-color="#1e120d" />
+    </linearGradient>
+    <linearGradient id="ch-rainforest-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#064e3b" />
+      <stop offset="55%" stop-color="#0f766e" />
+      <stop offset="100%" stop-color="#115e59" />
+    </linearGradient>
+    <linearGradient id="ch-wood-box" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#92400e" />
+      <stop offset="100%" stop-color="#451a03" />
+    </linearGradient>
+    <linearGradient id="ch-ocean" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0c4a6e" />
+      <stop offset="100%" stop-color="#082f49" />
+    </linearGradient>
+    <linearGradient id="ch-roaster" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="ch-gloss" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.45" />
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="ch-sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95" />
+      <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <clipPath id="ch-stage-clip">
+      <rect x="20" y="64" width="920" height="414" rx="12" />
+    </clipPath>
+  </defs>
+
+  <!-- Outer Cocoa Workshop Frame -->
+  <rect x="0" y="0" width="960" height="540" fill="url(#ch-bg)" />
+
+  <!-- ====================================================================== -->
+  <!-- TOP PERSISTENT 6-STAGE GUIDED JOURNEY HEADER                           -->
+  <!-- ====================================================================== -->
+  <rect x="20" y="10" width="920" height="46" rx="10" fill="#1c110c" stroke="#451a03" stroke-width="1.5" />
+  <text x="34" y="29" font-family="system-ui, sans-serif" font-size="13" font-weight="900" fill="#fef3c7">
+    🍫 BEAN-TO-BAR: THE LIFECYCLE OF CHOCOLATE
+  </text>
+  <text id="hdr-subtitle" x="34" y="45" font-family="system-ui, sans-serif" font-size="9.2" font-weight="700" fill="#d6b48a">
+    Stage 1 of 6 · Rainforest Biology &amp; Cacao Harvest (Theobroma cacao)
+  </text>
+
+  <!-- 6 Clickable Guided Stage Pills -->
+  <g transform="translate(366, 17)">
+    <g id="step-pill-1" role="button" tabindex="0" style="cursor:pointer;">
+      <rect id="bg-step-1" x="0" y="0" width="88" height="30" rx="6" fill="#065f46" stroke="#34d399" stroke-width="1.3" />
+      <text id="txt-step-1" x="44" y="19" font-family="system-ui, sans-serif" font-size="9.2" font-weight="800" fill="#ffffff" text-anchor="middle">1. 🌿 Harvest</text>
+    </g>
+    <g id="step-pill-2" role="button" tabindex="0" style="cursor:pointer;">
+      <rect id="bg-step-2" x="93" y="0" width="88" height="30" rx="6" fill="#291a12" stroke="#573926" stroke-width="1.1" />
+      <text id="txt-step-2" x="137" y="19" font-family="system-ui, sans-serif" font-size="9.2" font-weight="800" fill="#d6b48a" text-anchor="middle">2. 🦠 Ferment</text>
+    </g>
+    <g id="step-pill-3" role="button" tabindex="0" style="cursor:pointer;">
+      <rect id="bg-step-3" x="186" y="0" width="92" height="30" rx="6" fill="#291a12" stroke="#573926" stroke-width="1.1" />
+      <text id="txt-step-3" x="232" y="19" font-family="system-ui, sans-serif" font-size="9.2" font-weight="800" fill="#d6b48a" text-anchor="middle">3. 🌍 Fairtrade</text>
+    </g>
+    <g id="step-pill-4" role="button" tabindex="0" style="cursor:pointer;">
+      <rect id="bg-step-4" x="283" y="0" width="84" height="30" rx="6" fill="#291a12" stroke="#573926" stroke-width="1.1" />
+      <text id="txt-step-4" x="325" y="19" font-family="system-ui, sans-serif" font-size="9.2" font-weight="800" fill="#d6b48a" text-anchor="middle">4. 🔥 Roast</text>
+    </g>
+    <g id="step-pill-5" role="button" tabindex="0" style="cursor:pointer;">
+      <rect id="bg-step-5" x="372" y="0" width="90" height="30" rx="6" fill="#291a12" stroke="#573926" stroke-width="1.1" />
+      <text id="txt-step-5" x="417" y="19" font-family="system-ui, sans-serif" font-size="9.2" font-weight="800" fill="#d6b48a" text-anchor="middle">5. 💎 Temper</text>
+    </g>
+    <g id="step-pill-6" role="button" tabindex="0" style="cursor:pointer;">
+      <rect id="bg-step-6" x="467" y="0" width="94" height="30" rx="6" fill="#291a12" stroke="#573926" stroke-width="1.1" />
+      <text id="txt-step-6" x="514" y="19" font-family="system-ui, sans-serif" font-size="9.2" font-weight="800" fill="#d6b48a" text-anchor="middle">6. 🍫 Craft Bar</text>
+    </g>
+  </g>
+
+  <!-- ====================================================================== -->
+  <!-- MAIN STAGE CANVAS (6 FULL-CANVAS MULTIMODAL INTERACTIVE WORLDS)        -->
+  <!-- ====================================================================== -->
+  <g clip-path="url(#ch-stage-clip)">
+
+    <!-- ==================================================================== -->
+    <!-- STAGE 1: TROPICAL RAINFOREST BIOME & CACAO POD HARVEST (BIOLOGY)     -->
+    <!-- ==================================================================== -->
+    <g id="stage-1" display="inline">
+      <rect x="20" y="64" width="920" height="414" fill="url(#ch-rainforest-sky)" />
+      <!-- Equatorial Sunbeam & Rainforest Mist -->
+      <circle cx="110" cy="112" r="56" fill="url(#ch-sun)" />
+      <circle cx="110" cy="112" r="18" fill="#fef08a" />
+      <path d="M20,370 Q200,320 420,362 T940,340 L940,478 L20,478 Z" fill="#064e3b" />
+      <path d="M20,404 Q280,382 540,406 T940,394 L940,478 L20,478 Z" fill="#022c22" />
+
+      <!-- Shade Canopy Overhead (protects delicate cacao trees!) -->
+      <g id="canopy-layer" opacity="0.88" data-pedagogical="Shade-Grown Cacao Canopy: Tall rainforest trees shelter delicate cacao flowers from harsh equatorial sun and preserve bird &amp; insect biodiversity.">
+        <ellipse cx="140" cy="82" rx="140" ry="44" fill="#065f46" />
+        <ellipse cx="340" cy="76" rx="160" ry="48" fill="#047857" />
+        <ellipse cx="520" cy="86" rx="130" ry="40" fill="#065f46" />
+      </g>
+
+      <!-- Animated Tropical Rain Streaks -->
+      <g id="rain-layer" stroke="#bae6fd" stroke-width="1.6" stroke-linecap="round" opacity="0.6">
+        <line id="rain-1" x1="80" y1="70" x2="62" y2="390" stroke-dasharray="14 26" />
+        <line id="rain-2" x1="170" y1="70" x2="152" y2="390" stroke-dasharray="12 24" />
+        <line id="rain-3" x1="270" y1="70" x2="252" y2="390" stroke-dasharray="16 28" />
+        <line id="rain-4" x1="380" y1="70" x2="362" y2="390" stroke-dasharray="13 25" />
+        <line id="rain-5" x1="480" y1="70" x2="462" y2="390" stroke-dasharray="15 27" />
+      </g>
+
+      <!-- Theobroma Cacao Tree (Cauliflory: pods grow directly from the trunk!) -->
+      <g data-pedagogical="Theobroma cacao ('Food of the Gods'): Grows within 20° of the Equator (24–30 °C, high humidity). Tiny midge flies pollinate flowers right on the trunk (cauliflory)!">
+        <path d="M214,430 Q224,310 220,210 Q180,174 136,154 L148,144 Q194,162 232,190 Q278,154 334,144 L340,158 Q284,174 252,216 Q246,310 260,430 Z" fill="#5c3a21" stroke="#3b2313" stroke-width="2" />
+        <!-- Cacao Foliage Crown -->
+        <ellipse cx="164" cy="148" rx="68" ry="34" fill="#15803d" />
+        <ellipse cx="242" cy="134" rx="76" ry="38" fill="#16a34a" />
+        <ellipse cx="326" cy="150" rx="66" ry="32" fill="#15803d" />
+      </g>
+
+      <!-- 5 Clickable Ripe Cacao Pods on the Trunk & Branches -->
+      <g id="pod-1" role="button" tabindex="0" style="cursor:pointer;" transform="translate(216, 232)">
+        <ellipse cx="0" cy="0" rx="13" ry="20" fill="#f59e0b" stroke="#78350f" stroke-width="1.8" />
+        <path d="M-5,-18 Q0,0 -5,18 M5,-18 Q0,0 5,18" fill="none" stroke="#b45309" stroke-width="1.2" />
+      </g>
+      <g id="pod-2" role="button" tabindex="0" style="cursor:pointer;" transform="translate(256, 252)">
+        <ellipse cx="0" cy="0" rx="13" ry="20" fill="#ea580c" stroke="#7c2d12" stroke-width="1.8" />
+        <path d="M-5,-18 Q0,0 -5,18 M5,-18 Q0,0 5,18" fill="none" stroke="#9a3412" stroke-width="1.2" />
+      </g>
+      <g id="pod-3" role="button" tabindex="0" style="cursor:pointer;" transform="translate(222, 306)">
+        <ellipse cx="0" cy="0" rx="14" ry="21" fill="#eab308" stroke="#713f12" stroke-width="1.8" />
+        <path d="M-5,-19 Q0,0 -5,19 M5,-19 Q0,0 5,19" fill="none" stroke="#a16207" stroke-width="1.2" />
+      </g>
+      <g id="pod-4" role="button" tabindex="0" style="cursor:pointer;" transform="translate(254, 344)">
+        <ellipse cx="0" cy="0" rx="13" ry="20" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.8" />
+        <path d="M-5,-18 Q0,0 -5,18 M5,-18 Q0,0 5,18" fill="none" stroke="#991b1b" stroke-width="1.2" />
+      </g>
+      <g id="pod-5" role="button" tabindex="0" style="cursor:pointer;" transform="translate(182, 180)">
+        <ellipse cx="0" cy="0" rx="12" ry="18" fill="#f59e0b" stroke="#78350f" stroke-width="1.8" />
+        <path d="M-4,-16 Q0,0 -4,16 M4,-16 Q0,0 4,16" fill="none" stroke="#b45309" stroke-width="1.2" />
+      </g>
+
+      <!-- Harvest Basket on Ground (fills as pods are harvested) -->
+      <g transform="translate(350, 368)" data-pedagogical="Each ripe cacao pod holds 30–50 purple seeds wrapped in sweet white pulp (mucilage). It takes ~400 dried beans to make 1 pound of chocolate!">
+        <path d="M0,12 L106,12 L94,64 L12,64 Z" fill="#92400e" stroke="#f59e0b" stroke-width="1.8" />
+        <line x1="8" y1="30" x2="98" y2="30" stroke="#78350f" stroke-width="1.5" />
+        <line x1="11" y1="47" x2="95" y2="47" stroke="#78350f" stroke-width="1.5" />
+        <!-- Harvested Pods appearing in basket -->
+        <ellipse id="basket-pod-1" cx="26" cy="8" rx="11" ry="7" fill="#f59e0b" opacity="0" />
+        <ellipse id="basket-pod-2" cx="48" cy="6" rx="11" ry="7" fill="#ea580c" opacity="0" />
+        <ellipse id="basket-pod-3" cx="72" cy="8" rx="11" ry="7" fill="#eab308" opacity="0" />
+        <ellipse id="basket-pod-4" cx="38" cy="14" rx="11" ry="7" fill="#dc2626" opacity="0" />
+        <ellipse id="basket-pod-5" cx="62" cy="14" rx="11" ry="7" fill="#f59e0b" opacity="0" />
+        <text id="s1-basket-txt" x="53" y="45" font-family="ui-monospace, monospace" font-size="11" font-weight="900" fill="#fef3c7" text-anchor="middle">0 / 5 PODS</text>
+      </g>
+
+      <!-- Right Educational Control & Pod Cross-Section Card -->
+      <rect x="554" y="82" width="368" height="378" rx="12" fill="#0f172a" fill-opacity="0.93" stroke="#10b981" stroke-width="1.6" />
+      <text x="572" y="108" font-family="system-ui, sans-serif" font-size="12.5" font-weight="900" fill="#34d399">
+        STAGE 1 · RAINFOREST BIOME &amp; HARVEST
+      </text>
+      <text x="572" y="126" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#cbd5e1">
+        Tap all 5 ripe cacao pods on the tree trunk (or click Harvest All)
+      </text>
+      <text x="572" y="140" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#cbd5e1">
+        to split them open and collect fresh cacao beans &amp; sweet pulp!
+      </text>
+
+      <!-- Split Pod Cross-Section Illustration -->
+      <g transform="translate(572, 154)">
+        <rect x="0" y="0" width="332" height="92" rx="8" fill="#022c22" stroke="#059669" stroke-width="1.2" />
+        <ellipse cx="76" cy="46" rx="54" ry="30" fill="#f59e0b" stroke="#78350f" stroke-width="2" />
+        <ellipse cx="76" cy="46" rx="44" ry="22" fill="#fef3c7" />
+        <!-- Purple Beans inside white mucilage -->
+        <g fill="#6b21a8" stroke="#a855f7" stroke-width="0.9">
+          <ellipse cx="52" cy="39" rx="8" ry="5" />
+          <ellipse cx="72" cy="37" rx="8" ry="5" />
+          <ellipse cx="92" cy="39" rx="8" ry="5" />
+          <ellipse cx="56" cy="53" rx="8" ry="5" />
+          <ellipse cx="76" cy="55" rx="8" ry="5" />
+          <ellipse cx="96" cy="53" rx="8" ry="5" />
+        </g>
+        <text x="144" y="24" font-family="system-ui, sans-serif" font-size="10" font-weight="900" fill="#fde047">INSIDE A CACAO POD</text>
+        <text x="144" y="42" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#e2e8f0">• Outer Husk: Thick golden/red shell</text>
+        <text x="144" y="58" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#e2e8f0">• White Pulp: Sweet sugary mucilage</text>
+        <text x="144" y="74" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#d8b4fe">• 30–50 Purple Beans: Bitter raw seeds!</text>
+      </g>
+
+      <!-- Harvest Action & Microclimate Controls -->
+      <g id="btn-harvest-next" role="button" tabindex="0" style="cursor:pointer;">
+        <rect x="572" y="260" width="160" height="36" rx="7" fill="#059669" stroke="#34d399" stroke-width="1.3" />
+        <text id="txt-harvest-btn" x="652" y="282" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#ffffff" text-anchor="middle">✂ Harvest Pod (+1)</text>
+      </g>
+      <g id="btn-harvest-all" role="button" tabindex="0" style="cursor:pointer;">
+        <rect x="742" y="260" width="162" height="36" rx="7" fill="#1e293b" stroke="#fbbf24" stroke-width="1.2" />
+        <text x="823" y="282" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#fde68a" text-anchor="middle">🧺 Harvest Full Batch (5)</text>
+      </g>
+
+      <text x="572" y="318" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#7dd3fc">EQUATORIAL MICROCLIMATE (20°N – 20°S)</text>
+      <g id="btn-rain-toggle" role="button" tabindex="0" style="cursor:pointer;">
+        <rect id="bg-rain-btn" x="572" y="326" width="160" height="30" rx="6" fill="#0369a1" stroke="#38bdf8" stroke-width="1.1" />
+        <text id="txt-rain-btn" x="652" y="345" font-family="system-ui, sans-serif" font-size="9.8" font-weight="800" fill="#ffffff" text-anchor="middle">🌧 Tropical Rain: 75%</text>
+      </g>
+      <g id="btn-shade-toggle" role="button" tabindex="0" style="cursor:pointer;">
+        <rect id="bg-shade-btn" x="742" y="326" width="162" height="30" rx="6" fill="#065f46" stroke="#34d399" stroke-width="1.1" />
+        <text id="txt-shade-btn" x="823" y="345" font-family="system-ui, sans-serif" font-size="9.8" font-weight="800" fill="#ffffff" text-anchor="middle">🌳 Shade Canopy: ON</text>
+      </g>
+
+      <!-- Live Stage 1 Yield Summary -->
+      <rect x="572" y="368" width="332" height="78" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.1" />
+      <text id="s1-yield-txt" x="586" y="390" font-family="ui-monospace, monospace" font-size="10.5" font-weight="900" fill="#fde047">
+        HARVESTED: 0 / 5 PODS (0 Fresh Beans)
+      </text>
+      <text id="s1-eco-txt" x="586" y="409" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#6ee7b7">
+        Shade-Grown Biodiversity Bonus: ACTIVE (+10% Quality)
+      </text>
+      <text id="s1-coach-txt" x="586" y="430" font-family="system-ui, sans-serif" font-size="9.8" font-weight="700" fill="#cbd5e1">
+        Goal: Harvest 5 pods, then advance to Stage 2: Fermentation!
+      </text>
+    </g>
+
+    <!-- ==================================================================== -->
+    <!-- STAGE 2: MICROBIAL FERMENTATION & SUN-DRYING (BIOLOGY + CURVE)       -->
+    <!-- ==================================================================== -->
+    <g id="stage-2" display="none">
+      <rect x="20" y="64" width="920" height="414" fill="#1c140e" />
+      <!-- Warm Sunlit Drying Yard Backdrop -->
+      <rect x="20" y="64" width="520" height="414" fill="#271a11" />
+      <text x="42" y="96" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#fbbf24">
+        BANANA-LEAF WOODEN FERMENTATION SWEATBOX (6-DAY MICROBIOLOGY)
+      </text>
+
+      <!-- Rising Exothermic Heat Wisps -->
+      <g id="ferm-heat-waves" stroke="#fb923c" stroke-width="2.2" fill="none" stroke-linecap="round" opacity="0.2">
+        <path id="heat-wisp-1" d="M135,230 Q125,205 138,180 Q150,155 136,132" stroke-dasharray="10 10" />
+        <path id="heat-wisp-2" d="M225,225 Q215,198 228,172 Q240,148 226,126" stroke-dasharray="10 10" />
+        <path id="heat-wisp-3" d="M315,230 Q305,205 318,180 Q330,155 316,132" stroke-dasharray="10 10" />
+        <path id="heat-wisp-4" d="M405,228 Q395,202 408,176 Q420,150 406,130" stroke-dasharray="10 10" />
+      </g>
+
+      <!-- Banana Leaf Blanket -->
+      <path d="M74,234 Q180,210 278,228 Q382,210 478,236 L468,266 L84,266 Z" fill="#15803d" stroke="#22c55e" stroke-width="1.5" />
+
+      <!-- Wooden Sweatbox Cutaway & Transforming Bean Heap -->
+      <g data-pedagogical="Fermentation (Days 1–6): Wild yeasts convert pulp sugar to ethanol (anaerobic), then turning introduces oxygen so acetic-acid bacteria heat the heap to 48–50 °C, unlocking chocolate flavour precursors!">
+        <rect x="78" y="256" width="396" height="156" rx="8" fill="url(#ch-wood-box)" stroke="#b45309" stroke-width="2" />
+        <rect x="94" y="270" width="364" height="126" rx="6" fill="#2c170b" stroke="#78350f" stroke-width="1.2" />
+        <!-- Bean Heap Color shifts from bitter raw purple (#7e22ce) to rich chocolate brown (#78350f) -->
+        <path id="ferm-bean-heap" d="M98,392 L98,308 Q180,282 276,294 Q370,280 454,308 L454,392 Z" fill="#7e22ce" />
+        <!-- Microbial Activity Bubbles (Yeast & Bacteria) -->
+        <g id="ferm-microbes" fill="#fef08a" opacity="0.55">
+          <circle id="microbe-1" cx="150" cy="340" r="4.5" />
+          <circle id="microbe-2" cx="220" cy="326" r="5.5" />
+          <circle id="microbe-3" cx="295" cy="348" r="4.5" />
+          <circle id="microbe-4" cx="368" cy="332" r="5" />
+          <circle id="microbe-5" cx="412" cy="356" r="4" />
+        </g>
+        <!-- Digital Probe Thermometer Stuck Into Bean Heap -->
+        <rect x="444" y="160" width="66" height="44" rx="7" fill="#0f172a" stroke="#fb923c" stroke-width="1.5" />
+        <line x1="464" y1="204" x2="424" y2="332" stroke="#cbd5e1" stroke-width="3" />
+        <text x="477" y="176" font-family="system-ui, sans-serif" font-size="8" font-weight="800" fill="#94a3b8" text-anchor="middle">HEAP TEMP</text>
+        <text id="s2-temp-readout" x="477" y="196" font-family="ui-monospace, monospace" font-size="14" font-weight="900" fill="#fbbf24" text-anchor="middle">28.0°C</text>
+      </g>
+
+      <!-- Bean Cross-Section Transformation Pill -->
+      <rect x="78" y="422" width="396" height="42" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+      <ellipse id="s2-bean-swatch" cx="108" cy="443" rx="18" ry="11" fill="#7e22ce" stroke="#e2e8f0" stroke-width="1.2" />
+      <text id="s2-phase-title" x="138" y="439" font-family="system-ui, sans-serif" font-size="10.2" font-weight="900" fill="#fde047">
+        DAY 0 · RAW PURPLE BEANS (Anaerobic Yeast Phase Ready)
+      </text>
+      <text id="s2-phase-desc" x="138" y="454" font-family="system-ui, sans-serif" font-size="9.2" font-weight="600" fill="#cbd5e1">
+        Advance days and Turn Beans to add O₂ for exothermic bacterial heating!
+      </text>
+
+      <!-- Right Panel: 6-Day Exothermic Temperature Graph & Controls -->
+      <rect x="554" y="82" width="368" height="378" rx="12" fill="#0f172a" stroke="#f59e0b" stroke-width="1.6" />
+      <text x="572" y="108" font-family="system-ui, sans-serif" font-size="12.5" font-weight="900" fill="#fbbf24">
+        STAGE 2 · MICROBIAL HEAT CURVE &amp; DRYING
+      </text>
+      <text x="572" y="125" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#cbd5e1">
+        Day 1–2: Yeasts ferment pulp → Ethanol • Day 3–5: O₂ turns ethanol → Acetic Acid
+      </text>
+
+      <!-- 6-Day Fermentation Temperature Chart -->
+      <g transform="translate(572, 138)">
+        <rect x="0" y="0" width="332" height="140" rx="8" fill="#070d19" stroke="#1e293b" stroke-width="1.2" />
+        <!-- Target 45–50 °C Optimal Microbial Zone -->
+        <rect x="28" y="18" width="290" height="28" fill="#064e3b" opacity="0.55" />
+        <text x="314" y="34" font-family="system-ui, sans-serif" font-size="8" font-weight="800" fill="#34d399" text-anchor="end">Optimal 45–50°C Zone</text>
+        <!-- Grid lines -->
+        <line x1="28" y1="22" x2="318" y2="22" stroke="#1e293b" stroke-dasharray="3 3" />
+        <line x1="28" y1="68" x2="318" y2="68" stroke="#1e293b" stroke-dasharray="3 3" />
+        <line x1="28" y1="114" x2="318" y2="114" stroke="#1e293b" stroke-dasharray="3 3" />
+        <text x="24" y="25" font-family="ui-monospace, monospace" font-size="8" fill="#94a3b8" text-anchor="end">52°</text>
+        <text x="24" y="71" font-family="ui-monospace, monospace" font-size="8" fill="#94a3b8" text-anchor="end">40°</text>
+        <text x="24" y="117" font-family="ui-monospace, monospace" font-size="8" fill="#94a3b8" text-anchor="end">28°</text>
+        <!-- Target Reference Curve -->
+        <path d="M28,114 Q86,102 125,74 Q175,38 222,26 Q270,24 318,46" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 3" opacity="0.7" />
+        <!-- Live Current Day Cursor & Temp Dot -->
+        <line id="s2-day-cursor" x1="28" y1="12" x2="28" y2="122" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="2 2" />
+        <circle id="s2-temp-dot" cx="28" cy="114" r="6" fill="#fbbf24" stroke="#ffffff" stroke-width="1.8" />
+        <text x="28" y="133" font-family="ui-monospace, monospace" font-size="8" fill="#94a3b8" text-anchor="middle">D0</text>
+        <text x="125" y="133" font-family="ui-monospace, monospace" font-size="8" fill="#94a3b8" text-anchor="middle">D2</text>
+        <text x="222" y="133" font-family="ui-monospace, monospace" font-size="8" fill="#4ade80" text-anchor="middle">D4</text>
+        <text x="318" y="133" font-family="ui-monospace, monospace" font-size="8" fill="#94a3b8" text-anchor="middle">D6</text>
+      </g>
+
+      <!-- Fermentation Controls -->
+      <g id="btn-ferm-day" role="button" tabindex="0" style="cursor:pointer;">
+        <rect x="572" y="292" width="160" height="36" rx="7" fill="#d97706" stroke="#fbbf24" stroke-width="1.3" />
+        <text id="txt-ferm-day" x="652" y="314" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#ffffff" text-anchor="middle">☀ Advance Day (+1d)</text>
+      </g>
+      <g id="btn-ferm-turn" role="button" tabindex="0" style="cursor:pointer;">
+        <rect x="742" y="292" width="162" height="36" rx="7" fill="#0369a1" stroke="#38bdf8" stroke-width="1.3" />
+        <text id="txt-ferm-turn" x="823" y="314" font-family="system-ui, sans-serif" font-size="10.8" font-weight="900" fill="#ffffff" text-anchor="middle">🔄 Turn Beans (+O₂)</text>
+      </g>
+      <g id="btn-ferm-reset" role="button" tabindex="0" style="cursor:pointer;">
+        <rect x="572" y="336" width="332" height="28" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.1" />
+        <text x="738" y="354" font-family="system-ui, sans-serif" font-size="9.8" font-weight="800" fill="#cbd5e1" text-anchor="middle">↺ Restart 6-Day Fermentation Batch</text>
+      </g>
+
+      <!-- Live Stage 2 Readout Box -->
+      <rect x="572" y="374" width="332" height="72" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.1" />
+      <text id="s2-status-txt" x="586" y="395" font-family="ui-monospace, monospace" font-size="10.5" font-weight="900" fill="#38bdf8">
+        DAY 0 / 6 • AERATED: 0× • MOISTURE: 60%
+      </text>
+      <text id="s2-flavour-txt" x="586" y="414" font-family="system-ui, sans-serif" font-size="9.8" font-weight="800" fill="#fde047">
+        Flavour Precursors: 0% — Turn beans at least 2× &amp; reach Day 5–6!
+      </text>
+      <text x="586" y="434" font-family="system-ui, sans-serif" font-size="9" font-weight="600" fill="#94a3b8">
+        After Day 6, beans sun-dry on bamboo mats from 60% → 7% moisture for shipping.
+      </text>
+    </g>
+
+    <!-- ==================================================================== -->
+    <!-- STAGE 3: GLOBAL TRADE ROUTE & FAIRTRADE VALUE SPLIT (GEOGRAPHY/CST)  -->
+    <!-- ==================================================================== -->
+    <g id="stage-3" display="none">
+      <rect x="20" y="64" width="920" height="414" fill="url(#ch-ocean)" />
+      <!-- Stylized Atlantic World Trade Map (Left Panel x=20..540) -->
+      <g data-pedagogical="Global Cacao Trade: Over 70% of the world's cocoa grows in West Africa (Côte d'Ivoire &amp; Ghana), with fine-flavour cacao also grown in Ecuador and Peru — then shipped across the Atlantic to Europe.">
+        <!-- South America Silhouette -->
+        <path d="M90,262 L152,250 L198,296 L176,374 L132,424 L106,396 L94,326 Z" fill="#166534" stroke="#22c55e" stroke-width="1.4" />
+        <!-- North America / Europe Silhouettes -->
+        <path d="M36,102 L144,98 L168,162 L116,196 L52,186 Z" fill="#14532d" stroke="#15803d" stroke-width="1.1" opacity="0.7" />
+        <path d="M320,92 L456,88 L490,148 L430,178 L338,168 L314,132 Z" fill="#15803d" stroke="#4ade80" stroke-width="1.4" />
+        <!-- UK Highlight -->
+        <ellipse cx="332" cy="128" rx="14" ry="18" fill="#0369a1" stroke="#38bdf8" stroke-width="1.8" />
+        <!-- West Africa Silhouette -->
+        <path d="M312,218 L438,214 L494,284 L444,398 L372,380 L328,314 L298,266 Z" fill="#166534" stroke="#22c55e" stroke-width="1.4" />
+
+        <!-- Animated Shipping Routes (Ecuador -> UK & Ghana -> UK) -->
+        <path id="ship-route-ghana" d="M352,282 Q272,222 332,128" fill="none" stroke="#facc15" stroke-width="3" stroke-dasharray="8 6" stroke-linecap="round" />
+        <path id="ship-route-ecuador" d="M108,292 Q212,210 332,128" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="7 6" stroke-linecap="round" />
+
+        <!-- Map Origin & Destination Pins -->
+        <circle cx="108" cy="292" r="6" fill="#38bdf8" stroke="#ffffff" stroke-width="1.6" />
+        <text x="108" y="314" font-family="system-ui, sans-serif" font-size="9.5" font-weight="900" fill="#bae6fd" text-anchor="middle">ECUADOR (Fine Cacao)</text>
+        <circle cx="352" cy="282" r="7" fill="#facc15" stroke="#ffffff" stroke-width="1.8" />
+        <text x="394" y="302" font-family="system-ui, sans-serif" font-size="9.8" font-weight="900" fill="#fef08a" text-anchor="middle">GHANA / CÔTE D'IVOIRE</text>
+        <text x="394" y="314" font-family="system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#cbd5e1" text-anchor="middle">(~70% World Supply)</text>
+        <circle cx="332" cy="128" r="6" fill="#34d399" stroke="#ffffff" stroke-width="1.8" />
+        <text x="332" y="104" font-family="system-ui, sans-serif" font-size="9.8" font-weight="900" fill="#a7f3d0" text-anchor="middle">🇬🇧 UK CHOCOLATE WORKS</text>
+
+        <!-- Mass Yield Funnel Pill at Bottom of Map -->
+        <rect x="34" y="420" width="496" height="44" rx="8" fill="#0f172a" fill-opacity="0.92" stroke="#38bdf8" stroke-width="1.2" />
+        <text x="48" y="438" font-family="system-ui, sans-serif" font-size="9.2" font-weight="900" fill="#38bdf8">MASS YIELD FUNNEL (MATHS RATIO):</text>
+        <text x="48" y="454" font-family="ui-monospace, monospace" font-size="9.5" font-weight="800" fill="#f8fafc">
+          100 kg Fresh Pods → 35 kg Wet Beans → 14 kg Dried → 11 kg Roasted Nibs (11% Yield!)
+        </text>
+      </g>
+
+      <!-- Right Panel: Fairtrade vs Conventional Economics & CST Solidarity -->
+      <rect x="546" y="82" width="376" height="382" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6" />
+      <text x="564" y="108" font-family="system-ui, sans-serif" font-size="12.2" font-weight="900" fill="#38bdf8">
+        STAGE 3 · GLOBAL TRADE &amp; FAIRTRADE SPLIT
+      </text>
+      <text x="564" y="125" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#cbd5e1">
+        Compare who receives every £1.00 spent on a chocolate bar in the UK:
+      </text>
+
+      <!-- Toggle Buttons: Conventional vs Fairtrade -->
+      <g id="btn-trade-conv" role="button" tabindex="0" style="cursor:pointer;">
+        <rect id="bg-trade-conv" x="564" y="138" width="166" height="34" rx="7" fill="#1e293b" stroke="#f97316" stroke-width="1.2" />
+        <text x="647" y="159" font-family="system-ui, sans-serif" font-size="10.2" font-weight="800" fill="#fdba74" text-anchor="middle">🚢 Conventional Market</text>
+      </g>
+      <g id="btn-trade-fair" role="button" tabindex="0" style="cursor:pointer;">
+        <rect id="bg-trade-fair" x="738" y="138" width="168" height="34" rx="7" fill="#065f46" stroke="#34d399" stroke-width="1.4" />
+        <text x="822" y="159" font-family="system-ui, sans-serif" font-size="10.2" font-weight="900" fill="#ffffff" text-anchor="middle">🤝 Fairtrade Co-op</text>
+      </g>
+
+      <!-- Live :ledger Value Split Bar (Mounted at x=564, y=202, width=342) -->
+      <text x="564" y="194" font-family="system-ui, sans-serif" font-size="9.2" font-weight="800" fill="#94a3b8">
+        LIVE VALUE SHARE PER £1.00 BAR (PENCE / %)
+      </text>
+      <g id="choc-trade-ledger" transform="translate(0, 0)"></g>
+
+      <!-- Farmer Income & Catholic Social Teaching Impact Card -->
+      <rect x="564" y="256" width="342" height="104" rx="8" fill="#111827" stroke="#334155" stroke-width="1.2" />
+      <text id="s3-farmer-headline" x="578" y="278" font-family="ui-monospace, monospace" font-size="12" font-weight="900" fill="#4ade80">
+        FARMER SHARE: 18p / £1.00 (+Community Premium)
+      </text>
+      <text id="s3-impact-line1" x="578" y="299" font-family="system-ui, sans-serif" font-size="9.6" font-weight="700" fill="#e2e8f0">
+        Fairtrade Minimum Price shields families from sudden market crashes.
+      </text>
+      <text id="s3-impact-line2" x="578" y="317" font-family="system-ui, sans-serif" font-size="9.6" font-weight="600" fill="#a7f3d0">
+        Co-op premium funds village clean water wells, schools &amp; shade trees!
+      </text>
+      <text x="578" y="344" font-family="system-ui, sans-serif" font-size="9.2" font-weight="800" fill="#fbbf24">
+        Catholic Social Teaching: Solidarity &amp; Dignity of Work
+      </text>
+
+      <!-- Shipping Distance & Carbon Footprint -->
+      <rect x="564" y="370" width="342" height="78" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1" />
+      <text x="578" y="390" font-family="system-ui, sans-serif" font-size="9.5" font-weight="900" fill="#7dd3fc">FOOD MILES &amp; SUSTAINABILITY</text>
+      <text x="578" y="408" font-family="ui-monospace, monospace" font-size="9.2" font-weight="700" fill="#e2e8f0">
+        Ghana → UK Port: ~5,100 km by cargo ship (low CO₂/kg)
+      </text>
+      <text id="s3-badge-txt" x="578" y="428" font-family="system-ui, sans-serif" font-size="9.8" font-weight="800" fill="#4ade80">
+        ✓ Ethical Sourcing Selected — Farmer Dignity &amp; Rainforest Protected!
+      </text>
+    </g>
+
+    <!-- ==================================================================== -->
+    <!-- STAGE 4: ROASTING & WINNOWING — MAILLARD CHEMISTRY + ROTARY DIAL     -->
+    <!-- ==================================================================== -->
+    <g id="stage-4" display="none">
+      <rect x="20" y="64" width="920" height="414" fill="#18110e" />
+      <!-- Left: Rotating Drum Roaster & Winnowing Fan -->
+      <text x="42" y="96" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#fb923c">
+        DRUM ROASTER (MAILLARD CHEMISTRY) &amp; AIR WINNOWER
+      </text>
+
+      <!-- Rising Aroma / Scorch Smoke Plume -->
+      <g id="roast-plume" opacity="0.5">
+        <circle id="plume-1" cx="220" cy="150" r="14" fill="#fde68a" />
+        <circle id="plume-2" cx="238" cy="126" r="18" fill="#fbbf24" />
+        <circle id="plume-3" cx="260" cy="102" r="22" fill="#f59e0b" />
+      </g>
+
+      <!-- Drum Roaster Housing -->
+      <g data-pedagogical="Maillard Reaction (125–138 °C): Amino acids + reducing sugars react during roasting to create over 600 rich chocolate aroma compounds! Too cool tastes sour; above 145 °C scorches bitter.">
+        <rect x="122" y="182" width="196" height="176" rx="14" fill="url(#ch-roaster)" stroke="#94a3b8" stroke-width="2" />
+        <circle cx="220" cy="270" r="68" fill="#0f172a" stroke="#fb923c" stroke-width="2.5" />
+        <!-- Rotating Drum Interior & Tumbling Beans -->
+        <g transform="translate(220, 270)">
+          <g id="roaster-drum">
+            <line x1="-58" y1="0" x2="58" y2="0" stroke="#475569" stroke-width="3" />
+            <line x1="0" y1="-58" x2="0" y2="58" stroke="#475569" stroke-width="3" />
+            <ellipse id="roast-bean-1" cx="-24" cy="-22" rx="11" ry="7" fill="#78350f" />
+            <ellipse id="roast-bean-2" cx="28" cy="-18" rx="11" ry="7" fill="#78350f" />
+            <ellipse id="roast-bean-3" cx="-28" cy="24" rx="11" ry="7" fill="#78350f" />
+            <ellipse id="roast-bean-4" cx="22" cy="26" rx="11" ry="7" fill="#78350f" />
+            <ellipse id="roast-bean-5" cx="0" cy="-36" rx="10" ry="6" fill="#92400e" />
+            <ellipse id="roast-bean-6" cx="4" cy="36" rx="10" ry="6" fill="#92400e" />
+          </g>
+        </g>
+        <!-- Gas Burner Flames Beneath Drum -->
+        <g id="roast-flames" transform="translate(154, 362)">
+          <path d="M12,18 Q20,0 28,18 Z" fill="#f97316" />
+          <path d="M44,18 Q52,-4 60,18 Z" fill="#fbbf24" />
+          <path d="M76,18 Q84,-4 92,18 Z" fill="#f97316" />
+          <path d="M108,18 Q116,0 124,18 Z" fill="#fbbf24" />
+        </g>
+      </g>
+
+      <!-- Winnowing Separator (Density Sorting: Husks Blow Away, Heavy Nibs Drop) -->
+      <g transform="translate(352, 206)" data-pedagogical="Winnowing (Density Separation): Roasted beans are cracked open. A fan blows light papery husks away while dense, pure cocoa nibs fall into the collector!">
+        <rect x="0" y="0" width="174" height="172" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4" />
+        <text x="87" y="20" font-family="system-ui, sans-serif" font-size="9.5" font-weight="900" fill="#7dd3fc" text-anchor="middle">💨 AIR WINNOWER</text>
+        <!-- Airflow Stream -->
+        <path id="winnower-air" d="M22,68 L148,54 M22,86 L148,74" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="6 6" fill="none" />
+        <text x="150" y="50" font-family="system-ui, sans-serif" font-size="8" font-weight="800" fill="#cbd5e1" text-anchor="end">Light Husks →</text>
+        <!-- Falling Heavy Nibs -->
+        <g fill="#5c2d16" stroke="#b45309" stroke-width="0.8">
+          <rect x="64" y="96" width="10" height="8" rx="2" />
+          <rect x="82" y="108" width="11" height="8" rx="2" />
+          <rect x="70" y="122" width="10" height="8" rx="2" />
+          <rect x="92" y="124" width="10" height="8" rx="2" />
+        </g>
+        <rect x="44" y="138" width="86" height="24" rx="5" fill="#451a03" stroke="#f59e0b" stroke-width="1.1" />
+        <text x="87" y="154" font-family="ui-monospace, monospace" font-size="9" font-weight="900" fill="#fde68a" text-anchor="middle">PURE NIBS</text>
+      </g>
+
+      <!-- Chemistry Reaction Banner under Roaster -->
+      <rect x="42" y="400" width="484" height="60" rx="9" fill="#0f172a" stroke="#f97316" stroke-width="1.2" />
+      <text id="s4-chem-title" x="56" y="421" font-family="system-ui, sans-serif" font-size="10.8" font-weight="900" fill="#4ade80">
+        MAILLARD SWEET SPOT (130 °C) — 600+ Rich Cocoa Aroma Compounds!
+      </text>
+      <text id="s4-chem-desc" x="56" y="440" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#cbd5e1">
+        Amino acids + sugars caramelise cleanly without burning bitter pyrazines.
+      </text>
+
+      <!-- Right Panel: Interactive Rotary Temperature Dial (:rotatable) -->
+      <rect x="554" y="82" width="368" height="378" rx="12" fill="#0f172a" stroke="#fb923c" stroke-width="1.6" />
+      <text x="572" y="108" font-family="system-ui, sans-serif" font-size="12.2" font-weight="900" fill="#fb923c">
+        STAGE 4 · ROASTING TEMPERATURE DIAL
+      </text>
+      <text x="572" y="125" font-family="system-ui, sans-serif" font-size="9.6" font-weight="600" fill="#cbd5e1">
+        Drag the rotary dial (or tap presets) to roast inside 125–138 °C:
+      </text>
+
+      <!-- Rotary Dial Visual (center at global x=738, y=224) -->
+      <g transform="translate(738, 224)">
+        <!-- Color-Coded Arcs: Raw (<125), Maillard Optimal (125-138), Burnt (>138) -->
+        <path d="M-68,26 A73,73 0 0,1 -28,-67" fill="none" stroke="#38bdf8" stroke-width="10" stroke-linecap="round" />
+        <path d="M-24,-69 A73,73 0 0,1 26,-68" fill="none" stroke="#22c55e" stroke-width="12" stroke-linecap="round" />
+        <path d="M30,-66 A73,73 0 0,1 68,26" fill="none" stroke="#ef4444" stroke-width="10" stroke-linecap="round" />
+        <text x="-76" y="42" font-family="ui-monospace, monospace" font-size="8.5" fill="#7dd3fc" text-anchor="middle">100°C</text>
+        <text x="0" y="-80" font-family="ui-monospace, monospace" font-size="8.8" font-weight="900" fill="#4ade80" text-anchor="middle">125–138°C OPTIMAL</text>
+        <text x="76" y="42" font-family="ui-monospace, monospace" font-size="8.5" fill="#f87171" text-anchor="middle">160°C</text>
+
+        <!-- Interactive Draggable Dial Knob -->
+        <g id="roast-dial-knob" role="slider" tabindex="0" style="cursor:grab;">
+          <circle cx="0" cy="0" r="46" fill="#1e293b" stroke="#fb923c" stroke-width="2.5" />
+          <line x1="0" y1="-10" x2="0" y2="-40" stroke="#fef08a" stroke-width="4" stroke-linecap="round" />
+          <circle cx="0" cy="0" r="7" fill="#fb923c" />
+        </g>
+        <text id="s4-temp-txt" x="0" y="70" font-family="ui-monospace, monospace" font-size="18" font-weight="900" fill="#4ade80" text-anchor="middle">130 °C</text>
+      </g>
+
+      <!-- Quick Roast Presets -->
+      <g id="btn-roast-raw" role="button" tabindex="0" style="cursor:pointer;">
+        <rect id="bg-roast-raw" x="572" y="316" width="104" height="32" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.1" />
+        <text x="624" y="336" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#7dd3fc" text-anchor="middle">110°C Raw</text>
+      </g>
+      <g id="btn-roast-opt" role="button" tabindex="0" style="cursor:pointer;">
+        <rect id="bg-roast-opt" x="686" y="316" width="104" height="32" rx="6" fill="#065f46" stroke="#34d399" stroke-width="1.3" />
+        <text x="738" y="336" font-family="system-ui, sans-serif" font-size="9.5" font-weight="900" fill="#ffffff" text-anchor="middle">130°C Ideal</text>
+      </g>
+      <g id="btn-roast-burn" role="button" tabindex="0" style="cursor:pointer;">
+        <rect id="bg-roast-burn" x="800" y="316" width="104" height="32" rx="6" fill="#1e293b" stroke="#ef4444" stroke-width="1.1" />
+        <text x="852" y="336" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#fca5a5" text-anchor="middle">155°C Burnt</text>
+      </g>
+
+      <!-- Aroma Score Meter -->
+      <rect x="572" y="362" width="332" height="82" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.1" />
+      <text x="586" y="382" font-family="system-ui, sans-serif" font-size="9.2" font-weight="800" fill="#94a3b8">AROMA COMPOUND DEVELOPMENT</text>
+      <text id="s4-aroma-pct" x="890" y="382" font-family="ui-monospace, monospace" font-size="10.5" font-weight="900" fill="#4ade80" text-anchor="end">98%</text>
+      <rect x="586" y="390" width="304" height="12" rx="4" fill="#0f172a" />
+      <rect id="s4-aroma-bar" x="586" y="390" width="298" height="12" rx="4" fill="#22c55e" />
+      <text id="s4-profile-txt" x="586" y="426" font-family="system-ui, sans-serif" font-size="9.6" font-weight="800" fill="#fde047">
+        Profile: Rich Chocolate &amp; Toasted Hazelnut (Zero Scorch!)
+      </text>
+    </g>
+
+    <!-- ==================================================================== -->
+    <!-- STAGE 5: CRYSTAL TEMPERING LAB (:scope + LATTICE + SNAP TEST AUDIO)  -->
+    <!-- ==================================================================== -->
+    <g id="stage-5" display="none">
+      <rect x="20" y="64" width="920" height="414" fill="#130f1a" />
+      <text x="42" y="96" font-family="system-ui, sans-serif" font-size="12.2" font-weight="900" fill="#c084fc">
+        COCOA BUTTER POLYMORPHISM &amp; FORM V CRYSTAL TEMPERING LAB
+      </text>
+
+      <!-- Left: Microscopic Cocoa-Butter Crystal Lattice Viewer -->
+      <g transform="translate(42, 110)" data-pedagogical="Cocoa butter can crystallize into 6 different crystal forms (I–VI)! Only tightly packed Form V crystals (formed by melting at 45 °C, cooling to 27 °C, then re-warming to 31.5 °C) give glossy shine, clean snap, and melt right at body temperature (34 °C)!">
+        <rect x="0" y="0" width="486" height="248" rx="12" fill="#0f172a" stroke="#a855f7" stroke-width="1.6" />
+        <text x="16" y="24" font-family="system-ui, sans-serif" font-size="10" font-weight="900" fill="#d8b4fe">
+          🔬 MICROSCOPIC CRYSTAL LATTICE (TRIGLYCERIDE ALIGNMENT)
+        </text>
+        <text id="s5-crystal-badge" x="470" y="24" font-family="ui-monospace, monospace" font-size="10" font-weight="900" fill="#fbbf24" text-anchor="end">
+          FORM IV · UNTEMPERED
+        </text>
+
+        <!-- Circular Microscope Aperture -->
+        <circle cx="144" cy="136" r="88" fill="#1e120d" stroke="#c084fc" stroke-width="2.5" />
+        <!-- 8 Animated Cocoa Butter Crystal Rods (chaotic when untempered, parallel aligned lattice at Form V!) -->
+        <g transform="translate(144, 136)">
+          <rect id="crys-1" x="-52" y="-42" width="38" height="10" rx="4" fill="#d97706" transform="rotate(28)" />
+          <rect id="crys-2" x="10" y="-42" width="38" height="10" rx="4" fill="#f59e0b" transform="rotate(-35)" />
+          <rect id="crys-3" x="-52" y="-14" width="38" height="10" rx="4" fill="#b45309" transform="rotate(-18)" />
+          <rect id="crys-4" x="10" y="-14" width="38" height="10" rx="4" fill="#fbbf24" transform="rotate(42)" />
+          <rect id="crys-5" x="-52" y="14" width="38" height="10" rx="4" fill="#f59e0b" transform="rotate(15)" />
+          <rect id="crys-6" x="10" y="14" width="38" height="10" rx="4" fill="#d97706" transform="rotate(-24)" />
+          <rect id="crys-7" x="-52" y="42" width="38" height="10" rx="4" fill="#fbbf24" transform="rotate(-32)" />
+          <rect id="crys-8" x="10" y="42" width="38" height="10" rx="4" fill="#b45309" transform="rotate(22)" />
+        </g>
+
+        <!-- Crystal Physics Explanation beside Microscope -->
+        <text id="s5-state-headline" x="252" y="64" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#fde047">
+          Step 0: Untempered Chocolate
+        </text>
+        <text id="s5-state-line1" x="252" y="86" font-family="system-ui, sans-serif" font-size="9.6" font-weight="600" fill="#e2e8f0">
+          Follow the 3-step tempering sequence:
+        </text>
+        <text id="s5-state-line2" x="252" y="104" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#cbd5e1">
+          ① Melt at 45 °C (erases unstable crystals)
+        </text>
+        <text id="s5-state-line3" x="252" y="122" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#cbd5e1">
+          ② Cool to 27 °C (seeds Form IV &amp; Form V)
+        </text>
+        <text id="s5-state-line4" x="252" y="140" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#cbd5e1">
+          ③ Re-warm to 31.5 °C (melts IV, keeps pure V!)
+        </text>
+
+        <!-- Interactive Procedural Audio SNAP TEST Button -->
+        <g id="btn-snap-test" role="button" tabindex="0" style="cursor:pointer;">
+          <rect id="bg-snap-btn" x="252" y="162" width="218" height="40" rx="8" fill="#4c1d95" stroke="#c084fc" stroke-width="1.5" />
+          <text id="txt-snap-btn" x="361" y="186" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#ffffff" text-anchor="middle">🔊 RUN ACOUSTIC SNAP TEST!</text>
+        </g>
+        <text id="s5-snap-result" x="361" y="224" font-family="ui-monospace, monospace" font-size="9.6" font-weight="800" fill="#fbbf24" text-anchor="middle">
+          Tap Snap Test to hear Form IV thud vs Form V crisp crack!
+        </text>
+      </g>
+
+      <!-- Bottom Left: 3-Step Tempering Control Buttons -->
+      <g transform="translate(42, 372)">
+        <g id="btn-temp-melt" role="button" tabindex="0" style="cursor:pointer;">
+          <rect id="bg-temp-melt" x="0" y="0" width="154" height="42" rx="8" fill="#1e293b" stroke="#ef4444" stroke-width="1.3" />
+          <text x="77" y="18" font-family="system-ui, sans-serif" font-size="10.2" font-weight="900" fill="#fca5a5" text-anchor="middle">① MELT · 45 °C</text>
+          <text x="77" y="33" font-family="system-ui, sans-serif" font-size="8.4" font-weight="600" fill="#cbd5e1" text-anchor="middle">Clear all crystals</text>
+        </g>
+        <g id="btn-temp-cool" role="button" tabindex="0" style="cursor:pointer;">
+          <rect id="bg-temp-cool" x="166" y="0" width="154" height="42" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.3" />
+          <text x="243" y="18" font-family="system-ui, sans-serif" font-size="10.2" font-weight="900" fill="#7dd3fc" text-anchor="middle">② COOL · 27 °C</text>
+          <text x="243" y="33" font-family="system-ui, sans-serif" font-size="8.4" font-weight="600" fill="#cbd5e1" text-anchor="middle">Seed Form V nuclei</text>
+        </g>
+        <g id="btn-temp-work" role="button" tabindex="0" style="cursor:pointer;">
+          <rect id="bg-temp-work" x="332" y="0" width="154" height="42" rx="8" fill="#1e293b" stroke="#22c55e" stroke-width="1.3" />
+          <text x="409" y="18" font-family="system-ui, sans-serif" font-size="10.2" font-weight="900" fill="#86efac" text-anchor="middle">③ TEMPER · 31.5 °C</text>
+          <text x="409" y="33" font-family="system-ui, sans-serif" font-size="8.4" font-weight="600" fill="#cbd5e1" text-anchor="middle">Pure glossy Form V!</text>
+        </g>
+        <text id="s5-conche-note" x="0" y="64" font-family="system-ui, sans-serif" font-size="9.2" font-weight="700" fill="#a78bfa">
+          Conching grinds cocoa particles below 20 µm (smaller than the tongue can feel) for silky texture!
+        </text>
+      </g>
+
+      <!-- Right Panel: Live Tempering Temperature Curve (:scope at x=572, y=148, w=332, h=172) -->
+      <rect x="546" y="110" width="376" height="350" rx="12" fill="#0f172a" stroke="#c084fc" stroke-width="1.6" />
+      <text x="564" y="135" font-family="system-ui, sans-serif" font-size="11.2" font-weight="900" fill="#d8b4fe">
+        LIVE TEMPERING CURVE (°C) · TARGET 31.5 °C
+      </text>
+      <rect x="564" y="146" width="340" height="176" rx="8" fill="#070d19" stroke="#1e293b" stroke-width="1.2" />
+      <!-- Form V Working Band (30.5–32.5 °C) -->
+      <rect x="564" y="232" width="340" height="18" fill="#064e3b" opacity="0.65" />
+      <text x="898" y="244" font-family="ui-monospace, monospace" font-size="8" font-weight="800" fill="#4ade80" text-anchor="end">31.5°C FORM V</text>
+      <!-- Temperature Reference Lines -->
+      <line x1="564" y1="168" x2="904" y2="168" stroke="#ef4444" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.6" />
+      <text x="570" y="164" font-family="ui-monospace, monospace" font-size="8" fill="#fca5a5">45°C Melt</text>
+      <line x1="564" y1="286" x2="904" y2="286" stroke="#38bdf8" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.6" />
+      <text x="570" y="282" font-family="ui-monospace, monospace" font-size="8" fill="#7dd3fc">27°C Seed</text>
+      <!-- Reference Ideal Curve -->
+      <path d="M572,296 L654,168 L774,286 L892,241" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.55" />
+      <!-- Live :scope Polyline -->
+      <polyline id="temper-scope-line" points="" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+      <circle id="s5-temp-dot" cx="580" cy="296" r="5.5" fill="#4ade80" stroke="#ffffff" stroke-width="1.5" />
+
+      <!-- Live Kettle Telemetry Readout -->
+      <rect x="564" y="336" width="340" height="108" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.1" />
+      <text id="s5-kettle-temp" x="580" y="362" font-family="ui-monospace, monospace" font-size="16" font-weight="900" fill="#38bdf8">
+        KETTLE: 24.0 °C
+      </text>
+      <text id="s5-melts-at" x="890" y="362" font-family="ui-monospace, monospace" font-size="9.5" font-weight="800" fill="#94a3b8" text-anchor="end">
+        Melts: 27°C (Waxy)
+      </text>
+      <text id="s5-gloss-meter" x="580" y="388" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#fde047">
+        Gloss &amp; Snap Quality: UNTEMPERED (Fat-Bloom Risk)
+      </text>
+      <text x="580" y="410" font-family="system-ui, sans-serif" font-size="9.2" font-weight="600" fill="#cbd5e1">
+        Form V melts at 33.8 °C — solid in your hand, melts smoothly on your tongue!
+      </text>
+      <text x="580" y="428" font-family="system-ui, sans-serif" font-size="9" font-weight="600" fill="#94a3b8">
+        Click ① → ② → ③ in order to lock in pure Form V crystals!
+      </text>
+    </g>
+
+    <!-- ==================================================================== -->
+    <!-- STAGE 6: RECIPE RATIOS (MATHS) & FINAL MOULDED BAR + CERTIFICATE     -->
+    <!-- ==================================================================== -->
+    <g id="stage-6" display="none">
+      <rect x="20" y="64" width="920" height="414" fill="#19100b" />
+      <text x="42" y="96" font-family="system-ui, sans-serif" font-size="12.2" font-weight="900" fill="#fde047">
+        STAGE 6 · CHOCOLATE FORMULATION (MATHS RATIOS) &amp; FINAL BAR REVEAL
+      </text>
+
+      <!-- Left: Photorealistic Moulded 100 g Chocolate Bar Preview -->
+      <g transform="translate(42, 112)" data-pedagogical="Chocolate Percentages: '70% Dark' means 70 g of every 100 g comes from the cacao bean (cocoa solids + cocoa butter) and 30 g is cane sugar.">
+        <rect x="0" y="0" width="468" height="222" rx="12" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5" />
+        <!-- Foil Wrapper Peek -->
+        <polygon points="28,36 108,36 126,184 28,184" fill="#b45309" stroke="#fbbf24" stroke-width="1.5" />
+        <text x="66" y="114" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#fef3c7" text-anchor="middle" transform="rotate(-90 66 114)">ARTISAN 100g</text>
+        <!-- Moulded 4x2 Chocolate Bar Squares -->
+        <g id="choc-bar-body">
+          <rect id="bar-base-rect" x="92" y="28" width="346" height="164" rx="10" fill="#431d10" stroke="#78350f" stroke-width="2.5" />
+          <!-- 8 Bevelled Moulded Squares -->
+          <g fill="none" stroke="#1c0a04" stroke-width="2.2">
+            <rect x="106" y="40" width="74" height="64" rx="5" />
+            <rect x="188" y="40" width="74" height="64" rx="5" />
+            <rect x="270" y="40" width="74" height="64" rx="5" />
+            <rect x="352" y="40" width="74" height="64" rx="5" />
+            <rect x="106" y="114" width="74" height="64" rx="5" />
+            <rect x="188" y="114" width="74" height="64" rx="5" />
+            <rect x="270" y="114" width="74" height="64" rx="5" />
+            <rect x="352" y="114" width="74" height="64" rx="5" />
+          </g>
+          <!-- Satin Form V Gloss Overlay (visible when tempered!) -->
+          <rect id="bar-gloss-sheen" x="94" y="30" width="342" height="160" rx="9" fill="url(#ch-gloss)" opacity="0.15" />
+          <!-- Chalky Fat Bloom Streaks (visible when untempered!) -->
+          <g id="bar-fat-bloom" opacity="0.45" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round">
+            <line x1="122" y1="62" x2="176" y2="54" opacity="0.45" />
+            <line x1="286" y1="146" x2="364" y2="134" opacity="0.4" />
+            <line x1="204" y1="84" x2="254" y2="94" opacity="0.35" />
+          </g>
+        </g>
+        <text id="s6-bar-label" x="264" y="210" font-family="ui-monospace, monospace" font-size="11" font-weight="900" fill="#fde68a" text-anchor="middle">
+          70% ARTISAN DARK • 100 g BAR
+        </text>
+      </g>
+
+      <!-- Bottom Left: Complete Bean-to-Bar Batch Passport Certificate -->
+      <rect x="42" y="346" width="468" height="118" rx="10" fill="#0f172a" stroke="#34d399" stroke-width="1.5" />
+      <text x="58" y="368" font-family="system-ui, sans-serif" font-size="10.5" font-weight="900" fill="#34d399">
+        🏅 BEAN-TO-BAR BATCH PASSPORT &amp; QUALITY AUDIT
+      </text>
+      <text id="s6-grade-badge" x="494" y="368" font-family="ui-monospace, monospace" font-size="12" font-weight="900" fill="#fde047" text-anchor="end">
+        BATCH SCORE: 65 / 100
+      </text>
+      <text id="s6-pass-row1" x="58" y="391" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#e2e8f0">
+        1. Harvest: 0/5 Pods • 2. Ferment: Day 0 (28°C)
+      </text>
+      <text id="s6-pass-row2" x="58" y="411" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#e2e8f0">
+        3. Trade: Fairtrade Co-op • 4. Roast: 130°C (Maillard!)
+      </text>
+      <text id="s6-pass-row3" x="58" y="431" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#fbbf24">
+        5. Crystal Temper: Untempered (Go back to Stage 5 for Form V!)
+      </text>
+      <text id="s6-pass-tip" x="58" y="451" font-family="system-ui, sans-serif" font-size="9.2" font-weight="700" fill="#94a3b8">
+        Complete all 5 stages optimally to earn a 100/100 Master Chocolatier Certificate!
+      </text>
+
+      <!-- Right Panel: Maths Formulation Controls & 100 g Ratio Breakdown -->
+      <rect x="526" y="112" width="396" height="352" rx="12" fill="#0f172a" stroke="#fde047" stroke-width="1.5" />
+      <text x="544" y="138" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#fde047">
+        RECIPE FORMULATION (MASS OUT OF 100 g)
+      </text>
+
+      <!-- 3 Recipe Style Presets -->
+      <g id="btn-rec-milk" role="button" tabindex="0" style="cursor:pointer;">
+        <rect id="bg-rec-milk" x="544" y="150" width="114" height="32" rx="6" fill="#1e293b" stroke="#fbbf24" stroke-width="1.1" />
+        <text x="601" y="170" font-family="system-ui, sans-serif" font-size="9.8" font-weight="800" fill="#fef3c7" text-anchor="middle">🥛 35% Milk</text>
+      </g>
+      <g id="btn-rec-dark" role="button" tabindex="0" style="cursor:pointer;">
+        <rect id="bg-rec-dark" x="666" y="150" width="114" height="32" rx="6" fill="#78350f" stroke="#f59e0b" stroke-width="1.3" />
+        <text x="723" y="170" font-family="system-ui, sans-serif" font-size="9.8" font-weight="900" fill="#ffffff" text-anchor="middle">🍫 70% Dark</text>
+      </g>
+      <g id="btn-rec-extra" role="button" tabindex="0" style="cursor:pointer;">
+        <rect id="bg-rec-extra" x="788" y="150" width="116" height="32" rx="6" fill="#1e293b" stroke="#a855f7" stroke-width="1.1" />
+        <text x="846" y="170" font-family="system-ui, sans-serif" font-size="9.8" font-weight="800" fill="#e9d5ff" text-anchor="middle">🌑 85% Extra</text>
+      </g>
+
+      <!-- Fine Cocoa % Stepper -->
+      <g id="btn-cocoa-down" role="button" tabindex="0" style="cursor:pointer;">
+        <rect x="544" y="192" width="76" height="28" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.1" />
+        <text x="582" y="210" font-family="system-ui, sans-serif" font-size="10.2" font-weight="900" fill="#f8fafc" text-anchor="middle">− 5%</text>
+      </g>
+      <rect x="628" y="192" width="192" height="28" rx="6" fill="#111827" stroke="#334155" stroke-width="1.1" />
+      <text id="s6-cocoa-readout" x="724" y="210" font-family="ui-monospace, monospace" font-size="11.5" font-weight="900" fill="#fde047" text-anchor="middle">COCOA TOTAL: 70%</text>
+      <g id="btn-cocoa-up" role="button" tabindex="0" style="cursor:pointer;">
+        <rect x="828" y="192" width="76" height="28" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.1" />
+        <text x="866" y="210" font-family="system-ui, sans-serif" font-size="10.2" font-weight="900" fill="#f8fafc" text-anchor="middle">+ 5%</text>
+      </g>
+
+      <!-- 4 Ingredient Ratio Bars (Always sum to 100 g!) -->
+      <g transform="translate(544, 240)">
+        <text x="0" y="0" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#fdba74">COCOA SOLIDS (Flavour &amp; Antioxidants)</text>
+        <text id="s6-g-solids" x="360" y="0" font-family="ui-monospace, monospace" font-size="10" font-weight="900" fill="#fdba74" text-anchor="end">46 g</text>
+        <rect x="0" y="6" width="360" height="12" rx="4" fill="#1e293b" />
+        <rect id="bar-solids" x="0" y="6" width="166" height="12" rx="4" fill="#92400e" />
+
+        <text x="0" y="38" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#fde047">COCOA BUTTER (Form V Snap &amp; Melt)</text>
+        <text id="s6-g-butter" x="360" y="38" font-family="ui-monospace, monospace" font-size="10" font-weight="900" fill="#fde047" text-anchor="end">24 g</text>
+        <rect x="0" y="44" width="360" height="12" rx="4" fill="#1e293b" />
+        <rect id="bar-butter" x="0" y="44" width="86" height="12" rx="4" fill="#eab308" />
+
+        <text x="0" y="76" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#38bdf8">CANE SUGAR (Sweetness)</text>
+        <text id="s6-g-sugar" x="360" y="76" font-family="ui-monospace, monospace" font-size="10" font-weight="900" fill="#7dd3fc" text-anchor="end">30 g</text>
+        <rect x="0" y="82" width="360" height="12" rx="4" fill="#1e293b" />
+        <rect id="bar-sugar" x="0" y="82" width="108" height="12" rx="4" fill="#38bdf8" />
+
+        <text x="0" y="114" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#e2e8f0">WHOLE MILK POWDER (Creaminess)</text>
+        <text id="s6-g-milk" x="360" y="114" font-family="ui-monospace, monospace" font-size="10" font-weight="900" fill="#f8fafc" text-anchor="end">0 g</text>
+        <rect x="0" y="120" width="360" height="12" rx="4" fill="#1e293b" />
+        <rect id="bar-milk" x="0" y="120" width="4" height="12" rx="4" fill="#e2e8f0" />
+      </g>
+
+      <!-- Maths Ratio Formula Pill -->
+      <rect x="544" y="388" width="360" height="60" rx="8" fill="#111827" stroke="#334155" stroke-width="1.1" />
+      <text id="s6-ratio-txt" x="558" y="408" font-family="ui-monospace, monospace" font-size="9.8" font-weight="900" fill="#4ade80">
+        RATIO (Cocoa : Sugar : Milk) = 70 : 30 : 0 = 100 g
+      </text>
+      <text id="s6-beans-needed" x="558" y="426" font-family="system-ui, sans-serif" font-size="9.4" font-weight="600" fill="#cbd5e1">
+        Needs ~64 dried cacao beans (≈ 2 ripe rainforest pods) per 100 g bar!
+      </text>
+      <text x="558" y="441" font-family="system-ui, sans-serif" font-size="8.6" font-weight="700" fill="#94a3b8">
+        Did you know? The word 'chocolate' comes from Nahuatl 'xocolātl' (Mesoamerica)!
+      </text>
+    </g>
+  </g>
+  <!-- Stage Canvas Frame -->
+  <rect x="20" y="64" width="920" height="414" rx="12" fill="none" stroke="#451a03" stroke-width="1.8" />
+
+  <!-- ====================================================================== -->
+  <!-- BOTTOM PERSISTENT NAVIGATION & LIVE BATCH PASSPORT FOOTER              -->
+  <!-- ====================================================================== -->
+  <rect x="20" y="486" width="920" height="44" rx="9" fill="#1c110c" stroke="#451a03" stroke-width="1.5" />
+
+  <g id="btn-prev-stage" role="button" tabindex="0" style="cursor:pointer;">
+    <rect id="bg-prev-stage" x="30" y="493" width="118" height="30" rx="6" fill="#291a12" stroke="#78350f" stroke-width="1.2" />
+    <text x="89" y="512" font-family="system-ui, sans-serif" font-size="10.2" font-weight="800" fill="#fef3c7" text-anchor="middle">← Prev Stage</text>
+  </g>
+
+  <!-- Live Cross-Stage Batch Telemetry Strip -->
+  <text id="footer-batch-strip" x="480" y="505" font-family="ui-monospace, monospace" font-size="9.8" font-weight="800" fill="#fde68a" text-anchor="middle">
+    BATCH: 0/5 Pods • Ferment D0 • Fairtrade • Roast 130°C • Untempered • Score 45/100
+  </text>
+  <text x="480" y="521" font-family="system-ui, sans-serif" font-size="8.6" font-weight="600" fill="#a88b73" text-anchor="middle">
+    Keys: ←/→ or 1–6 Switch Stages • Click any stage control • Enable X-Ray &amp; BSL Signing in toolbar!
+  </text>
+
+  <g id="btn-next-stage" role="button" tabindex="0" style="cursor:pointer;">
+    <rect id="bg-next-stage" x="802" y="493" width="128" height="30" rx="6" fill="#b45309" stroke="#fbbf24" stroke-width="1.3" />
+    <text id="txt-next-stage" x="866" y="512" font-family="system-ui, sans-serif" font-size="10.2" font-weight="900" fill="#ffffff" text-anchor="middle">Next Stage →</text>
+  </g>
+</svg>
