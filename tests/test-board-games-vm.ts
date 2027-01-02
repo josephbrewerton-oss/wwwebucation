@@ -1235,6 +1235,60 @@ function testTimesTablesFootball(ASTScriptVM: any, resetRng: (seed: number) => v
   maxSteps = Math.max(maxSteps, rDivSubmit.steps || 0);
   assert.equal(callChecked('getMatchState').value.attackStep, stDiv.attackStep + 1, 'Solving inverse division via MTC numpad + Enter must advance attack');
 
+  // 11. Maths Challenge Modes (+/−, Biggest Fraction, KS Mix) & Key Stage Selector (KS1–KS4)
+  const rAddSub = callChecked('onSelectTopic', '2');
+  maxSteps = Math.max(maxSteps, rAddSub.steps || 0);
+  const stAddSub = callChecked('getMatchState').value;
+  assert.equal(stAddSub.mathTopic, 'addsub', 'Selecting topic 2 should activate Add & Subtract (+/−)');
+  assert.equal(stAddSub.curIsChoiceOnly, 0, 'Add & Subtract numeric questions should allow MTC numpad');
+  assert.ok(String(stAddSub.curPrompt).includes('+') || String(stAddSub.curPrompt).includes('−'), `Expected +/− prompt, got ${stAddSub.curPrompt}`);
+  assert.equal(new Set(stAddSub.curChoices.map(String)).size, 4, 'Add & Subtract must present 4 unique choices');
+  assert.ok(stAddSub.curChoices.map(String).includes(String(stAddSub.curAns)), 'Add & Subtract choices must contain the exact answer');
+  const rAddSubSolve = callChecked('testSubmitCorrect');
+  maxSteps = Math.max(maxSteps, rAddSubSolve.steps || 0);
+
+  // Biggest / Smallest Fraction mode must auto-switch MTC numpad off (show_numpad === 0) and accept 1–4 choice keys
+  const rFrac = callChecked('onSelectTopic', '3');
+  maxSteps = Math.max(maxSteps, rFrac.steps || 0);
+  const stFrac = callChecked('getMatchState').value;
+  assert.equal(stFrac.mathTopic, 'fractions', 'Selecting topic 3 should activate Biggest Fraction mode');
+  assert.equal(stFrac.curIsChoiceOnly, 1, 'Fraction comparisons must mark curIsChoiceOnly = 1');
+  assert.equal(engine.vars.show_numpad, 0, 'Choice-only fraction questions must hide MTC numpad so user is never trapped');
+  assert.equal(new Set(stFrac.curChoices.map(String)).size, 4, 'Fraction comparison must provide 4 distinct choices');
+  const fracSlot = stFrac.curChoices.findIndex((c: any) => String(c) === String(stFrac.curAns));
+  assert.ok(fracSlot >= 0 && fracSlot < 4, 'Fraction comparison answer must match one of the 4 choice slots');
+  const fracStepBefore = stFrac.attackStep;
+  const rFracKey = callChecked('onDigit', String(fracSlot + 1));
+  maxSteps = Math.max(maxSteps, rFracKey.steps || 0);
+  const stAfterFrac = callChecked('getMatchState').value;
+  assert.ok(stAfterFrac.attackStep !== fracStepBefore || stAfterFrac.homeGoals > stFrac.homeGoals, 'Pressing matching 1–4 key on choice-only fraction question must resolve play');
+
+  // Key Stage Mixed Challenge across KS1, KS2, KS3, and KS4
+  const rKsMix = callChecked('onSelectTopic', '4');
+  maxSteps = Math.max(maxSteps, rKsMix.steps || 0);
+  assert.equal(callChecked('getMatchState').value.mathTopic, 'ks-mix', 'Selecting topic 4 should activate Key Stage Mix');
+  for (const ks of [1, 2, 3, 4]) {
+    const rKs = callChecked('onSelectKeyStage', String(ks));
+    maxSteps = Math.max(maxSteps, rKs.steps || 0);
+    assert.equal(callChecked('getMatchState').value.ksLevel, ks, `Key Stage selector should switch to KS${ks}`);
+    assert.equal(engine.vars.ks_btn_lbl, `KS${ks}`, `HUD Key Stage button label should reflect KS${ks}`);
+    for (let sample = 0; sample < 12; sample++) {
+      const st = callChecked('getMatchState').value;
+      assert.ok(st.curPrompt && !String(st.curPrompt).includes('NaN') && !String(st.curPrompt).includes('undefined'), `KS${ks} prompt invalid: ${st.curPrompt}`);
+      assert.ok(st.curHint && !String(st.curHint).includes('NaN') && !String(st.curHint).includes('undefined'), `KS${ks} hint invalid: ${st.curHint}`);
+      assert.equal(st.curChoices.length, 4, `KS${ks} must always expose 4 choices`);
+      assert.equal(new Set(st.curChoices.map(String)).size, 4, `KS${ks} choices must be unique: ${JSON.stringify(st.curChoices)}`);
+      assert.ok(st.curChoices.map(String).includes(String(st.curAns)), `KS${ks} choices ${JSON.stringify(st.curChoices)} missing answer ${st.curAns}`);
+      const rSolve = callChecked('testSubmitCorrect');
+      maxSteps = Math.max(maxSteps, rSolve.steps || 0);
+    }
+  }
+  const rCycKs = callChecked('onCycleKeyStage');
+  const rCycTop = callChecked('onCycleTopic');
+  maxSteps = Math.max(maxSteps, rCycKs.steps || 0, rCycTop.steps || 0);
+  assert.equal(callChecked('getMatchState').value.ksLevel, 1, 'Cycling Key Stage past KS4 should wrap to KS1');
+  assert.equal(callChecked('getMatchState').value.mathTopic, 'mul', 'Cycling Maths Challenge past KS Mix should wrap to Times Tables');
+
   assert.ok(maxSteps <= STEP_CEILING, `Times Table Football Stars step count ${maxSteps} exceeded ceiling ${STEP_CEILING}`);
   return {
     maxObservedSteps: maxSteps,

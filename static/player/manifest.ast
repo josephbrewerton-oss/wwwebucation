@@ -718,8 +718,8 @@
     (:cartridge
       :id "times-tables-football"
       :type "Sim"
-      :title "Times Table Football Stars — Tactical Pitch Geometry & Modes"
-      :stage "KS2/KS3 MATHEMATICS"
+      :title "Times Table Football Stars — Maths Challenges & Key Stage Modes"
+      :stage "KS1–KS4 MATHEMATICS"
       :bytecode "bytecode/times-tables-football.astb")
 
     (:cartridge

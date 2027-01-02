@@ -2465,6 +2465,140 @@ console.log('\n27. Testing 150-in-1 Electronic Project Lab Real Circuit Physics 
     );
     rt.engine.setVar('morseDown', 0);
 
+    // 27m. Lab v2 Upgrades: Scope HOLD/Timebase, Electron Flow, Morse Decoder, Fault-Finding, #16-#18, Wiring Code & Manual
+    // Scope HOLD, Timebase & Vpp/Vdc/Hz telemetry
+    lab.selectProject(6, false); // #07 NE555
+    lab.autoWire();
+    rt.engine.setVar('powerOn', 1);
+    rt.tick(10);
+    const scopeReadoutLive = String(rt.engine.vars.clScopeReadout || '');
+    assert(
+      scopeReadoutLive.includes('Vpp') && scopeReadoutLive.includes('Hz'),
+      `CRT Scope computes live Vpp/Vdc/Hz telemetry readout ("${scopeReadoutLive}")`
+    );
+    const headBeforeHold = lab._scopeHead;
+    lab.toggleScopeHold();
+    rt.tick(8);
+    assert(
+      Number(rt.engine.vars.clScopeHold) === 1 && lab._scopeHead === headBeforeHold,
+      `CRT Scope HOLD freezes ring buffer head (${headBeforeHold} === ${lab._scopeHead})`
+    );
+    lab.toggleScopeHold();
+    const tb2 = lab.cycleScopeTimebase();
+    const tb4 = lab.cycleScopeTimebase();
+    const tb1 = lab.cycleScopeTimebase();
+    assert(
+      tb2 === 2 && tb4 === 4 && tb1 === 1 && Number(rt.engine.vars.clScopeTimebase) === 1,
+      `CRT Scope Timebase cycles cleanly 1x -> 2x -> 4x -> 1x (${tb2}, ${tb4}, ${tb1})`
+    );
+
+    // Conventional vs Electron Flow toggle
+    const flowOn = lab.toggleFlowMode();
+    assert(flowOn === 1 && Number(rt.engine.vars.clFlowMode) === 1, 'Flow toggle switches to Electron Flow (clFlowMode=1)');
+    lab.toggleFlowMode();
+    assert(Number(rt.engine.vars.clFlowMode) === 0, 'Flow toggle returns to Conventional Current (clFlowMode=0)');
+
+    // Live Morse Decoder on #02 (key '...' -> 'S')
+    lab.selectProject(1, false); // #02 Morse Code Keyer
+    lab.autoWire();
+    rt.engine.setVar('powerOn', 1);
+    for (let dot = 0; dot < 3; dot++) {
+      rt.engine.setVar('morseDown', 1);
+      rt.tick(6); // ~100ms dot (< 240ms threshold)
+      rt.engine.setVar('morseDown', 0);
+      rt.tick(6); // ~100ms inter-symbol gap
+    }
+    rt.tick(30); // ~500ms inter-character gap (>= 420ms) commits letter
+    assert(
+      String(rt.engine.vars.clMorseText || '').includes('S') && String(rt.engine.vars.clAuxHud || '').includes('MORSE'),
+      `Live Morse Decoder decodes "..." -> "S" into clMorseText ("${rt.engine.vars.clMorseText}") and Bay C Aux HUD`
+    );
+
+    // Fault-Finding Challenge + Clue + Repair
+    lab.selectProject(0, false); // #01 Basic LED
+    const faultRes = lab.toggleFaultMode();
+    assert(
+      faultRes.active && Number(rt.engine.vars.clFaultActive) === 1 && Number(rt.engine.vars.clCircuitReady) === 0,
+      `Fault-Finding Mode plants a real fault on #01 (kind=${faultRes.kind}, ready=${rt.engine.vars.clCircuitReady})`
+    );
+    assert(lab.giveFaultClue() === true && lab._faultClueShown === 1, 'Fault diagnostic clue reveals hint');
+    // Repair by restoring all required project wires
+    const proj1 = lab.projects[0];
+    for (const pair of proj1.wires) {
+      const k = lab._wireKey(pair[0], pair[1]);
+      if (!lab.wireSet.has(k)) lab.toggleWirePair(pair[0], pair[1]);
+    }
+    assert(
+      Number(rt.engine.vars.clFaultActive) === 0 && Number(rt.engine.vars.clFaultsFixed) >= 1,
+      `Repairing the missing jumper resolves Fault Challenge (faultsFixed=${rt.engine.vars.clFaultsFixed})`
+    );
+
+    // Project #16: 74HC00 1-Bit SR Memory Latch
+    lab.selectProject(15, false); // #16 sr-latch
+    lab.autoWire();
+    rt.engine.setVar('powerOn', 1);
+    rt.engine.setVar('morseDown', 1);
+    rt.engine.setVar('touchDown', 0);
+    rt.tick(3); // SET Q=1
+    rt.engine.setVar('morseDown', 0);
+    rt.tick(5); // Release SET -> Q must remain latched HIGH!
+    const latchedQ = Number(rt.engine.vars.clLatchQ);
+    const latchedLed = Number(rt.engine.vars.clLedGreen);
+    rt.engine.setVar('touchDown', 1);
+    rt.tick(3); // RESET Q=0
+    rt.engine.setVar('touchDown', 0);
+    rt.tick(3);
+    const resetQ = Number(rt.engine.vars.clLatchQ);
+    assert(
+      latchedQ === 1 && latchedLed > 0.5 && resetQ === 0,
+      `Project #16 74HC00 SR Latch remembers Q=1 after [M] released (Q=${latchedQ}, LED=${latchedLed.toFixed(2)}) and clears to Q=0 on [T] (Q=${resetQ})`
+    );
+
+    // Project #17: NPN Dark-Activated Automatic Streetlight
+    lab.selectProject(16, false); // #17 dark-lamp
+    lab.autoWire();
+    rt.engine.setVar('powerOn', 1);
+    rt.engine.setVar('lightLevel', 95);
+    rt.tick(6);
+    const dayLed = Number(rt.engine.vars.clLedGreen);
+    rt.engine.setVar('lightLevel', 5);
+    rt.tick(6);
+    const nightLed = Number(rt.engine.vars.clLedGreen);
+    assert(
+      dayLed < 0.25 && nightLed > 0.45,
+      `Project #17 Dark-Activated Streetlight stays dim in daylight (${dayLed.toFixed(2)}) and lights up in darkness (${nightLed.toFixed(2)})`
+    );
+
+    // Project #18: NE555 Pin-5 Control-Voltage Light Siren
+    lab.selectProject(17, false); // #18 ne555-siren
+    lab.autoWire();
+    rt.engine.setVar('powerOn', 1);
+    rt.engine.setVar('lightLevel', 15);
+    rt.tick(6);
+    const sirenDarkHz = Number(rt.engine.vars.clFreqHz);
+    rt.engine.setVar('lightLevel', 90);
+    rt.tick(6);
+    const sirenBrightHz = Number(rt.engine.vars.clFreqHz);
+    assert(
+      sirenDarkHz > 50 && sirenBrightHz > 50 && Math.abs(sirenBrightHz - sirenDarkHz) > 30,
+      `Project #18 NE555 Pin-5 CTL LDR modulates siren pitch with light (dark=${sirenDarkHz}Hz, bright=${sirenBrightHz}Hz)`
+    );
+
+    // Shareable Wiring Code Export / Import round-trip + Project Manual toggle
+    const exportedCode = lab.exportWiringCode();
+    const expectedWireCount = lab.wires.length;
+    lab.clearWires();
+    assert(lab.wires.length === 0, 'clearWires empties board before Wiring Code import');
+    const importedOk = lab.importWiringCode(exportedCode);
+    assert(
+      importedOk && lab.wires.length === expectedWireCount && lab.activeIcId === 'ne555',
+      `Wiring Code round-trip ("${exportedCode}") restores ${lab.wires.length}/${expectedWireCount} wires and IC (${lab.activeIcId})`
+    );
+    lab.toggleManual(1);
+    assert(Number(rt.engine.vars.clManualOpen) === 1, 'Project Manual overlay opens via toggleManual(1)');
+    lab.toggleManual(0);
+    assert(Number(rt.engine.vars.clManualOpen) === 0, 'Project Manual overlay closes via toggleManual(0)');
+
     // 27h. Zero post-mount DOM allocations over 60 continuous real-time physics ticks
     const allocsBefore = rt.getPostMountDomAllocs();
     rt.tick(60);

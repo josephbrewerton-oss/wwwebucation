@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" role="img" aria-label="TT Soccer — tactical times-table football with possession, pressing line, xG momentum, Training Ground, 90-minute match with injury time, Penalty Shootout, and SEND accessibility toggles">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" role="img" aria-label="TT Soccer — tactical maths football with Times Tables, Division, Add/Subtract, Biggest Fraction, Key Stage KS1–KS4 Challenge modes, Training Ground, Penalty Shootout, and SEND accessibility toggles">
   <defs>
     <linearGradient id="stadium-bg" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#071324"/>
@@ -232,11 +232,11 @@
       <g id="btn-pad-enter" data-primitive="button" data-x="482" data-y="412" data-w="56" data-h="44" data-rx="7" data-fill="#059669" data-stroke="#6ee7b7" data-stroke-width="1.6" data-label="↵ GO" data-label-fill="#ffffff" data-font-size="12.5" role="button" tabindex="0" aria-label="Submit typed MTC answer" style="cursor:pointer"/>
     </g>
 
-    <!-- Right Live Match Tactics, MTC / Inverse Division & SEND Card -->
+    <!-- Right Live Match Tactics, Key Stage, Maths Challenge, MTC & SEND Card -->
     <g id="telemetry-card" data-primitive="card" data-x="562" data-y="322" data-w="220" data-h="146" data-rx="12" data-header="28" data-fill="#0b172a" data-stroke="#1e3a5f" data-stroke-width="1.5" data-header-fill="#112240"/>
-    <text x="574" y="340" fill="#fde047" font-size="10.2" font-weight="900" font-family="system-ui, sans-serif" letter-spacing="0.4">TACTICS</text>
-    <g id="btn-mtc" data-primitive="button" data-x="656" data-y="326" data-w="58" data-h="20" data-rx="5" data-fill="#1e293b" data-stroke="#64748b" data-stroke-width="1.2" data-label="🔢 MTC" data-label-fill="#e2e8f0" data-font-size="8.8" role="button" tabindex="0" aria-label="Toggle Pure-Numpad MTC Strict Mode" style="cursor:pointer"/>
-    <g id="btn-div" data-primitive="button" data-x="718" data-y="326" data-w="56" data-h="20" data-rx="5" data-fill="#1e293b" data-stroke="#64748b" data-stroke-width="1.2" data-label="× ONLY" data-label-fill="#e2e8f0" data-font-size="8.8" role="button" tabindex="0" aria-label="Toggle Inverse Division Facts" style="cursor:pointer"/>
+    <g id="btn-ks" data-primitive="button" data-x="570" data-y="326" data-w="44" data-h="20" data-rx="5" data-fill="#0f766e" data-stroke="#5eead4" data-stroke-width="1.2" data-label="KS2" data-label-fill="#ffffff" data-font-size="8.8" role="button" tabindex="0" aria-label="Cycle Key Stage level (KS1 to KS4)" style="cursor:pointer"/>
+    <g id="btn-div" data-primitive="button" data-x="618" data-y="326" data-w="92" data-h="20" data-rx="5" data-fill="#1e293b" data-stroke="#64748b" data-stroke-width="1.2" data-label="× TABLES" data-label-fill="#e2e8f0" data-font-size="8.6" role="button" tabindex="0" aria-label="Cycle Maths Challenge topic" style="cursor:pointer"/>
+    <g id="btn-mtc" data-primitive="button" data-x="714" data-y="326" data-w="60" data-h="20" data-rx="5" data-fill="#1e293b" data-stroke="#64748b" data-stroke-width="1.2" data-label="🔢 MTC" data-label-fill="#e2e8f0" data-font-size="8.6" role="button" tabindex="0" aria-label="Toggle Pure-Numpad MTC Strict Mode" style="cursor:pointer"/>
 
     <text id="telem-pos-txt" x="574" y="363" fill="#e0f2fe" font-size="10.2" font-weight="800" font-family="ui-monospace, monospace">POSS 50% · PRESS MID</text>
     <text id="telem-xg-txt" x="574" y="378" fill="#6ee7b7" font-size="10.2" font-weight="800" font-family="ui-monospace, monospace">xG 14% ×1.00 · 16°</text>
@@ -255,99 +255,114 @@
     <g id="btn-sfx" data-primitive="button" data-x="708" data-y="442" data-w="60" data-h="20" data-rx="5" data-fill="#065f46" data-stroke="#34d399" data-stroke-width="1.2" data-label="🔊 SFX" data-label-fill="#ffffff" data-font-size="9" role="button" tabindex="0" aria-label="Toggle Audio Cues" style="cursor:pointer"/>
   </g>
 
-  <!-- Modes, League Table, Friendlies, Training Ground & Penalty Shootout Modal -->
+  <!-- Modes, Maths Challenge, Key Stage, League Table, Friendlies, Training Ground & Penalty Shootout Modal -->
   <g id="hub-overlay" display="none">
     <rect x="0" y="0" width="800" height="480" fill="#020617" fill-opacity="0.8"/>
-    <g id="hub-card" data-primitive="card" data-x="72" data-y="44" data-w="656" data-h="392" data-rx="14" data-header="46" data-fill="#0b172a" data-stroke="#38bdf8" data-stroke-width="2" data-header-fill="#0f2544"/>
-    <text x="90" y="72" fill="#ffffff" font-size="14.5" font-weight="900" font-family="system-ui, sans-serif">TT SOCCER · MODES</text>
+    <g id="hub-card" data-primitive="card" data-x="72" data-y="30" data-w="656" data-h="420" data-rx="14" data-header="44" data-fill="#0b172a" data-stroke="#38bdf8" data-stroke-width="2" data-header-fill="#0f2544"/>
+    <text x="90" y="57" fill="#ffffff" font-size="14.2" font-weight="900" font-family="system-ui, sans-serif">TT SOCCER · MODES</text>
 
-    <g id="btn-tab-league" data-primitive="button" data-x="258" data-y="53" data-w="98" data-h="28" data-rx="7" data-fill="#0284c7" data-stroke="#7dd3fc" data-stroke-width="1.4" data-label="🏆 90' League" data-label-fill="#ffffff" data-font-size="10.2" role="button" tabindex="0" aria-label="Club League Tab" style="cursor:pointer"/>
-    <g id="btn-tab-friendly" data-primitive="button" data-x="362" data-y="53" data-w="86" data-h="28" data-rx="7" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.3" data-label="🌍 Int'l" data-label-fill="#e2e8f0" data-font-size="10.2" role="button" tabindex="0" aria-label="International Friendlies Tab" style="cursor:pointer"/>
-    <g id="btn-tab-training" data-primitive="button" data-x="454" data-y="53" data-w="100" data-h="28" data-rx="7" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.3" data-label="🎯 Training" data-label-fill="#e2e8f0" data-font-size="10.2" role="button" tabindex="0" aria-label="Training Ground Tab" style="cursor:pointer"/>
-    <g id="btn-tab-penalties" data-primitive="button" data-x="560" data-y="53" data-w="100" data-h="28" data-rx="7" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.3" data-label="🥅 Penalties" data-label-fill="#e2e8f0" data-font-size="10.2" role="button" tabindex="0" aria-label="Penalty Shootout Tab" style="cursor:pointer"/>
-    <g id="btn-close-hub" data-primitive="button" data-x="666" data-y="53" data-w="48" data-h="28" data-rx="7" data-fill="#1e293b" data-stroke="#94a3b8" data-stroke-width="1.2" data-label="✕" data-label-fill="#f8fafc" data-font-size="11" role="button" tabindex="0" aria-label="Close modal" style="cursor:pointer"/>
+    <g id="btn-tab-league" data-primitive="button" data-x="258" data-y="38" data-w="98" data-h="28" data-rx="7" data-fill="#0284c7" data-stroke="#7dd3fc" data-stroke-width="1.4" data-label="🏆 90' League" data-label-fill="#ffffff" data-font-size="10.2" role="button" tabindex="0" aria-label="Club League Tab" style="cursor:pointer"/>
+    <g id="btn-tab-friendly" data-primitive="button" data-x="362" data-y="38" data-w="86" data-h="28" data-rx="7" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.3" data-label="🌍 Int'l" data-label-fill="#e2e8f0" data-font-size="10.2" role="button" tabindex="0" aria-label="International Friendlies Tab" style="cursor:pointer"/>
+    <g id="btn-tab-training" data-primitive="button" data-x="454" data-y="38" data-w="100" data-h="28" data-rx="7" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.3" data-label="🎯 Training" data-label-fill="#e2e8f0" data-font-size="10.2" role="button" tabindex="0" aria-label="Training Ground Tab" style="cursor:pointer"/>
+    <g id="btn-tab-penalties" data-primitive="button" data-x="560" data-y="38" data-w="100" data-h="28" data-rx="7" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.3" data-label="🥅 Penalties" data-label-fill="#e2e8f0" data-font-size="10.2" role="button" tabindex="0" aria-label="Penalty Shootout Tab" style="cursor:pointer"/>
+    <g id="btn-close-hub" data-primitive="button" data-x="666" data-y="38" data-w="48" data-h="28" data-rx="7" data-fill="#1e293b" data-stroke="#94a3b8" data-stroke-width="1.2" data-label="✕" data-label-fill="#f8fafc" data-font-size="11" role="button" tabindex="0" aria-label="Close modal" style="cursor:pointer"/>
+
+    <!-- Shared Key Stage & Maths Challenge Selector Bar (Applies Across All Match Modes) -->
+    <g id="challenge-bar-layer">
+      <rect x="94" y="80" width="612" height="32" rx="7" fill="#061224" stroke="#1e3a5f" stroke-width="1.1"/>
+      <g id="ks-1" class="ks-btn" data-ks="1" data-primitive="button" data-x="100" data-y="85" data-w="44" data-h="22" data-rx="5" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.2" data-label="KS1" data-label-fill="#e2e8f0" data-font-size="9.5" role="button" tabindex="0" aria-label="Select Key Stage 1" style="cursor:pointer"/>
+      <g id="ks-2" class="ks-btn" data-ks="2" data-primitive="button" data-x="148" data-y="85" data-w="44" data-h="22" data-rx="5" data-fill="#0f766e" data-stroke="#5eead4" data-stroke-width="1.4" data-label="KS2" data-label-fill="#ffffff" data-font-size="9.5" role="button" tabindex="0" aria-label="Select Key Stage 2" style="cursor:pointer"/>
+      <g id="ks-3" class="ks-btn" data-ks="3" data-primitive="button" data-x="196" data-y="85" data-w="44" data-h="22" data-rx="5" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.2" data-label="KS3" data-label-fill="#e2e8f0" data-font-size="9.5" role="button" tabindex="0" aria-label="Select Key Stage 3" style="cursor:pointer"/>
+      <g id="ks-4" class="ks-btn" data-ks="4" data-primitive="button" data-x="244" data-y="85" data-w="44" data-h="22" data-rx="5" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.2" data-label="KS4" data-label-fill="#e2e8f0" data-font-size="9.5" role="button" tabindex="0" aria-label="Select Key Stage 4" style="cursor:pointer"/>
+
+      <g id="top-0" class="topic-btn" data-topic="0" data-primitive="button" data-x="300" data-y="85" data-w="74" data-h="22" data-rx="5" data-fill="#0284c7" data-stroke="#7dd3fc" data-stroke-width="1.4" data-label="× Tables" data-label-fill="#ffffff" data-font-size="9.5" role="button" tabindex="0" aria-label="Times Tables Challenge" style="cursor:pointer"/>
+      <g id="top-1" class="topic-btn" data-topic="1" data-primitive="button" data-x="378" data-y="85" data-w="60" data-h="22" data-rx="5" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.2" data-label="× / ÷" data-label-fill="#e2e8f0" data-font-size="9.5" role="button" tabindex="0" aria-label="Multiply and Divide Challenge" style="cursor:pointer"/>
+      <g id="top-2" class="topic-btn" data-topic="2" data-primitive="button" data-x="442" data-y="85" data-w="62" data-h="22" data-rx="5" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.2" data-label="+ / −" data-label-fill="#e2e8f0" data-font-size="9.5" role="button" tabindex="0" aria-label="Addition and Subtraction Challenge" style="cursor:pointer"/>
+      <g id="top-3" class="topic-btn" data-topic="3" data-primitive="button" data-x="508" data-y="85" data-w="86" data-h="22" data-rx="5" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.2" data-label="½ Fractions" data-label-fill="#e2e8f0" data-font-size="9.5" role="button" tabindex="0" aria-label="Biggest Fraction Challenge" style="cursor:pointer"/>
+      <g id="top-4" class="topic-btn" data-topic="4" data-primitive="button" data-x="598" data-y="85" data-w="102" data-h="22" data-rx="5" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.2" data-label="🎓 KS Mix" data-label-fill="#fde68a" data-font-size="9.5" role="button" tabindex="0" aria-label="Key Stage Mixed Curriculum Challenge" style="cursor:pointer"/>
+    </g>
 
     <!-- Tab 0: Club League (90' Match + Injury Time) -->
     <g id="view-league" display="inline">
-      <text id="league-title-txt" x="96" y="114" fill="#fde047" font-size="13.5" font-weight="900" font-family="system-ui, sans-serif">DIVISION 3 · SUNDAY LEAGUE (2×, 3×, 4×, 5×, 10×)</text>
-      <g id="btn-div-prev" data-primitive="button" data-x="558" data-y="96" data-w="70" data-h="24" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.2" data-label="◀ Div" data-label-fill="#e2e8f0" data-font-size="10" role="button" tabindex="0" style="cursor:pointer"/>
-      <g id="btn-div-next" data-primitive="button" data-x="636" data-y="96" data-w="70" data-h="24" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.2" data-label="Div ▶" data-label-fill="#e2e8f0" data-font-size="10" role="button" tabindex="0" style="cursor:pointer"/>
+      <text id="league-title-txt" x="96" y="135" fill="#fde047" font-size="12.5" font-weight="900" font-family="system-ui, sans-serif">DIVISION 3 · SUNDAY LEAGUE (2×, 3×, 4×, 5×, 10×)</text>
+      <g id="btn-div-prev" data-primitive="button" data-x="558" data-y="119" data-w="70" data-h="22" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.2" data-label="◀ Div" data-label-fill="#e2e8f0" data-font-size="9.8" role="button" tabindex="0" style="cursor:pointer"/>
+      <g id="btn-div-next" data-primitive="button" data-x="636" data-y="119" data-w="70" data-h="22" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.2" data-label="Div ▶" data-label-fill="#e2e8f0" data-font-size="9.8" role="button" tabindex="0" style="cursor:pointer"/>
 
-      <rect x="94" y="128" width="612" height="24" rx="5" fill="#132542"/>
-      <text x="108" y="144" fill="#94a3b8" font-size="10" font-weight="800" font-family="ui-monospace, monospace">POS  CLUB                      P    W    D    L   GD   PTS</text>
+      <rect x="94" y="148" width="612" height="22" rx="5" fill="#132542"/>
+      <text x="108" y="163" fill="#94a3b8" font-size="9.8" font-weight="800" font-family="ui-monospace, monospace">POS  CLUB                      P    W    D    L   GD   PTS</text>
 
-      <rect id="lt-bg-0" x="94" y="156" width="612" height="28" rx="5" fill="#0f2942"/>
-      <text id="lt-txt-0" x="108" y="174" fill="#fef08a" font-size="11.5" font-weight="800" font-family="ui-monospace, monospace">1.   St Joseph's FC            0    0    0    0    0     0</text>
-      <rect id="lt-bg-1" x="94" y="188" width="612" height="28" rx="5" fill="#0f172a"/>
-      <text id="lt-txt-1" x="108" y="206" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">2.   Oakwood Rovers            0    0    0    0    0     0</text>
-      <rect id="lt-bg-2" x="94" y="220" width="612" height="28" rx="5" fill="#0f172a"/>
-      <text id="lt-txt-2" x="108" y="238" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">3.   Riverside Town            0    0    0    0    0     0</text>
-      <rect id="lt-bg-3" x="94" y="252" width="612" height="28" rx="5" fill="#0f172a"/>
-      <text id="lt-txt-3" x="108" y="270" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">4.   Meadow United             0    0    0    0    0     0</text>
-      <rect id="lt-bg-4" x="94" y="284" width="612" height="28" rx="5" fill="#0f172a"/>
-      <text id="lt-txt-4" x="108" y="302" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">5.   Valley Athletic           0    0    0    0    0     0</text>
-      <rect id="lt-bg-5" x="94" y="316" width="612" height="28" rx="5" fill="#0f172a"/>
-      <text id="lt-txt-5" x="108" y="334" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">6.   Harbour City              0    0    0    0    0     0</text>
+      <rect id="lt-bg-0" x="94" y="174" width="612" height="27" rx="5" fill="#0f2942"/>
+      <text id="lt-txt-0" x="108" y="192" fill="#fef08a" font-size="11.5" font-weight="800" font-family="ui-monospace, monospace">1.   St Joseph's FC            0    0    0    0    0     0</text>
+      <rect id="lt-bg-1" x="94" y="205" width="612" height="27" rx="5" fill="#0f172a"/>
+      <text id="lt-txt-1" x="108" y="223" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">2.   Oakwood Rovers            0    0    0    0    0     0</text>
+      <rect id="lt-bg-2" x="94" y="236" width="612" height="27" rx="5" fill="#0f172a"/>
+      <text id="lt-txt-2" x="108" y="254" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">3.   Riverside Town            0    0    0    0    0     0</text>
+      <rect id="lt-bg-3" x="94" y="267" width="612" height="27" rx="5" fill="#0f172a"/>
+      <text id="lt-txt-3" x="108" y="285" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">4.   Meadow United             0    0    0    0    0     0</text>
+      <rect id="lt-bg-4" x="94" y="298" width="612" height="27" rx="5" fill="#0f172a"/>
+      <text id="lt-txt-4" x="108" y="316" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">5.   Valley Athletic           0    0    0    0    0     0</text>
+      <rect id="lt-bg-5" x="94" y="329" width="612" height="27" rx="5" fill="#0f172a"/>
+      <text id="lt-txt-5" x="108" y="347" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">6.   Harbour City              0    0    0    0    0     0</text>
 
-      <text id="league-next-txt" x="96" y="368" fill="#a7f3d0" font-size="11.5" font-weight="700" font-family="system-ui, sans-serif">Next Fixture: Matchday 1 vs Oakwood Rovers · 90' Match + Injury-Time Burst!</text>
-      <g id="btn-play-league" data-primitive="button" data-x="274" data-y="382" data-w="252" data-h="38" data-rx="9" data-fill="#059669" data-stroke="#6ee7b7" data-stroke-width="1.8" data-label="⚽ KICK OFF 90' LEAGUE" data-label-fill="#ffffff" data-font-size="12.5" role="button" tabindex="0" style="cursor:pointer"/>
+      <text id="league-next-txt" x="96" y="381" fill="#a7f3d0" font-size="11.2" font-weight="700" font-family="system-ui, sans-serif">Next Fixture: Matchday 1 vs Oakwood Rovers · 90' Match + Injury-Time Burst!</text>
+      <g id="btn-play-league" data-primitive="button" data-x="274" data-y="396" data-w="252" data-h="38" data-rx="9" data-fill="#059669" data-stroke="#6ee7b7" data-stroke-width="1.8" data-label="⚽ KICK OFF 90' LEAGUE" data-label-fill="#ffffff" data-font-size="12.5" role="button" tabindex="0" style="cursor:pointer"/>
     </g>
 
     <!-- Tab 1: International Friendlies -->
     <g id="view-friendly" display="none">
-      <text x="96" y="114" fill="#fde047" font-size="13.5" font-weight="900" font-family="system-ui, sans-serif">INTERNATIONAL FRIENDLIES — PICK NATIONS &amp; FOCUS TABLES</text>
-      <g id="btn-pick-side" data-primitive="button" data-x="96" data-y="128" data-w="236" data-h="30" data-rx="7" data-fill="#0284c7" data-stroke="#7dd3fc" data-stroke-width="1.4" data-label="Picking: YOUR NATION (tap to swap)" data-label-fill="#ffffff" data-font-size="10.5" role="button" tabindex="0" style="cursor:pointer"/>
-      <g id="btn-focus-set" data-primitive="button" data-x="346" data-y="128" data-w="360" data-h="30" data-rx="7" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1.4" data-label="Focus Tables: ALL 2–12× (tap to cycle)" data-label-fill="#fde68a" data-font-size="10.5" role="button" tabindex="0" style="cursor:pointer"/>
+      <text x="96" y="135" fill="#fde047" font-size="12.8" font-weight="900" font-family="system-ui, sans-serif">INTERNATIONAL FRIENDLIES — PICK NATIONS &amp; FOCUS TABLES</text>
+      <g id="btn-pick-side" data-primitive="button" data-x="96" data-y="148" data-w="236" data-h="28" data-rx="7" data-fill="#0284c7" data-stroke="#7dd3fc" data-stroke-width="1.4" data-label="Picking: YOUR NATION (tap to swap)" data-label-fill="#ffffff" data-font-size="10.2" role="button" tabindex="0" style="cursor:pointer"/>
+      <g id="btn-focus-set" data-primitive="button" data-x="346" data-y="148" data-w="360" data-h="28" data-rx="7" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1.4" data-label="Focus Tables: ALL 2–12× (tap to cycle)" data-label-fill="#fde68a" data-font-size="10.2" role="button" tabindex="0" style="cursor:pointer"/>
 
       <g id="nations-grid">
-        <g id="nat-0" class="nat-btn" data-slot="0" data-primitive="button" data-x="96"  data-y="174" data-w="144" data-h="54" data-rx="9" data-fill="#1e3a8a" data-stroke="#93c5fd" data-stroke-width="1.8" data-label="ENG · England" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
-        <g id="nat-1" class="nat-btn" data-slot="1" data-primitive="button" data-x="252" data-y="174" data-w="144" data-h="54" data-rx="9" data-fill="#15803d" data-stroke="#fde047" data-stroke-width="1.8" data-label="BRA · Brazil" data-label-fill="#fef08a" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
-        <g id="nat-2" class="nat-btn" data-slot="2" data-primitive="button" data-x="408" data-y="174" data-w="144" data-h="54" data-rx="9" data-fill="#1d4ed8" data-stroke="#fca5a5" data-stroke-width="1.8" data-label="FRA · France" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
-        <g id="nat-3" class="nat-btn" data-slot="3" data-primitive="button" data-x="564" data-y="174" data-w="142" data-h="54" data-rx="9" data-fill="#b91c1c" data-stroke="#fbbf24" data-stroke-width="1.8" data-label="ESP · Spain" data-label-fill="#fef08a" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
+        <g id="nat-0" class="nat-btn" data-slot="0" data-primitive="button" data-x="96"  data-y="190" data-w="144" data-h="52" data-rx="9" data-fill="#1e3a8a" data-stroke="#93c5fd" data-stroke-width="1.8" data-label="ENG · England" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
+        <g id="nat-1" class="nat-btn" data-slot="1" data-primitive="button" data-x="252" data-y="190" data-w="144" data-h="52" data-rx="9" data-fill="#15803d" data-stroke="#fde047" data-stroke-width="1.8" data-label="BRA · Brazil" data-label-fill="#fef08a" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
+        <g id="nat-2" class="nat-btn" data-slot="2" data-primitive="button" data-x="408" data-y="190" data-w="144" data-h="52" data-rx="9" data-fill="#1d4ed8" data-stroke="#fca5a5" data-stroke-width="1.8" data-label="FRA · France" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
+        <g id="nat-3" class="nat-btn" data-slot="3" data-primitive="button" data-x="564" data-y="190" data-w="142" data-h="52" data-rx="9" data-fill="#b91c1c" data-stroke="#fbbf24" data-stroke-width="1.8" data-label="ESP · Spain" data-label-fill="#fef08a" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
 
-        <g id="nat-4" class="nat-btn" data-slot="4" data-primitive="button" data-x="96"  data-y="242" data-w="144" data-h="54" data-rx="9" data-fill="#1e293b" data-stroke="#e2e8f0" data-stroke-width="1.8" data-label="GER · Germany" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
-        <g id="nat-5" class="nat-btn" data-slot="5" data-primitive="button" data-x="252" data-y="242" data-w="144" data-h="54" data-rx="9" data-fill="#0369a1" data-stroke="#f8fafc" data-stroke-width="1.8" data-label="JPN · Japan" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
-        <g id="nat-6" class="nat-btn" data-slot="6" data-primitive="button" data-x="408" data-y="242" data-w="144" data-h="54" data-rx="9" data-fill="#0284c7" data-stroke="#bae6fd" data-stroke-width="1.8" data-label="ARG · Argentina" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
-        <g id="nat-7" class="nat-btn" data-slot="7" data-primitive="button" data-x="564" data-y="242" data-w="142" data-h="54" data-rx="9" data-fill="#047857" data-stroke="#a7f3d0" data-stroke-width="1.8" data-label="NGA · Nigeria" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
+        <g id="nat-4" class="nat-btn" data-slot="4" data-primitive="button" data-x="96"  data-y="254" data-w="144" data-h="52" data-rx="9" data-fill="#1e293b" data-stroke="#e2e8f0" data-stroke-width="1.8" data-label="GER · Germany" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
+        <g id="nat-5" class="nat-btn" data-slot="5" data-primitive="button" data-x="252" data-y="254" data-w="144" data-h="52" data-rx="9" data-fill="#0369a1" data-stroke="#f8fafc" data-stroke-width="1.8" data-label="JPN · Japan" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
+        <g id="nat-6" class="nat-btn" data-slot="6" data-primitive="button" data-x="408" data-y="254" data-w="144" data-h="52" data-rx="9" data-fill="#0284c7" data-stroke="#bae6fd" data-stroke-width="1.8" data-label="ARG · Argentina" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
+        <g id="nat-7" class="nat-btn" data-slot="7" data-primitive="button" data-x="564" data-y="254" data-w="142" data-h="52" data-rx="9" data-fill="#047857" data-stroke="#a7f3d0" data-stroke-width="1.8" data-label="NGA · Nigeria" data-label-fill="#ffffff" data-font-size="12" role="button" tabindex="0" style="cursor:pointer"/>
       </g>
 
-      <rect x="96" y="314" width="610" height="52" rx="9" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
-      <text id="friendly-matchup-txt" x="401" y="337" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900" font-family="system-ui, sans-serif">ENG vs BRA · 90' International Friendly</text>
-      <text id="friendly-sub-txt" x="401" y="356" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="600" font-family="system-ui, sans-serif">Possession, pressing line, xG momentum &amp; injury-time drama.</text>
+      <rect x="96" y="324" width="610" height="54" rx="9" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+      <text id="friendly-matchup-txt" x="401" y="347" text-anchor="middle" fill="#ffffff" font-size="13.5" font-weight="900" font-family="system-ui, sans-serif">ENG vs BRA · 90' International Friendly</text>
+      <text id="friendly-sub-txt" x="401" y="366" text-anchor="middle" fill="#94a3b8" font-size="10.2" font-weight="600" font-family="system-ui, sans-serif">Possession, pressing line, xG momentum &amp; injury-time drama.</text>
 
-      <g id="btn-play-friendly" data-primitive="button" data-x="264" data-y="380" data-w="272" data-h="38" data-rx="9" data-fill="#059669" data-stroke="#6ee7b7" data-stroke-width="1.8" data-label="⚽ KICK OFF INTERNATIONAL" data-label-fill="#ffffff" data-font-size="12.5" role="button" tabindex="0" style="cursor:pointer"/>
+      <g id="btn-play-friendly" data-primitive="button" data-x="264" data-y="396" data-w="272" data-h="38" data-rx="9" data-fill="#059669" data-stroke="#6ee7b7" data-stroke-width="1.8" data-label="⚽ KICK OFF INTERNATIONAL" data-label-fill="#ffffff" data-font-size="12.5" role="button" tabindex="0" style="cursor:pointer"/>
     </g>
 
     <!-- Tab 2: Targeted Training Ground Drill -->
     <g id="view-training" display="none">
-      <text x="96" y="114" fill="#fde047" font-size="13.5" font-weight="900" font-family="system-ui, sans-serif">TRAINING GROUND — TARGETED WEAK &amp; SLOW FACTS DRILL</text>
-      <g id="btn-train-focus" data-primitive="button" data-x="96" data-y="130" data-w="360" data-h="30" data-rx="7" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1.4" data-label="Focus Tables: ALL 2–12× (tap to cycle)" data-label-fill="#fde68a" data-font-size="10.5" role="button" tabindex="0" style="cursor:pointer"/>
+      <text x="96" y="135" fill="#fde047" font-size="12.8" font-weight="900" font-family="system-ui, sans-serif">TRAINING GROUND — TARGETED WEAK &amp; SLOW FACTS DRILL</text>
+      <g id="btn-train-focus" data-primitive="button" data-x="96" data-y="148" data-w="360" data-h="28" data-rx="7" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1.4" data-label="Focus Tables: ALL 2–12× (tap to cycle)" data-label-fill="#fde68a" data-font-size="10.2" role="button" tabindex="0" style="cursor:pointer"/>
 
-      <rect x="96" y="176" width="610" height="184" rx="10" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.4"/>
-      <text x="116" y="204" fill="#38bdf8" font-size="11.5" font-weight="900" font-family="system-ui, sans-serif">NO CLOCK PRESSURE · NO CONCEDING · 80% WEAK-FACT WEIGHTING</text>
-      <text id="train-weak-txt" x="116" y="234" fill="#fef08a" font-size="12" font-weight="800" font-family="ui-monospace, monospace">Target Queue: Play a few facts to detect slow/weak pairs.</text>
-      <text id="train-stats-txt" x="116" y="262" fill="#a7f3d0" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">Drilled: 0 · Facts Cleared: 0 · Best Pace: —</text>
-      <text x="116" y="296" fill="#cbd5e1" font-size="11" font-weight="600" font-family="system-ui, sans-serif">• Wrong answers never stop your flow — see an instant split-table hint and keep shooting.</text>
-      <text x="116" y="318" fill="#cbd5e1" font-size="11" font-weight="600" font-family="system-ui, sans-serif">• Answer a weak fact cleanly under 2.5s to shrink its weight and master it for matchday.</text>
-      <text x="116" y="340" fill="#94a3b8" font-size="10.5" font-weight="600" font-family="system-ui, sans-serif">• Tap "💡 Fact Hint" or press S during training anytime for a friendly breakdown.</text>
+      <rect x="96" y="190" width="610" height="190" rx="10" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.4"/>
+      <text x="116" y="218" fill="#38bdf8" font-size="11.2" font-weight="900" font-family="system-ui, sans-serif">NO CLOCK PRESSURE · NO CONCEDING · 80% WEAK-FACT WEIGHTING</text>
+      <text id="train-weak-txt" x="116" y="248" fill="#fef08a" font-size="11.8" font-weight="800" font-family="ui-monospace, monospace">Target Queue: Play a few facts to detect slow/weak pairs.</text>
+      <text id="train-stats-txt" x="116" y="276" fill="#a7f3d0" font-size="11.2" font-weight="700" font-family="ui-monospace, monospace">Drilled: 0 · Facts Cleared: 0 · Best Pace: —</text>
+      <text x="116" y="310" fill="#cbd5e1" font-size="10.8" font-weight="600" font-family="system-ui, sans-serif">• Wrong answers never stop your flow — see an instant strategy hint and keep shooting.</text>
+      <text x="116" y="332" fill="#cbd5e1" font-size="10.8" font-weight="600" font-family="system-ui, sans-serif">• Works with Times Tables, × / ÷, + / −, Biggest Fraction, and Key Stage KS1–KS4 Mix!</text>
+      <text x="116" y="354" fill="#94a3b8" font-size="10.3" font-weight="600" font-family="system-ui, sans-serif">• Tap "💡 Fact Hint" or press S during training anytime for a friendly breakdown.</text>
 
-      <g id="btn-play-training" data-primitive="button" data-x="264" data-y="380" data-w="272" data-h="38" data-rx="9" data-fill="#0284c7" data-stroke="#7dd3fc" data-stroke-width="1.8" data-label="🎯 START TRAINING DRILL" data-label-fill="#ffffff" data-font-size="12.5" role="button" tabindex="0" style="cursor:pointer"/>
+      <g id="btn-play-training" data-primitive="button" data-x="264" data-y="396" data-w="272" data-h="38" data-rx="9" data-fill="#0284c7" data-stroke="#7dd3fc" data-stroke-width="1.8" data-label="🎯 START TRAINING DRILL" data-label-fill="#ffffff" data-font-size="12.5" role="button" tabindex="0" style="cursor:pointer"/>
     </g>
 
     <!-- Tab 3: Timed Penalty Shootout -->
     <g id="view-penalties" display="none">
-      <text x="96" y="114" fill="#fde047" font-size="13.5" font-weight="900" font-family="system-ui, sans-serif">TIMED PENALTY SHOOTOUT — 11m SPOT · 5 KICKS + SUDDEN DEATH</text>
-      <g id="btn-pen-focus" data-primitive="button" data-x="96" data-y="130" data-w="360" data-h="30" data-rx="7" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1.4" data-label="Focus Tables: ALL 2–12× (tap to cycle)" data-label-fill="#fde68a" data-font-size="10.5" role="button" tabindex="0" style="cursor:pointer"/>
+      <text x="96" y="135" fill="#fde047" font-size="12.8" font-weight="900" font-family="system-ui, sans-serif">TIMED PENALTY SHOOTOUT — 11m SPOT · 5 KICKS + SUDDEN DEATH</text>
+      <g id="btn-pen-focus" data-primitive="button" data-x="96" data-y="148" data-w="360" data-h="28" data-rx="7" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1.4" data-label="Focus Tables: ALL 2–12× (tap to cycle)" data-label-fill="#fde68a" data-font-size="10.2" role="button" tabindex="0" style="cursor:pointer"/>
 
-      <rect x="96" y="176" width="610" height="184" rx="10" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.4"/>
-      <text x="116" y="204" fill="#facc15" font-size="11.5" font-weight="900" font-family="system-ui, sans-serif">37° OPEN GOALMOUTH · 6.0s SHOT CLOCK (9.0s IN REDUCED MOTION)</text>
-      <text id="pen-best-txt" x="116" y="234" fill="#a7f3d0" font-size="12" font-weight="800" font-family="ui-monospace, monospace">Shootout Wins: 0 · Fastest Penalty: —</text>
-      <text x="116" y="268" fill="#cbd5e1" font-size="11" font-weight="600" font-family="system-ui, sans-serif">• Pick your corner (Aim Left / Aim Right) and fire before the shot clock runs dry.</text>
-      <text x="116" y="290" fill="#cbd5e1" font-size="11" font-weight="600" font-family="system-ui, sans-serif">• Recall under 2.6s blasts the top corner at 105+ km/h — unstoppable for the keeper!</text>
-      <text x="116" y="312" fill="#cbd5e1" font-size="11" font-weight="600" font-family="system-ui, sans-serif">• Tied after 5 kicks? Straight into Sudden Death until a decisive save or strike.</text>
-      <text x="116" y="338" fill="#94a3b8" font-size="10.5" font-weight="600" font-family="system-ui, sans-serif">• Uses your selected International teams &amp; Focus Tables.</text>
+      <rect x="96" y="190" width="610" height="190" rx="10" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.4"/>
+      <text x="116" y="218" fill="#facc15" font-size="11.2" font-weight="900" font-family="system-ui, sans-serif">37° OPEN GOALMOUTH · 6.0s SHOT CLOCK (9.0s IN REDUCED MOTION)</text>
+      <text id="pen-best-txt" x="116" y="248" fill="#a7f3d0" font-size="11.8" font-weight="800" font-family="ui-monospace, monospace">Shootout Wins: 0 · Fastest Penalty: —</text>
+      <text x="116" y="282" fill="#cbd5e1" font-size="10.8" font-weight="600" font-family="system-ui, sans-serif">• Pick your corner (Aim Left / Aim Right) and fire before the shot clock runs dry.</text>
+      <text x="116" y="304" fill="#cbd5e1" font-size="10.8" font-weight="600" font-family="system-ui, sans-serif">• Recall under 2.6s blasts the top corner at 105+ km/h — unstoppable for the keeper!</text>
+      <text x="116" y="326" fill="#cbd5e1" font-size="10.8" font-weight="600" font-family="system-ui, sans-serif">• Tied after 5 kicks? Straight into Sudden Death until a decisive save or strike.</text>
+      <text x="116" y="352" fill="#94a3b8" font-size="10.3" font-weight="600" font-family="system-ui, sans-serif">• Uses your selected Key Stage, Maths Challenge, International teams &amp; Focus Tables.</text>
 
-      <g id="btn-play-penalties" data-primitive="button" data-x="264" data-y="380" data-w="272" data-h="38" data-rx="9" data-fill="#d97706" data-stroke="#fde047" data-stroke-width="1.8" data-label="🥅 START PENALTY SHOOTOUT" data-label-fill="#ffffff" data-font-size="12.5" role="button" tabindex="0" style="cursor:pointer"/>
+      <g id="btn-play-penalties" data-primitive="button" data-x="264" data-y="396" data-w="272" data-h="38" data-rx="9" data-fill="#d97706" data-stroke="#fde047" data-stroke-width="1.8" data-label="🥅 START PENALTY SHOOTOUT" data-label-fill="#ffffff" data-font-size="12.5" role="button" tabindex="0" style="cursor:pointer"/>
     </g>
   </g>
 

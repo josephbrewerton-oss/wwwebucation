@@ -720,7 +720,7 @@ async function runPhase4Tests() {
   }
   const elAstSource = fs.readFileSync(path.join(ROOT, 'static/cartridges/electronic-project-lab.ast'), 'utf8');
   const projMatches = elAstSource.match(/\(:project\s+:num\s+\d+/g) || [];
-  assert(projMatches.length === 15, `electronic-project-lab.ast contains all 15 experiments (#01–#15, found ${projMatches.length})`);
+  assert(projMatches.length === 18, `electronic-project-lab.ast contains all 18 experiments (#01–#18, found ${projMatches.length})`);
 }
 
 (async () => {

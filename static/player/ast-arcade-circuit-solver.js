@@ -30,7 +30,43 @@
     return null;
   };
 
+  const MORSE_TABLE = {
+    '.-': 'A', '-...': 'B', '-.-.': 'C', '-..': 'D', '.': 'E', '..-.': 'F',
+    '--.': 'G', '....': 'H', '..': 'I', '.---': 'J', '-.-': 'K', '.-..': 'L',
+    '--': 'M', '-.': 'N', '---': 'O', '.--.': 'P', '--.-': 'Q', '.-.': 'R',
+    '...': 'S', '-': 'T', '..-': 'U', '...-': 'V', '.--': 'W', '-..-': 'X',
+    '-.--': 'Y', '--..': 'Z', '-----': '0', '.----': '1', '..---': '2',
+    '...--': '3', '....-': '4', '.....': '5', '-....': '6', '--...': '7',
+    '---..': '8', '----.': '9'
+  };
+
   const ASTCircuitLabSolver = {
+    _updateMorseDecoder(safeDt, keyActive) {
+      if (keyActive) {
+        if (!this._morseWasDown) {
+          if (this._morseUpDur >= 1.1 && this._morseText && !this._morseText.endsWith(' ')) {
+            this._morseText = (this._morseText + ' ').slice(-18);
+          }
+          this._morseDownDur = 0;
+        }
+        this._morseDownDur += safeDt;
+        this._morseUpDur = 0;
+      } else {
+        if (this._morseWasDown && this._morseDownDur >= 0.025) {
+          const sym = this._morseDownDur < 0.24 ? '.' : '-';
+          if (this._morseCur.length < 6) this._morseCur += sym;
+          this._morseDownDur = 0;
+        }
+        this._morseUpDur += safeDt;
+        if (this._morseCur && this._morseUpDur >= 0.42) {
+          const ch = MORSE_TABLE[this._morseCur] || '?';
+          this._morseText = (this._morseText + ch).slice(-18);
+          this._morseCur = '';
+        }
+      }
+      this._morseWasDown = Boolean(keyActive);
+    },
+
     _renderScopeWave(mode, powerOn, acMode, acFreq, lightLevel, morseDown, touchDown, tuningKhz) {
       if (!this.stageSvg) return;
       if (!this._scopeWaveEl) {
@@ -43,13 +79,15 @@
       const x0 = 558;
       const yMid = 214;
       const w = 208;
-      const ampMax = 30;
+      const ampMax = 28;
       const N = 48;
       if (!this._scopePts) this._scopePts = new Array(N + 1);
       if (!this._scopePtsB) this._scopePtsB = new Array(N + 1);
       const pts = this._scopePts;
       const ptsB = this._scopePtsB;
-      const ph = this._elapsed * 6.5;
+      const tb = this._scopeTimebase || 1;
+      const elapsedForScope = this._scopeHold ? (this._scopeFrozenElapsed || 0) : this._elapsed;
+      const ph = elapsedForScope * 6.5;
       const active = powerOn && this._circuitReady && !this._isShort;
       let showB = false;
 
@@ -62,33 +100,34 @@
           if (mode === 'radio') {
             if (this._tuned) {
               const boost = this.activeIcId === 'lm386' ? 0.96 : 0.84;
-              const carrier = Math.sin(u * Math.PI * 2 * 14 - ph * 2.2);
-              const env = 0.45 + 0.55 * Math.sin(u * Math.PI * 2 * 2 - ph * 0.5);
+              const carrier = Math.sin(u * Math.PI * 2 * (14 / tb) - ph * 2.2);
+              const env = 0.45 + 0.55 * Math.sin(u * Math.PI * 2 * (2 / tb) - ph * 0.5);
               yNorm = carrier * env * boost;
             } else {
-              yNorm = (Math.sin(u * 47 + ph * 4) * 0.28 + Math.cos(u * 93 - ph * 6) * 0.22);
+              yNorm = (Math.sin(u * (47 / tb) + ph * 4) * 0.28 + Math.cos(u * (93 / tb) - ph * 6) * 0.22);
             }
           } else if (mode === 'theremin') {
             if (this._lastIc > 0.05) {
-              const cyc = 2 + (lightLevel / 100) * 10;
+              const cyc = (2 + (lightLevel / 100) * 10) / tb;
               const tri = (2 / Math.PI) * Math.asin(Math.sin(u * Math.PI * 2 * cyc - ph * 1.4));
               yNorm = tri * 0.86;
             }
           } else if (mode === 'alarm') {
-            yNorm = (touchDown && this._lastIc > 0.05) ? ((((u * 7 - ph * 0.7) % 1 + 1) % 1) * 2 - 1) * 0.88 : 0;
+            yNorm = (touchDown && this._lastIc > 0.05) ? ((((u * (7 / tb) - ph * 0.7) % 1 + 1) % 1) * 2 - 1) * 0.88 : 0;
           } else if (mode === 'ic-counter') {
             showB = true;
             const stepNorm = -0.75 + (this._counterStep / 3) * 1.5;
-            const clkPulse = Math.sin(u * Math.PI * 2 * 4 - ph * 0.8) >= 0 ? 0.72 : -0.72;
+            const clkPulse = Math.sin(u * Math.PI * 2 * (4 / tb) - ph * 0.8) >= 0 ? 0.72 : -0.72;
             yNorm = stepNorm;
             yNormB = clkPulse * 0.55;
           } else {
             // Live rolling DC-coupled CRT trace driven directly by real solved board voltages!
-            // Covers ac-rectifier, morse, flasher (RC relaxation), ic-555, ic-logic, ic-opamp, and all freeform builds.
             const ringLen = this._scopeRing.length;
-            const idx = (this._scopeHead + Math.floor(u * (ringLen - 1))) % ringLen;
+            const windowSpan = Math.max(8, Math.floor(ringLen / tb));
+            const startOff = ringLen - windowSpan;
+            const idx = (this._scopeHead + startOff + Math.floor(u * (windowSpan - 1))) % ringLen;
             yNorm = Math.max(-0.96, Math.min(0.96, this._scopeRing[idx] / 12.0));
-            if (mode === 'flasher' || mode === 'ic-555' || mode === 'ic-logic' || mode === 'ic-opamp' || (this._freeformWiredMask[17] && this._freeformWiredMask[18])) {
+            if (mode === 'flasher' || mode === 'ic-555' || mode === 'ic-logic' || mode === 'ic-latch' || mode === 'ic-opamp' || (this._freeformWiredMask[17] && this._freeformWiredMask[18])) {
               showB = true;
               yNormB = Math.max(-0.96, Math.min(0.96, this._scopeRingB[idx] / 12.0));
             }
@@ -277,7 +316,10 @@
           icPowered = true;
           const resetHeldLow = isPinLo(4);
           const hasTimingCap = hasCapWired && (netOf[17] === pNet(6) || netOf[17] === pNet(2)) && netOf[18] === netOf[2];
-          const rcRate = 1.4 + dialNorm * 8.5;
+          // Pin 5 (CTL, spring 33) control-voltage modulation via CdS LDR for NE555 Light Siren (#18 & Freeform)
+          const hasCtlLdr = Boolean(m[33] && hasLdrWired && (netOf[33] === netOf[15] || netOf[33] === netOf[16]));
+          const ctlFactor = hasCtlLdr ? (0.45 + (lightLevel / 100) * 1.45) : 1.0;
+          const rcRate = (1.4 + dialNorm * 8.5) * ctlFactor;
           if (resetHeldLow) {
             this._out555 = 0;
             this._cap555 = Math.max(0, this._cap555 - dt * 6.0);
@@ -305,6 +347,7 @@
               this._icPinLevels[3] = 1; this._icPinLevels[4] = 0.66; this._icPinLevels[5] = this._cap555;
               this._icPinLevels[6] = this._out555 ? 0 : 1; this._icPinLevels[7] = 1;
             }
+            if (hasCtlLdr) this._icPinLevels[4] = 0.2 + (lightLevel / 100) * 0.72;
           } else {
             // No timing capacitor connected to TRIG/THRES -> stays static (no fake oscillation!)
             this._icPinLevels[0] = 0; this._icPinLevels[2] = this._out555; this._icPinLevels[3] = 1; this._icPinLevels[7] = 1;
@@ -313,7 +356,8 @@
             this._vCap = this._cap555 * 9.0;
           }
           icOutPinA = 31; icOutValA = this._out555 ? 8.2 : 0.2;
-          icOutFreq = (!resetHeldLow && hasTimingCap) ? Math.round(140 + dialNorm * 780) : 0;
+          const baseFreq555 = 140 + dialNorm * 780;
+          icOutFreq = (!resetHeldLow && hasTimingCap) ? Math.round(baseFreq555 * ctlFactor) : 0;
         } else if (id === 'lm386' && isPinHi(6) && isPinLo(4)) {
           icPowered = true;
           icOutPinA = 33; icOutValA = 4.5 + lock * 3.8;
@@ -340,19 +384,30 @@
           const p2ViaTouch = m[30] && m[27] && netOf[30] === netOf[27] && !m[28] && netOf[30] !== netOf[1];
           icInA = p1ViaKey ? (morseDown ? 1 : 0) : (vP1 > 3.5 ? 1 : 0);
           icInB = p2ViaTouch ? (touchDown ? 1 : 0) : (vP2 > 3.5 ? 1 : 0);
-          const logicChip = this.chipBus ? this.chipBus.getChip(id) : null;
+          // Cross-coupled 74HC00 feedback (Pin 3 Y1 <-> Pin 6 B2 = wire 31-34) forms a genuine 1-bit SR Memory Latch!
+          const isSrLatch = id === '74hc00' && m[31] && m[34] && netOf[31] === netOf[34];
           let out1, out2;
-          if (logicChip) {
-            logicChip.setPin(1, icInA); logicChip.setPin(2, icInB); logicChip.setPin(8, 1);
-            logicChip.step(dt);
-            out1 = logicChip.getPin(3) >= 0.5 ? 1 : 0;
-            out2 = logicChip.getPin(5) >= 0.5 ? 1 : 0;
-            this._icPinLevels.set(logicChip.pins);
-          } else {
-            out1 = id === '74hc86' ? (icInA ^ icInB) : ((icInA & icInB) ? 0 : 1);
-            out2 = id === '74hc86' ? (icInA & icInB) : (out1 ? 0 : 1);
+          if (isSrLatch) {
+            if (icInA && !icInB) this._srLatchQ = 1;
+            else if (icInB && !icInA) this._srLatchQ = 0;
+            out1 = this._srLatchQ ? 1 : 0;
+            out2 = out1 ? 0 : 1;
             this._icPinLevels[0] = icInA; this._icPinLevels[1] = icInB; this._icPinLevels[2] = out1; this._icPinLevels[3] = 0;
-            this._icPinLevels[4] = out2; this._icPinLevels[5] = icInB; this._icPinLevels[6] = icInA; this._icPinLevels[7] = 1;
+            this._icPinLevels[4] = out2; this._icPinLevels[5] = out1; this._icPinLevels[6] = icInB; this._icPinLevels[7] = 1;
+          } else {
+            const logicChip = this.chipBus ? this.chipBus.getChip(id) : null;
+            if (logicChip) {
+              logicChip.setPin(1, icInA); logicChip.setPin(2, icInB); logicChip.setPin(8, 1);
+              logicChip.step(dt);
+              out1 = logicChip.getPin(3) >= 0.5 ? 1 : 0;
+              out2 = logicChip.getPin(5) >= 0.5 ? 1 : 0;
+              this._icPinLevels.set(logicChip.pins);
+            } else {
+              out1 = id === '74hc86' ? (icInA ^ icInB) : ((icInA & icInB) ? 0 : 1);
+              out2 = id === '74hc86' ? (icInA & icInB) : (out1 ? 0 : 1);
+              this._icPinLevels[0] = icInA; this._icPinLevels[1] = icInB; this._icPinLevels[2] = out1; this._icPinLevels[3] = 0;
+              this._icPinLevels[4] = out2; this._icPinLevels[5] = icInB; this._icPinLevels[6] = icInA; this._icPinLevels[7] = 1;
+            }
           }
           icOutPinA = 31; icOutValA = out1 ? 8.6 : 0.1;
           icOutPinB = 33; icOutValB = out2 ? 8.6 : 0.1;
@@ -428,7 +483,7 @@
         const rcCutoff = isRcRelax && !this._rcLatchOn;
         const rcDischarge = isRcRelax && Boolean(this._rcLatchOn);
         const gBeActive = rcDischarge ? gBeDischarge : 0.40;
-        const gRes1k = isRcRelax ? gRcCharge : 1.0;
+        const gRes1k = isRcRelax ? gRcCharge : 0.095;
 
         for (let i = 0; i < nCount; i++) {
           fixed[i] = 0;
@@ -622,20 +677,22 @@
         lastIled = Math.abs(lastVled) > 1.8 ? Math.sign(lastVled) * 0.45 * (Math.abs(lastVled) - 1.8) : 0;
         lastIspk = (m[21] && m[22]) ? 0.65 * lastVspk : 0;
 
-        // Push real live oscilloscope sample into the rolling CRT ring buffer
-        this._scopeSampleAccum += subDt;
-        if (this._scopeSampleAccum >= 0.012) {
-          this._scopeSampleAccum = 0;
-          const probeSig = (m[19] && m[20])
-            ? lastVscope
-            : (Math.abs(lastVled) > 0.15 ? lastVled : (Math.abs(lastVspk) > 0.15 ? lastVspk : (icPowered ? icOutValA : 0)));
-          let chB = 0;
-          if (hasCapWired) chB = this._vCap;
-          else if (icPowered && id === 'lm741') chB = dialNorm * 9.0;
-          else if (icPowered && (id === '74hc86' || id === '74hc00')) chB = icOutValB;
-          this._scopeRing[this._scopeHead] = probeSig;
-          this._scopeRingB[this._scopeHead] = chB;
-          this._scopeHead = (this._scopeHead + 1) % this._scopeRing.length;
+        // Push real live oscilloscope sample into the rolling CRT ring buffer (paused when HOLD active)
+        if (!this._scopeHold) {
+          this._scopeSampleAccum += subDt;
+          if (this._scopeSampleAccum >= 0.012) {
+            this._scopeSampleAccum = 0;
+            const probeSig = (m[19] && m[20])
+              ? lastVscope
+              : (Math.abs(lastVled) > 0.15 ? lastVled : (Math.abs(lastVspk) > 0.15 ? lastVspk : (icPowered ? icOutValA : 0)));
+            let chB = 0;
+            if (hasCapWired) chB = this._vCap;
+            else if (icPowered && id === 'lm741') chB = dialNorm * 9.0;
+            else if (icPowered && (id === '74hc86' || id === '74hc00')) chB = icOutValB;
+            this._scopeRing[this._scopeHead] = probeSig;
+            this._scopeRingB[this._scopeHead] = chB;
+            this._scopeHead = (this._scopeHead + 1) % this._scopeRing.length;
+          }
         }
       }
 
@@ -998,6 +1055,18 @@
           oscAmp = (out1 || out2) ? 0.42 : 0;
           waveType = 'square';
           freqHz = Math.round(oscHz);
+        } else if (mode === 'ic-latch') {
+          const outQ = phys.icOutA > 3.5 ? 1 : 0;
+          const outQb = outQ ? 0 : 1;
+          stationName = `74HC00 1-BIT RAM: Q=${outQ} Q̄=${outQb} (SET[M]=${phys.icInA} RST[T]=${phys.icInB})`;
+          ledGreen = phys.vLed > 1.8 ? Math.min(1, (phys.vLed - 1.8) / 4.5) : 0;
+          ledRed = outQ ? 0.06 : 0.72;
+          signal = outQ ? 92 : 12;
+          scopeVal = outQ ? 80 : -72;
+          oscHz = outQ ? 659.25 : 330;
+          oscAmp = (phys.icInA || phys.icInB) ? 0.36 : 0;
+          waveType = 'square';
+          freqHz = outQ ? 659 : 0;
         } else if (mode === 'ic-counter') {
           const notes = [523.25, 659.25, 783.99, 987.77];
           const stepNote = notes[this._counterStep % 4];
@@ -1028,6 +1097,72 @@
         }
       } else {
         stationName = !powerOn ? 'Power Switch OFF' : 'Clip wires to power circuit';
+      }
+
+      // Track completed guided projects (once powered live with no active fault)
+      if (powerOn && this._circuitReady && !this._isShort && !this._freeformActive && !this._faultActive && proj && proj.id && proj.mode !== 'freeform') {
+        if (this._completedProjects && !this._completedProjects.has(proj.id)) {
+          this._completedProjects.add(proj.id);
+        }
+      }
+
+      // Live Morse Code Decoder (active whenever Morse project or Morse key is wired live)
+      const morseWired = Boolean(powerOn && this._circuitReady && !this._isShort && m[23] && m[24]);
+      const morseKeyActive = morseWired && (Math.abs(phys.vSpk) > 0.35 || Math.abs(phys.vLed) > 1.8 || (morseDown && proj.mode === 'morse'));
+      if (proj.mode === 'morse' || (this._freeformActive && m[23] && m[24])) {
+        this._updateMorseDecoder(safeDt, morseKeyActive);
+      }
+
+      // Compute real zero-alloc CRT Oscilloscope Vpp / Vdc / Hz telemetry from rolling ring buffer
+      let vMin = 99, vMax = -99, vSum = 0;
+      const rLen = this._scopeRing.length;
+      for (let i = 0; i < rLen; i++) {
+        const s = this._scopeRing[i];
+        if (s < vMin) vMin = s;
+        if (s > vMax) vMax = s;
+        vSum += s;
+      }
+      const vpp = Math.max(0, vMax - vMin);
+      const vdc = vSum / rLen;
+      this._scopeVpp = Number(vpp.toFixed(1));
+      this._scopeVdc = Number(vdc.toFixed(1));
+      const tbTag = `${this._scopeTimebase || 1}×${this._scopeHold ? ' HOLD' : ''}`;
+      if (this._isShort) {
+        this._scopeReadout = `${tbTag} • SHORT 0.0V`;
+      } else if (!powerOn || !this._circuitReady) {
+        this._scopeReadout = `${tbTag} • IDLE 0.0V`;
+      } else if (vpp >= 1.0) {
+        this._scopeReadout = `${tbTag} • Vpp:${vpp.toFixed(1)}V${freqHz > 0 ? ` ${freqHz}Hz` : ''}`;
+      } else {
+        this._scopeReadout = `${tbTag} • DC:${vdc >= 0 ? '+' : ''}${vdc.toFixed(1)}V${freqHz > 0 ? ` ${freqHz}Hz` : ''}`;
+      }
+
+      // Build zero-alloc contextual Aux HUD (Fault Hunt / Morse Tape / Live Truth Table / Bench Summary)
+      if (this._faultActive) {
+        this._auxHud = `🔧 FAULT MODE: Probe springs for 0V/open rail — fix bad wire!`;
+      } else if (proj.mode === 'morse') {
+        const liveSym = this._morseCur ? ` [${this._morseCur}]` : '';
+        this._auxHud = (this._morseText || this._morseCur)
+          ? `📡 MORSE RX: ${this._morseText}${liveSym}`
+          : '📡 MORSE DECODER: Tap [M] (short=·  long=−  e.g. ··· −−− ··· = SOS)';
+      } else if (proj.mode === 'ic-logic' && powerOn && this._circuitReady && !this._isShort) {
+        const a = phys.icInA ? 1 : 0;
+        const b = phys.icInB ? 1 : 0;
+        const k = a * 2 + b;
+        if (this.activeIcId === '74hc86') {
+          this._auxHud = `TRUTH: ${k === 0 ? '[0+0=00]' : '0+0=00'} ${k === 1 ? '[0+1=01]' : '0+1=01'} ${k === 2 ? '[1+0=01]' : '1+0=01'} ${k === 3 ? '[1+1=10₂]' : '1+1=10₂'}`;
+        } else {
+          this._auxHud = `NAND: ${k === 0 ? '[0·0→1]' : '0·0→1'} ${k === 1 ? '[0·1→1]' : '0·1→1'} ${k === 2 ? '[1·0→1]' : '1·0→1'} ${k === 3 ? '[1·1→0]' : '1·1→0'}`;
+        }
+      } else if (proj.mode === 'ic-latch') {
+        const q = this._srLatchQ ? 1 : 0;
+        this._auxHud = `1-BIT RAM: [M]=SET  [T]=RESET  →  STORED Q=${q}  Q̄=${1 - q}`;
+      } else if (this._freeformActive && m[23] && m[24] && (this._morseText || this._morseCur)) {
+        this._auxHud = `📡 MORSE RX: ${this._morseText}${this._morseCur ? ` [${this._morseCur}]` : ''}`;
+      } else {
+        const flowTag = this._flowMode ? 'e− (−→+)' : 'I (+→−)';
+        const doneCount = this._completedProjects ? this._completedProjects.size : 0;
+        this._auxHud = `⚡ ${flowTag} • Cap ${this._vCap.toFixed(1)}V • ${doneCount}/17 Built${this._faultsFixed ? ` • ${this._faultsFixed} Fixed` : ''}`;
       }
 
       // 2nd-order damped moving-coil galvanometer spring physics for authentic analogue S-meter needle inertia

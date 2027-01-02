@@ -137,6 +137,32 @@
       this._ledRed = 0;
       this._ledGreen = 0;
 
+      // Lab v2 state: Scope HOLD/Timebase, Electron/Conventional Flow, Fault-Finding, Manual, Morse Decoder & SR Latch
+      this._scopeHold = 0;
+      this._scopeTimebase = 1;
+      this._scopeFrozenElapsed = 0;
+      this._scopeVpp = 0;
+      this._scopeVdc = 0;
+      this._scopeReadout = '1× • IDLE 0.0V';
+      this._flowMode = 0; // 0 = Conventional (+ -> -), 1 = Electron (- -> +)
+      this._faultActive = 0;
+      this._faultKind = '';
+      this._faultClue = '';
+      this._faultClueShown = 0;
+      this._faultsFixed = 0;
+      this._lastFaultFixed = false;
+      this._manualOpen = 0;
+      this._completedProjects = new Set();
+      this._morseCur = '';
+      this._morseText = '';
+      this._morseDownDur = 0;
+      this._morseUpDur = 0;
+      this._morseWasDown = false;
+      this._srLatchQ = 0;
+      this._auxHud = '⚡ I (+→−) • Click title for 📘 Project Manual';
+      this._lastWiringCode = '';
+      this._bonusCodeIdx = 0;
+
       // Silicon IC state backed by reusable ASTChipBus (flat Float32Array(8) pin registers)
       this._cap555 = 0.34;
       this._out555 = 1;
@@ -876,6 +902,7 @@
       }
 
       // True KCL per-wire current flow: dead/dangling wires stay still, active wires flow in real direction!
+      const flowSign = this._flowMode ? -1 : 1;
       for (let i = 0; i < count; i++) {
         const el = this._wireFlowEls[i];
         const cur = this._wireI[i] || 0;
@@ -884,12 +911,12 @@
           el.setAttribute('opacity', '0');
           continue;
         }
-        const dir = cur >= 0 ? -1 : 1; // negative dashoffset moves dashes forward from spring A -> B
+        const dir = (cur >= 0 ? -1 : 1) * flowSign; // Conventional (+ -> -) or Electron (- -> +)
         const speed = Math.min(54, 10 + mag * 10.5);
         this._wirePhase[i] = (this._wirePhase[i] + dir * dt * speed) % 14;
         const color = acMode
-          ? (cur >= 0 ? '#fde047' : '#38bdf8')
-          : (this._tuned ? '#4ade80' : '#38bdf8');
+          ? (cur >= 0 ? '#fde047' : (this._flowMode ? '#c084fc' : '#38bdf8'))
+          : (this._flowMode ? '#c084fc' : (this._tuned ? '#4ade80' : '#38bdf8'));
         const op = Math.min(0.95, 0.34 + mag * 0.22).toFixed(2);
         el.setAttribute('stroke', color);
         el.setAttribute('opacity', op);
@@ -1076,6 +1103,20 @@
       write(`${p}IcSubtitle`, ic.subtitle || '');
       write(`${p}IcDesc`, ic.desc || '');
       write(`${p}CounterStep`, this._counterStep);
+      write(`${p}ScopeHold`, this._scopeHold);
+      write(`${p}ScopeTimebase`, this._scopeTimebase);
+      write(`${p}ScopeVpp`, this._scopeVpp);
+      write(`${p}ScopeVdc`, this._scopeVdc);
+      write(`${p}ScopeReadout`, this._scopeReadout);
+      write(`${p}FlowMode`, this._flowMode);
+      write(`${p}FaultActive`, this._faultActive);
+      write(`${p}FaultsFixed`, this._faultsFixed);
+      write(`${p}ManualOpen`, this._manualOpen);
+      write(`${p}CompletedCount`, this._completedProjects ? this._completedProjects.size : 0);
+      write(`${p}AuxHud`, this._auxHud);
+      write(`${p}MorseText`, this._morseText);
+      write(`${p}LatchQ`, this._srLatchQ);
+      write(`${p}WiringCode`, this._lastWiringCode || '');
       write(`${p}Status`, this._hoverInfo ? `🔍 PROBE: ${this._hoverInfo}` : this.statusMsg);
     }
 
@@ -1166,26 +1207,57 @@
         (:var :name "{{prefix}}IcSubtitle"    :val "Timer / Osc")
         (:var :name "{{prefix}}IcDesc"        :val "Classic 8-pin RC Timer & Oscillator IC")
         (:var :name "{{prefix}}CounterStep"   :val 0)
+        (:var :name "{{prefix}}ScopeHold"     :val 0)
+        (:var :name "{{prefix}}ScopeTimebase" :val 1)
+        (:var :name "{{prefix}}ScopeVpp"      :val 0)
+        (:var :name "{{prefix}}ScopeVdc"      :val 0)
+        (:var :name "{{prefix}}ScopeReadout"  :val "1× • IDLE 0.0V")
+        (:var :name "{{prefix}}FlowMode"      :val 0)
+        (:var :name "{{prefix}}FaultActive"   :val 0)
+        (:var :name "{{prefix}}FaultsFixed"   :val 0)
+        (:var :name "{{prefix}}ManualOpen"    :val 0)
+        (:var :name "{{prefix}}CompletedCount" :val 0)
+        (:var :name "{{prefix}}AuxHud"        :val "⚡ I (+→−) • Click title for 📘 Project Manual")
+        (:var :name "{{prefix}}MorseText"     :val "")
+        (:var :name "{{prefix}}LatchQ"        :val 0)
+        (:var :name "{{prefix}}WiringCode"    :val "")
         (:var :name "{{prefix}}Status"        :val "Drag or tap two brass springs to clip a jumper wire — hover any spring to probe live voltage!"))
       (:gestures
-        (:hoverable :target ".cl-terminal"      :hover-var "{{prefix}}HoverTerm" :from-attr "data-term-id" :leave-val "")
-        (:clickable :target ".cl-terminal"      :action "circuit-tap-terminal"  :board "{{board}}")
-        (:clickable :target ".cl-wire"          :action "circuit-remove-wire"   :board "{{board}}")
-        (:clickable :target ".cl-seq-chip"      :action "circuit-toggle-wire"   :board "{{board}}")
-        (:clickable :target ".cl-recipe-chip"   :action "circuit-load-recipe"   :board "{{board}}")
-        (:clickable :target ".cl-view-btn"      :action "circuit-zoom"          :board "{{board}}")
-        (:clickable :target ".cl-ic-btn"        :action "circuit-select-ic"     :board "{{board}}")
-        (:clickable :target "#cl-btn-zoom-in"   :action "circuit-zoom-step"     :board "{{board}}" :delta 1)
-        (:clickable :target "#cl-btn-zoom-out"  :action "circuit-zoom-step"     :board "{{board}}" :delta -1)
-        (:clickable :target "#cl-btn-zoom-full" :action "circuit-zoom"          :board "{{board}}" :val "full")
-        (:clickable :target "#cl-btn-prev-proj" :action "circuit-step-project"  :board "{{board}}" :delta -1)
-        (:clickable :target "#cl-btn-next-proj" :action "circuit-step-project"  :board "{{board}}" :delta 1)
-        (:clickable :target "#cl-btn-hint"      :action "circuit-hint"          :board "{{board}}")
-        (:clickable :target "#cl-btn-autowire"  :action "circuit-autowire"      :board "{{board}}")
-        (:clickable :target "#cl-btn-clear"     :action "circuit-clear"         :board "{{board}}")
-        (:key       :code "Backspace"           :action "circuit-undo-wire"     :board "{{board}}")
-        (:key       :code "Escape"              :action "circuit-zoom"          :board "{{board}}" :val "full")
-        (:key       :code "Digit0"              :action "circuit-zoom"          :board "{{board}}" :val "full"))))`;
+        (:hoverable :target ".cl-terminal"       :hover-var "{{prefix}}HoverTerm" :from-attr "data-term-id" :leave-val "")
+        (:clickable :target ".cl-terminal"       :action "circuit-tap-terminal"   :board "{{board}}")
+        (:clickable :target ".cl-wire"           :action "circuit-remove-wire"    :board "{{board}}")
+        (:clickable :target ".cl-seq-chip"       :action "circuit-toggle-wire"    :board "{{board}}")
+        (:clickable :target ".cl-recipe-chip"    :action "circuit-load-recipe"    :board "{{board}}")
+        (:clickable :target ".cl-view-btn"       :action "circuit-zoom"           :board "{{board}}")
+        (:clickable :target ".cl-ic-btn"         :action "circuit-select-ic"      :board "{{board}}")
+        (:clickable :target ".cl-manual-proj"    :action "circuit-select-project" :board "{{board}}")
+        (:clickable :target ".cl-fault-clue"     :action "circuit-fault-clue"     :board "{{board}}")
+        (:clickable :target ".cl-fault-exit"     :action "circuit-toggle-fault"   :board "{{board}}" :val 0)
+        (:clickable :target "#cl-proj-picker"    :action "circuit-toggle-manual"  :board "{{board}}")
+        (:clickable :target "#cl-manual-close"   :action "circuit-toggle-manual"  :board "{{board}}" :val 0)
+        (:clickable :target "#cl-manual-backdrop" :action "circuit-toggle-manual" :board "{{board}}" :val 0)
+        (:clickable :target "#cl-btn-fault"      :action "circuit-toggle-fault"   :board "{{board}}")
+        (:clickable :target "#cl-btn-flow"       :action "circuit-toggle-flow"    :board "{{board}}")
+        (:clickable :target "#cl-btn-scope-hold" :action "circuit-scope-hold"     :board "{{board}}")
+        (:clickable :target "#cl-btn-scope-tb"   :action "circuit-scope-timebase" :board "{{board}}")
+        (:clickable :target "#cl-btn-copy-code"  :action "circuit-copy-code"      :board "{{board}}")
+        (:clickable :target "#cl-btn-load-code"  :action "circuit-load-code"      :board "{{board}}")
+        (:clickable :target "#cl-btn-zoom-in"    :action "circuit-zoom-step"      :board "{{board}}" :delta 1)
+        (:clickable :target "#cl-btn-zoom-out"   :action "circuit-zoom-step"      :board "{{board}}" :delta -1)
+        (:clickable :target "#cl-btn-zoom-full"  :action "circuit-zoom"           :board "{{board}}" :val "full")
+        (:clickable :target "#cl-btn-prev-proj"  :action "circuit-step-project"   :board "{{board}}" :delta -1)
+        (:clickable :target "#cl-btn-next-proj"  :action "circuit-step-project"   :board "{{board}}" :delta 1)
+        (:clickable :target "#cl-btn-hint"       :action "circuit-hint"           :board "{{board}}")
+        (:clickable :target "#cl-btn-autowire"   :action "circuit-autowire"       :board "{{board}}")
+        (:clickable :target "#cl-btn-clear"      :action "circuit-clear"          :board "{{board}}")
+        (:key       :code "Backspace"            :action "circuit-undo-wire"      :board "{{board}}")
+        (:key       :code "KeyB"                 :action "circuit-toggle-manual"  :board "{{board}}")
+        (:key       :code "KeyF"                 :action "circuit-toggle-flow"    :board "{{board}}")
+        (:key       :code "KeyG"                 :action "circuit-toggle-fault"   :board "{{board}}")
+        (:key       :code "KeyH"                 :action "circuit-scope-hold"     :board "{{board}}")
+        (:key       :code "KeyX"                 :action "circuit-scope-timebase" :board "{{board}}")
+        (:key       :code "Escape"               :action "circuit-escape"         :board "{{board}}")
+        (:key       :code "Digit0"               :action "circuit-zoom"           :board "{{board}}" :val "full"))))`;
 
   function _getCl(vm, g, matchedEl) {
     const clId = String(g.board || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-cl-id')) || '').trim();
@@ -1329,6 +1401,74 @@
       const rid = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-recipe-id')) || '').trim();
       const ok = cl.loadFreeformRecipe(rid);
       if (ok) vm._playToneSpec('440,554.37,659.25,880');
+      return ok;
+    },
+    'circuit-toggle-manual': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl || typeof cl.toggleManual !== 'function') return false;
+      const open = cl.toggleManual(g.val !== undefined ? g.val : undefined);
+      vm._playToneSpec(open ? '523.25,659.25' : '392');
+      return true;
+    },
+    'circuit-toggle-fault': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl || typeof cl.toggleFaultMode !== 'function') return false;
+      const res = cl.toggleFaultMode(g.val !== undefined ? g.val : undefined);
+      vm._playToneSpec(res && res.active ? '330,261.63,392' : '440');
+      return true;
+    },
+    'circuit-fault-clue': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl || typeof cl.giveFaultClue !== 'function') return false;
+      const ok = cl.giveFaultClue();
+      if (ok) vm._playToneSpec('587.33,783.99');
+      return ok;
+    },
+    'circuit-toggle-flow': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl || typeof cl.toggleFlowMode !== 'function') return false;
+      const mode = cl.toggleFlowMode();
+      vm._playToneSpec(mode ? '659.25,880' : '523.25,659.25');
+      return true;
+    },
+    'circuit-scope-hold': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl || typeof cl.toggleScopeHold !== 'function') return false;
+      const held = cl.toggleScopeHold();
+      vm._playToneSpec(held ? '440,330' : '440,587.33');
+      return true;
+    },
+    'circuit-scope-timebase': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl || typeof cl.cycleScopeTimebase !== 'function') return false;
+      const tb = cl.cycleScopeTimebase();
+      vm._playToneSpec(tb === 4 ? '880' : (tb === 2 ? '659.25' : '523.25'));
+      return true;
+    },
+    'circuit-copy-code': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl || typeof cl.copyWiringCode !== 'function') return false;
+      cl.copyWiringCode();
+      vm._playToneSpec('523.25,783.99');
+      return true;
+    },
+    'circuit-load-code': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl || typeof cl.loadSharedWiringCode !== 'function') return false;
+      const ok = cl.loadSharedWiringCode();
+      if (ok) vm._playToneSpec('440,554.37,659.25,880');
+      return ok;
+    },
+    'circuit-escape': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      if (cl._manualOpen && typeof cl.toggleManual === 'function') {
+        cl.toggleManual(0);
+        vm._playToneSpec('392');
+        return true;
+      }
+      const ok = cl.setView('full');
+      if (ok) vm._playToneSpec('392');
       return ok;
     },
   };

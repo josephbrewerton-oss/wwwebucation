@@ -307,14 +307,31 @@
       this._freeformActive = ffPath ? 1 : 0;
       this._circuitReady = (presetReady || ffPath) ? 1 : 0;
 
+      // Fault-Finding Challenge resolution: fixing the planted fault clears fault mode and awards completion!
+      if (this._faultActive && presetReady && !this._isShort) {
+        this._faultActive = 0;
+        this._faultsFixed = (this._faultsFixed || 0) + 1;
+        if (this._completedProjects && proj && proj.id) this._completedProjects.add(proj.id);
+        this.statusMsg = `🎉 FAULT FIXED on #${proj.num} ${proj.title}! (${this._faultsFixed} fault${this._faultsFixed === 1 ? '' : 's'} repaired)`;
+        this._lastFaultFixed = true;
+      } else {
+        this._lastFaultFixed = false;
+      }
+
       if (this._isShort) {
         this.statusMsg = '⚠ SHORT CIRCUIT! Unclip the direct power-to-ground wire to reset breaker.';
+      } else if (this._faultActive) {
+        if (!this.selectedTermId) {
+          this.statusMsg = `🔧 FAULT ON #${proj.num} ${proj.title}: Circuit won't run! Hover springs to probe voltages & repair the bad wire.`;
+        }
       } else if (presetReady) {
-        if (proj.mode === 'ac-rectifier') {
-          const stLabel = this._acStage === 3 ? 'Stage 3: Filtered Smooth DC!' : (this._acStage === 2 ? 'Stage 2: Half-Wave Rectified DC (add Cap 17–18 to filter!)' : 'Stage 1: Raw 12V AC Sine Wave');
-          this.statusMsg = `✓ ${proj.title} LIVE — ${stLabel}`;
-        } else {
-          this.statusMsg = `✓ #${proj.num} ${proj.title} LIVE! Toggle Speaker Audio & test controls.`;
+        if (!this._lastFaultFixed) {
+          if (proj.mode === 'ac-rectifier') {
+            const stLabel = this._acStage === 3 ? 'Stage 3: Filtered Smooth DC!' : (this._acStage === 2 ? 'Stage 2: Half-Wave Rectified DC (add Cap 17–18 to filter!)' : 'Stage 1: Raw 12V AC Sine Wave');
+            this.statusMsg = `✓ ${proj.title} LIVE — ${stLabel}`;
+          } else {
+            this.statusMsg = `✓ #${proj.num} ${proj.title} LIVE! Toggle Speaker Audio & test controls.`;
+          }
         }
       } else if (ffPath) {
         this.statusMsg = this._freeformSummary || `⚡ FREEFORM CIRCUIT LIVE (${this.wires.length} wires)! Test switches, CdS light, dial & ICs.`;
@@ -327,6 +344,7 @@
       }
       this._renderTerminals();
       this._renderChecklist(uf);
+      if (this._manualOpen) this._renderManualOverlay();
     },
 
     _renderChecklist(ufArg) {
@@ -334,6 +352,53 @@
       while (this.checklistRoot.firstChild) this.checklistRoot.removeChild(this.checklistRoot.firstChild);
       const proj = this.projects[this.projectIdx];
       if (!proj) return;
+
+      // Fault-Finding Challenge hides exact wire spoilers and shows diagnostic controls instead
+      if (this._faultActive) {
+        const chipY = 450;
+        const chipH = 22;
+        const banner = document.createElementNS(SVG_NS, 'rect');
+        banner.setAttribute('x', '114'); banner.setAttribute('y', String(chipY));
+        banner.setAttribute('width', '428'); banner.setAttribute('height', String(chipH));
+        banner.setAttribute('rx', '4'); banner.setAttribute('fill', '#451a03');
+        banner.setAttribute('stroke', '#f59e0b'); banner.setAttribute('stroke-width', '1.2');
+        this.checklistRoot.appendChild(banner);
+
+        const bTxt = document.createElementNS(SVG_NS, 'text');
+        bTxt.setAttribute('x', '328'); bTxt.setAttribute('y', String(chipY + 14.5));
+        bTxt.setAttribute('text-anchor', 'middle'); bTxt.setAttribute('font-family', 'monospace');
+        bTxt.setAttribute('font-size', '8.6'); bTxt.setAttribute('font-weight', '800');
+        bTxt.setAttribute('fill', '#fde68a');
+        bTxt.textContent = `🔧 FAULT CHALLENGE: ${this._faultClueShown ? this._faultClue : 'Hover springs to probe voltages & repair the fault!'}`;
+        this.checklistRoot.appendChild(bTxt);
+
+        const makeFaultBtn = (cls, bx, bw, fill, stroke, textFill, label, aria) => {
+          const g = document.createElementNS(SVG_NS, 'g');
+          g.setAttribute('class', cls);
+          g.setAttribute('data-cl-id', this.id);
+          g.setAttribute('role', 'button');
+          g.setAttribute('tabindex', '0');
+          g.setAttribute('aria-label', aria);
+          if (g.style) g.style.cursor = 'pointer';
+          const r = document.createElementNS(SVG_NS, 'rect');
+          r.setAttribute('x', String(bx)); r.setAttribute('y', String(chipY));
+          r.setAttribute('width', String(bw)); r.setAttribute('height', String(chipH));
+          r.setAttribute('rx', '4'); r.setAttribute('fill', fill);
+          r.setAttribute('stroke', stroke); r.setAttribute('stroke-width', '1.2');
+          g.appendChild(r);
+          const t = document.createElementNS(SVG_NS, 'text');
+          t.setAttribute('x', String(bx + bw * 0.5)); t.setAttribute('y', String(chipY + 14.5));
+          t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-family', 'monospace');
+          t.setAttribute('font-size', '8.5'); t.setAttribute('font-weight', '900');
+          t.setAttribute('fill', textFill); t.setAttribute('pointer-events', 'none');
+          t.textContent = label;
+          g.appendChild(t);
+          this.checklistRoot.appendChild(g);
+        };
+        makeFaultBtn('cl-fault-clue', 548, 114, '#1e293b', '#facc15', '#fef08a', '💡 Show Clue', 'Show diagnostic fault clue');
+        makeFaultBtn('cl-fault-exit', 668, 106, '#1e293b', '#ef4444', '#fca5a5', '✕ Exit Fault', 'Exit fault challenge mode');
+        return;
+      }
 
       // Freeform Sandbox renders paginated 1-tap clickable starter recipe chips (6 per page, 12 total)
       if (proj.mode === 'freeform') {
@@ -582,6 +647,11 @@
       this.wires.length = 0;
       this.wireSet.clear();
       this.selectedTermId = '';
+      this._faultActive = 0;
+      this._faultClueShown = 0;
+      this._morseCur = '';
+      this._morseText = '';
+      this._srLatchQ = 0;
       this._vCap = 0;
       this._termV.fill(0);
       this._termI.fill(0);
@@ -596,6 +666,10 @@
 
     hintWire() {
       this._unlockAudio();
+      if (this._faultActive) {
+        this.giveFaultClue();
+        return { changed: true, ready: false };
+      }
       const proj = this.projects[this.projectIdx];
       if (!proj || !Array.isArray(proj.wires)) return { changed: false };
       const uf = this._buildNetUnionFind();
@@ -618,6 +692,8 @@
 
     autoWire() {
       this._unlockAudio();
+      this._faultActive = 0;
+      this._faultClueShown = 0;
       const proj = this.projects[this.projectIdx];
       if (!proj) return false;
       if (proj.mode === 'freeform') {
@@ -637,6 +713,11 @@
         ? (this.projectIdx + idxOrDelta + this.projects.length) % this.projects.length
         : Math.max(0, Math.min(this.projects.length - 1, Math.round(idxOrDelta)));
       this.projectIdx = nextIdx;
+      this._faultActive = 0;
+      this._faultClueShown = 0;
+      this._morseCur = '';
+      this._morseText = '';
+      this._srLatchQ = 0;
       const proj = this.projects[this.projectIdx];
       if (proj && proj.ic && this.icById.has(proj.ic)) {
         this.activeIcId = proj.ic;
@@ -646,9 +727,333 @@
         this.engine.setVar('acMode', proj.ac ? 1 : 0);
       }
       this.selectedTermId = '';
+      if (this._manualOpen) {
+        this._manualOpen = 0;
+        this._renderManualOverlay();
+      }
       this._evaluateTopology();
       this._syncVars();
       return true;
+    },
+
+    // =========================================================================
+    // Lab v2: Fault-Finding Mode, Scope Controls, Flow Toggle, Manual & Codes
+    // =========================================================================
+
+    toggleFaultMode(forceVal) {
+      this._unlockAudio();
+      const wantOn = forceVal !== undefined ? Boolean(Number(forceVal)) : !this._faultActive;
+      if (!wantOn) {
+        this._faultActive = 0;
+        this._faultClueShown = 0;
+        this._evaluateTopology();
+        this._syncVars();
+        return { active: false };
+      }
+      let proj = this.projects[this.projectIdx];
+      // If on Freeform sandbox (no required wire list), switch to #04 AC Rectifier or #12 Diode Drop
+      if (!proj || proj.mode === 'freeform' || !Array.isArray(proj.wires) || proj.wires.length < 3) {
+        const fallbackIdx = this.projects.findIndex((p) => p && p.id === 'diode-drop');
+        this.projectIdx = fallbackIdx >= 0 ? fallbackIdx : 0;
+        proj = this.projects[this.projectIdx];
+      }
+      if (!proj || !Array.isArray(proj.wires) || proj.wires.length < 2) return { active: false };
+
+      // Build faulty wire list by planting 1 realistic bench fault
+      const baseWires = proj.wires.map((pair) => [String(pair[0]), String(pair[1])]);
+      const diodeIdx = baseWires.findIndex(([a, b]) => a === '13' || b === '13' || a === '14' || b === '14');
+      const gndIdx = baseWires.findIndex(([a, b]) => a === '2' || b === '2' || a === '4' || b === '4');
+      let faultyWires = [];
+      let faultKind = 'missing';
+      let faultClue = '';
+
+      if (diodeIdx >= 0 && proj.mode !== 'ac-rectifier') {
+        // Reverse the 1N4007 silicon diode leads (13 <-> 14) so it blocks DC current!
+        faultKind = 'reversed';
+        for (let i = 0; i < baseWires.length; i++) {
+          const a = baseWires[i][0] === '13' ? '14' : (baseWires[i][0] === '14' ? '13' : baseWires[i][0]);
+          const b = baseWires[i][1] === '13' ? '14' : (baseWires[i][1] === '14' ? '13' : baseWires[i][1]);
+          faultyWires.push([a, b]);
+        }
+        faultClue = 'Probe #13 & #14: the 1N4007 diode is reversed and blocking current!';
+      } else if (gndIdx >= 0) {
+        // Remove the ground / return jumper so the whole circuit floats with 0 current
+        faultKind = 'missing';
+        const removed = baseWires[gndIdx];
+        for (let i = 0; i < baseWires.length; i++) {
+          if (i !== gndIdx) faultyWires.push(baseWires[i]);
+        }
+        faultClue = `Open return path! Check ground spring #${removed[0] === '2' || removed[0] === '4' ? removed[0] : removed[1]} — missing wire near #${removed[0]}/${removed[1]}.`;
+      } else {
+        // Drop the final jumper wire
+        faultKind = 'missing';
+        const removed = baseWires[baseWires.length - 1];
+        faultyWires = baseWires.slice(0, baseWires.length - 1);
+        faultClue = `Open circuit! Probe terminals near #${removed[0]} and #${removed[1]} for a missing jumper.`;
+      }
+
+      this._faultActive = 1;
+      this._faultKind = faultKind;
+      this._faultClue = faultClue;
+      this._faultClueShown = 0;
+      if (this._manualOpen) {
+        this._manualOpen = 0;
+        this._renderManualOverlay();
+      }
+      this._applyWirePreset(
+        faultyWires,
+        proj.ic,
+        proj.ac,
+        `🔧 FAULT PLANTED on #${proj.num} ${proj.title}! Hover springs to probe voltages & repair the circuit.`
+      );
+      return { active: true, kind: faultKind };
+    },
+
+    giveFaultClue() {
+      if (!this._faultActive) return false;
+      this._faultClueShown = 1;
+      this.statusMsg = `💡 DIAGNOSTIC CLUE: ${this._faultClue}`;
+      this._renderChecklist();
+      this._syncVars();
+      return true;
+    },
+
+    toggleScopeHold() {
+      this._scopeHold = this._scopeHold ? 0 : 1;
+      if (this._scopeHold) {
+        this._scopeFrozenElapsed = this._elapsed || 0;
+        this.statusMsg = `📟 Oscilloscope FROZEN (HOLD) — inspect ripple, Vpp (${this._scopeVpp}V) & period!`;
+      } else {
+        this.statusMsg = '📟 Oscilloscope LIVE (RUN) — real-time triggered trace resumed.';
+      }
+      this._syncVars();
+      return this._scopeHold === 1;
+    },
+
+    cycleScopeTimebase() {
+      const next = this._scopeTimebase === 1 ? 2 : (this._scopeTimebase === 2 ? 4 : 1);
+      this._scopeTimebase = next;
+      this.statusMsg = `📟 Oscilloscope Timebase set to ${next}× horizontal magnification.`;
+      this._syncVars();
+      return next;
+    },
+
+    toggleFlowMode() {
+      this._flowMode = this._flowMode ? 0 : 1;
+      this.statusMsg = this._flowMode
+        ? '⚡ Wire Flow: ELECTRON FLOW (e− moves negative − → positive +, violet particles).'
+        : '⚡ Wire Flow: CONVENTIONAL CURRENT (I moves positive + → negative −, cyan particles).';
+      this._syncVars();
+      return this._flowMode;
+    },
+
+    exportWiringCode() {
+      const v = this.engine && this.engine.vars ? this.engine.vars : {};
+      const ac = Number(v.acMode || 0) > 0;
+      const usesIc = this.wires.some((w) => Number(w.a) >= 29 || Number(w.b) >= 29);
+      const prefix = usesIc ? String(this.activeIcId || 'ne555').toUpperCase() : (ac ? 'AC' : 'DC');
+      const pairs = this.wires.map((w) => `${w.a}-${w.b}`).join(',');
+      const code = pairs ? `${prefix}:${pairs}` : `${prefix}:EMPTY`;
+      this._lastWiringCode = code;
+      return code;
+    },
+
+    importWiringCode(rawCode) {
+      const text = String(rawCode || '').trim();
+      if (!text) return false;
+      let icId = null;
+      let acMode = 0;
+      let body = text;
+      const colonIdx = text.indexOf(':');
+      if (colonIdx > 0) {
+        const tag = text.slice(0, colonIdx).trim().toLowerCase();
+        body = text.slice(colonIdx + 1).trim();
+        if (tag === 'ac') acMode = 1;
+        else if (this.icById && this.icById.has(tag)) icId = tag;
+      }
+      const pairMatches = body.match(/\d{1,2}\s*[-–]\s*\d{1,2}/g) || [];
+      const pairs = [];
+      for (let i = 0; i < pairMatches.length && pairs.length < 24; i++) {
+        const parts = pairMatches[i].split(/[-–]/).map((s) => s.trim());
+        const a = parts[0], b = parts[1];
+        if (this.termById.has(a) && this.termById.has(b) && a !== b) {
+          pairs.push([a, b]);
+        }
+      }
+      if (pairs.length === 0) return false;
+      // Switch to Freeform Sandbox so any custom code evaluates freely
+      const ffIdx = this.projects.findIndex((p) => p && p.mode === 'freeform');
+      if (ffIdx >= 0) this.projectIdx = ffIdx;
+      this._faultActive = 0;
+      this._faultClueShown = 0;
+      if (this._manualOpen) {
+        this._manualOpen = 0;
+        this._renderManualOverlay();
+      }
+      const ok = this._applyWirePreset(pairs, icId, acMode, '');
+      if (ok) {
+        this.statusMsg = `🔗 Loaded Wiring Code (${pairs.length} wires): ${this.exportWiringCode()}`;
+        this._syncVars();
+      }
+      return ok;
+    },
+
+    copyWiringCode() {
+      const code = this.exportWiringCode();
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try { navigator.clipboard.writeText(code).catch(() => {}); } catch {}
+      }
+      this.statusMsg = `📋 Wiring Code Copied: ${code}`;
+      if (this._manualOpen) this._renderManualOverlay();
+      this._syncVars();
+      return code;
+    },
+
+    loadSharedWiringCode() {
+      const bonusCodes = [
+        'NE555:1-36,32-36,29-2,30-34,34-17,18-2,15-33,16-2,31-21,22-2',
+        '74HC00:1-36,32-2,1-23,24-29,1-27,28-30,31-34,31-25,26-2',
+        'AC:3-13,14-25,26-4,14-17,18-4'
+      ];
+      const nextIdx = (this._bonusCodeIdx || 0) % bonusCodes.length;
+      this._bonusCodeIdx = nextIdx + 1;
+      const fallbackCode = bonusCodes[nextIdx];
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+        try {
+          navigator.clipboard.readText().then((clip) => {
+            if (clip && /\d{1,2}\s*[-–]\s*\d{1,2}/.test(clip)) {
+              this.importWiringCode(clip);
+            } else {
+              this.importWiringCode(fallbackCode);
+            }
+          }).catch(() => {
+            this.importWiringCode(fallbackCode);
+          });
+          return true;
+        } catch {}
+      }
+      return this.importWiringCode(fallbackCode);
+    },
+
+    toggleManual(forceVal) {
+      this._manualOpen = forceVal !== undefined ? (Number(forceVal) ? 1 : 0) : (this._manualOpen ? 0 : 1);
+      this._renderManualOverlay();
+      this._syncVars();
+      return this._manualOpen === 1;
+    },
+
+    _renderManualOverlay() {
+      if (!this.stageSvg || typeof document === 'undefined') return;
+      const root = this.stageSvg.querySelector ? this.stageSvg.querySelector('#cl-manual-overlay') : null;
+      if (!root) return;
+      if (!this._manualOpen) {
+        root.setAttribute('display', 'none');
+        return;
+      }
+      root.setAttribute('display', 'inline');
+      while (root.firstChild) root.removeChild(root.firstChild);
+
+      const mk = (tag, attrs, text) => {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const k in attrs) el.setAttribute(k, String(attrs[k]));
+        if (text !== undefined) el.textContent = text;
+        return el;
+      };
+
+      // Backdrop
+      const bg = mk('rect', { id: 'cl-manual-backdrop', x: 0, y: 0, width: 800, height: 508, fill: '#020617', opacity: '0.84', style: 'cursor:pointer' });
+      root.appendChild(bg);
+
+      // Spiral-bound 1980s Project Manual Card
+      root.appendChild(mk('rect', { x: 26, y: 24, width: 748, height: 460, rx: 10, fill: '#0f172a', stroke: '#f59e0b', 'stroke-width': 2 }));
+      root.appendChild(mk('rect', { x: 26, y: 24, width: 748, height: 44, rx: 10, fill: '#1e293b', stroke: '#334155', 'stroke-width': 1 }));
+      root.appendChild(mk('text', { x: 46, y: 45, 'font-family': 'system-ui, sans-serif', 'font-size': 13, 'font-weight': 900, fill: '#fbbf24' }, '📘 150-IN-1 LAB PROJECT MANUAL'));
+      const doneCount = this._completedProjects ? this._completedProjects.size : 0;
+      const totalGuided = this.projects.filter((p) => p && p.mode !== 'freeform').length;
+      root.appendChild(mk('text', { x: 46, y: 60, 'font-family': 'monospace', 'font-size': 9, 'font-weight': 700, fill: '#94a3b8' }, `CLICK ANY EXPERIMENT TO JUMP • COMPLETED: ${doneCount}/${totalGuided} • FAULTS FIXED: ${this._faultsFixed || 0}`));
+
+      // Close Button
+      const closeG = mk('g', { id: 'cl-manual-close', role: 'button', tabindex: 0, 'aria-label': 'Close Project Manual', style: 'cursor:pointer' });
+      closeG.appendChild(mk('rect', { x: 696, y: 34, width: 64, height: 24, rx: 5, fill: '#7f1d1d', stroke: '#f87171', 'stroke-width': 1.2 }));
+      closeG.appendChild(mk('text', { x: 728, y: 49.5, 'text-anchor': 'middle', 'font-family': 'monospace', 'font-size': 9.5, 'font-weight': 900, fill: '#fecaca', 'pointer-events': 'none' }, '✕ CLOSE'));
+      root.appendChild(closeG);
+
+      // 3-column grid of all projects (up to 18)
+      const cols = 3;
+      const rowsPerCol = Math.ceil(this.projects.length / cols);
+      const colW = 232;
+      const rowH = 54;
+      const modeCol = (m) => {
+        if (m === 'radio' || m === 'morse') return '#38bdf8';
+        if (m === 'ac-rectifier') return '#f59e0b';
+        if (m === 'ic-555' || m === 'ic-logic' || m === 'ic-counter' || m === 'ic-opamp' || m === 'ic-latch') return '#c084fc';
+        if (m === 'freeform') return '#34d399';
+        return '#fb923c';
+      };
+
+      for (let i = 0; i < this.projects.length; i++) {
+        const p = this.projects[i];
+        const col = Math.floor(i / rowsPerCol);
+        const row = i % rowsPerCol;
+        const x = 40 + col * (colW + 12);
+        const y = 78 + row * (rowH + 6);
+        const isCur = i === this.projectIdx;
+        const isDone = Boolean(this._completedProjects && this._completedProjects.has(p.id));
+        const accent = modeCol(p.mode);
+
+        const card = mk('g', {
+          class: 'cl-manual-proj',
+          'data-cl-id': this.id,
+          'data-project': String(i),
+          role: 'button',
+          tabindex: 0,
+          'aria-label': `Select Project ${p.num}: ${p.title}`,
+          style: 'cursor:pointer'
+        });
+        card.appendChild(mk('rect', {
+          x, y, width: colW, height: rowH, rx: 6,
+          fill: isCur ? '#0c4a6e' : (isDone ? '#052e16' : '#1e293b'),
+          stroke: isCur ? '#38bdf8' : (isDone ? '#22c55e' : '#334155'),
+          'stroke-width': isCur ? 1.8 : 1.1
+        }));
+        // Left category bar
+        card.appendChild(mk('rect', { x: x + 2, y: y + 4, width: 4, height: rowH - 8, rx: 2, fill: accent, 'pointer-events': 'none' }));
+        const numStr = p.num < 10 ? `0${p.num}` : String(p.num);
+        const badge = isDone ? ' ✓' : (isCur ? ' ●' : '');
+        const icTag = p.ic ? ` [${p.ic.toUpperCase()}]` : (p.ac ? ' [AC 12V]' : (p.mode === 'freeform' ? ' [SANDBOX]' : ''));
+        card.appendChild(mk('text', {
+          x: x + 13, y: y + 17, 'font-family': 'monospace', 'font-size': 8.5, 'font-weight': 900,
+          fill: isDone ? '#4ade80' : accent, 'pointer-events': 'none'
+        }, `#${numStr}${icTag}${badge}`));
+        const shortTitle = p.title.length > 31 ? p.title.slice(0, 30) + '…' : p.title;
+        card.appendChild(mk('text', {
+          x: x + 13, y: y + 32, 'font-family': 'system-ui, sans-serif', 'font-size': 9.8, 'font-weight': 800,
+          fill: '#f8fafc', 'pointer-events': 'none'
+        }, shortTitle));
+        const wireInfo = p.mode === 'freeform' ? '12 starter recipes • any circuit' : `${(p.wires || []).length} jumpers • ${p.mode.toUpperCase()}`;
+        card.appendChild(mk('text', {
+          x: x + 13, y: y + 45, 'font-family': 'monospace', 'font-size': 7.8,
+          fill: '#94a3b8', 'pointer-events': 'none'
+        }, wireInfo));
+        root.appendChild(card);
+      }
+
+      // Bottom Shareable Wiring Code Bar inside Manual Overlay
+      const barY = 442;
+      root.appendChild(mk('rect', { x: 40, y: barY, width: 720, height: 32, rx: 6, fill: '#020617', stroke: '#334155', 'stroke-width': 1 }));
+      const codeStr = this.exportWiringCode();
+      const shortCode = codeStr.length > 54 ? codeStr.slice(0, 53) + '…' : codeStr;
+      root.appendChild(mk('text', { x: 52, y: barY + 19.5, 'font-family': 'monospace', 'font-size': 8.8, 'font-weight': 700, fill: '#38bdf8' }, `🔗 CODE: ${shortCode}`));
+
+      const copyG = mk('g', { id: 'cl-btn-copy-code', 'data-cl-id': this.id, role: 'button', tabindex: 0, 'aria-label': 'Copy Circuit Wiring Code', style: 'cursor:pointer' });
+      copyG.appendChild(mk('rect', { x: 536, y: barY + 4, width: 104, height: 24, rx: 4, fill: '#0369a1', stroke: '#38bdf8', 'stroke-width': 1.1 }));
+      copyG.appendChild(mk('text', { x: 588, y: barY + 19, 'text-anchor': 'middle', 'font-family': 'monospace', 'font-size': 8.8, 'font-weight': 900, fill: '#ffffff', 'pointer-events': 'none' }, '📋 Copy Code'));
+      root.appendChild(copyG);
+
+      const loadG = mk('g', { id: 'cl-btn-load-code', 'data-cl-id': this.id, role: 'button', tabindex: 0, 'aria-label': 'Paste or Load Shared Wiring Code', style: 'cursor:pointer' });
+      loadG.appendChild(mk('rect', { x: 646, y: barY + 4, width: 106, height: 24, rx: 4, fill: '#1e293b', stroke: '#f59e0b', 'stroke-width': 1.1 }));
+      loadG.appendChild(mk('text', { x: 699, y: barY + 19, 'text-anchor': 'middle', 'font-family': 'monospace', 'font-size': 8.8, 'font-weight': 900, fill: '#fde68a', 'pointer-events': 'none' }, '📥 Load Code'));
+      root.appendChild(loadG);
     },
   };
 
