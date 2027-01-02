@@ -221,7 +221,7 @@
       :ast "/cartridges/ten-commandments.ast" :svg "/cartridges/ten-commandments.svg" :bytecode "/bytecode/ten-commandments.astb")
     (:cartridge :id "times-tables" :type "Sim" :stage "KS1/KS2 MATHS"
       :ast "/cartridges/times-tables.ast" :svg "/cartridges/times-tables.svg" :bytecode "/bytecode/times-tables.astb")
-    (:cartridge :id "times-tables-football" :type "Sim" :stage "KS2/KS3 MATHEMATICS"
+    (:cartridge :id "times-tables-football" :type "Sim" :stage "KS1–KS4 MATHEMATICS"
       :ast "/cartridges/times-tables-football.ast" :svg "/cartridges/times-tables-football.svg" :bytecode "/bytecode/times-tables-football.astb")
     (:cartridge :id "triduum-easter" :type "Sim" :stage "CATHOLIC LIFE"
       :ast "/cartridges/triduum-easter.ast" :svg "/cartridges/triduum-easter.svg" :bytecode "/bytecode/triduum-easter.astb")

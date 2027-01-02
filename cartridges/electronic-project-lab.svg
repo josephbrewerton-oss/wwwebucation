@@ -77,16 +77,19 @@
   <!-- TOP CONSOLE HEADER BAR: Brand, Project Booklet Selector, Zoom-to-View -->
   <!-- ===================================================================== -->
   <g id="cl-header-bar">
-    <!-- Brand Crest -->
+    <!-- Brand Crest + Live Compact Telemetry -->
     <rect x="24" y="12" width="152" height="30" rx="5" fill="#0f172a" stroke="#d97706" stroke-width="1.3"/>
-    <text x="100" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#fbbf24" letter-spacing="0.8">150-IN-1 LAB</text>
-    <text x="100" y="37" text-anchor="middle" font-family="monospace" font-size="8" font-weight="700" fill="#94a3b8">DC 9V • AC 12V • RF RADIO</text>
+    <text x="100" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#fbbf24" letter-spacing="0.8">150-IN-1 LAB v2</text>
+    <text id="cl-compact-telemetry" x="100" y="37" text-anchor="middle" font-family="monospace" font-size="7.4" font-weight="700" fill="#7dd3fc">IC:NE555 • DC9V • 1.0×</text>
 
-    <!-- Project Booklet Selector (prev/next arrows hydrated via button primitive) -->
+    <!-- Project Booklet Selector (click title to open 📘 Project Manual [B]) -->
     <rect x="182" y="12" width="302" height="30" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.1"/>
     <g id="cl-btn-prev-proj" data-primitive="button" data-x="185" data-y="15" data-w="24" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="◀" data-label-fill="#e2e8f0" data-font-size="12" role="button" tabindex="0" aria-label="Previous Project" style="cursor:pointer"/>
-    <text id="cl-proj-label" x="333" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#f8fafc">#01 AM Crystal &amp; Transistor Radio</text>
-    <text id="cl-wire-badge" x="333" y="37" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="700" fill="#38bdf8">WIRES: 0 / 6 • READY: NO</text>
+    <g id="cl-proj-picker" role="button" tabindex="0" aria-label="Open 150-in-1 Project Manual [B]" style="cursor:pointer">
+      <rect x="211" y="14" width="244" height="26" rx="3" fill="transparent"/>
+      <text id="cl-proj-label" x="333" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="800" fill="#f8fafc">📘 #01 AM Crystal &amp; Transistor Radio</text>
+      <text id="cl-wire-badge" x="333" y="37" text-anchor="middle" font-family="monospace" font-size="8.2" font-weight="700" fill="#38bdf8">WIRES: 0 / 6 • READY: NO</text>
+    </g>
     <g id="cl-btn-next-proj" data-primitive="button" data-x="457" data-y="15" data-w="24" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="▶" data-label-fill="#e2e8f0" data-font-size="12" role="button" tabindex="0" aria-label="Next Project" style="cursor:pointer"/>
 
     <!-- Zoom-to-View Camera Toolbar -->
@@ -329,27 +332,33 @@
       <circle cx="662" cy="152" r="2.5" fill="#cbd5e1"/>
     </g>
 
-    <!-- Live CRT Phosphor Oscilloscope -->
-    <g data-pedagogical="Live CRT Oscilloscope: Displays voltage over time! Compare alternating AC sine waves (both positive &amp; negative), half-wave diode humps, smooth filtered DC, AM modulated envelopes, and square waves.">
-      <rect x="550" y="168" width="224" height="92" rx="5" fill="#0f172a" stroke="#10b981" stroke-width="1.3"/>
-      <rect x="556" y="174" width="212" height="80" rx="3" fill="url(#cl-crt-bg)"/>
-      <rect x="556" y="174" width="212" height="80" rx="3" fill="url(#cl-crt-grid)"/>
+    <!-- Live CRT Phosphor Oscilloscope + HOLD / Timebase Bezel Controls -->
+    <g data-pedagogical="Live CRT Oscilloscope: Displays voltage over time! Press HOLD [H] to freeze an AC wave or capacitor decay, press 1×/2×/4× [X] to zoom the timebase, and read live Vpp/Vdc/Hz telemetry.">
+      <rect x="550" y="166" width="224" height="92" rx="5" fill="#0f172a" stroke="#10b981" stroke-width="1.3"/>
+      <rect x="556" y="172" width="212" height="80" rx="3" fill="url(#cl-crt-bg)"/>
+      <rect x="556" y="172" width="212" height="80" rx="3" fill="url(#cl-crt-grid)"/>
       <!-- 0V Centre Axis -->
       <line x1="556" y1="214" x2="768" y2="214" stroke="#34d399" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.55"/>
-      <text x="560" y="184" font-family="monospace" font-size="7" font-weight="700" fill="#34d399">+12V</text>
+      <text x="560" y="182" font-family="monospace" font-size="6.8" font-weight="700" fill="#34d399">+12V</text>
+      <text id="cl-scope-telemetry" x="642" y="182" text-anchor="middle" font-family="monospace" font-size="6.8" font-weight="800" fill="#a7f3d0">1× • IDLE 0.0V</text>
       <text x="560" y="212" font-family="monospace" font-size="6.5" fill="#6ee7b7">0V</text>
-      <text x="560" y="250" font-family="monospace" font-size="7" font-weight="700" fill="#34d399">−12V</text>
+      <text x="560" y="248" font-family="monospace" font-size="6.8" font-weight="700" fill="#34d399">−12V</text>
       <!-- Secondary :scope polyline for telemetry & persistence -->
       <polyline id="cl-scope-line" points="" fill="none" stroke="#10b981" stroke-width="1.1" opacity="0.24"/>
       <!-- Secondary Dual-Trace Channel B (Amber: 555 RC Capacitor / Logic B / OpAmp Ref) -->
       <path id="cl-scope-wave-b" d="" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 2" opacity="0"/>
       <!-- Primary Triggered CRT Waveform Path -->
       <path id="cl-scope-wave" d="M 558 214 L 766 214" fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Compact CRT Controls: HOLD [H] & Timebase [X] -->
+      <g id="cl-btn-scope-hold" data-primitive="pill" data-x="706" data-y="174" data-w="34" data-h="13" data-rx="3" data-fill="#064e3b" data-stroke="#34d399" data-stroke-width="0.9" data-label="RUN" data-label-fill="#a7f3d0" data-font-size="7" role="button" tabindex="0" aria-label="Freeze or Resume Oscilloscope [H]" style="cursor:pointer"/>
+      <g id="cl-btn-scope-tb" data-primitive="pill" data-x="742" data-y="174" data-w="23" data-h="13" data-rx="3" data-fill="#0f172a" data-stroke="#38bdf8" data-stroke-width="0.9" data-label="1×" data-label-fill="#7dd3fc" data-font-size="7" role="button" tabindex="0" aria-label="Cycle Oscilloscope Timebase 1x 2x 4x [X]" style="cursor:pointer"/>
     </g>
 
-    <!-- Live Station / Signal Readout Strip -->
-    <rect x="550" y="266" width="224" height="23" rx="4" fill="#020617" stroke="#334155"/>
-    <text id="cl-station-text" x="662" y="281" text-anchor="middle" font-family="monospace" font-size="8.6" font-weight="800" fill="#fbbf24">Clip wires to power circuit</text>
+    <!-- Live Station / Signal Readout Strip + Contextual Aux HUD (Morse Decoder / Truth Table / RAM) -->
+    <rect x="550" y="261" width="224" height="16" rx="3" fill="#020617" stroke="#334155"/>
+    <text id="cl-station-text" x="662" y="272" text-anchor="middle" font-family="monospace" font-size="8" font-weight="800" fill="#fbbf24">Clip wires to power circuit</text>
+    <rect x="550" y="279" width="224" height="14" rx="3" fill="#090d16" stroke="#1e293b"/>
+    <text id="cl-aux-hud" x="662" y="289" text-anchor="middle" font-family="monospace" font-size="7.2" font-weight="700" fill="#7dd3fc">⚡ I (+→−) • Click title for 📘 Project Manual</text>
   </g>
 
   <!-- ===================================================================== -->
@@ -503,9 +512,9 @@
       <rect id="btn_audio-hit" x="202" y="420" width="96" height="24" rx="4" fill="transparent"/>
     </g>
 
-    <!-- Compact Live Telemetry Pill in Bottom Strip Center (x=304..464) -->
-    <rect x="304" y="420" width="160" height="24" rx="4" fill="#020617" stroke="#334155"/>
-    <text id="cl-compact-telemetry" x="384" y="435" text-anchor="middle" font-family="monospace" font-size="8" font-weight="800" fill="#38bdf8">IC: NE555 • SAFE ✓ • 1.0×</text>
+    <!-- Lab v2 Bench Tools: Fault-Finding Challenge [G] & Current-Flow Convention [F] (x=304..464) -->
+    <g id="cl-btn-fault" data-primitive="button" data-x="304" data-y="420" data-w="80" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1.1" data-label="🔧 FAULT" data-label-fill="#fcd34d" data-font-size="8.6" role="button" tabindex="0" aria-label="Start or Exit Fault-Finding Challenge [G]" style="cursor:pointer"/>
+    <g id="cl-btn-flow" data-primitive="button" data-x="388" data-y="420" data-w="76" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#38bdf8" data-stroke-width="1.1" data-label="⚡ I +→−" data-label-fill="#7dd3fc" data-font-size="8.5" role="button" tabindex="0" aria-label="Toggle Conventional Current or Electron Flow [F]" style="cursor:pointer"/>
 
     <!-- Wiring Action Buttons (#cl-btn-hint, #cl-btn-autowire, #cl-btn-clear) -->
     <g id="cl-btn-hint" data-primitive="button" data-x="470" data-y="420" data-w="102" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1.2" data-label="💡 Clip Next Wire" data-label-fill="#fde047" data-font-size="9" role="button" tabindex="0" aria-label="Clip Next Wire" style="cursor:pointer"/>
@@ -521,4 +530,7 @@
     <!-- Live Status & Wiring Guide Line -->
     <text id="cl-status-text" x="400" y="487" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#e2e8f0">Tap any numbered brass spring, click a WIRING SEQ pair, or press ⚡ Auto-Wire Kit!</text>
   </g>
+
+  <!-- Pre-Mounted Interactive 1980s Project Manual & Shareable Wiring Code Overlay -->
+  <g id="cl-manual-overlay" display="none"></g>
 </svg>

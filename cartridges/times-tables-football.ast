@@ -1,12 +1,12 @@
-;; Cartridge: TT Soccer — Tactical Times-Table Football, Modes & SEND (times-tables-football)
-;; Stage: KS2/KS3 MATHEMATICS | Mode: Sim | Primitives: shield, pill, button, card
-;; Zero-bloat deterministic tactical loop: possession, pressing line, xG momentum, Pass/Shoot & Free-Kicks, 90' Match + Injury-Time Burst, Training Ground, Penalty Shootout, & SEND toggles | .astb compatible
+;; Cartridge: TT Soccer — Tactical Maths Football, Key Stage Challenges & SEND (times-tables-football)
+;; Stage: KS1–KS4 MATHEMATICS | Mode: Sim | Primitives: shield, pill, button, card
+;; Zero-bloat deterministic tactical loop: Times Tables, ×/÷, +/−, Biggest Fraction & Key Stage KS1–KS4 Challenge modes, possession, pressing line, xG momentum, 90' Match, Training Ground, Penalty Shootout & SEND toggles | .astb compatible
 
 (:scene
   :id "times-tables-football"
   :category "Games"
-  :title "Times Table Football Stars — Tactical Pitch Geometry & Modes"
-  :stage "KS2/KS3 MATHEMATICS"
+  :title "Times Table Football Stars — Maths Challenges & Key Stage Modes"
+  :stage "KS1–KS4 MATHEMATICS"
   :subject "Mathematics"
   :type "Sim"
   :duration 60.0
@@ -93,33 +93,45 @@
     (:use-shape "button" :id "pad-0"            :target "#numpad-layer"  :x 437 :y 412 :w 41  :h 44  :rx 7  :fill "#132542" :stroke "#f59e0b" :stroke-width 1.5 :label "0"  :label-fill "#ffffff" :font-size 17 :class "num-btn" :data-digit "0" :cursor "pointer")
     (:use-shape "button" :id "btn-pad-enter"    :target "#numpad-layer"  :x 482 :y 412 :w 56  :h 44  :rx 7  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.6 :label "↵ GO" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
     (:use-shape "card"   :id "telemetry-card"   :target "#console-layer" :x 562 :y 322 :w 220 :h 146 :rx 12 :header 28 :fill "#0b172a" :stroke "#1e3a5f" :stroke-width 1.5 :header-fill "#112240")
-    (:use-shape "button" :id "btn-mtc"          :target "#console-layer" :x 656 :y 326 :w 58  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "🔢 MTC" :label-fill "#e2e8f0" :font-size 8.8 :cursor "pointer")
-    (:use-shape "button" :id "btn-div"          :target "#console-layer" :x 718 :y 326 :w 56  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "× ONLY" :label-fill "#e2e8f0" :font-size 8.8 :cursor "pointer")
+    (:use-shape "button" :id "btn-ks"           :target "#console-layer" :x 570 :y 326 :w 44  :h 20  :rx 5  :fill "#0f766e" :stroke "#5eead4" :stroke-width 1.2 :label "KS2"      :label-fill "#ffffff" :font-size 8.8 :cursor "pointer")
+    (:use-shape "button" :id "btn-div"          :target "#console-layer" :x 618 :y 326 :w 92  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "× TABLES" :label-fill "#e2e8f0" :font-size 8.6 :cursor "pointer")
+    (:use-shape "button" :id "btn-mtc"          :target "#console-layer" :x 714 :y 326 :w 60  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "🔢 MTC"   :label-fill "#e2e8f0" :font-size 8.6 :cursor "pointer")
     (:use-shape "button" :id "btn-hc"           :target "#console-layer" :x 574 :y 442 :w 60  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "◐ HC"  :label-fill "#e2e8f0" :font-size 9 :cursor "pointer")
     (:use-shape "button" :id "btn-rm"           :target "#console-layer" :x 641 :y 442 :w 60  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "⏸ RM"  :label-fill "#e2e8f0" :font-size 9 :cursor "pointer")
     (:use-shape "button" :id "btn-sfx"          :target "#console-layer" :x 708 :y 442 :w 60  :h 20  :rx 5  :fill "#065f46" :stroke "#34d399" :stroke-width 1.2 :label "🔊 SFX" :label-fill "#ffffff" :font-size 9 :cursor "pointer")
 
-    (:use-shape "card"   :id "hub-card"           :target "#hub-overlay"    :x 72  :y 44  :w 656 :h 392 :rx 14 :header 46 :fill "#0b172a" :stroke "#38bdf8" :stroke-width 2 :header-fill "#0f2544")
-    (:use-shape "button" :id "btn-tab-league"     :target "#hub-overlay"    :x 258 :y 53  :w 98  :h 28  :rx 7  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.4 :label "🏆 90' League" :label-fill "#ffffff" :font-size 10.2 :cursor "pointer")
-    (:use-shape "button" :id "btn-tab-friendly"   :target "#hub-overlay"    :x 362 :y 53  :w 86  :h 28  :rx 7  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "🌍 Int'l"      :label-fill "#e2e8f0" :font-size 10.2 :cursor "pointer")
-    (:use-shape "button" :id "btn-tab-training"   :target "#hub-overlay"    :x 454 :y 53  :w 100 :h 28  :rx 7  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "🎯 Training"   :label-fill "#e2e8f0" :font-size 10.2 :cursor "pointer")
-    (:use-shape "button" :id "btn-tab-penalties"  :target "#hub-overlay"    :x 560 :y 53  :w 100 :h 28  :rx 7  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "🥅 Penalties"  :label-fill "#e2e8f0" :font-size 10.2 :cursor "pointer")
-    (:use-shape "button" :id "btn-close-hub"      :target "#hub-overlay"    :x 666 :y 53  :w 48  :h 28  :rx 7  :fill "#1e293b" :stroke "#94a3b8" :stroke-width 1.2 :label "✕"             :label-fill "#f8fafc" :font-size 11   :cursor "pointer")
-    (:use-shape "button" :id "btn-div-prev"       :target "#view-league"    :x 558 :y 96  :w 70  :h 24  :rx 6  :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "◀ Div"         :label-fill "#e2e8f0" :font-size 10   :cursor "pointer")
-    (:use-shape "button" :id "btn-div-next"       :target "#view-league"    :x 636 :y 96  :w 70  :h 24  :rx 6  :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "Div ▶"         :label-fill "#e2e8f0" :font-size 10   :cursor "pointer")
-    (:use-shape "button" :id "btn-play-league"    :target "#view-league"    :x 274 :y 382 :w 252 :h 38  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ KICK OFF 90' LEAGUE" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+    (:use-shape "card"   :id "hub-card"           :target "#hub-overlay"    :x 72  :y 30  :w 656 :h 420 :rx 14 :header 44 :fill "#0b172a" :stroke "#38bdf8" :stroke-width 2 :header-fill "#0f2544")
+    (:use-shape "button" :id "btn-tab-league"     :target "#hub-overlay"    :x 258 :y 38  :w 98  :h 28  :rx 7  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.4 :label "🏆 90' League" :label-fill "#ffffff" :font-size 10.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-tab-friendly"   :target "#hub-overlay"    :x 362 :y 38  :w 86  :h 28  :rx 7  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "🌍 Int'l"      :label-fill "#e2e8f0" :font-size 10.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-tab-training"   :target "#hub-overlay"    :x 454 :y 38  :w 100 :h 28  :rx 7  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "🎯 Training"   :label-fill "#e2e8f0" :font-size 10.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-tab-penalties"  :target "#hub-overlay"    :x 560 :y 38  :w 100 :h 28  :rx 7  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "🥅 Penalties"  :label-fill "#e2e8f0" :font-size 10.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-close-hub"      :target "#hub-overlay"    :x 666 :y 38  :w 48  :h 28  :rx 7  :fill "#1e293b" :stroke "#94a3b8" :stroke-width 1.2 :label "✕"             :label-fill "#f8fafc" :font-size 11   :cursor "pointer")
 
-    (:use-shape "button" :id "btn-pick-side"      :target "#view-friendly"  :x 96  :y 128 :w 236 :h 30  :rx 7  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.4 :label "Picking: YOUR NATION (tap to swap)" :label-fill "#ffffff" :font-size 10.5 :cursor "pointer")
-    (:use-shape "button" :id "btn-focus-set"      :target "#view-friendly"  :x 346 :y 128 :w 360 :h 30  :rx 7  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.4 :label "Focus Tables: ALL 2–12× (tap to cycle)" :label-fill "#fde68a" :font-size 10.5 :cursor "pointer")
+    (:use-shape "button" :id "ks-1"               :target "#challenge-bar-layer" :x 100 :y 85 :w 44  :h 22 :rx 5 :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "KS1"         :label-fill "#e2e8f0" :font-size 9.5 :class "ks-btn"    :data-ks "1"    :cursor "pointer")
+    (:use-shape "button" :id "ks-2"               :target "#challenge-bar-layer" :x 148 :y 85 :w 44  :h 22 :rx 5 :fill "#0f766e" :stroke "#5eead4" :stroke-width 1.4 :label "KS2"         :label-fill "#ffffff" :font-size 9.5 :class "ks-btn"    :data-ks "2"    :cursor "pointer")
+    (:use-shape "button" :id "ks-3"               :target "#challenge-bar-layer" :x 196 :y 85 :w 44  :h 22 :rx 5 :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "KS3"         :label-fill "#e2e8f0" :font-size 9.5 :class "ks-btn"    :data-ks "3"    :cursor "pointer")
+    (:use-shape "button" :id "ks-4"               :target "#challenge-bar-layer" :x 244 :y 85 :w 44  :h 22 :rx 5 :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "KS4"         :label-fill "#e2e8f0" :font-size 9.5 :class "ks-btn"    :data-ks "4"    :cursor "pointer")
+    (:use-shape "button" :id "top-0"              :target "#challenge-bar-layer" :x 300 :y 85 :w 74  :h 22 :rx 5 :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.4 :label "× Tables"    :label-fill "#ffffff" :font-size 9.5 :class "topic-btn" :data-topic "0" :cursor "pointer")
+    (:use-shape "button" :id "top-1"              :target "#challenge-bar-layer" :x 378 :y 85 :w 60  :h 22 :rx 5 :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "× / ÷"       :label-fill "#e2e8f0" :font-size 9.5 :class "topic-btn" :data-topic "1" :cursor "pointer")
+    (:use-shape "button" :id "top-2"              :target "#challenge-bar-layer" :x 442 :y 85 :w 62  :h 22 :rx 5 :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "+ / −"       :label-fill "#e2e8f0" :font-size 9.5 :class "topic-btn" :data-topic "2" :cursor "pointer")
+    (:use-shape "button" :id "top-3"              :target "#challenge-bar-layer" :x 508 :y 85 :w 86  :h 22 :rx 5 :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "½ Fractions" :label-fill "#e2e8f0" :font-size 9.5 :class "topic-btn" :data-topic "3" :cursor "pointer")
+    (:use-shape "button" :id "top-4"              :target "#challenge-bar-layer" :x 598 :y 85 :w 102 :h 22 :rx 5 :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "🎓 KS Mix"   :label-fill "#fde68a" :font-size 9.5 :class "topic-btn" :data-topic "4" :cursor "pointer")
+
+    (:use-shape "button" :id "btn-div-prev"       :target "#view-league"    :x 558 :y 119 :w 70  :h 22  :rx 6  :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "◀ Div"         :label-fill "#e2e8f0" :font-size 9.8  :cursor "pointer")
+    (:use-shape "button" :id "btn-div-next"       :target "#view-league"    :x 636 :y 119 :w 70  :h 22  :rx 6  :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "Div ▶"         :label-fill "#e2e8f0" :font-size 9.8  :cursor "pointer")
+    (:use-shape "button" :id "btn-play-league"    :target "#view-league"    :x 274 :y 396 :w 252 :h 38  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ KICK OFF 90' LEAGUE" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+
+    (:use-shape "button" :id "btn-pick-side"      :target "#view-friendly"  :x 96  :y 148 :w 236 :h 28  :rx 7  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.4 :label "Picking: YOUR NATION (tap to swap)" :label-fill "#ffffff" :font-size 10.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-focus-set"      :target "#view-friendly"  :x 346 :y 148 :w 360 :h 28  :rx 7  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.4 :label "Focus Tables: ALL 2–12× (tap to cycle)" :label-fill "#fde68a" :font-size 10.2 :cursor "pointer")
     (:for i (0 7)
-      (:use-shape "button" :id "nat-{{i}}" :target "#nations-grid" :x 96 :y 174 :w 144 :h 54 :rx 9 :fill "#1e3a8a" :stroke "#93c5fd" :stroke-width 1.8 :label "ENG" :label-fill "#ffffff" :font-size 12 :class "nat-btn" :data-slot "{{i}}" :cursor "pointer"))
-    (:use-shape "button" :id "btn-play-friendly"  :target "#view-friendly"  :x 264 :y 380 :w 272 :h 38  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ KICK OFF INTERNATIONAL" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+      (:use-shape "button" :id "nat-{{i}}" :target "#nations-grid" :x 96 :y 190 :w 144 :h 52 :rx 9 :fill "#1e3a8a" :stroke "#93c5fd" :stroke-width 1.8 :label "ENG" :label-fill "#ffffff" :font-size 12 :class "nat-btn" :data-slot "{{i}}" :cursor "pointer"))
+    (:use-shape "button" :id "btn-play-friendly"  :target "#view-friendly"  :x 264 :y 396 :w 272 :h 38  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ KICK OFF INTERNATIONAL" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
 
-    (:use-shape "button" :id "btn-train-focus"    :target "#view-training"  :x 96  :y 130 :w 360 :h 30  :rx 7  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.4 :label "Focus Tables: ALL 2–12× (tap to cycle)" :label-fill "#fde68a" :font-size 10.5 :cursor "pointer")
-    (:use-shape "button" :id "btn-play-training"  :target "#view-training"  :x 264 :y 380 :w 272 :h 38  :rx 9  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.8 :label "🎯 START TRAINING DRILL" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-train-focus"    :target "#view-training"  :x 96  :y 148 :w 360 :h 28  :rx 7  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.4 :label "Focus Tables: ALL 2–12× (tap to cycle)" :label-fill "#fde68a" :font-size 10.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-play-training"  :target "#view-training"  :x 264 :y 396 :w 272 :h 38  :rx 9  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.8 :label "🎯 START TRAINING DRILL" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
 
-    (:use-shape "button" :id "btn-pen-focus"      :target "#view-penalties" :x 96  :y 130 :w 360 :h 30  :rx 7  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.4 :label "Focus Tables: ALL 2–12× (tap to cycle)" :label-fill "#fde68a" :font-size 10.5 :cursor "pointer")
-    (:use-shape "button" :id "btn-play-penalties" :target "#view-penalties" :x 264 :y 380 :w 272 :h 38  :rx 9  :fill "#d97706" :stroke "#fde047" :stroke-width 1.8 :label "🥅 START PENALTY SHOOTOUT" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-pen-focus"      :target "#view-penalties" :x 96  :y 148 :w 360 :h 28  :rx 7  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.4 :label "Focus Tables: ALL 2–12× (tap to cycle)" :label-fill "#fde68a" :font-size 10.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-play-penalties" :target "#view-penalties" :x 264 :y 396 :w 272 :h 38  :rx 9  :fill "#d97706" :stroke "#fde047" :stroke-width 1.8 :label "🥅 START PENALTY SHOOTOUT" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
 
     (:use-shape "card"   :id "ft-card"            :target "#ft-overlay"     :x 136 :y 86  :w 528 :h 306 :rx 14 :header 44 :fill "#0b172a" :stroke "#facc15" :stroke-width 2.2 :header-fill "#112240")
     (:use-shape "button" :id "btn-ft-next"        :target "#ft-overlay"     :x 194 :y 328 :w 194 :h 40  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ NEXT FIXTURE"  :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
@@ -202,8 +214,9 @@
     (:var :name "tac_shoot_lbl"  :val "⚡ Shoot / FK")
     (:var :name "tac_shoot_fill" :val "#1e293b")
     (:var :name "tac_shoot_brd"  :val "#64748b")
-    (:var :name "typed_hint"     :val "Type 0–9 · P Pass · S Shoot · H Contrast")
+    (:var :name "typed_hint"     :val "Type 0–9 · P Pass · S Shoot · K Key Stage · C Topic")
     (:var :name "q_txt"          :val "6 × 7 = ?")
+    (:var :name "q_fs"           :val 30 :min 14 :max 32)
     (:var :name "typed_txt"      :val "—")
     (:var :name "typed_brd"      :val "#38bdf8")
 
@@ -221,15 +234,21 @@
     (:var :name "telem_speed"  :val "PACE — · ACC 100% · STK 0")
     (:var :name "telem_league" :val "DIV 3 · 0 PTS · #1")
 
-    ;; SEND, Pure-Numpad MTC & Inverse Division Toggles
+    ;; SEND, Pure-Numpad MTC, Key Stage & Maths Challenge Topic Toggles
     (:var :name "mtc_mode"     :val 0 :min 0 :max 1)
+    (:var :name "show_numpad"  :val 0 :min 0 :max 1)
     (:var :name "div_mode"     :val 0 :min 0 :max 1)
+    (:var :name "ks_level"     :val 2 :min 1 :max 4)
+    (:var :name "math_topic"   :val 0 :min 0 :max 4)
+    (:var :name "ks_btn_fill"  :val "#0f766e")
+    (:var :name "ks_btn_brd"   :val "#5eead4")
+    (:var :name "ks_btn_lbl"   :val "KS2")
     (:var :name "mtc_btn_fill" :val "#1e293b")
     (:var :name "mtc_btn_brd"  :val "#64748b")
     (:var :name "mtc_btn_lbl"  :val "🔢 MTC")
     (:var :name "div_btn_fill" :val "#1e293b")
     (:var :name "div_btn_brd"  :val "#64748b")
-    (:var :name "div_btn_lbl"  :val "× ONLY")
+    (:var :name "div_btn_lbl"  :val "× TABLES")
     (:var :name "pad_fill"     :val "#132542")
     (:var :name "pad_brd"      :val "#f59e0b")
     (:var :name "hc_mode"      :val 0 :min 0 :max 1)
@@ -363,18 +382,20 @@
     (:target "#btn-tac-shoot-label" :text "tac_shoot_lbl")
     (:target "#btn-tac-shoot-body" (:attr "fill" "tac_shoot_fill") (:attr "stroke" "tac_shoot_brd"))
     (:target "#typed-hint-txt" :text "typed_hint")
-    (:target "#question-txt"   :text "q_txt")
+    (:target "#question-txt"   (:text "q_txt") (:attr "font-size" "q_fs"))
     (:target "#typed-txt"      :text "typed_txt")
     (:target "#typed-box"      :attr "stroke" :expr "typed_brd")
-    (:target "#choices-layer"  :attr "display" :expr "(if (= mtc_mode 1) 'none' 'inline')")
-    (:target "#numpad-layer"   :attr "display" :expr "(if (= mtc_mode 1) 'inline' 'none')")
+    (:target "#choices-layer"  :attr "display" :expr "(if (= show_numpad 1) 'none' 'inline')")
+    (:target "#numpad-layer"   :attr "display" :expr "(if (= show_numpad 1) 'inline' 'none')")
     (:for i (0 3)
       (:target "#ans-{{i}}-label" :text "a{{i}}_txt")
       (:target "#ans-{{i}}-body"  (:attr "fill" "a{{i}}_fill") (:attr "stroke" "a{{i}}_brd")))
     (:for d (0 9)
       (:target "#pad-{{d}}-body" (:attr "fill" "pad_fill") (:attr "stroke" "pad_brd")))
 
-    ;; Telemetry, MTC / Division & SEND Card
+    ;; Telemetry, Key Stage, Maths Challenge, MTC & SEND Card
+    (:target "#btn-ks-body"      (:attr "fill" "ks_btn_fill") (:attr "stroke" "ks_btn_brd"))
+    (:target "#btn-ks-label"     :text "ks_btn_lbl")
     (:target "#btn-mtc-body"     (:attr "fill" "mtc_btn_fill") (:attr "stroke" "mtc_btn_brd"))
     (:target "#btn-mtc-label"    :text "mtc_btn_lbl")
     (:target "#btn-div-body"     (:attr "fill" "div_btn_fill") (:attr "stroke" "div_btn_brd"))
@@ -390,7 +411,7 @@
     (:target "#btn-sfx-body"     (:attr "fill" "sfx_btn_fill") (:attr "stroke" "sfx_btn_brd"))
     (:target "#btn-sfx-label"    :text "sfx_btn_lbl")
 
-    ;; Modes & Hub Modal
+    ;; Modes & Hub Modal (including shared Key Stage & Maths Challenge Selector Bar)
     (:target "#hub-overlay"       :attr "display" :expr "(if (= hub_vis 1) 'inline' 'none')")
     (:target "#view-league"       :attr "display" :expr "(if (= hub_tab 0) 'inline' 'none')")
     (:target "#view-friendly"     :attr "display" :expr "(if (= hub_tab 1) 'inline' 'none')")
@@ -400,6 +421,14 @@
     (:target "#btn-tab-friendly-body"  :attr "fill" :expr "(if (= hub_tab 1) '#0284c7' '#1e293b')")
     (:target "#btn-tab-training-body"  :attr "fill" :expr "(if (= hub_tab 2) '#0284c7' '#1e293b')")
     (:target "#btn-tab-penalties-body" :attr "fill" :expr "(if (= hub_tab 3) '#d97706' '#1e293b')")
+    (:for k (1 4)
+      (:target "#ks-{{k}}-body"
+        (:attr "fill" "(if (= ks_level {{k}}) '#0f766e' '#1e293b')")
+        (:attr "stroke" "(if (= ks_level {{k}}) '#5eead4' '#475569')")))
+    (:for t (0 4)
+      (:target "#top-{{t}}-body"
+        (:attr "fill" "(if (= math_topic {{t}}) '#0284c7' '#1e293b')")
+        (:attr "stroke" "(if (= math_topic {{t}}) '#7dd3fc' '#475569')")))
     (:target "#league-title-txt" :text "league_title")
     (:target "#league-next-txt"  :text "league_next")
     (:for i (0 5)
@@ -436,8 +465,11 @@
     (:clickable :target "#btn-bksp"          :action "call" :fn "onBackspace")
     (:clickable :target "#btn-tac-pass"      :action "call" :fn "onTacticPass")
     (:clickable :target "#btn-tac-shoot"     :action "call" :fn "onTacticShoot")
+    (:clickable :target "#btn-ks"            :action "call" :fn "onCycleKeyStage")
     (:clickable :target "#btn-mtc"           :action "call" :fn "onToggleMtcMode")
-    (:clickable :target "#btn-div"           :action "call" :fn "onToggleDivision")
+    (:clickable :target "#btn-div"           :action "call" :fn "onCycleTopic")
+    (:clickable :target ".ks-btn"            :action "call" :fn "onSelectKeyStage" :from-attr "data-ks")
+    (:clickable :target ".topic-btn"         :action "call" :fn "onSelectTopic"    :from-attr "data-topic")
     (:clickable :target "#btn-hc"            :action "call" :fn "onToggleHighContrast")
     (:clickable :target "#btn-rm"            :action "call" :fn "onToggleReducedMotion")
     (:clickable :target "#btn-sfx"           :action "call" :fn "onToggleAudio")
@@ -463,7 +495,7 @@
     (:clickable :target "#btn-ft-next"       :action "call" :fn "onNextFixture")
     (:clickable :target "#btn-ft-table"      :action "call" :fn "onOpenHub")
 
-    ;; Instant Numeric Keyboard Input (0-9 + Numpad0-9 + Tactical, MTC, Division & SEND Keys)
+    ;; Instant Numeric Keyboard Input (0-9 + Numpad0-9 + Tactical, MTC, Topic, Key Stage & SEND Keys)
     (:for d (0 9)
       (:key :code "Digit{{d}}"  :action "call" :fn "onDigit" :arg "{{d}}")
       (:key :code "Numpad{{d}}" :action "call" :fn "onDigit" :arg "{{d}}"))
@@ -474,6 +506,8 @@
     (:key :code "KeyS"        :action "call" :fn "onTacticShoot")
     (:key :code "KeyN"        :action "call" :fn "onToggleMtcMode")
     (:key :code "KeyD"        :action "call" :fn "onToggleDivision")
+    (:key :code "KeyC"        :action "call" :fn "onCycleTopic")
+    (:key :code "KeyK"        :action "call" :fn "onCycleKeyStage")
     (:key :code "KeyH"        :action "call" :fn "onToggleHighContrast")
     (:key :code "KeyM"        :action "call" :fn "onToggleReducedMotion")
     (:key :code "KeyA"        :action "call" :fn "onToggleAudio")
@@ -558,6 +592,55 @@
       { label: 'MASTERY 7–12×', tables: [7, 8, 9, 11, 12] }
     ];
 
+    const MATH_TOPICS = [
+      { id: 'mul',       short: '× TABLES',  name: 'Times Tables (×)',          fill: '#1e293b', brd: '#64748b' },
+      { id: 'muldiv',    short: '× / ÷',     name: 'Multiply & Divide (× / ÷)', fill: '#7c3aed', brd: '#ddd6fe' },
+      { id: 'addsub',    short: '+ / −',     name: 'Add & Subtract (+ / −)',    fill: '#0284c7', brd: '#7dd3fc' },
+      { id: 'fractions', short: '½ MAX',     name: 'Biggest Fraction',          fill: '#059669', brd: '#6ee7b7' },
+      { id: 'ks-mix',    short: 'KS MIX',    name: 'Key Stage Challenge Mix',   fill: '#d97706', brd: '#fde047' }
+    ];
+
+    const KS_INFO = {
+      1: { tag: 'KS1', title: 'KS1 (Y1–2)', tables: [2, 5, 10], fill: '#0891b2', brd: '#67e8f9', desc: 'Bonds to 20, +/−, 2/5/10×, doubles/halves & unit fractions' },
+      2: { tag: 'KS2', title: 'KS2 (Y3–6)', tables: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], fill: '#0f766e', brd: '#5eead4', desc: '2–12× & ÷, mental +/−, fractions, 10/25/50% & squares' },
+      3: { tag: 'KS3', title: 'KS3 (Y7–9)', tables: [3, 4, 6, 7, 8, 9, 11, 12], fill: '#4f46e5', brd: '#a5b4fc', desc: 'BIDMAS, unlike fractions, roots/cubes, % & linear equations' },
+      4: { tag: 'KS4', title: 'KS4 (GCSE)', tables: [6, 7, 8, 9, 11, 12], fill: '#be123c', brd: '#fda4af', desc: 'GCSE equations, indices, % change, ratios & FDP comparisons' }
+    };
+
+    const FRAC_POOLS = {
+      1: [
+        { l: '1/2', v: 0.5, d: '0.50' }, { l: '1/4', v: 0.25, d: '0.25' }, { l: '3/4', v: 0.75, d: '0.75' },
+        { l: '1/3', v: 0.333, d: '0.33' }, { l: '2/3', v: 0.667, d: '0.67' }, { l: '1/5', v: 0.2, d: '0.20' },
+        { l: '1/6', v: 0.167, d: '0.17' }, { l: '1/8', v: 0.125, d: '0.13' }, { l: '1/10', v: 0.1, d: '0.10' }
+      ],
+      2: [
+        { l: '1/2', v: 0.5, d: '0.50' }, { l: '1/3', v: 0.333, d: '0.33' }, { l: '2/3', v: 0.667, d: '0.67' },
+        { l: '1/4', v: 0.25, d: '0.25' }, { l: '3/4', v: 0.75, d: '0.75' }, { l: '1/5', v: 0.2, d: '0.20' },
+        { l: '2/5', v: 0.4, d: '0.40' }, { l: '3/5', v: 0.6, d: '0.60' }, { l: '4/5', v: 0.8, d: '0.80' },
+        { l: '5/6', v: 0.833, d: '0.83' }, { l: '3/8', v: 0.375, d: '0.38' }, { l: '5/8', v: 0.625, d: '0.63' },
+        { l: '7/8', v: 0.875, d: '0.88' }, { l: '3/10', v: 0.3, d: '0.30' }, { l: '7/10', v: 0.7, d: '0.70' },
+        { l: '9/10', v: 0.9, d: '0.90' }, { l: '5/12', v: 0.417, d: '0.42' }, { l: '7/12', v: 0.583, d: '0.58' },
+        { l: '11/12', v: 0.917, d: '0.92' }
+      ],
+      3: [
+        { l: '3/7', v: 0.429, d: '0.43' }, { l: '4/7', v: 0.571, d: '0.57' }, { l: '5/7', v: 0.714, d: '0.71' },
+        { l: '5/8', v: 0.625, d: '0.63' }, { l: '7/9', v: 0.778, d: '0.78' }, { l: '5/9', v: 0.556, d: '0.56' },
+        { l: '7/12', v: 0.583, d: '0.58' }, { l: '11/12', v: 0.917, d: '0.92' }, { l: '9/11', v: 0.818, d: '0.82' },
+        { l: '7/11', v: 0.636, d: '0.64' }, { l: '13/16', v: 0.813, d: '0.81' }, { l: '2/3', v: 0.667, d: '0.67' },
+        { l: '3/4', v: 0.75, d: '0.75' }, { l: '4/5', v: 0.8, d: '0.80' }, { l: '5/6', v: 0.833, d: '0.83' },
+        { l: '7/10', v: 0.7, d: '0.70' }, { l: '8/15', v: 0.533, d: '0.53' }, { l: '11/15', v: 0.733, d: '0.73' }
+      ],
+      4: [
+        { l: '3/5', v: 0.6, d: '0.60' }, { l: '0.64', v: 0.64, d: '0.64' }, { l: '58%', v: 0.58, d: '0.58' },
+        { l: '5/8', v: 0.625, d: '0.63' }, { l: '2/3', v: 0.667, d: '0.67' }, { l: '7/10', v: 0.7, d: '0.70' },
+        { l: '0.72', v: 0.72, d: '0.72' }, { l: '3/4', v: 0.75, d: '0.75' }, { l: '78%', v: 0.78, d: '0.78' },
+        { l: '4/5', v: 0.8, d: '0.80' }, { l: '0.82', v: 0.82, d: '0.82' }, { l: '5/6', v: 0.833, d: '0.83' },
+        { l: '85%', v: 0.85, d: '0.85' }, { l: '7/8', v: 0.875, d: '0.88' }, { l: '90%', v: 0.9, d: '0.90' },
+        { l: '3/8', v: 0.375, d: '0.38' }, { l: '0.42', v: 0.42, d: '0.42' }, { l: '45%', v: 0.45, d: '0.45' },
+        { l: '4/9', v: 0.444, d: '0.44' }, { l: '0.52', v: 0.52, d: '0.52' }, { l: '5/9', v: 0.556, d: '0.56' }
+      ]
+    };
+
     // ── Formatting & Math Helpers ──
     function padR(s, len) {
       let out = String(s);
@@ -624,6 +707,35 @@
       return 'Hint: ' + a + ' groups of ' + b + ' = ' + (a * b);
     }
 
+    function computeQuestionFontSize(txt) {
+      let len = String(txt || '').length;
+      if (len <= 10) return 30;
+      if (len <= 14) return 25;
+      if (len <= 18) return 21;
+      if (len <= 22) return 18;
+      return 15.5;
+    }
+
+    function makeNumericChoices(ans, cands, minVal, maxVal) {
+      let opts = [ans];
+      let lo = minVal !== undefined ? minVal : 1;
+      let hi = maxVal !== undefined ? maxVal : Math.max(20, ans + 30);
+      for (let tries = 0; tries < 28 && opts.length < 4; tries++) {
+        let pick = cands[randInt(0, cands.length - 1)];
+        if (pick >= lo && pick <= hi && opts.indexOf(pick) < 0) opts.push(pick);
+      }
+      let fallback = ans + 1;
+      while (opts.length < 4) {
+        if (fallback >= lo && opts.indexOf(fallback) < 0) opts.push(fallback);
+        fallback++;
+      }
+      for (let i = opts.length - 1; i > 0; i--) {
+        let j = randInt(0, i);
+        let t = opts[i]; opts[i] = opts[j]; opts[j] = t;
+      }
+      return opts;
+    }
+
     // ── Real FIFA Pitch Geometry Calculator ──
     function computePitchGeometry(mx, my, targetY_m) {
       let safeX = Math.max(1.2, mx);
@@ -685,9 +797,11 @@
     let shotMapOpen = 0;
     let ftOpen = 0;
 
-    // Accessibility / SEND, Pure-Numpad MTC & Inverse Division Toggles (persisted across matches)
+    // Accessibility / SEND, Pure-Numpad MTC, Key Stage & Maths Challenge Toggles (persisted across matches)
     let mtcMode = 0;           // 1 = Pure-Numpad MTC Strict Recall (hides 4 choices, 6.0s pace clock, Enter to submit)
     let divMode = 0;           // 1 = Mixed Multiplication & Inverse Division (× / ÷)
+    let ksLevel = 2;           // 1 = KS1, 2 = KS2, 3 = KS3, 4 = KS4
+    let mathTopicIdx = 0;      // 0 = mul, 1 = muldiv, 2 = addsub, 3 = fractions, 4 = ks-mix
     let hcMode = 0;
     let rmMode = 0;
     let sfxOn = 1;
@@ -735,9 +849,15 @@
 
     let curA = 6;
     let curB = 7;
-    let curOp = 'mul';         // 'mul' (a × b = ?) | 'div' ((a * b) ÷ a = ?)
+    let curOp = 'mul';         // 'mul' | 'div' | 'add' | 'sub' | 'frac' | 'pct' | 'pow' | 'alg' | 'ratio' | 'bidmas'
     let curAns = 42;
     let curChoices = [42, 48, 36, 54];
+    let curPrompt = '6 × 7 = ?';
+    let curEq = '6 × 7 = 42';
+    let curHint = 'Hint: 6×5 (30) + 6×2 (12) = 42';
+    let curWeakKey = '6x7';
+    let curWeakLabel = '6×7';
+    let curIsChoiceOnly = 0;   // 1 = choice-only string answer (e.g. Biggest Fraction / FDP)
     let typedBuf = '';
     let flashSlot = -1;
     let flashCol = '#38bdf8';
@@ -754,6 +874,7 @@
     let tightestAngle = 999;
     let longestGoal = 0;
     let weakFacts = {};
+    let weakItems = {};
     let recentFacts = [];
 
     // Animation Interpolation
@@ -809,8 +930,13 @@
     }
 
     function getActiveTables() {
+      if (ksLevel === 1) return KS_INFO[1].tables;
       if (compMode === 'league') return DIVISIONS[currentDiv].tables;
       return FOCUS_SETS[focusSetIdx].tables;
+    }
+
+    function getActiveTopic() {
+      return MATH_TOPICS[mathTopicIdx] || MATH_TOPICS[0];
     }
 
     function formatMatchClock() {
@@ -848,44 +974,66 @@
       return hCode + ' ' + hDots + '  ' + homeGoals + ' - ' + awayGoals + '  ' + aDots + ' ' + aCode;
     }
 
-    function recordWeakFact(a, b, weight) {
-      let lo = Math.min(a, b), hi = Math.max(a, b);
-      let key = lo + 'x' + hi;
+    function recordCurrentWeak(weight) {
+      let key = curWeakKey || (Math.min(curA, curB) + 'x' + Math.max(curA, curB));
       weakFacts[key] = (weakFacts[key] || 0) + weight;
+      weakItems[key] = {
+        label: curWeakLabel || key.replace('x', '×'),
+        topic: getActiveTopic().id,
+        ks: ksLevel,
+        op: curOp,
+        a: curA,
+        b: curB,
+        ans: curAns,
+        choices: curChoices.slice(),
+        prompt: curPrompt,
+        eq: curEq,
+        hint: curHint,
+        isChoiceOnly: curIsChoiceOnly
+      };
     }
 
-    function decayWeakFact(a, b) {
-      let lo = Math.min(a, b), hi = Math.max(a, b);
-      let key = lo + 'x' + hi;
+    function decayCurrentWeak() {
+      let key = curWeakKey || (Math.min(curA, curB) + 'x' + Math.max(curA, curB));
       if (weakFacts[key]) {
         weakFacts[key] = weakFacts[key] - 1;
         if (weakFacts[key] <= 0) {
           delete weakFacts[key];
+          delete weakItems[key];
           trainCleared++;
         }
       }
     }
 
-    function pickQuestion(forceOp) {
-      let pool = getActiveTables();
-      let a = pool[randInt(0, pool.length - 1)];
-      let b = randInt(2, 12);
+    function formatWeakPreview(key) {
+      if (weakItems[key] && weakItems[key].label) return weakItems[key].label;
+      return key.replace('x', '×');
+    }
 
-      // 1. Weighted pick from top-4 weak facts (80% in Training Ground, 50% on strike/penalty, 35% in build-up)
-      let weakKeys = Object.keys(weakFacts);
+    function buildMulDivQuestion(forceOp) {
+      let pool = getActiveTables();
+      let maxB = ksLevel === 1 ? 10 : 12;
+      let a = pool[randInt(0, pool.length - 1)];
+      let b = randInt(2, maxB);
+
+      // 1. Weighted pick from weak ×/÷ facts
+      let allWeak = Object.keys(weakFacts);
+      let mulWeak = [];
+      for (let i = 0; i < allWeak.length; i++) {
+        let k = allWeak[i];
+        if (k.indexOf('x') > 0 && k.indexOf(':') < 0) mulWeak.push(k);
+      }
       let weakChance = compMode === 'training' ? 80 : ((attackStep === 2 || compMode === 'penalties') ? 50 : 35);
-      if (weakKeys.length > 0 && randInt(1, 100) <= weakChance) {
+      if (mulWeak.length > 0 && randInt(1, 100) <= weakChance) {
         let entries = [];
-        for (let i = 0; i < weakKeys.length; i++) {
-          let k = weakKeys[i];
+        for (let i = 0; i < mulWeak.length; i++) {
+          let k = mulWeak[i];
           entries.push({ k: k, w: Math.max(1, Number(weakFacts[k]) || 1) });
         }
         for (let i = 0; i < entries.length - 1; i++) {
           for (let j = i + 1; j < entries.length; j++) {
             if (entries[j].w > entries[i].w) {
-              let tmp = entries[i];
-              entries[i] = entries[j];
-              entries[j] = tmp;
+              let tmp = entries[i]; entries[i] = entries[j]; entries[j] = tmp;
             }
           }
         }
@@ -912,7 +1060,7 @@
         let poolIdx = pool.indexOf(a);
         let baseIdx = poolIdx >= 0 ? poolIdx : 0;
         a = pool[(baseIdx + randInt(1, pool.length - 1)) % pool.length];
-        b = randInt(2, 12);
+        b = randInt(2, maxB);
         normKey = Math.min(a, b) + 'x' + Math.max(a, b);
       }
       recentFacts.push(normKey);
@@ -923,19 +1071,19 @@
       curB = b;
       if (forceOp === 'div' || forceOp === 'mul') {
         curOp = forceOp;
-      } else if (divMode === 1) {
+      } else if (divMode === 1 || mathTopicIdx === 1) {
         curOp = randInt(0, 1) === 1 ? 'div' : 'mul';
       } else {
         curOp = 'mul';
       }
       curAns = curOp === 'div' ? b : (a * b);
-      typedBuf = '';
-      trainHintVisible = false;
-      qStartElapsed = sessionElapsed;
-      mtcMaxTimer = rmMode === 1 ? PEN_CLOCK_RM : PEN_CLOCK_STD;
-      mtcTimer = mtcMaxTimer;
+      curPrompt = formatFactPrompt(a, b, curOp);
+      curEq = formatFactEq(a, b, curOp);
+      curHint = factHintText(a, b, curOp);
+      curWeakKey = Math.min(a, b) + 'x' + Math.max(a, b);
+      curWeakLabel = Math.min(a, b) + '×' + Math.max(a, b);
+      curIsChoiceOnly = 0;
 
-      // Build 3 realistic distractors + 1 correct answer (adapted for multiplication vs inverse division)
       let cands = curOp === 'div'
         ? [curAns + 1, curAns - 1, curAns + 2, curAns - 2, a, curAns + 3, curAns - 3, 12, 2]
         : [
@@ -943,22 +1091,374 @@
             curAns + 2, curAns - 2, curAns + 10, curAns - 10,
             (a + 1) * b, Math.max(4, (a - 1) * b)
           ];
-      let maxCand = curOp === 'div' ? 14 : 144;
-      let opts = [curAns];
-      for (let tries = 0; tries < 24 && opts.length < 4; tries++) {
-        let pick = cands[randInt(0, cands.length - 1)];
-        if (pick > 0 && pick <= maxCand && opts.indexOf(pick) < 0) opts.push(pick);
+      curChoices = makeNumericChoices(curAns, cands, 1, curOp === 'div' ? 14 : 144);
+    }
+
+    function buildAddSubQuestion() {
+      let isAdd = randInt(0, 1) === 0;
+      let a = 12, b = 7, ans = 19, prompt = '', eq = '', hint = '', label = '';
+      if (ksLevel === 1) {
+        if (randInt(0, 2) === 0) {
+          let target = randInt(0, 1) === 0 ? 10 : 20;
+          b = randInt(2, target - 2);
+          ans = target - b;
+          a = target;
+          prompt = '? + ' + b + ' = ' + target;
+          eq = ans + ' + ' + b + ' = ' + target;
+          hint = 'Hint: Count on from ' + b + ' to ' + target + ' -> ' + ans;
+          label = '?+' + b + '=' + target;
+          curOp = 'add';
+        } else if (isAdd) {
+          a = randInt(4, 18); b = randInt(2, 12); ans = a + b;
+          prompt = a + ' + ' + b + ' = ?';
+          eq = a + ' + ' + b + ' = ' + ans;
+          hint = 'Hint: Bridge to 10 -> ' + a + ' + ' + b + ' = ' + ans;
+          label = a + '+' + b;
+          curOp = 'add';
+        } else {
+          a = randInt(9, 25); b = randInt(2, a - 2); ans = a - b;
+          prompt = a + ' − ' + b + ' = ?';
+          eq = a + ' − ' + b + ' = ' + ans;
+          hint = 'Hint: Count back ' + b + ' from ' + a + ' -> ' + ans;
+          label = a + '−' + b;
+          curOp = 'sub';
+        }
+      } else if (ksLevel === 2) {
+        if (isAdd) {
+          a = randInt(16, 94); b = randInt(13, 88); ans = a + b;
+          prompt = a + ' + ' + b + ' = ?';
+          eq = a + ' + ' + b + ' = ' + ans;
+          let tens = Math.floor(b / 10) * 10;
+          let ones = b % 10;
+          hint = 'Hint: ' + a + ' + ' + tens + ' = ' + (a + tens) + ', then + ' + ones + ' = ' + ans;
+          label = a + '+' + b;
+          curOp = 'add';
+        } else {
+          a = randInt(48, 165); b = randInt(15, a - 12); ans = a - b;
+          prompt = a + ' − ' + b + ' = ?';
+          eq = a + ' − ' + b + ' = ' + ans;
+          let tens = Math.floor(b / 10) * 10;
+          let ones = b % 10;
+          hint = 'Hint: ' + a + ' − ' + tens + ' = ' + (a - tens) + ', then − ' + ones + ' = ' + ans;
+          label = a + '−' + b;
+          curOp = 'sub';
+        }
+      } else if (ksLevel === 3) {
+        if (randInt(0, 2) === 0) {
+          ans = randInt(24, 96); b = randInt(25, 89); let tot = ans + b;
+          a = tot;
+          prompt = '? + ' + b + ' = ' + tot;
+          eq = ans + ' + ' + b + ' = ' + tot;
+          hint = 'Hint: Inverse -> ' + tot + ' − ' + b + ' = ' + ans;
+          label = tot + '−' + b;
+          curOp = 'sub';
+        } else if (isAdd) {
+          a = randInt(115, 345); b = randInt(46, 189); ans = a + b;
+          prompt = a + ' + ' + b + ' = ?';
+          eq = a + ' + ' + b + ' = ' + ans;
+          hint = 'Hint: Add hundreds, tens, then ones -> ' + ans;
+          label = a + '+' + b;
+          curOp = 'add';
+        } else {
+          a = randInt(145, 420); b = randInt(47, 138); ans = a - b;
+          prompt = a + ' − ' + b + ' = ?';
+          eq = a + ' − ' + b + ' = ' + ans;
+          hint = 'Hint: Subtract tens then ones from ' + a + ' -> ' + ans;
+          label = a + '−' + b;
+          curOp = 'sub';
+        }
+      } else {
+        let c = randInt(14, 48);
+        a = randInt(45, 135);
+        b = randInt(28, 95);
+        ans = a + b - c;
+        prompt = a + ' + ' + b + ' − ' + c + ' = ?';
+        eq = a + ' + ' + b + ' − ' + c + ' = ' + ans;
+        hint = 'Hint: ' + a + ' + ' + b + ' = ' + (a + b) + ', minus ' + c + ' = ' + ans;
+        label = a + '+' + b + '−' + c;
+        curOp = 'add';
       }
-      let fallback = curAns + 1;
-      while (opts.length < 4) {
-        if (opts.indexOf(fallback) < 0) opts.push(fallback);
-        fallback++;
+      curA = a; curB = b; curAns = ans;
+      curPrompt = prompt; curEq = eq; curHint = hint;
+      curWeakKey = 'as:' + label; curWeakLabel = label; curIsChoiceOnly = 0;
+      let cands = [ans + 1, ans - 1, ans + 2, ans - 2, ans + 10, ans - 10, ans + 9, ans - 9, ans + 11, ans - 11, ans + 5, ans - 5];
+      curChoices = makeNumericChoices(ans, cands, 1, ans + 40);
+    }
+
+    function buildFractionQuestion() {
+      let pool = FRAC_POOLS[ksLevel] || FRAC_POOLS[2];
+      let picked = [];
+      let tries = 0;
+      while (picked.length < 4 && tries < 80) {
+        tries++;
+        let cand = pool[randInt(0, pool.length - 1)];
+        let dup = false;
+        for (let i = 0; i < picked.length; i++) {
+          if (picked[i].l === cand.l || Math.abs(picked[i].v - cand.v) < 0.015) {
+            dup = true;
+            break;
+          }
+        }
+        if (!dup) picked.push(cand);
       }
-      for (let i = opts.length - 1; i > 0; i--) {
-        let j = randInt(0, i);
-        let t = opts[i]; opts[i] = opts[j]; opts[j] = t;
+      let askSmallest = ksLevel >= 2 && randInt(0, 9) < 3;
+      let bestIdx = 0;
+      for (let i = 1; i < picked.length; i++) {
+        if (askSmallest ? (picked[i].v < picked[bestIdx].v) : (picked[i].v > picked[bestIdx].v)) {
+          bestIdx = i;
+        }
       }
-      curChoices = opts;
+      let runnerIdx = bestIdx === 0 ? 1 : 0;
+      for (let i = 0; i < picked.length; i++) {
+        if (i === bestIdx) continue;
+        if (askSmallest ? (picked[i].v < picked[runnerIdx].v) : (picked[i].v > picked[runnerIdx].v)) {
+          runnerIdx = i;
+        }
+      }
+      let win = picked[bestIdx];
+      let run = picked[runnerIdx];
+      let noun = ksLevel === 4 ? 'value' : 'fraction';
+      curOp = 'frac';
+      curA = bestIdx;
+      curB = ksLevel;
+      curAns = win.l;
+      curChoices = [picked[0].l, picked[1].l, picked[2].l, picked[3].l];
+      curPrompt = askSmallest ? ('Smallest ' + noun + '?') : ('Biggest ' + noun + '?');
+      curEq = (askSmallest ? 'Smallest: ' : 'Biggest: ') + win.l + ' (' + win.d + ')';
+      curHint = 'Hint: ' + win.l + ' (' + win.d + ') ' + (askSmallest ? '< ' : '> ') + run.l + ' (' + run.d + ')';
+      curWeakKey = 'fr:' + (askSmallest ? 'min:' : 'max:') + win.l + ':' + run.l;
+      curWeakLabel = (askSmallest ? 'Min ' : 'Max ') + win.l + '/' + run.l;
+      curIsChoiceOnly = 1;
+    }
+
+    function buildKsMixQuestion() {
+      let roll = randInt(1, 100);
+      if (ksLevel === 1) {
+        if (roll <= 25) { buildMulDivQuestion('mul'); return; }
+        if (roll <= 55) { buildAddSubQuestion(); return; }
+        if (roll <= 75) { buildFractionQuestion(); return; }
+        // Doubles & Halves
+        if (randInt(0, 1) === 0) {
+          let n = randInt(3, 18);
+          let ans = n * 2;
+          curOp = 'mul'; curA = 2; curB = n; curAns = ans;
+          curPrompt = 'Double ' + n + ' = ?';
+          curEq = 'Double ' + n + ' = ' + ans;
+          curHint = 'Hint: ' + n + ' + ' + n + ' = ' + ans;
+          curWeakKey = 'ks1:dbl:' + n; curWeakLabel = '2×' + n; curIsChoiceOnly = 0;
+          curChoices = makeNumericChoices(ans, [ans + 2, ans - 2, ans + 1, ans - 1, ans + 4, n + 2], 2, 42);
+        } else {
+          let half = randInt(3, 16);
+          let n = half * 2;
+          curOp = 'div'; curA = 2; curB = half; curAns = half;
+          curPrompt = 'Half of ' + n + ' = ?';
+          curEq = 'Half of ' + n + ' = ' + half;
+          curHint = 'Hint: ' + half + ' + ' + half + ' = ' + n;
+          curWeakKey = 'ks1:hlf:' + n; curWeakLabel = '½ of ' + n; curIsChoiceOnly = 0;
+          curChoices = makeNumericChoices(half, [half + 1, half - 1, half + 2, half - 2, half + 4, n - 2], 1, 24);
+        }
+        return;
+      }
+
+      if (ksLevel === 2) {
+        if (roll <= 26) { buildMulDivQuestion(randInt(0, 1) === 0 ? 'mul' : 'div'); return; }
+        if (roll <= 48) { buildAddSubQuestion(); return; }
+        if (roll <= 70) { buildFractionQuestion(); return; }
+        if (roll <= 86) {
+          // Friendly Percentages (10%, 25%, 50%)
+          let pcts = [10, 25, 50];
+          let pct = pcts[randInt(0, 2)];
+          let base = pct === 25 ? (randInt(2, 12) * 20) : (randInt(3, 20) * 10);
+          let ans = Math.round((pct * base) / 100);
+          curOp = 'pct'; curA = pct; curB = base; curAns = ans;
+          curPrompt = pct + '% of ' + base + ' = ?';
+          curEq = pct + '% of ' + base + ' = ' + ans;
+          curHint = pct === 10
+            ? ('Hint: Divide ' + base + ' by 10 -> ' + ans)
+            : (pct === 25 ? ('Hint: Half of ' + base + ' is ' + (base / 2) + ', half again = ' + ans) : ('Hint: Half of ' + base + ' = ' + ans));
+          curWeakKey = 'ks2:pct:' + pct + ':' + base; curWeakLabel = pct + '% of ' + base; curIsChoiceOnly = 0;
+          curChoices = makeNumericChoices(ans, [ans + 5, ans - 5, ans + 10, ans - 10, ans * 2, Math.max(2, Math.round(ans / 2))], 1, base);
+        } else {
+          // Squares up to 12²
+          let n = randInt(3, 12);
+          let ans = n * n;
+          curOp = 'pow'; curA = n; curB = n; curAns = ans;
+          curPrompt = n + '² = ?';
+          curEq = n + '² = ' + ans;
+          curHint = 'Hint: Squared means ' + n + ' × ' + n + ' = ' + ans;
+          curWeakKey = 'ks2:sq:' + n; curWeakLabel = n + '²'; curIsChoiceOnly = 0;
+          curChoices = makeNumericChoices(ans, [ans + n, ans - n, n * 2, ans + 2, ans - 2, (n + 1) * (n + 1)], 4, 169);
+        }
+        return;
+      }
+
+      if (ksLevel === 3) {
+        if (roll <= 18) { buildMulDivQuestion(randInt(0, 1) === 0 ? 'mul' : 'div'); return; }
+        if (roll <= 36) { buildFractionQuestion(); return; }
+        if (roll <= 54) {
+          // BIDMAS: a + b × c
+          let a = randInt(3, 15), b = randInt(2, 9), c = randInt(3, 8);
+          let ans = a + b * c;
+          let trap = (a + b) * c;
+          curOp = 'bidmas'; curA = b; curB = c; curAns = ans;
+          curPrompt = a + ' + ' + b + ' × ' + c + ' = ?';
+          curEq = a + ' + ' + b + ' × ' + c + ' = ' + ans;
+          curHint = 'Hint: Multiply first! ' + b + '×' + c + ' = ' + (b * c) + ', then + ' + a + ' = ' + ans;
+          curWeakKey = 'ks3:bid:' + a + ':' + b + ':' + c; curWeakLabel = a + '+' + b + '×' + c; curIsChoiceOnly = 0;
+          curChoices = makeNumericChoices(ans, [trap, ans + b, ans - b, ans + 2, ans - 2, ans + 10], 4, Math.max(120, trap + 10));
+        } else if (roll <= 70) {
+          // Roots & Cubes
+          if (randInt(0, 1) === 0) {
+            let n = randInt(4, 15);
+            let sq = n * n;
+            curOp = 'pow'; curA = sq; curB = n; curAns = n;
+            curPrompt = '√' + sq + ' = ?';
+            curEq = '√' + sq + ' = ' + n;
+            curHint = 'Hint: What times itself gives ' + sq + '? ' + n + ' × ' + n + ' = ' + sq;
+            curWeakKey = 'ks3:rt:' + sq; curWeakLabel = '√' + sq; curIsChoiceOnly = 0;
+            curChoices = makeNumericChoices(n, [n + 1, n - 1, n + 2, n - 2, Math.round(sq / 2), n + 3], 2, 25);
+          } else {
+            let n = randInt(2, 5);
+            let ans = n * n * n;
+            curOp = 'pow'; curA = n; curB = 3; curAns = ans;
+            curPrompt = n + '³ = ?';
+            curEq = n + '³ = ' + ans;
+            curHint = 'Hint: ' + n + ' × ' + n + ' × ' + n + ' = ' + (n * n) + ' × ' + n + ' = ' + ans;
+            curWeakKey = 'ks3:cb:' + n; curWeakLabel = n + '³'; curIsChoiceOnly = 0;
+            curChoices = makeNumericChoices(ans, [n * n, n * 3, ans + n, ans - n, ans + 4, ans - 4], 4, 160);
+          }
+        } else if (roll <= 85) {
+          // KS3 Percentages (15%, 20%, 75%)
+          let pcts = [15, 20, 75];
+          let pct = pcts[randInt(0, 2)];
+          let base = randInt(2, 12) * 20;
+          let ans = Math.round((pct * base) / 100);
+          curOp = 'pct'; curA = pct; curB = base; curAns = ans;
+          curPrompt = pct + '% of ' + base + ' = ?';
+          curEq = pct + '% of ' + base + ' = ' + ans;
+          curHint = 'Hint: 10% is ' + (base / 10) + ', build ' + pct + '% -> ' + ans;
+          curWeakKey = 'ks3:pct:' + pct + ':' + base; curWeakLabel = pct + '% of ' + base; curIsChoiceOnly = 0;
+          curChoices = makeNumericChoices(ans, [ans + 5, ans - 5, ans + 10, ans - 10, ans + 4, ans - 4], 2, base);
+        } else {
+          // 1-step / 2-step linear equation: ax + b = c
+          let a = randInt(2, 6), x = randInt(2, 11), b = randInt(3, 15);
+          let c = a * x + b;
+          curOp = 'alg'; curA = a; curB = x; curAns = x;
+          curPrompt = a + 'x + ' + b + ' = ' + c + ' (x=?)';
+          curEq = a + '(' + x + ') + ' + b + ' = ' + c + ' -> x = ' + x;
+          curHint = 'Hint: Subtract ' + b + ' -> ' + a + 'x = ' + (c - b) + ', divide by ' + a + ' -> x = ' + x;
+          curWeakKey = 'ks3:alg:' + a + 'x+' + b; curWeakLabel = a + 'x+' + b + '=' + c; curIsChoiceOnly = 0;
+          curChoices = makeNumericChoices(x, [x + 1, x - 1, x + 2, x - 2, x + 3, a + b], 1, 20);
+        }
+        return;
+      }
+
+      // KS4 / GCSE Fast Non-Calculator Recall
+      if (roll <= 22) { buildFractionQuestion(); return; }
+      if (roll <= 42) {
+        // 2-step GCSE equation: ax - b = c or ax + b = c
+        let a = randInt(3, 8), x = randInt(3, 12), b = randInt(4, 17);
+        let isMinus = randInt(0, 1) === 0;
+        let c = isMinus ? (a * x - b) : (a * x + b);
+        curOp = 'alg'; curA = a; curB = x; curAns = x;
+        curPrompt = a + 'x ' + (isMinus ? '− ' : '+ ') + b + ' = ' + c + ' (x=?)';
+        curEq = 'x = ' + x + ' (' + a + '×' + x + (isMinus ? '−' : '+') + b + '=' + c + ')';
+        curHint = isMinus
+          ? ('Hint: Add ' + b + ' -> ' + a + 'x = ' + (c + b) + ', ÷ ' + a + ' -> x = ' + x)
+          : ('Hint: Subtract ' + b + ' -> ' + a + 'x = ' + (c - b) + ', ÷ ' + a + ' -> x = ' + x);
+        curWeakKey = 'ks4:alg:' + a + 'x' + (isMinus ? '-' : '+') + b;
+        curWeakLabel = a + 'x' + (isMinus ? '−' : '+') + b + '=' + c;
+        curIsChoiceOnly = 0;
+        curChoices = makeNumericChoices(x, [x + 1, x - 1, x + 2, x - 2, x + 3, x - 3], 1, 20);
+      } else if (roll <= 62) {
+        // Indices & Roots
+        let bank = [
+          { p: '2⁵ = ?', a: 32, h: 'Hint: 2×2×2×2×2 = 32', k: '2^5' },
+          { p: '2⁶ = ?', a: 64, h: 'Hint: 32 × 2 = 64', k: '2^6' },
+          { p: '3⁴ = ?', a: 81, h: 'Hint: 3×3=9, 9×9 = 81', k: '3^4' },
+          { p: '4³ = ?', a: 64, h: 'Hint: 4×4=16, 16×4 = 64', k: '4^3' },
+          { p: '5³ = ?', a: 125, h: 'Hint: 5×5=25, 25×5 = 125', k: '5^3' },
+          { p: '√144 + 7 = ?', a: 19, h: 'Hint: √144 = 12, then + 7 = 19', k: 'rt144+7' },
+          { p: '√169 − 4 = ?', a: 9, h: 'Hint: √169 = 13, then − 4 = 9', k: 'rt169-4' },
+          { p: '3² + 4² = ?', a: 25, h: 'Hint: 9 + 16 = 25 (3-4-5 triangle!)', k: '3^2+4^2' }
+        ];
+        let item = bank[randInt(0, bank.length - 1)];
+        curOp = 'pow'; curA = item.a; curB = 4; curAns = item.a;
+        curPrompt = item.p; curEq = item.p.replace('?', String(item.a)); curHint = item.h;
+        curWeakKey = 'ks4:idx:' + item.k; curWeakLabel = item.k; curIsChoiceOnly = 0;
+        curChoices = makeNumericChoices(item.a, [item.a + 2, item.a - 2, item.a + 4, item.a - 4, item.a + 8, Math.max(4, Math.round(item.a / 2))], 4, 160);
+      } else if (roll <= 82) {
+        // Percentage Increase / Decrease
+        let pcts = [10, 20, 25];
+        let pct = pcts[randInt(0, 2)];
+        let base = randInt(2, 10) * 20;
+        let isInc = randInt(0, 1) === 0;
+        let delta = Math.round((pct * base) / 100);
+        let ans = isInc ? (base + delta) : (base - delta);
+        curOp = 'pct'; curA = base; curB = pct; curAns = ans;
+        curPrompt = base + (isInc ? ' + ' : ' − ') + pct + '% = ?';
+        curEq = base + (isInc ? ' + ' : ' − ') + pct + '% = ' + ans;
+        curHint = 'Hint: ' + pct + '% of ' + base + ' = ' + delta + ', so ' + base + (isInc ? ' + ' : ' − ') + delta + ' = ' + ans;
+        curWeakKey = 'ks4:pch:' + base + (isInc ? '+' : '-') + pct; curWeakLabel = base + (isInc ? '+' : '−') + pct + '%'; curIsChoiceOnly = 0;
+        curChoices = makeNumericChoices(ans, [delta, isInc ? (base - delta) : (base + delta), ans + 10, ans - 10, ans + 5, ans - 5], 4, base * 2);
+      } else {
+        // Ratio Sharing
+        let ratios = [[2, 3], [3, 5], [1, 4], [2, 5], [3, 4], [3, 7]];
+        let pair = ratios[randInt(0, ratios.length - 1)];
+        let unit = randInt(4, 14);
+        let total = (pair[0] + pair[1]) * unit;
+        let bigger = pair[1] * unit;
+        let smaller = pair[0] * unit;
+        curOp = 'ratio'; curA = total; curB = bigger; curAns = bigger;
+        curPrompt = total + ' in ' + pair[0] + ':' + pair[1] + ' (big?)';
+        curEq = total + ' in ' + pair[0] + ':' + pair[1] + ' -> ' + smaller + ':' + bigger;
+        curHint = 'Hint: ' + (pair[0] + pair[1]) + ' parts -> 1 part = ' + unit + ', bigger = ' + pair[1] + '×' + unit + ' = ' + bigger;
+        curWeakKey = 'ks4:rat:' + total + ':' + pair[0] + ':' + pair[1]; curWeakLabel = total + ' (' + pair[0] + ':' + pair[1] + ')'; curIsChoiceOnly = 0;
+        curChoices = makeNumericChoices(bigger, [smaller, unit, bigger + unit, Math.max(2, bigger - unit), bigger + 5, bigger - 5], 2, total);
+      }
+    }
+
+    function pickQuestion(forceOp) {
+      typedBuf = '';
+      trainHintVisible = false;
+      qStartElapsed = sessionElapsed;
+      mtcMaxTimer = rmMode === 1 ? PEN_CLOCK_RM : PEN_CLOCK_STD;
+      mtcTimer = mtcMaxTimer;
+
+      // In Training Ground, re-drill stored non-multiplication weak items for the active topic 70% of the time
+      let activeTopicId = getActiveTopic().id;
+      if (!forceOp && compMode === 'training' && activeTopicId !== 'mul' && activeTopicId !== 'muldiv' && randInt(1, 100) <= 70) {
+        let keys = Object.keys(weakFacts);
+        let topicMatches = [];
+        for (let i = 0; i < keys.length; i++) {
+          let it = weakItems[keys[i]];
+          if (it && it.topic === activeTopicId) topicMatches.push({ k: keys[i], it: it, w: weakFacts[keys[i]] || 1 });
+        }
+        if (topicMatches.length > 0) {
+          topicMatches.sort(function (a, b) { return b.w - a.w; });
+          let chosen = topicMatches[randInt(0, Math.min(topicMatches.length - 1, 2))];
+          let it = chosen.it;
+          curA = it.a; curB = it.b; curOp = it.op; curAns = it.ans;
+          curChoices = it.choices.slice();
+          curPrompt = it.prompt; curEq = it.eq; curHint = it.hint;
+          curWeakKey = chosen.k; curWeakLabel = it.label; curIsChoiceOnly = it.isChoiceOnly ? 1 : 0;
+          return;
+        }
+      }
+
+      if (forceOp === 'div' || forceOp === 'mul') {
+        buildMulDivQuestion(forceOp);
+        return;
+      }
+      if (activeTopicId === 'mul' || activeTopicId === 'muldiv') {
+        buildMulDivQuestion();
+      } else if (activeTopicId === 'addsub') {
+        buildAddSubQuestion();
+      } else if (activeTopicId === 'fractions') {
+        buildFractionQuestion();
+      } else {
+        buildKsMixQuestion();
+      }
     }
 
     function setFormationForStep(step) {
@@ -1037,7 +1537,9 @@
       let fkBonus = (freeKickReady && tacticChoice === 'shoot') ? 1.12 : 1.0;
       return clamp(rawXg * xgMomentum * fkBonus, 0.04, 0.95);
     }
+  ")
 
+  (:script :id "football-match-runtime" :max-steps 50000 "
     function syncView() {
       let g = computePitchGeometry(ballMx, ballMy, 0);
       let effXg = getEffectiveXg(g.xg);
@@ -1114,9 +1616,15 @@
       let ansBaseFill = isHc ? '#000000' : '#132542';
       let ansBaseBrd = isHc ? '#facc15' : (attackStep === 2 || tacticChoice === 'shoot' ? '#facc15' : (attackStep === -1 ? '#f87171' : '#38bdf8'));
 
-      let hintTxt = 'Type 0–9 · P Pass · S Shoot · N MTC · D ÷';
+      let topicInfo = getActiveTopic();
+      let ksInfo = KS_INFO[ksLevel] || KS_INFO[2];
+      let showNumpad = (mtcMode === 1 && curIsChoiceOnly === 0) ? 1 : 0;
+
+      let hintTxt = 'Type 0–9 · P Pass · S Shoot · K Key Stage · C Topic';
       if (compMode === 'training' && trainHintVisible) {
-        hintTxt = factHintText(curA, curB, curOp);
+        hintTxt = curHint;
+      } else if (curIsChoiceOnly === 1) {
+        hintTxt = 'Tap your answer card or press keys 1–4 · ' + ksInfo.tag + ' ' + topicInfo.name;
       } else if (mtcMode === 1) {
         hintTxt = compMode === 'training'
           ? 'MTC PURE NUMPAD (Untimed) · Type or tap 0–9 then ↵ GO'
@@ -1125,10 +1633,13 @@
         hintTxt = 'Fast recall (<2.6s) blasts top corner! P Left · S Right';
       } else if (freeKickReady) {
         hintTxt = '3+ Streak! Free-Kick unlocked — tap Shoot / FK or press S!';
-      } else if (divMode === 1 && curOp === 'div') {
+      } else if (curOp === 'div' && (divMode === 1 || mathTopicIdx === 1)) {
         hintTxt = 'Inverse Division (× / ÷) · Think ' + curA + ' × ? = ' + (curA * curB);
+      } else if (mathTopicIdx === 4) {
+        hintTxt = ksInfo.title + ' Challenge · ' + ksInfo.desc;
       }
 
+      let topicPillLabel = topicInfo.id === 'ks-mix' ? (ksInfo.tag + ' MIX') : topicInfo.short;
       let batch = {
         bg_fill: isHc ? '#000000' : 'url(#stadium-bg)',
         turf_fill: isHc ? '#052e16' : 'url(#turf-grad)',
@@ -1138,13 +1649,19 @@
         hdr_fill: isHc ? '#111827' : '#112240',
         tv_bg_fill: isHc ? '#000000' : '#060f1e',
         mtc_mode: mtcMode,
+        show_numpad: showNumpad,
         div_mode: divMode,
+        ks_level: ksLevel,
+        math_topic: mathTopicIdx,
+        ks_btn_fill: isHc ? '#000000' : ksInfo.fill,
+        ks_btn_brd: isHc ? '#ffffff' : ksInfo.brd,
+        ks_btn_lbl: ksInfo.tag,
         mtc_btn_fill: mtcMode === 1 ? '#d97706' : (isHc ? '#000000' : '#1e293b'),
         mtc_btn_brd: mtcMode === 1 ? '#fde047' : (isHc ? '#ffffff' : '#64748b'),
         mtc_btn_lbl: mtcMode === 1 ? '✓ MTC' : '🔢 MTC',
-        div_btn_fill: divMode === 1 ? '#7c3aed' : (isHc ? '#000000' : '#1e293b'),
-        div_btn_brd: divMode === 1 ? '#ddd6fe' : (isHc ? '#ffffff' : '#64748b'),
-        div_btn_lbl: divMode === 1 ? '× / ÷' : '× ONLY',
+        div_btn_fill: isHc ? '#000000' : topicInfo.fill,
+        div_btn_brd: isHc ? '#ffffff' : topicInfo.brd,
+        div_btn_lbl: topicPillLabel,
         pad_fill: isHc ? '#000000' : '#132542',
         pad_brd: isHc ? '#ffffff' : '#f59e0b',
         hc_mode: hcMode,
@@ -1182,9 +1699,10 @@
         tac_shoot_fill: sActive ? (freeKickReady ? '#b45309' : '#d97706') : (isHc ? '#000000' : '#1e293b'),
         tac_shoot_brd: sActive ? '#fde047' : (isHc ? '#ffffff' : '#64748b'),
         typed_hint: hintTxt,
-        q_txt: formatFactPrompt(curA, curB, curOp),
-        typed_txt: typedBuf.length > 0 ? typedBuf : '—',
-        typed_brd: (flashTimer > 0 && rmMode === 0) ? flashCol : (mtcMode === 1 ? '#facc15' : ansBaseBrd),
+        q_txt: curPrompt,
+        q_fs: computeQuestionFontSize(curPrompt),
+        typed_txt: curIsChoiceOnly === 1 ? '1–4' : (typedBuf.length > 0 ? typedBuf : '—'),
+        typed_brd: (flashTimer > 0 && rmMode === 0) ? flashCol : (showNumpad === 1 ? '#facc15' : ansBaseBrd),
 
         telem_pos: compMode === 'penalties'
           ? ('SPOT 11.0m · ANGLE ' + Math.round(g.openDeg) + '°')
@@ -1244,6 +1762,8 @@
       let md = matchdays[viewDiv];
       let nextOppIdx = (md % 5) + 1;
       let nextClub = div.clubs[nextOppIdx];
+      let topicInfo = getActiveTopic();
+      let ksInfo = KS_INFO[ksLevel] || KS_INFO[2];
 
       let wKeys = Object.keys(weakFacts);
       let weakSummary = 'Target Queue: No weak facts logged yet — drills will adapt live!';
@@ -1251,24 +1771,27 @@
         wKeys.sort(function (a, b) { return weakFacts[b] - weakFacts[a]; });
         let preview = [];
         let lim = wKeys.length < 6 ? wKeys.length : 6;
-        for (let i = 0; i < lim; i++) preview.push(wKeys[i].replace('x', '×'));
+        for (let i = 0; i < lim; i++) preview.push(formatWeakPreview(wKeys[i]));
         weakSummary = 'Target Queue (' + wKeys.length + '): ' + preview.join(', ');
       }
       let bestPaceStr = bestDrillPace < 90 ? (fmt1(bestDrillPace) + 's') : '—';
       let fastPenStr = penFastestKmh > 0 ? (penFastestKmh + ' km/h') : '—';
+      let topicTag = ksInfo.tag + ' · ' + topicInfo.name;
 
       let batch = {
         hub_vis: hubOpen,
         hub_tab: hubTab,
-        league_title: div.name + ' (' + div.tablesLabel + ')',
-        league_next: 'Next Fixture: Matchday ' + (md + 1) + '/5 vs ' + nextClub.name + ' · 90\\' Match + Injury-Time Burst!',
+        ks_level: ksLevel,
+        math_topic: mathTopicIdx,
+        league_title: div.name + ' · ' + topicTag,
+        league_next: 'Next: MD ' + (md + 1) + '/5 vs ' + nextClub.name + ' · ' + ksInfo.desc,
         pick_side_lbl: pickingSide === 0 ? 'Picking: YOUR NATION (tap to swap)' : 'Picking: OPPONENT (tap to swap)',
         focus_set_lbl: 'Focus Tables: ' + FOCUS_SETS[focusSetIdx].label + ' (tap to cycle)',
-        friendly_match: NATIONS[friendlyHome].code + ' vs ' + NATIONS[friendlyAway].code + ' · 90\\' International Friendly',
-        friendly_sub: NATIONS[friendlyHome].name + ' vs ' + NATIONS[friendlyAway].name + ' · Tables: ' + FOCUS_SETS[focusSetIdx].label,
+        friendly_match: NATIONS[friendlyHome].code + ' vs ' + NATIONS[friendlyAway].code + ' · ' + topicTag,
+        friendly_sub: NATIONS[friendlyHome].name + ' vs ' + NATIONS[friendlyAway].name + ' · ' + ksInfo.desc,
         train_weak_txt: weakSummary,
-        train_stats_txt: 'Queue Size: ' + wKeys.length + ' · Facts Cleared: ' + trainCleared + ' · Fastest Recall: ' + bestPaceStr,
-        pen_best_txt: 'Shootout Wins: ' + penWins + ' · Fastest Penalty Strike: ' + fastPenStr
+        train_stats_txt: 'Queue: ' + wKeys.length + ' · Cleared: ' + trainCleared + ' · Mode: ' + topicTag + ' · Best: ' + bestPaceStr,
+        pen_best_txt: 'Shootout Wins: ' + penWins + ' · Fastest: ' + fastPenStr + ' · ' + topicTag
       };
 
       for (let i = 0; i < 6; i++) {
@@ -1517,18 +2040,19 @@
     function submitAnswer(val, slotIdx) {
       if (!matchRunning || hubOpen === 1 || ftOpen === 1) return;
       let recallSec = clamp(sessionElapsed - qStartElapsed, 0.25, 12.0);
+      let isCorrect = String(val) === String(curAns);
       qAsked++;
 
       // ── Penalty Shootout Resolution ──
       if (compMode === 'penalties') {
         let gPen = computePitchGeometry(11.0, 0, penAimSide * 2.9);
-        if (val === curAns) {
+        if (isCorrect) {
           qRight++;
           totalRecallSec += recallSec;
           streak++;
           if (streak > bestStreak) bestStreak = streak;
-          if (recallSec > 3.2) recordWeakFact(curA, curB, 1);
-          else decayWeakFact(curA, curB);
+          if (recallSec > 3.2) recordCurrentWeak(1);
+          else decayCurrentWeak();
 
           let kmh = Math.round(clamp(120 - recallSec * 12, 76, 120));
           if (kmh > penFastestKmh) penFastestKmh = kmh;
@@ -1549,17 +2073,17 @@
           resolvePenaltyRound(scored, recallSec, msg);
         } else {
           streak = 0;
-          recordWeakFact(curA, curB, 2);
+          recordCurrentWeak(2);
           gkTargetY = toSvgY(penAimSide * 2.4);
           launchBallAnim(GOAL_X - 8, toSvgY(penAimSide * 2.4), 0.28, 6);
           sfx(SFX_MISS);
-          resolvePenaltyRound(false, recallSec, 'MISSED (' + formatFactEq(curA, curB, curOp) + ') · Keeper claimed it');
+          resolvePenaltyRound(false, recallSec, 'MISSED (' + curEq + ') · Keeper claimed it');
         }
         return;
       }
 
       // ── Match & Training Ground Tactical Loop ──
-      if (val === curAns) {
+      if (isCorrect) {
         qRight++;
         totalRecallSec += recallSec;
         if (recallSec < bestDrillPace) bestDrillPace = recallSec;
@@ -1568,8 +2092,8 @@
         defendMisses = 0;
 
         // Update weak-fact queue (slow > 3.2s flags fact; fast <= 2.5s clears weight)
-        if (recallSec > 3.2) recordWeakFact(curA, curB, 1);
-        else if (recallSec <= 2.5) decayWeakFact(curA, curB);
+        if (recallSec > 3.2) recordCurrentWeak(1);
+        else if (recallSec <= 2.5) decayCurrentWeak();
 
         // Tactical Rewards: Possession, Pressing Line, xG Momentum
         let isFast = recallSec <= 1.8;
@@ -1643,7 +2167,7 @@
         // Missed answer — NEVER dead-stop input or freeze flow
         streak = 0;
         freeKickReady = false;
-        recordWeakFact(curA, curB, 2);
+        recordCurrentWeak(2);
         possession = clamp(possession - 7, 24, 82);
         pressLine = clamp(pressLine - 12, 10, 95);
         xgMomentum = clamp(xgMomentum - 0.12, 0.85, 1.45);
@@ -1659,7 +2183,7 @@
           setVarsBatch({
             tv_tag: 'COACH TIP',
             tv_tag_col: '#0284c7',
-            tv_headline: formatFactEq(curA, curB, curOp) + ' · ' + factHintText(curA, curB, curOp),
+            tv_headline: curEq + ' · ' + curHint,
             tv_sub: 'Added to your priority queue — no goal conceded, keep your rhythm going!'
           });
           sfx(SFX_COACH);
@@ -1676,7 +2200,7 @@
           setVarsBatch({
             tv_tag: 'CONCEDED',
             tv_tag_col: '#b91c1c',
-            tv_headline: 'AWAY GOAL · ' + formatFactEq(curA, curB, curOp) + ' (' + fmt1(gConc.distM) + 'm · ' + fmt2(gConc.xg) + ' xG).',
+            tv_headline: 'AWAY GOAL · ' + curEq + ' (' + fmt1(gConc.distM) + 'm · ' + fmt2(gConc.xg) + ' xG).',
             tv_sub: 'Straight back on the ball — no pause, chain fast passes to answer right back!'
           });
           attackStep = 0;
@@ -1703,8 +2227,8 @@
           setVarsBatch({
             tv_tag: 'DEFEND!',
             tv_tag_col: '#dc2626',
-            tv_headline: 'TURNOVER (' + formatFactEq(curA, curB, curOp) + ') · Possession ' + Math.round(possession) + '% — win it back!',
-            tv_sub: 'Stay calm & nail the next fact to make the save and launch a counter-attack.'
+            tv_headline: 'TURNOVER (' + curEq + ') · Possession ' + Math.round(possession) + '% — win it back!',
+            tv_sub: 'Stay calm & nail the next question to make the save and launch a counter-attack.'
           });
           sfx(SFX_MISS);
         }
@@ -1792,7 +2316,7 @@
         wKeys.sort(function (a, b) { return weakFacts[b] - weakFacts[a]; });
         let topList = [];
         let lim = wKeys.length < 2 ? wKeys.length : 2;
-        for (let i = 0; i < lim; i++) topList.push(wKeys[i].replace('x', '×'));
+        for (let i = 0; i < lim; i++) topList.push(formatWeakPreview(wKeys[i]));
         focusTxt = 'Scout Focus: Drill ' + topList.join(' & ') + ' on the Training Ground.';
       }
 
@@ -1897,9 +2421,9 @@
           }
           if (penTimer <= 0) {
             if (moved) setVarsBatch(moveBatch);
-            recordWeakFact(curA, curB, 1);
+            recordCurrentWeak(1);
             sfx(SFX_MISS);
-            resolvePenaltyRound(false, penMaxTimer, 'SHOT CLOCK EXPIRED (' + formatFactEq(curA, curB, curOp) + ')');
+            resolvePenaltyRound(false, penMaxTimer, 'SHOT CLOCK EXPIRED (' + curEq + ')');
             return;
           }
         } else if (compMode === 'league' || compMode === 'friendly') {
@@ -1941,7 +2465,7 @@
     }
 
     function onChoiceClick(slotArg) {
-      if (mtcMode === 1) return;
+      if (mtcMode === 1 && curIsChoiceOnly === 0) return;
       let idx = Number(slotArg);
       if (isNaN(idx) || idx < 0 || idx > 3) return;
       submitAnswer(curChoices[idx], idx);
@@ -1950,7 +2474,14 @@
     function onDigit(dArg) {
       if (!matchRunning || hubOpen === 1 || ftOpen === 1) return;
       let d = String(dArg).trim();
-      if (d.length !== 1 || typedBuf.length >= 3) return;
+      if (d.length !== 1) return;
+      // On choice-only questions (e.g. Biggest Fraction / FDP), keys 1–4 directly select choice cards 1–4
+      if (curIsChoiceOnly === 1) {
+        let slot = Number(d) - 1;
+        if (slot >= 0 && slot <= 3) submitAnswer(curChoices[slot], slot);
+        return;
+      }
+      if (typedBuf.length >= 4) return;
       typedBuf = typedBuf + d;
       setVar('typed_txt', typedBuf);
 
@@ -1966,14 +2497,14 @@
     }
 
     function onBackspace() {
-      if (!matchRunning || typedBuf.length === 0) return;
+      if (!matchRunning || curIsChoiceOnly === 1 || typedBuf.length === 0) return;
       typedBuf = typedBuf.slice(0, typedBuf.length - 1);
       setVar('typed_txt', typedBuf.length > 0 ? typedBuf : '—');
     }
 
     function onEnter() {
       if (ftOpen === 1) { onNextFixture(); return; }
-      if (!matchRunning || typedBuf.length === 0) return;
+      if (!matchRunning || curIsChoiceOnly === 1 || typedBuf.length === 0) return;
       submitAnswer(Number(typedBuf), -1);
     }
 
@@ -2044,6 +2575,7 @@
 
     function onToggleDivision() {
       divMode = divMode === 1 ? 0 : 1;
+      mathTopicIdx = divMode === 1 ? 1 : 0;
       pickQuestion(divMode === 1 ? 'div' : 'mul');
       setVarsBatch({
         tv_tag: divMode === 1 ? '× / ÷ ON' : '× ONLY',
@@ -2053,10 +2585,68 @@
           : 'Multiplication-only mode restored (2×–12× times tables).',
         tv_sub: divMode === 1
           ? 'Master inverse fact families (e.g. 42 ÷ 6 = 7) — weak families auto-queue in Training Ground.'
-          : 'Toggle × / ÷ (or press D) anytime to mix inverse division facts back in.'
+          : 'Toggle × / ÷ (D) or cycle Maths Challenges (C) for +/−, Fractions & KS Mix!'
       });
       syncView();
+      syncHubUi();
       sfx(divMode === 1 ? '587.33' : '440');
+    }
+
+    function applyTopicSelection(nextIdx) {
+      mathTopicIdx = clamp(Math.round(nextIdx), 0, MATH_TOPICS.length - 1);
+      divMode = mathTopicIdx === 1 ? 1 : 0;
+      let tInfo = getActiveTopic();
+      let kInfo = KS_INFO[ksLevel] || KS_INFO[2];
+      pickQuestion(mathTopicIdx === 1 ? 'div' : (mathTopicIdx === 0 ? 'mul' : undefined));
+      setVarsBatch({
+        tv_tag: tInfo.id === 'ks-mix' ? (kInfo.tag + ' MIX') : tInfo.short,
+        tv_tag_col: tInfo.id === 'mul' ? '#0284c7' : tInfo.fill,
+        tv_headline: kInfo.title + ' · ' + tInfo.name + ' active!',
+        tv_sub: tInfo.id === 'fractions'
+          ? 'Spot the biggest or smallest value — tap a card or press keys 1–4 to strike!'
+          : (tInfo.id === 'ks-mix'
+            ? ('Full ' + kInfo.title + ' curriculum blend: ' + kInfo.desc)
+            : ('Challenge switched to ' + tInfo.name + ' (' + kInfo.tag + ') — press K for Key Stage, C for Topic.'))
+      });
+      syncView();
+      syncHubUi();
+      sfx('587.33');
+    }
+
+    function onCycleTopic() {
+      applyTopicSelection((mathTopicIdx + 1) % MATH_TOPICS.length);
+    }
+
+    function onSelectTopic(idxArg) {
+      let idx = Number(idxArg);
+      if (isNaN(idx)) return;
+      applyTopicSelection(idx);
+    }
+
+    function applyKeyStageSelection(nextKs) {
+      ksLevel = clamp(Math.round(nextKs), 1, 4);
+      let kInfo = KS_INFO[ksLevel] || KS_INFO[2];
+      let tInfo = getActiveTopic();
+      pickQuestion();
+      setVarsBatch({
+        tv_tag: kInfo.tag + ' MODE',
+        tv_tag_col: kInfo.fill,
+        tv_headline: kInfo.title + ' Challenge Level · ' + tInfo.name,
+        tv_sub: kInfo.desc
+      });
+      syncView();
+      syncHubUi();
+      sfx('659.25');
+    }
+
+    function onCycleKeyStage() {
+      applyKeyStageSelection((ksLevel % 4) + 1);
+    }
+
+    function onSelectKeyStage(ksArg) {
+      let lvl = Number(ksArg);
+      if (isNaN(lvl)) return;
+      applyKeyStageSelection(lvl);
     }
 
     function onToggleHighContrast() {
@@ -2191,7 +2781,13 @@
         penRound: penRound,
         mtcMode: mtcMode,
         divMode: divMode,
+        ksLevel: ksLevel,
+        mathTopic: getActiveTopic().id,
         curOp: curOp,
+        curPrompt: curPrompt,
+        curChoices: curChoices.slice(),
+        curIsChoiceOnly: curIsChoiceOnly,
+        curHint: curHint,
         mtcTimer: mtcTimer,
         hcMode: hcMode,
         rmMode: rmMode,
@@ -2217,7 +2813,8 @@
     }
 
     function testSubmitWrong() {
-      submitAnswer(curAns + 7, -1);
+      let wrongVal = curIsChoiceOnly === 1 ? '__wrong__' : (Number(curAns) + 7);
+      submitAnswer(wrongVal, -1);
       return getMatchState();
     }
 
